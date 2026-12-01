@@ -51,6 +51,8 @@ export const EVENT_MESSAGE_CODES = {
   // Spec 0057: the restaurant resent an assumed size, confirming it.
   BOX_SIZE_CONFIRMED_BY_RESTAURANT: ['size', 'units'],
   BOX_SIZE_SET_BY_SPLIT: ['adminId', 'size', 'wasSize'],
+  // Spec 0059: a split kept an assumed size, confirming it.
+  BOX_SIZE_CONFIRMED_BY_SPLIT: ['adminId', 'size', 'units'],
   BOX_OVER_CAPACITY_CONFIRMED: [
     'admin',
     'deliveryUnits',
