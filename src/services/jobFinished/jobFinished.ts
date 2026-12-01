@@ -58,11 +58,12 @@ const ensureChannel = async () => {
   if (Platform.OS !== 'android') {
     return;
   }
-  // Quiet: the rider is told, not alerted (the job is already done).
+  // Quiet: the rider is told, not alerted (the job is already done). LOW shows in the shade with no sound; Android
+  // fixes a channel's importance when it is first made, so it must be right before the first notice.
   await notifee.createChannel({
     id: JOB_FINISHED_CHANNEL_ID,
     name: i18next.t('translations:job_finished_channel'),
-    importance: AndroidImportance.DEFAULT,
+    importance: AndroidImportance.LOW,
   });
 };
 
