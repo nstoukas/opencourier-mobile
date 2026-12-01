@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 186 (Withdraw offer, spec 0058) was built on the branch `feat/withdraw-offer` and merged in on 1 December. An offer an admin withdrew ends on the phone with reason `WITHDRAWN`, dropping the card and its alert quietly like every other reason, and the job record says "Offer withdrawn" / "Απόσυρση πρότασης" (`6070d12`). Tests by agy (`d5fd47d`, `9465ca1`); put back by hand.
+
 Scope row 184 (confirming an assumed size, spec 0057) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_RESTAURANT` and the job record line "Size confirmed" / "Επιβεβαίωση μεγέθους", on the branch `feat/confirm-assumed-size`, merged in on 1 December (`281cbdc`, `5e9c906`). The copy test fails with the sentence removed (checked by hand).
 
 Scope row 182 (an admin finishes a picked up delivery for the rider, spec 0055) was built on the branch `feat/admin-finish-for-rider` and merged in on 1 December. When dispatch finishes a job for the rider, `JOB_FINISHED_BY_DISPATCH` (live and by push) posts one quiet notice per delivery, "Dispatch marked #<shortId> delivered." / "Ο συντονισμός σημείωσε την #<shortId> ως παραδομένη.", with "You're Offline." when set; it is cleared at logout and when a session ends, and steps queued on the phone before the finish show no refusal card (`7a7938d`, review fix `098ed23`, copies `8f5d381`). Tests by agy (`05a6a99`); put backs by hand. Seen on the emulator: one silent notice with the Offline line.
