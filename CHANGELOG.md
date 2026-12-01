@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 184 (confirming an assumed size, spec 0057) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_RESTAURANT` and the job record line "Size confirmed" / "Επιβεβαίωση μεγέθους", on the branch `feat/confirm-assumed-size`, merged in on 1 December (`281cbdc`, `5e9c906`). The copy test fails with the sentence removed (checked by hand).
+
 Scope row 182 (an admin finishes a picked up delivery for the rider, spec 0055) was built on the branch `feat/admin-finish-for-rider` and merged in on 1 December. When dispatch finishes a job for the rider, `JOB_FINISHED_BY_DISPATCH` (live and by push) posts one quiet notice per delivery, "Dispatch marked #<shortId> delivered." / "Ο συντονισμός σημείωσε την #<shortId> ως παραδομένη.", with "You're Offline." when set; it is cleared at logout and when a session ends, and steps queued on the phone before the finish show no refusal card (`7a7938d`, review fix `098ed23`, copies `8f5d381`). Tests by agy (`05a6a99`); put backs by hand. Seen on the emulator: one silent notice with the Offline line.
 
 Scope row 183 (REJECTED leaves the admin menu, spec 0056) needed only the server's new sentence `ADMIN_REJECTED_REFUSED`, copied word for word on the branch `fix/admin-rejected-refused` and merged in on 1 December (`751c04b`, `096c3ba`). The existing copy test fails if it is missing (checked by hand).
