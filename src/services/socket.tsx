@@ -1,3 +1,4 @@
+import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
   showJobEditedNotice,
@@ -162,6 +163,14 @@ const SocketProvider = ({ children }: Props) => {
         queryClient.invalidateQueries({
           queryKey: [QueryKeys.inProgressOrders],
         });
+      },
+      // Spec 0055 (AC-10): dispatch finished a held job for the rider. One quiet
+      // notice; the job list and the rider's status are read again on the
+      // DELIVERY_STATUS_UPDATED the drop off sends.
+      onJobFinishedByDispatch: (message: unknown) => {
+        receiveJobFinished(message).catch(error =>
+          console.log('Could not show the job finished notice', error),
+        );
       },
       // Row 164: the restaurant changed a held job's notes or times. The card is
       // marked, a notice says what changed, then the held jobs are read again.

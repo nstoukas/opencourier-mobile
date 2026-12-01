@@ -262,6 +262,10 @@ export default {
   ready_notice_changed: '{{restaurant}}: the ready time changed',
   // Row 164: the restaurant changed a held job's notes or times.
   job_edited_title: 'Job changed',
+  // Spec 0055: dispatch marked a job delivered for the rider (their phone had died).
+  job_finished_by_dispatch: 'Dispatch marked #{{shortId}} delivered.',
+  job_finished_offline: "You're Offline.",
+  job_finished_channel: 'Jobs finished by dispatch',
   job_edited_notice: '{{restaurant}}: {{what}}',
   job_edited_line: 'Restaurant changed: {{what}}',
   job_edited_notes: 'notes',

@@ -19,6 +19,7 @@ import { setOwnPosition } from './ownPosition';
 import { clearRemovalNotices } from './removalNotice/removalNotice';
 import { clearJobEditMarks } from './jobEdits/jobEditMarks';
 import { clearJobEditedNotices } from './readyNotice/readyNotice';
+import { clearJobFinishedNotices } from './jobFinished/jobFinished';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { setLatestFix } from './latestFix';
 import { clearHeldArrivals } from './heldArrivals';
@@ -75,6 +76,7 @@ const Services = (): Services => {
     // Nor which jobs their restaurant changed, nor those notices (row 164).
     clearJobEditMarks();
     clearJobEditedNotices().catch(() => undefined);
+    clearJobFinishedNotices().catch(() => undefined);
     clearSplitNotices();
     // Nor what the last rider had seen of their chat (spec 0034, AC-12).
     clearChatSeen().catch(error =>

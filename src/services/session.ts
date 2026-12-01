@@ -4,6 +4,7 @@ import { clearSavedQueries } from './queryPersistence';
 import { clearRemovalNotices } from './removalNotice/removalNotice';
 import { clearJobEditMarks } from './jobEdits/jobEditMarks';
 import { clearJobEditedNotices } from './readyNotice/readyNotice';
+import { clearJobFinishedNotices } from './jobFinished/jobFinished';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearChatSeen } from './chat/chatSeen';
 import { clearChatNotice } from './chat/chatNotice';
@@ -168,6 +169,8 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   // Nor which jobs their restaurant changed, nor those notices (row 164).
   clearJobEditMarks();
   await clearJobEditedNotices();
+  // Nor the notices that dispatch finished a job for them (spec 0055).
+  await clearJobFinishedNotices();
   clearSplitNotices();
   // Nor what they had seen of their chat (spec 0034), its notice in the shade, or the lines
   // they wrote that were never sent (review of 2026-11-18).

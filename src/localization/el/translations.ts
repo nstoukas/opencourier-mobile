@@ -278,6 +278,11 @@ const translations: typeof en = {
     '{{restaurant}}: +{{delay}} λεπτά, έτοιμο σε ~{{minutes}} λεπτά',
   ready_notice_changed: '{{restaurant}}: η ώρα ετοιμότητας άλλαξε',
   job_edited_title: 'Αλλαγή στην παραγγελία',
+  // Spec 0055: η διανομή σημείωσε μια παραγγελία ως παραδομένη για τον διανομέα.
+  job_finished_by_dispatch:
+    'Η διανομή σημείωσε την #{{shortId}} ως παραδομένη.',
+  job_finished_offline: 'Είσαι εκτός σύνδεσης.',
+  job_finished_channel: 'Παραγγελίες που ολοκλήρωσε η διανομή',
   job_edited_notice: '{{restaurant}}: {{what}}',
   job_edited_line: 'Αλλαγή από το κατάστημα: {{what}}',
   job_edited_notes: 'σημειώσεις',

@@ -6,6 +6,7 @@
 // Push never decides anything. It only shows, replaces or removes an alert
 // about an offer the server has already made, ended or recorded.
 
+import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
   showJobEditedNotice,
@@ -106,6 +107,16 @@ export const onRemoteMessage = async (
         console.log('Could not show the job edited notice', error),
       );
       queryClient.invalidateQueries({ queryKey: [QueryKeys.inProgressOrders] });
+    }
+    return;
+  }
+  // Spec 0055 (AC-10): dispatch finished a held job for the rider. Only a
+  // phone still logged in shows it; the live copy and this one show once.
+  if (message.data?.type === 'JOB_FINISHED_BY_DISPATCH') {
+    if (await AsyncStorage.getItem('token')) {
+      await receiveJobFinished(message.data).catch(error =>
+        console.log('Could not show the job finished notice', error),
+      );
     }
     return;
   }
