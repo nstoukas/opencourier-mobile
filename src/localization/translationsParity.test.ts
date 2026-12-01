@@ -342,12 +342,12 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
       const serverElErrors = serverEl.server.error as Record<string, string>;
 
       // Job record timeline labels
-      expect((en as Record<string, string>).earnings_event_OFFER_WITHDRAWN).toBe(
-        'Offer withdrawn',
-      );
-      expect((el as Record<string, string>).earnings_event_OFFER_WITHDRAWN).toBe(
-        'Απόσυρση πρότασης',
-      );
+      expect(
+        (en as Record<string, string>).earnings_event_OFFER_WITHDRAWN,
+      ).toBe('Offer withdrawn');
+      expect(
+        (el as Record<string, string>).earnings_event_OFFER_WITHDRAWN,
+      ).toBe('Απόσυρση πρότασης');
 
       // Event message codes and params
       expect(EVENT_MESSAGE_CODES.OFFER_WITHDRAWN_BY_ADMIN).toEqual([
