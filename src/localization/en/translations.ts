@@ -1266,4 +1266,6 @@ export default {
   earnings_event_COURIER_PAID_FOR_REVIEW: 'Pay corrected after a review',
   // Spec 0043: an admin gave you this order although it filled your box past 100 units.
   earnings_event_BOX_OVER_CAPACITY_CONFIRMED: 'Given to you past a full box',
+  // Spec 0057: the restaurant confirmed an assumed size while the rider held the job.
+  earnings_event_BOX_SIZE_CONFIRMED: 'Size confirmed',
 };

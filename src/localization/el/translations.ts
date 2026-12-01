@@ -1334,6 +1334,8 @@ const translations: typeof en = {
     'Διόρθωση αμοιβής μετά από επανεξέταση',
   // Spec 0043: an admin gave you this order although it filled your box past 100 units.
   earnings_event_BOX_OVER_CAPACITY_CONFIRMED: 'Ανάθεση με ήδη γεμάτο κουτί',
+  // Spec 0057: το κατάστημα επιβεβαίωσε το μέγεθος.
+  earnings_event_BOX_SIZE_CONFIRMED: 'Επιβεβαίωση μεγέθους',
 };
 
 export default translations;
