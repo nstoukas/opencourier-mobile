@@ -41,7 +41,14 @@ export type OfferEndedMessage = {
   deliveryId: string;
   // STOPPED: dispatch was stopped for heat or a storm (spec 0014). ANSWERED
   // (row 154): the rider answered it, maybe on another of their phones.
-  reason: 'EXPIRED' | 'OFFLINE' | 'MOVED' | 'STOPPED' | 'ANSWERED';
+  // WITHDRAWN (spec 0058): an admin withdrew it; the card goes away quietly like the others.
+  reason:
+    | 'EXPIRED'
+    | 'OFFLINE'
+    | 'MOVED'
+    | 'STOPPED'
+    | 'ANSWERED'
+    | 'WITHDRAWN';
   // Row 155: when the ended offer was made (ISO text); null or missing from
   // an older server.
   offeredAt?: string | null;

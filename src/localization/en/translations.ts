@@ -1237,6 +1237,8 @@ export default {
   earnings_event_REASSIGNED: 'Taken off the job',
   earnings_event_OFFERED: 'Offered',
   earnings_event_OFFER_EXPIRED: 'Offer ended',
+  // Spec 0058: dispatch withdrew the offer.
+  earnings_event_OFFER_WITHDRAWN: 'Offer withdrawn',
   earnings_event_NO_COURIER_AVAILABLE: 'No rider available',
   earnings_event_RETURNED_TO_WAITING: 'Back to waiting for a rider',
   earnings_event_COURIER_PAID_FOR_CANCELLATION: 'Paid for the cancelled job',

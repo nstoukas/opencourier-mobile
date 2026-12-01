@@ -1303,6 +1303,8 @@ const translations: typeof en = {
   earnings_event_REASSIGNED: 'Αφαίρεση από την παραγγελία',
   earnings_event_OFFERED: 'Πρόταση',
   earnings_event_OFFER_EXPIRED: 'Λήξη πρότασης',
+  // Spec 0058: dispatch withdrew the offer.
+  earnings_event_OFFER_WITHDRAWN: 'Απόσυρση πρότασης',
   earnings_event_NO_COURIER_AVAILABLE: 'Κανένας διαθέσιμος διανομέας',
   earnings_event_RETURNED_TO_WAITING: 'Ξανά σε αναμονή διανομέα',
   earnings_event_COURIER_PAID_FOR_CANCELLATION:
