@@ -465,6 +465,105 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       }
     });
 
+    it('Spec 0058 (AC-4, AC-10): words an OFFER_WITHDRAWN line as "Offer withdrawn · Dispatch" (en) and never Update', () => {
+      const deliveryWithWithdrawnOffer: EarningsDeliveryDetail = {
+        ...sampleDelivery,
+        timeline: [
+          {
+            type: 'OFFER_WITHDRAWN',
+            at: '2026-11-20T12:05:00.000Z',
+            who: 'DISPATCH',
+            anotherRider: false,
+          },
+          {
+            type: 'OFFER_WITHDRAWN',
+            at: '2026-11-20T12:06:00.000Z',
+            who: null,
+            anotherRider: false,
+          },
+          // Privacy rule: another rider's event never reveals the specific event label
+          {
+            type: 'OFFER_WITHDRAWN',
+            at: '2026-11-20T12:07:00.000Z',
+            who: null,
+            anotherRider: true,
+          },
+        ],
+      };
+
+      (useEarningsDelivery as jest.Mock).mockReturnValue({
+        data: deliveryWithWithdrawnOffer,
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: jest.fn(),
+      });
+
+      render(<EarningsDelivery {...defaultProps} />);
+
+      expect(screen.getByText('Offer withdrawn · Dispatch')).toBeTruthy();
+      expect(screen.getByText('Offer withdrawn')).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:earnings_event_another_rider')),
+      ).toBeTruthy();
+
+      // Never falls back to the generic Update label
+      expect(screen.queryByText('Update · Dispatch')).toBeNull();
+      expect(screen.queryByText('Update')).toBeNull();
+    });
+
+    it('Spec 0058 (AC-4, AC-10): words an OFFER_WITHDRAWN line as "Απόσυρση πρότασης · Συντονισμός" (el) and never Ενημέρωση', async () => {
+      const deliveryWithWithdrawnOffer: EarningsDeliveryDetail = {
+        ...sampleDelivery,
+        timeline: [
+          {
+            type: 'OFFER_WITHDRAWN',
+            at: '2026-11-20T12:05:00.000Z',
+            who: 'DISPATCH',
+            anotherRider: false,
+          },
+          {
+            type: 'OFFER_WITHDRAWN',
+            at: '2026-11-20T12:06:00.000Z',
+            who: null,
+            anotherRider: false,
+          },
+        ],
+      };
+
+      (useEarningsDelivery as jest.Mock).mockReturnValue({
+        data: deliveryWithWithdrawnOffer,
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: jest.fn(),
+      });
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      try {
+        const { unmount } = render(<EarningsDelivery {...defaultProps} />);
+
+        expect(
+          screen.getByText('Απόσυρση πρότασης · Συντονισμός'),
+        ).toBeTruthy();
+        expect(screen.getByText('Απόσυρση πρότασης')).toBeTruthy();
+
+        // Never falls back to the generic Greek or English update label
+        expect(screen.queryByText('Ενημέρωση · Συντονισμός')).toBeNull();
+        expect(screen.queryByText('Ενημέρωση')).toBeNull();
+        expect(screen.queryByText('Update · Dispatch')).toBeNull();
+        expect(screen.queryByText('Update')).toBeNull();
+
+        unmount();
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
     it('shows "D MMM, HH:mm" on another Athens day than line before, clock only on same day, and first line shows day when differing from first job accept day (AC-11)', () => {
       // First job accepted on 2026-11-20T12:00:00Z (Athens day: 20 Nov)
       const deliveryWithMultiDayTimeline: EarningsDeliveryDetail = {

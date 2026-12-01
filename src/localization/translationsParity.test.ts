@@ -337,6 +337,52 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
       );
     });
 
+    it('spec 0058 (row 186, AC-10): defines OFFER_WITHDRAWN timeline label and server sentences in English and Greek', () => {
+      const serverEnErrors = serverEn.server.error as Record<string, string>;
+      const serverElErrors = serverEl.server.error as Record<string, string>;
+
+      // Job record timeline labels
+      expect((en as Record<string, string>).earnings_event_OFFER_WITHDRAWN).toBe(
+        'Offer withdrawn',
+      );
+      expect((el as Record<string, string>).earnings_event_OFFER_WITHDRAWN).toBe(
+        'Απόσυρση πρότασης',
+      );
+
+      // Event message codes and params
+      expect(EVENT_MESSAGE_CODES.OFFER_WITHDRAWN_BY_ADMIN).toEqual([
+        'admin',
+        'courierId',
+      ]);
+      expect(EVENT_MESSAGE_CODES.OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON).toEqual([
+        'admin',
+        'courierId',
+        'note',
+      ]);
+
+      // Copied server event sentences
+      expect(serverEnEvents.OFFER_WITHDRAWN_BY_ADMIN).toBe(
+        'Admin {{admin}} withdrew the offer to courier {{courierId}}',
+      );
+      expect(serverElEvents.OFFER_WITHDRAWN_BY_ADMIN).toBe(
+        'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}',
+      );
+      expect(serverEnEvents.OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON).toBe(
+        'Admin {{admin}} withdrew the offer to courier {{courierId}}: {{note}}',
+      );
+      expect(serverElEvents.OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON).toBe(
+        'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}: {{note}}',
+      );
+
+      // Copied server error sentence for 409 OFFER_NOT_OPEN
+      expect(serverEnErrors.OFFER_NOT_OPEN).toBe(
+        'This offer has already ended or changed.',
+      );
+      expect(serverElErrors.OFFER_NOT_OPEN).toBe(
+        'Αυτή η πρόταση έχει ήδη λήξει ή αλλάξει.',
+      );
+    });
+
     const backendPaths = getBackendPaths();
     if (backendPaths.shouldSkip) {
       warnBackendAbsentOnce(backendPaths.backendDir, 'server copy checks');

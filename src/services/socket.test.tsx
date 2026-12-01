@@ -14,6 +14,7 @@ import {
   DELIVERY_STATUS_UPDATED_EVENT,
   OFFER_ENDED_EVENT,
   OFFER_EVENT,
+  OfferEndedMessage,
 } from './liveConnection';
 
 // Mock AsyncStorage using the official jest mock
@@ -404,6 +405,107 @@ describe('SocketProvider and useConnectionStatus', () => {
       // Newer offer is preserved in cache
       const cached = queryClient.getQueryData<Order[]>([QueryKeys.newOrders]);
       expect(cached).toEqual([{ id: 'order-1', offeredAt: newerOfferedAt }]);
+
+      act(() => {
+        tree.unmount();
+      });
+    });
+
+    it('Spec 0058 (AC-4): OFFER_ENDED with reason WITHDRAWN drops only that offer, cancels its alert, remembers it, and shows no notice', async () => {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(renderTree(queryClient));
+      });
+
+      expect(latestSocket).not.toBeNull();
+      const offeredAt = '2026-12-01T19:00:00.000Z';
+
+      // Two offers in cache (for example a stack partner that must stay offered alone)
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.newOrders],
+        [
+          { id: 'order-withdrawn', offeredAt } as Order,
+          { id: 'order-partner', offeredAt } as Order,
+        ],
+      );
+      invalidateQueriesSpy.mockClear();
+
+      const payload: OfferEndedMessage = {
+        deliveryId: 'order-withdrawn',
+        reason: 'WITHDRAWN',
+        offeredAt,
+      };
+      await act(async () => {
+        latestSocket!.emit(OFFER_ENDED_EVENT, payload);
+      });
+
+      // Only the withdrawn offer is removed; the other offer stays in cache
+      const cached = queryClient.getQueryData<Order[]>([QueryKeys.newOrders]);
+      expect(cached?.map(o => o.id)).toEqual(['order-partner']);
+
+      // Refetches newOrders so the server stays the source of truth
+      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(1);
+      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+
+      // Alert stops ringing, and no notice of its own is posted
+      expect(notifee.cancelNotification).toHaveBeenCalledWith(
+        'order-withdrawn',
+      );
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+
+      // Remembered as ended so a late push for this exact offer will not ring
+      const stored = await AsyncStorage.getItem('answered_offer_ids');
+      expect(stored).not.toBeNull();
+      expect(JSON.parse(stored!)).toContain(`order-withdrawn@${offeredAt}`);
+
+      act(() => {
+        tree.unmount();
+      });
+    });
+
+    it('Spec 0058 (AC-4): OFFER_ENDED with reason WITHDRAWN keeps a newer offer of the same delivery and ignores missing deliveryId quietly', async () => {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(renderTree(queryClient));
+      });
+
+      expect(latestSocket).not.toBeNull();
+      const olderOfferedAt = '2026-12-01T19:00:00.000Z';
+      const newerOfferedAt = '2026-12-01T19:05:00.000Z';
+
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.newOrders],
+        [{ id: 'order-reoffered', offeredAt: newerOfferedAt } as Order],
+      );
+      invalidateQueriesSpy.mockClear();
+
+      // Stale WITHDRAWN for an earlier offer of the same delivery must not drop the newer offer
+      await act(async () => {
+        latestSocket!.emit(OFFER_ENDED_EVENT, {
+          deliveryId: 'order-reoffered',
+          reason: 'WITHDRAWN',
+          offeredAt: olderOfferedAt,
+        } satisfies OfferEndedMessage);
+      });
+
+      expect(queryClient.getQueryData<Order[]>([QueryKeys.newOrders])).toEqual([
+        { id: 'order-reoffered', offeredAt: newerOfferedAt },
+      ]);
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+
+      // Failure edge case: malformed WITHDRAWN without a deliveryId neither crashes nor cancels alerts
+      (notifee.cancelNotification as jest.Mock).mockClear();
+      await act(async () => {
+        latestSocket!.emit(OFFER_ENDED_EVENT, {
+          deliveryId: '',
+          reason: 'WITHDRAWN',
+        });
+      });
+
+      expect(notifee.cancelNotification).not.toHaveBeenCalled();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
 
       act(() => {
         tree.unmount();

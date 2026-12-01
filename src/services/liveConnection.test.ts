@@ -8,6 +8,7 @@ import {
   LiveConnectionHandlers,
   OFFER_ENDED_EVENT,
   OFFER_EVENT,
+  OfferEndedMessage,
   courierSocketUrl,
   createCourierSocket,
   endedDeliveryId,
@@ -590,6 +591,60 @@ describe('liveConnection', () => {
         'order-ans',
         '2026-11-24T18:00:00.000Z',
       );
+    });
+
+    it('Spec 0058 (AC-4): forwards OFFER_ENDED with reason WITHDRAWN (timed and untimed) to onOfferEnded', () => {
+      const fakeSocket = new FakeSocket();
+      const onOfferEndedMock = jest.fn();
+      const handlers: LiveConnectionHandlers = {
+        onStatus: jest.fn(),
+        onOffer: jest.fn(),
+        onDeliveryStatusUpdated: jest.fn(),
+        onOfferEnded: onOfferEndedMock,
+        onConnected: jest.fn(),
+      };
+      const liveConn = new LiveConnection(
+        () => fakeSocket as unknown as any,
+        handlers,
+      );
+      liveConn.open('http://localhost:3000', 'token-1');
+
+      // Explicit OfferEndedMessage type ensures 'WITHDRAWN' stays part of the reason union.
+      const timedWithdrawn: OfferEndedMessage = {
+        deliveryId: 'order-withdrawn-1',
+        reason: 'WITHDRAWN',
+        offeredAt: '2026-12-01T19:00:00.000Z',
+      };
+      fakeSocket.emit(OFFER_ENDED_EVENT, timedWithdrawn);
+
+      expect(onOfferEndedMock).toHaveBeenCalledTimes(1);
+      expect(onOfferEndedMock).toHaveBeenLastCalledWith(
+        'order-withdrawn-1',
+        '2026-12-01T19:00:00.000Z',
+      );
+
+      // Untimed hand offer withdrawn: offeredAt is null.
+      const untimedWithdrawn: OfferEndedMessage = {
+        deliveryId: 'order-withdrawn-2',
+        reason: 'WITHDRAWN',
+        offeredAt: null,
+      };
+      fakeSocket.emit(OFFER_ENDED_EVENT, untimedWithdrawn);
+
+      expect(onOfferEndedMock).toHaveBeenCalledTimes(2);
+      expect(onOfferEndedMock).toHaveBeenLastCalledWith(
+        'order-withdrawn-2',
+        null,
+      );
+
+      // Failure edge case: malformed WITHDRAWN payload without a deliveryId passes null safely.
+      fakeSocket.emit(OFFER_ENDED_EVENT, {
+        deliveryId: '',
+        reason: 'WITHDRAWN',
+      });
+
+      expect(onOfferEndedMock).toHaveBeenCalledTimes(3);
+      expect(onOfferEndedMock).toHaveBeenLastCalledWith(null, null);
     });
 
     it('does not throw when OFFER_ENDED arrives and onOfferEnded handler is omitted', () => {

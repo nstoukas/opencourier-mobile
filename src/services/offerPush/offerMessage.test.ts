@@ -113,6 +113,37 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
     });
   });
 
+  it('Spec 0058 (AC-4): parses OFFER_ENDED with reason WITHDRAWN (with and without offeredAt)', () => {
+    expect(
+      parseOfferMessage({
+        type: 'OFFER_ENDED',
+        deliveryId: 'del-withdrawn-1',
+        reason: 'WITHDRAWN',
+        offeredAt: '2026-12-01T19:00:00.000Z',
+      }),
+    ).toEqual({
+      kind: 'ended',
+      deliveryId: 'del-withdrawn-1',
+      reason: 'WITHDRAWN',
+      offeredAt: '2026-12-01T19:00:00.000Z',
+    });
+
+    // Untimed hand offer withdrawn: empty offeredAt becomes null
+    expect(
+      parseOfferMessage({
+        type: 'OFFER_ENDED',
+        deliveryId: 'del-withdrawn-2',
+        reason: 'WITHDRAWN',
+        offeredAt: '',
+      }),
+    ).toEqual({
+      kind: 'ended',
+      deliveryId: 'del-withdrawn-2',
+      reason: 'WITHDRAWN',
+      offeredAt: null,
+    });
+  });
+
   it('Row 155: treats empty string offeredAt as null on OFFER_ENDED', () => {
     const parsed = parseOfferMessage({
       type: 'OFFER_ENDED',

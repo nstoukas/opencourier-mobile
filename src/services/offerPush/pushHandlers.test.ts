@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EventType } from '@notifee/react-native';
+import notifee, { EventType } from '@notifee/react-native';
 import { queryClient } from '@app/services/queryClient';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { isHomeInFront } from '@app/navigation/navigationRef';
@@ -299,6 +299,156 @@ describe('pushHandlers (spec 0003, AC-6, AC-12)', () => {
       expect(cached).toEqual([
         { id: 'del-1', offeredAt: newerOfferedAt },
         { id: 'del-2', offeredAt: olderOfferedAt },
+      ]);
+    });
+
+    it('Spec 0058 (AC-4): OFFER_ENDED with reason WITHDRAWN drops only that offer, cancels its alert, and shows no notice (background and foreground)', async () => {
+      const offeredAt = '2026-12-01T19:00:00.000Z';
+      queryClient.setQueryData(
+        [QueryKeys.newOrders],
+        [
+          { id: 'del-withdrawn', offeredAt },
+          { id: 'del-partner', offeredAt },
+        ],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'OFFER_ENDED',
+            deliveryId: 'del-withdrawn',
+            reason: 'WITHDRAWN',
+            offeredAt,
+          },
+        } as any,
+        'background',
+      );
+
+      expect(cancelEndedOfferAlert).toHaveBeenCalledWith(
+        'del-withdrawn',
+        offeredAt,
+      );
+      // Only the withdrawn delivery is dropped; the other offer stays in cache
+      const cachedAfterBg = queryClient.getQueryData<any[]>([
+        QueryKeys.newOrders,
+      ]);
+      expect(cachedAfterBg?.map(o => o.id)).toEqual(['del-partner']);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      // No notification or alert of its own is shown
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+      expect(showOfferAlert).not.toHaveBeenCalled();
+
+      // Same behaviour when received in the foreground (e.g. an untimed hand offer with no offeredAt)
+      (cancelEndedOfferAlert as jest.Mock).mockClear();
+      invalidateSpy.mockClear();
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'OFFER_ENDED',
+            deliveryId: 'del-partner',
+            reason: 'WITHDRAWN',
+            offeredAt: '',
+          },
+        } as any,
+        'foreground',
+      );
+
+      expect(cancelEndedOfferAlert).toHaveBeenCalledWith('del-partner', null);
+      expect(queryClient.getQueryData([QueryKeys.newOrders])).toEqual([]);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+      expect(showOfferAlert).not.toHaveBeenCalled();
+    });
+
+    it('Spec 0058 (AC-4): late NEW_DELIVERY_OFFER for a WITHDRAWN offer stays silent, while a later offer still rings', async () => {
+      const withdrawnOfferedAt = '2026-12-01T19:00:00.000Z';
+      const laterOfferedAt = '2026-12-01T19:15:00.000Z';
+
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'OFFER_ENDED',
+            deliveryId: 'del-push-1',
+            reason: 'WITHDRAWN',
+            offeredAt: withdrawnOfferedAt,
+          },
+        } as any,
+        'background',
+      );
+
+      // Late push for the withdrawn offer does not ring
+      await onRemoteMessage(
+        {
+          data: {
+            ...newOfferData,
+            deliveryId: 'del-push-1',
+            offeredAt: withdrawnOfferedAt,
+          },
+        } as any,
+        'background',
+      );
+      expect(showOfferAlert).not.toHaveBeenCalled();
+
+      // A newer offer of the same delivery still rings
+      await onRemoteMessage(
+        {
+          data: {
+            ...newOfferData,
+            deliveryId: 'del-push-1',
+            offeredAt: laterOfferedAt,
+          },
+        } as any,
+        'background',
+      );
+      expect(showOfferAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('Spec 0058 (AC-4): OFFER_ENDED with reason WITHDRAWN ignores missing deliveryId and keeps newer cached offers', async () => {
+      const olderOfferedAt = '2026-12-01T19:00:00.000Z';
+      const newerOfferedAt = '2026-12-01T19:05:00.000Z';
+      queryClient.setQueryData(
+        [QueryKeys.newOrders],
+        [{ id: 'del-1', offeredAt: newerOfferedAt }],
+      );
+
+      // Older WITHDRAWN leaves newer cached offer alone
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'OFFER_ENDED',
+            deliveryId: 'del-1',
+            reason: 'WITHDRAWN',
+            offeredAt: olderOfferedAt,
+          },
+        } as any,
+        'background',
+      );
+      expect(queryClient.getQueryData([QueryKeys.newOrders])).toEqual([
+        { id: 'del-1', offeredAt: newerOfferedAt },
+      ]);
+
+      // Failure edge case: WITHDRAWN push missing deliveryId is ignored silently
+      (cancelEndedOfferAlert as jest.Mock).mockClear();
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'OFFER_ENDED',
+            deliveryId: '',
+            reason: 'WITHDRAWN',
+            offeredAt: olderOfferedAt,
+          },
+        } as any,
+        'background',
+      );
+      expect(cancelEndedOfferAlert).not.toHaveBeenCalled();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+      expect(queryClient.getQueryData([QueryKeys.newOrders])).toEqual([
+        { id: 'del-1', offeredAt: newerOfferedAt },
       ]);
     });
   });
