@@ -581,7 +581,7 @@ export default {
     'A reason was recorded that this version of the app cannot show yet.',
   why_seniority: 'The co-op offers to its longest serving members first',
   why_dispatch: 'Dispatch gave you this job',
-  why_static: 'Each order is offered to the fixed test courier. Testing only.',
+  why_static: 'You are the fixed test courier. Testing only.',
   why_add_on:
     'Offered as one more order on the way: it added {{km}} km and {{minutes}} min to your job, less than for any other rider on a job',
   why_add_on_plain:
