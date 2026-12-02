@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 188 (a split that keeps an assumed size is on the record, spec 0059) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_SPLIT` in both languages and in the `event-messages` copy, on the branch `fix/split-confirms-assumed-size`, merged in on 2 December (`54701be`; tests by agy `02560b0`, the code count now 91). The job record shows it with the existing line "Size confirmed" / "Επιβεβαίωση μεγέθους" (seen on the emulator). The copy tests fail with the sentence removed (checked by hand).
+
 Scope row 186 (Withdraw offer, spec 0058) was built on the branch `feat/withdraw-offer` and merged in on 1 December. An offer an admin withdrew ends on the phone with reason `WITHDRAWN`, dropping the card and its alert quietly like every other reason, and the job record says "Offer withdrawn" / "Απόσυρση πρότασης" (`6070d12`). Tests by agy (`d5fd47d`, `9465ca1`); put back by hand.
 
 Scope row 184 (confirming an assumed size, spec 0057) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_RESTAURANT` and the job record line "Size confirmed" / "Επιβεβαίωση μεγέθους", on the branch `feat/confirm-assumed-size`, merged in on 1 December (`281cbdc`, `5e9c906`). The copy test fails with the sentence removed (checked by hand).
