@@ -273,7 +273,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_MESSAGE_CODE has a non-empty template in both server/en and server/el', () => {
       const codeNames = Object.keys(EVENT_MESSAGE_CODES);
-      expect(codeNames.length).toBe(90); // 90 since OFFER_WITHDRAWN_BY_ADMIN and its WITH_REASON variant (spec 0058)
+      expect(codeNames.length).toBe(91); // 91 since BOX_SIZE_CONFIRMED_BY_SPLIT (spec 0059)
 
       for (const code of codeNames) {
         expect(serverEnEvents[code]).toBeDefined();

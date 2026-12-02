@@ -14,6 +14,8 @@ import {
 } from '@app/hooks/useMoveDropoffPin';
 import { serverSentenceOf } from '@app/services/orderService';
 import { setAppLocale } from '@app/utilities/locale';
+import { serverEn } from './server/en';
+import { serverEl } from './server/el';
 
 describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', () => {
   afterEach(async () => {
@@ -120,6 +122,41 @@ describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', ()
         },
       );
       expect(renderedEn).toContain('350 EUR');
+    });
+
+    it('renders BOX_SIZE_CONFIRMED_BY_SPLIT in English and Greek resolving nested boxSize enum (spec 0059, AC-2, AC-7)', async () => {
+      const params = { adminId: 'admin-1', size: 'MEDIUM', units: 60 };
+
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      const renderedEn = renderServerText(
+        'server.event.BOX_SIZE_CONFIRMED_BY_SPLIT',
+        params,
+      );
+      // Prove $t(server.enum.boxSize.{{size}}) resolves through the app's own enum table
+      expect(renderedEn).toBe(
+        `Admin admin-1 confirmed the size ${serverEn.server.enum.boxSize.MEDIUM} (60 units) with the split`,
+      );
+      expect(renderedEn).toBe(
+        'Admin admin-1 confirmed the size Medium (60 units) with the split',
+      );
+      expect(renderedEn).not.toContain('$t(');
+      expect(renderedEn).not.toContain('MEDIUM');
+
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      const renderedEl = renderServerText(
+        'server.event.BOX_SIZE_CONFIRMED_BY_SPLIT',
+        params,
+      );
+      expect(renderedEl).toBe(
+        `Ο διαχειριστής admin-1 επιβεβαίωσε το μέγεθος ${serverEl.server.enum.boxSize.MEDIUM} (60 μονάδες) με τον διαχωρισμό`,
+      );
+      expect(renderedEl).toBe(
+        'Ο διαχειριστής admin-1 επιβεβαίωσε το μέγεθος Μεσαίο (60 μονάδες) με τον διαχωρισμό',
+      );
+      expect(renderedEl).not.toContain('$t(');
+      expect(renderedEl).not.toContain('MEDIUM');
     });
 
     it('returns the raw key when template is not found in either language', () => {
