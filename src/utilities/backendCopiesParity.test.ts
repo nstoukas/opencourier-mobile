@@ -7,6 +7,7 @@ import {
 } from './addressNotes/personalDataCheck';
 import { COMPLAINT_CATEGORIES as APP_COMPLAINT_CATEGORIES } from './complaints';
 import {
+  OFFER_ENDED_PUSH_KEYS,
   OFFER_PUSH_KEYS,
   parseOfferMessage,
 } from '../services/offerPush/offerMessage';
@@ -26,11 +27,13 @@ jest.mock(
 );
 
 /**
- * Scope row 180: "The courier app's other copies are checked against the backend".
- * Checks three copies against backend sources of truth:
+ * Scope row 180 & row 190: "The courier app's other copies are checked against the backend"
+ * and "The offer ended push's keys are checked against the backend".
+ * Checks copies against backend sources of truth:
  * 1. src/utilities/addressNotes/personalDataCheck.ts (logic copy of personal-data-check.ts)
  * 2. COMPLAINT_CATEGORIES in src/utilities/complaints.ts (copy of complaint-rules.ts)
- * 3. OFFER_PUSH_KEYS in src/services/offerPush/offerMessage.ts (copy of offer-card-payload.ts)
+ * 3. OFFER_PUSH_KEYS in src/services/offerPush/offerMessage.ts (copy of OFFER_CARD_PAYLOAD_KEYS in offer-card-payload.ts)
+ * 4. OFFER_ENDED_PUSH_KEYS in src/services/offerPush/offerMessage.ts (copy of OFFER_ENDED_PUSH_KEYS in offer-card-payload.ts)
  */
 
 // Strips single-line (//...) and multi-line (/*...*/) comments from source code before regex parsing.
@@ -77,18 +80,21 @@ export function parseBackendComplaintCategories(
   return result;
 }
 
-/**
- * Extracts OFFER_CARD_PAYLOAD_KEYS from backend offer-card-payload.ts source code without requiring Nest/Prisma.
- */
-export function parseBackendOfferCardPayloadKeys(source: string): string[] {
+// Extracts a `const NAME = [ 'a', 'b' ] as const` string list from a backend TS file without loading Nest/Prisma.
+function parseConstStringArray(
+  source: string,
+  constName: string,
+  fileName: string,
+): string[] {
   const clean = stripComments(source);
+  // Match `const <NAME> = [ ... ] as const` (with optional type annotation before `=`).
   const matchObj = clean.match(
-    /OFFER_CARD_PAYLOAD_KEYS[\s\S]*?=\s*\[([\s\S]*?)\]\s*as\s+const/,
+    new RegExp(
+      `\\bconst\\s+${constName}\\b[^=;]*=\\s*\\[([\\s\\S]*?)\\]\\s*as\\s+const`,
+    ),
   );
   if (!matchObj) {
-    throw new Error(
-      'Could not find OFFER_CARD_PAYLOAD_KEYS declaration in offer-card-payload.ts',
-    );
+    throw new Error(`Could not find ${constName} declaration in ${fileName}`);
   }
   const body = matchObj[1];
   const keys: string[] = [];
@@ -98,6 +104,28 @@ export function parseBackendOfferCardPayloadKeys(source: string): string[] {
     keys.push(strMatch[1] || strMatch[2] || strMatch[3]);
   }
   return keys;
+}
+
+/**
+ * Extracts OFFER_CARD_PAYLOAD_KEYS from backend offer-card-payload.ts source code without requiring Nest/Prisma.
+ */
+export function parseBackendOfferCardPayloadKeys(source: string): string[] {
+  return parseConstStringArray(
+    source,
+    'OFFER_CARD_PAYLOAD_KEYS',
+    'offer-card-payload.ts',
+  );
+}
+
+/**
+ * Extracts OFFER_ENDED_PUSH_KEYS from backend offer-card-payload.ts source code without requiring Nest/Prisma.
+ */
+export function parseBackendOfferEndedPushKeys(source: string): string[] {
+  return parseConstStringArray(
+    source,
+    'OFFER_ENDED_PUSH_KEYS',
+    'offer-card-payload.ts',
+  );
 }
 
 export interface ComplaintCategoriesDiff {
@@ -417,6 +445,25 @@ describe('Parser and comparison difference reporting logic', () => {
     expect(parsed).toEqual(['deliveryId', 'offeredAt', 'payTotal']);
   });
 
+  it('proves parseBackendOfferEndedPushKeys parses offer ended keys in order beside OFFER_CARD_PAYLOAD_KEYS', () => {
+    const scratch = `
+      export const OFFER_CARD_PAYLOAD_KEYS = ['deliveryId', 'payTotal'] as const
+      // Row 190 comment
+      export const OFFER_ENDED_PUSH_KEYS = ['deliveryId', 'reason', 'offeredAt'] as const
+    `;
+    const parsed = parseBackendOfferEndedPushKeys(scratch);
+    expect(parsed).toEqual(['deliveryId', 'reason', 'offeredAt']);
+  });
+
+  it('throws when OFFER_ENDED_PUSH_KEYS declaration is absent from source', () => {
+    const scratch = `
+      export const OFFER_CARD_PAYLOAD_KEYS = ['deliveryId', 'payTotal'] as const
+    `;
+    expect(() => parseBackendOfferEndedPushKeys(scratch)).toThrow(
+      /Could not find OFFER_ENDED_PUSH_KEYS declaration in offer-card-payload\.ts/,
+    );
+  });
+
   it('detects missing, extra, and mismatched complaint categories in compareComplaintCategories', () => {
     const backend = {
       RESTAURANT: ['LONG_WAIT', 'OTHER'],
@@ -537,6 +584,81 @@ describe('App-side contracts and invariants (independent of backend)', () => {
     }
 
     expect(disallowedKeysRead).toEqual([]);
+  });
+
+  it('documents and verifies the shape of OFFER_ENDED_PUSH_KEYS in the courier app (row 190)', () => {
+    expect(Array.isArray(OFFER_ENDED_PUSH_KEYS)).toBe(true);
+    expect(OFFER_ENDED_PUSH_KEYS.length).toBeGreaterThan(0);
+    const unique = new Set(OFFER_ENDED_PUSH_KEYS);
+    expect(unique.size).toBe(OFFER_ENDED_PUSH_KEYS.length);
+    expect([...OFFER_ENDED_PUSH_KEYS]).toEqual([
+      'deliveryId',
+      'reason',
+      'offeredAt',
+    ]);
+  });
+
+  it('verifies parseOfferMessage reads only OFFER_ENDED_PUSH_KEYS plus "type" on OFFER_ENDED (row 190)', () => {
+    const readKeys = new Set<string>();
+    const dummyPayload: Record<string, string> = {
+      type: 'OFFER_ENDED',
+      deliveryId: 'del-ended-101',
+      reason: 'EXPIRED',
+      offeredAt: '2026-12-03T00:00:00.000Z',
+    };
+
+    // 'Proxy' wraps the target object to intercept and log property access ('get').
+    const proxy = new Proxy(dummyPayload, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string') {
+          readKeys.add(prop);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+
+    const parsed = parseOfferMessage(proxy);
+    expect(parsed).toEqual({
+      kind: 'ended',
+      deliveryId: 'del-ended-101',
+      reason: 'EXPIRED',
+      offeredAt: '2026-12-03T00:00:00.000Z',
+    });
+
+    // Allowed keys are 'type' plus OFFER_ENDED_PUSH_KEYS; every key in OFFER_ENDED_PUSH_KEYS is read.
+    const allowedKeys = new Set<string>(['type', ...OFFER_ENDED_PUSH_KEYS]);
+    const disallowedKeysRead = [...readKeys].filter(k => !allowedKeys.has(k));
+    const unreadEndedKeys = OFFER_ENDED_PUSH_KEYS.filter(k => !readKeys.has(k));
+
+    expect(disallowedKeysRead).toEqual([]);
+    expect(unreadEndedKeys).toEqual([]);
+  });
+
+  it('proves an app-side OFFER_ENDED_PUSH_KEYS rename or reorder fails compareOfferPushKeys (row 190)', () => {
+    const backendKeys = ['deliveryId', 'reason', 'offeredAt'];
+
+    const renamedDiff = compareOfferPushKeys(backendKeys, [
+      'deliveryId',
+      'endReason',
+      'offeredAt',
+    ]);
+    expect(renamedDiff.missingInApp).toEqual(['reason']);
+    expect(renamedDiff.extraInApp).toEqual(['endReason']);
+    expect(renamedDiff.orderMismatches).toEqual([
+      { index: 1, backend: 'reason', app: 'endReason' },
+    ]);
+
+    const reorderedDiff = compareOfferPushKeys(backendKeys, [
+      'deliveryId',
+      'offeredAt',
+      'reason',
+    ]);
+    expect(reorderedDiff.missingInApp).toEqual([]);
+    expect(reorderedDiff.extraInApp).toEqual([]);
+    expect(reorderedDiff.orderMismatches).toEqual([
+      { index: 1, backend: 'reason', app: 'offeredAt' },
+      { index: 2, backend: 'offeredAt', app: 'reason' },
+    ]);
   });
 });
 
@@ -829,6 +951,48 @@ describe("Row 180: The courier app's other copies are checked against the backen
   );
 
   itBackend(
+    'Row 190: compares OFFER_ENDED_PUSH_KEYS with backend offer-card-payload.ts OFFER_ENDED_PUSH_KEYS (same keys, same order)',
+    () => {
+      const content = fs.readFileSync(
+        backendPaths.backendOfferCardPayloadPath,
+        'utf-8',
+      );
+      const backendKeys = parseBackendOfferEndedPushKeys(content);
+
+      const diff = compareOfferPushKeys(backendKeys, OFFER_ENDED_PUSH_KEYS);
+
+      if (
+        diff.missingInApp.length > 0 ||
+        diff.extraInApp.length > 0 ||
+        diff.orderMismatches.length > 0
+      ) {
+        const details = [
+          diff.missingInApp.length > 0
+            ? `missing keys in app: ${diff.missingInApp.join(', ')}`
+            : '',
+          diff.extraInApp.length > 0
+            ? `extra keys in app: ${diff.extraInApp.join(', ')}`
+            : '',
+          diff.orderMismatches.length > 0
+            ? `order mismatches: ${JSON.stringify(diff.orderMismatches)}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('; ');
+
+        throw new Error(
+          `OFFER_ENDED_PUSH_KEYS differences detected (${details}). Fix: copy OFFER_ENDED_PUSH_KEYS from src/domains/delivery/offer-card-payload.ts to OFFER_ENDED_PUSH_KEYS in src/services/offerPush/offerMessage.ts`,
+        );
+      }
+
+      expect(diff.missingInApp).toEqual([]);
+      expect(diff.extraInApp).toEqual([]);
+      expect(diff.orderMismatches).toEqual([]);
+      expect([...OFFER_ENDED_PUSH_KEYS]).toEqual(backendKeys);
+    },
+  );
+
+  itBackend(
     'proves a backend-side complaint category change in a scratch copy fails comparison',
     () => {
       const originalContent = fs.readFileSync(
@@ -862,6 +1026,55 @@ describe("Row 180: The courier app's other copies are checked against the backen
       const parsed = parseBackendOfferCardPayloadKeys(modifiedContent);
       const diff = compareOfferPushKeys(parsed, OFFER_PUSH_KEYS);
       expect(diff.missingInApp).toContain('scratchExtraKey');
+    },
+  );
+
+  itBackend(
+    'Row 190: proves a backend-side OFFER_ENDED_PUSH_KEYS rename in a scratch copy fails comparison',
+    () => {
+      const originalContent = fs.readFileSync(
+        backendPaths.backendOfferCardPayloadPath,
+        'utf-8',
+      );
+      // Rename 'reason' inside OFFER_ENDED_PUSH_KEYS in a scratch copy of the backend file
+      const modifiedContent = originalContent.replace(
+        /(OFFER_ENDED_PUSH_KEYS[\s\S]*?)'reason'/,
+        "$1'endReason'",
+      );
+      expect(modifiedContent).not.toBe(originalContent);
+
+      const parsed = parseBackendOfferEndedPushKeys(modifiedContent);
+      const diff = compareOfferPushKeys(parsed, OFFER_ENDED_PUSH_KEYS);
+      expect(diff.missingInApp).toEqual(['endReason']);
+      expect(diff.extraInApp).toEqual(['reason']);
+      expect(diff.orderMismatches).toEqual([
+        { index: 1, backend: 'endReason', app: 'reason' },
+      ]);
+    },
+  );
+
+  itBackend(
+    'Row 190: proves a backend-side OFFER_ENDED_PUSH_KEYS reorder in a scratch copy fails comparison',
+    () => {
+      const originalContent = fs.readFileSync(
+        backendPaths.backendOfferCardPayloadPath,
+        'utf-8',
+      );
+      // Swap 'reason' and 'offeredAt' inside OFFER_ENDED_PUSH_KEYS in a scratch copy
+      const modifiedContent = originalContent.replace(
+        /(OFFER_ENDED_PUSH_KEYS[\s\S]*?)'reason'(\s*,\s*)'offeredAt'/,
+        "$1'offeredAt'$2'reason'",
+      );
+      expect(modifiedContent).not.toBe(originalContent);
+
+      const parsed = parseBackendOfferEndedPushKeys(modifiedContent);
+      const diff = compareOfferPushKeys(parsed, OFFER_ENDED_PUSH_KEYS);
+      expect(diff.missingInApp).toEqual([]);
+      expect(diff.extraInApp).toEqual([]);
+      expect(diff.orderMismatches).toEqual([
+        { index: 1, backend: 'offeredAt', app: 'reason' },
+        { index: 2, backend: 'reason', app: 'offeredAt' },
+      ]);
     },
   );
 

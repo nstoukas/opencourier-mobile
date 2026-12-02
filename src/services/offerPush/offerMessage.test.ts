@@ -1,5 +1,6 @@
 import {
   fromNotificationData,
+  OFFER_ENDED_PUSH_KEYS,
   OfferAlertData,
   parseOfferMessage,
   toNotificationData,
@@ -573,6 +574,114 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
       // notifee data must be strings.
       Object.values(data).forEach(value => expect(typeof value).toBe('string'));
       expect(fromNotificationData(data)?.trip).toEqual(trip);
+    });
+  });
+
+  describe('OFFER_ENDED push keys (row 190)', () => {
+    it('exports OFFER_ENDED_PUSH_KEYS with deliveryId, reason, and offeredAt in order', () => {
+      expect([...OFFER_ENDED_PUSH_KEYS]).toEqual([
+        'deliveryId',
+        'reason',
+        'offeredAt',
+      ]);
+    });
+
+    it('parses an OFFER_ENDED push into kind ended with deliveryId, reason, and offeredAt', () => {
+      const parsed = parseOfferMessage({
+        type: 'OFFER_ENDED',
+        deliveryId: 'del-ended-190',
+        reason: 'WITHDRAWN',
+        offeredAt: '2026-12-03T01:00:00.000Z',
+      });
+
+      expect(parsed).toEqual({
+        kind: 'ended',
+        deliveryId: 'del-ended-190',
+        reason: 'WITHDRAWN',
+        offeredAt: '2026-12-03T01:00:00.000Z',
+      });
+    });
+
+    it('turns empty string or missing offeredAt into null and handles missing or non-string fields safely', () => {
+      expect(
+        parseOfferMessage({
+          type: 'OFFER_ENDED',
+          deliveryId: 'del-ended-empty',
+          reason: 'EXPIRED',
+          offeredAt: '',
+        }),
+      ).toEqual({
+        kind: 'ended',
+        deliveryId: 'del-ended-empty',
+        reason: 'EXPIRED',
+        offeredAt: null,
+      });
+
+      expect(
+        parseOfferMessage({
+          type: 'OFFER_ENDED',
+          deliveryId: 'del-ended-nonstring',
+          reason: 404,
+          offeredAt: { iso: '2026-12-03T01:00:00.000Z' },
+        }),
+      ).toEqual({
+        kind: 'ended',
+        deliveryId: 'del-ended-nonstring',
+        reason: '',
+        offeredAt: null,
+      });
+    });
+
+    it('ignores unexpected extra keys on an OFFER_ENDED push', () => {
+      const parsed = parseOfferMessage({
+        type: 'OFFER_ENDED',
+        deliveryId: 'del-ended-extra',
+        reason: 'ANSWERED',
+        offeredAt: '2026-12-03T01:05:00.000Z',
+        customerName: 'Should Not Leak',
+        extraField: 'ignored',
+      });
+
+      expect(parsed).toEqual({
+        kind: 'ended',
+        deliveryId: 'del-ended-extra',
+        reason: 'ANSWERED',
+        offeredAt: '2026-12-03T01:05:00.000Z',
+      });
+      expect(Object.keys(parsed ?? {}).sort()).toEqual([
+        'deliveryId',
+        'kind',
+        'offeredAt',
+        'reason',
+      ]);
+    });
+
+    it('returns null for OFFER_ENDED when deliveryId is missing, empty, or non-string', () => {
+      expect(
+        parseOfferMessage({
+          type: 'OFFER_ENDED',
+          reason: 'EXPIRED',
+          offeredAt: '2026-12-03T01:00:00.000Z',
+        }),
+      ).toBeNull();
+
+      expect(
+        parseOfferMessage({
+          type: 'OFFER_ENDED',
+          deliveryId: '',
+          reason: 'EXPIRED',
+          offeredAt: '',
+        }),
+      ).toBeNull();
+
+      expect(
+        parseOfferMessage({
+          type: 'OFFER_ENDED',
+          deliveryId: 123,
+          reason: 'EXPIRED',
+          offeredAt: '',
+        }),
+      ).toBeNull();
     });
   });
 });
