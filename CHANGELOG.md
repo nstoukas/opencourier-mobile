@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 191 (the Why you card names the test courier for a STATIC offer) was built on the branch `fix/why-you-static` and merged in on 3 December, in the unattended run. Under a job, Why you said "Dispatch gave you this job" for the STATIC matcher too, which reads as a person choosing; STATIC offers every order to one test rider fixed in the code. It now says "You are the fixed test courier. Testing only." / "Είστε ο διανομέας δοκιμών. Μόνο για δοκιμές.", the name rows 179 and 185 agreed; ADMIN keeps its sentence (`4467026`, wording `4cdfac9`). Tests by agy (`e49e651`); folding STATIC back into ADMIN's case fails 5 (checked by hand).
+
 Scope row 188 (a split that keeps an assumed size is on the record, spec 0059) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_SPLIT` in both languages and in the `event-messages` copy, on the branch `fix/split-confirms-assumed-size`, merged in on 2 December (`54701be`; tests by agy `02560b0`, the code count now 91). The job record shows it with the existing line "Size confirmed" / "Επιβεβαίωση μεγέθους" (seen on the emulator). The copy tests fail with the sentence removed (checked by hand).
 
 Scope row 186 (Withdraw offer, spec 0058) was built on the branch `feat/withdraw-offer` and merged in on 1 December. An offer an admin withdrew ends on the phone with reason `WITHDRAWN`, dropping the card and its alert quietly like every other reason, and the job record says "Offer withdrawn" / "Απόσυρση πρότασης" (`6070d12`). Tests by agy (`d5fd47d`, `9465ca1`); put back by hand.
