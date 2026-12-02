@@ -133,6 +133,25 @@ describe('EarningsDelivery: why you got this (spec 0045, AC-2 to AC-4)', () => {
     expect(card.getByText('Dispatch gave you this job')).toBeTruthy();
   });
 
+  it('shows the fixed test courier line for a STATIC job, not Dispatch (row 191)', () => {
+    renderWith({
+      ...savedBefore,
+      whyYou: {
+        strategy: 'STATIC',
+        kind: 'OFFER',
+        values: {},
+        weights: {},
+        estimated: false,
+      },
+    });
+
+    const card = within(screen.getByTestId('earnings-why-you'));
+    expect(
+      card.getByText('You are the fixed test courier. Testing only.'),
+    ).toBeTruthy();
+    expect(card.queryByText('Dispatch gave you this job')).toBeNull();
+  });
+
   it('puts the card under the pay breakdown and above the job details', () => {
     renderWith({ ...savedBefore, whyYou: fairness });
 

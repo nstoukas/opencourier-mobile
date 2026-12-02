@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+} from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { EarningsWhyYou } from '@app/types/earnings';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
@@ -314,10 +319,47 @@ describe('whyYouLines (spec 0045, AC-2, AC-3, AC-6)', () => {
     ).toEqual(['The co-op offers to its longest serving members first']);
   });
 
-  it.each(['ADMIN', 'STATIC'])('%s says Dispatch gave the job', strategy => {
-    expect(whyYouLines(reason(strategy), t, euros)).toEqual([
-      'Dispatch gave you this job',
-    ]);
+  it('ADMIN says Dispatch gave the job', () => {
+    const lines = whyYouLines(reason('ADMIN'), t, euros);
+    expect(lines).toEqual(['Dispatch gave you this job']);
+    expect(lines.join('\n')).not.toContain('fixed test courier');
+  });
+
+  it('ADMIN says Dispatch gave the job in Greek', async () => {
+    // Switch i18n to Greek for this check and always restore English in finally so later tests stay in English.
+    await i18n.changeLanguage('el');
+    try {
+      const lines = whyYouLines(reason('ADMIN'), t, euros);
+      expect(lines).toEqual(['Ο συντονισμός σας έδωσε αυτή την παραγγελία']);
+      expect(lines.join('\n')).not.toContain('διανομέας δοκιμών');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  // Scope row 191: STATIC offers every order to one test rider fixed in code, not chosen by dispatch.
+  describe('STATIC (row 191)', () => {
+    it('names the fixed test courier in English and does not say Dispatch gave the job', () => {
+      const lines = whyYouLines(reason('STATIC'), t, euros);
+      expect(lines).toEqual(['You are the fixed test courier. Testing only.']);
+      expect(lines[0]).toContain('the fixed test courier');
+      expect(lines.join('\n')).not.toContain('Dispatch gave you this job');
+    });
+
+    it('names the fixed test courier in Greek and does not say Dispatch gave the job', async () => {
+      // Switch i18n to Greek for this check and always restore English in finally so later tests stay in English.
+      await i18n.changeLanguage('el');
+      try {
+        const lines = whyYouLines(reason('STATIC'), t, euros);
+        expect(lines).toEqual(['Είστε ο διανομέας δοκιμών. Μόνο για δοκιμές.']);
+        expect(lines[0]).toContain('ο διανομέας δοκιμών');
+        expect(lines.join('\n')).not.toContain(
+          'Ο συντονισμός σας έδωσε αυτή την παραγγελία',
+        );
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
   });
 
   it('null gives the fallback line, never an empty list (AC-3)', () => {
@@ -401,6 +443,35 @@ describe('whyYouLines (spec 0045, AC-2, AC-3, AC-6)', () => {
       expect(lines.join('\n')).not.toMatch(
         /weighs|fairness|nearest|road time|restaurant/i,
       );
+    });
+
+    it('under STATIC still takes the add-on wording instead of the test courier line', () => {
+      // ADD_ON is checked before the strategy switch, so an add-on under STATIC keeps the add-on wording.
+      const staticAddOn: EarningsWhyYou = {
+        strategy: 'STATIC',
+        kind: 'ADD_ON',
+        values: { extraKm: 1.8, extraMinutes: 6 },
+        weights: {},
+        estimated: false,
+      };
+      const lines = whyYouLines(staticAddOn, t, euros);
+      expect(lines).toEqual([
+        'Offered as one more order on the way: it added 1.8 km and 6 min to your job, less than for any other rider on a job',
+      ]);
+      expect(lines.join('\n')).not.toContain('fixed test courier');
+      expect(lines.join('\n')).not.toContain('Dispatch gave you this job');
+
+      // Missing figures under STATIC still fall back to the plain add-on wording.
+      const staticAddOnPlain: EarningsWhyYou = {
+        strategy: 'STATIC',
+        kind: 'ADD_ON',
+        values: {},
+        weights: {},
+        estimated: false,
+      };
+      expect(whyYouLines(staticAddOnPlain, t, euros)).toEqual([
+        'Offered as one more order on the way, added to the job you were on',
+      ]);
     });
   });
 });
@@ -575,5 +646,43 @@ describe('WhyYouSection (spec 0045, AC-2 to AC-4)', () => {
     ).toBeTruthy();
     expect(screen.queryByText(UNKNOWN)).toBeNull();
     expect(screen.queryByText(NONE)).toBeNull();
+  });
+
+  it('renders the fixed test courier line for STATIC in English, not Dispatch', () => {
+    render(
+      <WhyYouSection
+        whyYou={reason('STATIC')}
+        money={euros}
+        onHowItWorks={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Why you got this')).toBeTruthy();
+    expect(
+      screen.getByText('You are the fixed test courier. Testing only.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Dispatch gave you this job')).toBeNull();
+  });
+
+  it('renders the fixed test courier line for STATIC in Greek, not Dispatch', async () => {
+    await i18n.changeLanguage('el');
+    try {
+      render(
+        <WhyYouSection
+          whyYou={reason('STATIC')}
+          money={euros}
+          onHowItWorks={jest.fn()}
+        />,
+      );
+      expect(
+        screen.getByText('Είστε ο διανομέας δοκιμών. Μόνο για δοκιμές.'),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText('Ο συντονισμός σας έδωσε αυτή την παραγγελία'),
+      ).toBeNull();
+    } finally {
+      // Unmount before changing language so useTranslation does not re-render outside act().
+      cleanup();
+      await i18n.changeLanguage('en');
+    }
   });
 });
