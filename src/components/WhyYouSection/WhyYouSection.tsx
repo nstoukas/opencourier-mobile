@@ -126,8 +126,11 @@ export const whyYouLines = (
     case 'COURIER_SENIORITY':
       return [t('translations:why_seniority')];
     case 'ADMIN':
-    case 'STATIC':
       return [t('translations:why_dispatch')];
+    // Row 191: STATIC is no one choosing; it offers every order to one rider fixed in the code, for
+    // testing (rows 179 and 185 use the same name).
+    case 'STATIC':
+      return [t('translations:why_static')];
     default:
       // Review fix: a reason this app version cannot word yet is not "no reason".
       return [t('translations:why_unknown')];
