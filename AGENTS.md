@@ -187,6 +187,7 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - `OFFER_ENDED` (push and live connection) carries the ended offer's `offeredAt`, and the reason `ANSWERED` when the rider answered on
   one of their phones (rows 154, 155). An end drops only the offer it names (`isTheEndedOffer`, `cancelEndedOfferAlert`), and the ended
   offer's key joins the answered offers list (`markOfferEnded`), so a late push of that very offer never rings.
+  Its keys are read only through `OFFER_ENDED_PUSH_KEYS` (`offerMessage.ts`), a copy of the backend's that the parity test compares (row 190).
 - "Location off" (row 156): `src/services/locationOff.ts` is a memory only flag set by the watch's error codes 2 and 5 and cleared by
   any fix; nothing about it leaves the phone (value 5). The watch passes `showLocationDialog: false`, so Google's dialog never opens by
   itself; Home's banner is the only prompt.
