@@ -84,6 +84,16 @@ export const OFFER_PUSH_KEYS = [
 // `(typeof X)[number]`: any one element of the array X, so 'deliveryId' | 'offeredAt' | ...
 export type OfferPushKey = (typeof OFFER_PUSH_KEYS)[number];
 
+// Row 190: a copy of the backend's OFFER_ENDED_PUSH_KEYS (the same file as OFFER_CARD_PAYLOAD_KEYS), in its
+// order: every key of an offer ended push besides `type`. The parity test compares the two, so a key renamed
+// on either side fails a test instead of this app quietly missing the end of an offer.
+export const OFFER_ENDED_PUSH_KEYS = [
+  'deliveryId',
+  'reason',
+  'offeredAt',
+] as const;
+export type OfferEndedPushKey = (typeof OFFER_ENDED_PUSH_KEYS)[number];
+
 // `Record<string, ...>`: an object with any string keys, which is what FCM
 // hands over as `message.data` (its values can also be objects on iOS).
 type RawData = Record<string, unknown> | undefined;
@@ -132,11 +142,13 @@ export const parseOfferMessage = (data: RawData): OfferMessage | null => {
   }
 
   if (type === 'OFFER_ENDED') {
+    // Read only through the list's keys: a key outside OFFER_ENDED_PUSH_KEYS is a type error.
+    const endedField = (key: OfferEndedPushKey): string => text(data, key);
     return {
       kind: 'ended',
-      deliveryId,
-      reason: text(data, 'reason'),
-      offeredAt: text(data, 'offeredAt') || null,
+      deliveryId: endedField('deliveryId'),
+      reason: endedField('reason'),
+      offeredAt: endedField('offeredAt') || null,
     };
   }
   if (type !== 'NEW_DELIVERY_OFFER') {
