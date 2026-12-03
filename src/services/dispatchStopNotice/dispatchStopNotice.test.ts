@@ -108,6 +108,10 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     resetDispatchStopNoticesForTests();
+    // Reset any queued Once mocks and start each test with an empty notification tray.
+    (notifee.getDisplayedNotifications as jest.Mock)
+      .mockReset()
+      .mockResolvedValue([]);
     Platform.OS = 'android';
     await i18n.changeLanguage('en');
     // Fix "today" on Athens time (UTC+3 in July) so "until 17:00" is deterministic.
@@ -341,6 +345,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
           pressAction: { id: 'default' },
         },
         ios: { sound: 'default' },
+        data: { kind: 'STOPPED' },
       });
     });
 
@@ -413,10 +418,138 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(firstCall[0].id).toBe('dispatch-stop-stop-42');
       expect(firstCall[0].title).toBe('Dispatch stopped');
       expect(firstCall[0].body).toBe('Dispatch is stopped until 17:00 (heat).');
+      expect(firstCall[0].data).toEqual({ kind: 'STOPPED' });
 
       expect(secondCall[0].id).toBe('dispatch-stop-stop-42');
       expect(secondCall[0].title).toBe('Dispatch restarted');
       expect(secondCall[0].body).toBeUndefined();
+      expect(secondCall[0].data).toEqual({ kind: 'RESTARTED' });
+    });
+
+    it('skips posting after a process restart when the tray already holds the same stop and kind', async () => {
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-1' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      // Simulate Android ending the app's process: in-memory set is empty, tray still holds the notice.
+      resetDispatchStopNoticesForTests();
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'dispatch-stop-stop-1',
+          notification: { data: { kind: 'STOPPED' } },
+        },
+      ]);
+
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-1' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      // Same check for RESTARTED surviving a process restart.
+      await showDispatchStopNotice(restartedNotice({ stopId: 'stop-2' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+      expect(lastPosted().data).toEqual({ kind: 'RESTARTED' });
+
+      resetDispatchStopNoticesForTests();
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'dispatch-stop-stop-2',
+          notification: { data: { kind: 'RESTARTED' } },
+        },
+      ]);
+
+      await showDispatchStopNotice(restartedNotice({ stopId: 'stop-2' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a tray read error as empty and still posts the notice', async () => {
+      (notifee.getDisplayedNotifications as jest.Mock).mockRejectedValueOnce(
+        new Error('tray unavailable'),
+      );
+
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-tray-err' }));
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+      expect(lastPosted()).toEqual(
+        expect.objectContaining({
+          id: 'dispatch-stop-stop-tray-err',
+          data: { kind: 'STOPPED' },
+        }),
+      );
+    });
+
+    it('does not block when the tray holds a different stop or an entry without a kind', async () => {
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'dispatch-stop-other-stop',
+          notification: { data: { kind: 'STOPPED' } },
+        },
+        {
+          id: 'dispatch-stop-other-restarted',
+          notification: { data: { kind: 'RESTARTED' } },
+        },
+        { id: 'split-del-1', notification: {} },
+      ]);
+
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-1' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      // Same stop id in the tray, but no data.kind: counts as unknown and posts.
+      resetDispatchStopNoticesForTests();
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        { id: 'dispatch-stop-stop-2', notification: {} },
+      ]);
+
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-2' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops a late STOPPED when that stop already showed RESTARTED in memory', async () => {
+      await showDispatchStopNotice(restartedNotice({ stopId: 'stop-ooo' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      // Out-of-order STOPPED for the same stop is ignored (even with an empty tray).
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-ooo' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      // A different stop's STOPPED is not affected.
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-other' }));
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops a late STOPPED after a process restart when the tray holds that stop as RESTARTED', async () => {
+      // Simulate a fresh process whose tray already shows RESTARTED for stop-ooo.
+      resetDispatchStopNoticesForTests();
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'dispatch-stop-stop-ooo',
+          notification: { data: { kind: 'RESTARTED' } },
+        },
+      ]);
+
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-ooo' }));
+
+      expect(notifee.createChannel).not.toHaveBeenCalled();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+    });
+
+    it('still posts RESTARTED after a process restart when the tray holds that stop as STOPPED', async () => {
+      resetDispatchStopNoticesForTests();
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'dispatch-stop-stop-1',
+          notification: { data: { kind: 'STOPPED' } },
+        },
+      ]);
+
+      await showDispatchStopNotice(restartedNotice({ stopId: 'stop-1' }));
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+      expect(lastPosted()).toEqual(
+        expect.objectContaining({
+          id: 'dispatch-stop-stop-1',
+          title: 'Dispatch restarted',
+          body: undefined,
+          data: { kind: 'RESTARTED' },
+        }),
+      );
     });
 
     it('releases the dedupe mark on failure so a later copy can try again and succeed', async () => {
@@ -493,8 +626,17 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
           id: 'dispatch-stop-stop-1',
           title: 'Dispatch restarted',
           body: undefined,
+          data: { kind: 'RESTARTED' },
         }),
       );
+    });
+
+    it('drops a late push STOPPED after a live RESTARTED while still invalidating dispatchState', async () => {
+      await receiveDispatchStopNotice(liveRestarted, queryClient);
+      await receiveDispatchStopNotice(pushStopped, queryClient);
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+      expect(invalidateSpy).toHaveBeenCalledTimes(2);
     });
 
     it('ignores unreadable messages without invalidating or posting', async () => {
