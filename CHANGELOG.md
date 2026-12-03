@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 194 (the rider's job record names a split) was built on the branch `fix/split-job-record-labels` and merged in on 3 December, in the unattended run. The job record labelled the split events "Update" («Ενημέρωση»), so a rider could not tell an order had been split. The six split events and the size change a split writes now each have a short label in both languages (`71bc939`; review fix `33512e0`: «Κλείσιμο αιτήματος διαχωρισμού», «Απόρριψη διαχωρισμού»). Tests by agy (`f193c6d`). Reviewed by Fable.
+
 Scope row 193 (the English split size line names the size) needed the server's reworded sentence `BOX_SIZE_SET_BY_SPLIT` (the two sizes as size words, not the raw codes), copied word for word on the branch `fix/split-size-line-words` and merged in on 3 December, in the unattended run (`fc8d16f`). The copy test compares it with the backend's and fails with the old line (checked by hand in adminweb).
 
 Scope row 190 (the offer ended push's keys are checked against the backend), courier app half, was built on the branch `fix/offer-ended-push-keys` and merged in on 3 December, after the backend half. `OFFER_ENDED_PUSH_KEYS` in `offerMessage.ts` is a copy of the backend's list, and an `OFFER_ENDED` push is read only through it (`b53d983`). Tests by agy (`9a74b9e`): `backendCopiesParity.test.ts` compares the copy with the backend's list, keys and order, under the shared skip rules; renaming the key in either list fails (3 and 6 tests, checked by hand). Reviewed by Fable (approve with nits).
