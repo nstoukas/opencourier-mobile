@@ -128,6 +128,10 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   `offerTripLines` through `offerAlertLineList`; never word an offer twice.
 
 - The waiting card at the pickup (spec 0033) only compares the clock to `leaveFrom` and `paidFrom`, which the server sends with each job and `getInProgressOrders` moves onto the phone's clock. The rule lives in the backend, so never work these times out on the phone. Leave is online only, like the hand back. While the arrival waits in the outbox the clock counts from the tap, and Leave stays hidden.
+- A step sent once and online only (Leave, the hand back) that gets no answer, or only a proxy's 502 or 504, may still have
+  landed: `checkAfterNoAnswer` (`services/afterNoAnswer.ts`, row 208) reads the rider's jobs once before the rider is
+  told anything. Gone means it landed (run the same code as after a yes, no alert), still theirs means it did not, and
+  no answer to the check says `no_answer_unknown`, never a failure. A new step of this kind does the same.
 
 - Removal requests (spec 0035): the reasons query uses `gcTime: 0`, because each reason says whether it pays and this app otherwise keeps answers 24 h. Logout clears removal notifications by the id prefix `removal-`, read from `getDisplayedNotifications`, because they outlive the app.
 
