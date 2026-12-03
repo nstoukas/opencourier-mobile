@@ -748,6 +748,8 @@ export default {
   auto_accepted_pair_no_name: 'Two orders accepted automatically',
   auto_accepted_no_name: 'a new order',
   hand_back_not_yours: 'This order is no longer yours. Check your jobs.',
+  // Row 208: no answer, and the check after it got none either, so the app cannot tell whether it went through.
+  no_answer_unknown: 'No connection. Check your jobs when you have signal.',
   // Spec 0021: the one stop job card, its footer and its sheets.
   close: 'Close',
   stage_restaurant: 'Restaurant',

@@ -11,6 +11,11 @@ import { Order } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { handBackSecondsLeft } from '@app/utilities/handBackWindow';
 import { serverMessage } from './useMoveDropoffPin';
+import {
+  checkAfterNoAnswer,
+  gotNoAnswer,
+  type NoAnswerOutcome,
+} from '@app/services/afterNoAnswer';
 
 // Seconds left in a job's free hand back window (spec 0020, AC-9), counted on
 // the phone's clock. The screen is drawn again once a second, and only while
@@ -48,6 +53,30 @@ export const useHandBack = (courierId: string | undefined) => {
   // started in the same instant at once.
   const sendingRef = useRef(false);
 
+  // The sentence for a step that did not land, or whose fate is unknown (row 208).
+  const alertFailure = useCallback(
+    (error: unknown, outcome: NoAnswerOutcome | null) => {
+      const answered = axios.isAxiosError(error) && !!error.response;
+      // A 409 carries the server's sentence (at the restaurant, the window
+      // is over, the order changed); a 404 says it is not theirs.
+      const notYours =
+        axios.isAxiosError(error) && error.response?.status === 404;
+      // Row 47 live check: the sentence goes in the body, which Android shows
+      // whole; as the title it was cut after two lines ("…το κατ…").
+      Alert.alert(
+        '',
+        outcome === 'UNKNOWN'
+          ? t('translations:no_answer_unknown')
+          : !answered
+          ? t('translations:hand_back_no_connection')
+          : notYours
+          ? t('translations:hand_back_not_yours')
+          : serverMessage(error) ?? t('translations:hand_back_failed'),
+      );
+    },
+    [t],
+  );
+
   const send = useCallback(
     async (order: Order) => {
       if (sendingRef.current) {
@@ -57,8 +86,9 @@ export const useHandBack = (courierId: string | undefined) => {
       setHandingBackId(order.id);
       // A held arrival (spec 0021, AC-12) is not released while this runs.
       startHandBack(order.id);
-      try {
-        await services.orderService.handBack(order.id);
+      // What follows a hand back that landed: run after the server's yes, and after a lost answer the check below
+      // shows landed (row 208).
+      const finishHandedBack = async () => {
         // The order is no longer this rider's: none of its steps may go out,
         // and its held arrival (if any) is dropped with them.
         if (courierId) {
@@ -74,24 +104,22 @@ export const useHandBack = (courierId: string | undefined) => {
           jobs?.filter(job => job.id !== order.id),
         );
         queryClient.invalidateQueries({ queryKey: [QueryKeys.newOrders] });
+      };
+      try {
+        await services.orderService.handBack(order.id);
+        await finishHandedBack();
       } catch (error) {
         // The message only: the whole error would print the rider's token.
         console.log('Could not hand the order back', (error as Error)?.message);
-        const answered = axios.isAxiosError(error) && !!error.response;
-        // A 409 carries the server's sentence (at the restaurant, the window
-        // is over, the order changed); a 404 says it is not theirs.
-        const notYours =
-          axios.isAxiosError(error) && error.response?.status === 404;
-        // Row 47 live check: the sentence goes in the body, which Android shows
-        // whole; as the title it was cut after two lines ("…το κατ…").
-        Alert.alert(
-          '',
-          !answered
-            ? t('translations:hand_back_no_connection')
-            : notYours
-            ? t('translations:hand_back_not_yours')
-            : serverMessage(error) ?? t('translations:hand_back_failed'),
-        );
+        // No answer: the hand back may have landed anyway (row 208), so ask before saying it failed.
+        const outcome = gotNoAnswer(error)
+          ? await checkAfterNoAnswer(order.id)
+          : null;
+        if (outcome === 'LANDED') {
+          await finishHandedBack();
+        } else {
+          alertFailure(error, outcome);
+        }
       } finally {
         endHandBack(order.id);
         sendingRef.current = false;
@@ -102,7 +130,7 @@ export const useHandBack = (courierId: string | undefined) => {
         queryKey: [QueryKeys.inProgressOrders],
       });
     },
-    [courierId, queryClient, t],
+    [alertFailure, courierId, queryClient],
   );
 
   // Asks first; nothing is sent unless the rider confirms.

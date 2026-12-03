@@ -9,6 +9,11 @@ import { Order } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { waitSeconds } from '@app/utilities/waitClock';
 import { serverMessage } from './useMoveDropoffPin';
+import {
+  checkAfterNoAnswer,
+  gotNoAnswer,
+  type NoAnswerOutcome,
+} from '@app/services/afterNoAnswer';
 
 // Seconds since the rider arrived, redrawn once a second while they wait
 // (spec 0033, AC-5). Null when there is nothing to count.
@@ -44,6 +49,28 @@ export const useLeaveWait = (courierId: string | undefined) => {
   // started in the same instant at once.
   const sendingRef = useRef(false);
 
+  // The sentence for a step that did not land, or whose fate is unknown (row 208).
+  const alertFailure = useCallback(
+    (error: unknown, outcome: NoAnswerOutcome | null) => {
+      const answered = axios.isAxiosError(error) && !!error.response;
+      const notYours =
+        axios.isAxiosError(error) && error.response?.status === 404;
+      // Row 47 live check: the sentence goes in the body, which Android shows
+      // whole; as the title it was cut after two lines ("…το κατ…").
+      Alert.alert(
+        '',
+        outcome === 'UNKNOWN'
+          ? t('translations:no_answer_unknown')
+          : !answered
+          ? t('translations:hand_back_no_connection')
+          : notYours
+          ? t('translations:hand_back_not_yours')
+          : serverMessage(error) ?? t('translations:leave_wait_failed'),
+      );
+    },
+    [t],
+  );
+
   const send = useCallback(
     async (order: Order) => {
       if (sendingRef.current) {
@@ -51,8 +78,9 @@ export const useLeaveWait = (courierId: string | undefined) => {
       }
       sendingRef.current = true;
       setLeavingId(order.id);
-      try {
-        await services.orderService.leaveWait(order.id);
+      // What follows a Leave that landed: run after the server's yes, and after a lost answer the check below
+      // shows landed (row 208).
+      const finishLeft = async () => {
         // The order is no longer this rider's: none of its steps may go out.
         if (courierId) {
           await dropWaitingSteps(courierId, order.id).catch(error =>
@@ -69,22 +97,22 @@ export const useLeaveWait = (courierId: string | undefined) => {
           QueryKeys.earningsMonth,
           QueryKeys.earningsDelivery,
         ].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
+      };
+      try {
+        await services.orderService.leaveWait(order.id);
+        await finishLeft();
       } catch (error) {
         // The message only: the whole error would print the rider's token.
         console.log('Could not leave the order', (error as Error)?.message);
-        const answered = axios.isAxiosError(error) && !!error.response;
-        const notYours =
-          axios.isAxiosError(error) && error.response?.status === 404;
-        // Row 47 live check: the sentence goes in the body, which Android shows
-        // whole; as the title it was cut after two lines ("…το κατ…").
-        Alert.alert(
-          '',
-          !answered
-            ? t('translations:hand_back_no_connection')
-            : notYours
-            ? t('translations:hand_back_not_yours')
-            : serverMessage(error) ?? t('translations:leave_wait_failed'),
-        );
+        // No answer: the Leave may have landed anyway (row 208), so ask before saying it failed.
+        const outcome = gotNoAnswer(error)
+          ? await checkAfterNoAnswer(order.id)
+          : null;
+        if (outcome === 'LANDED') {
+          await finishLeft();
+        } else {
+          alertFailure(error, outcome);
+        }
       } finally {
         sendingRef.current = false;
         setLeavingId(null);
@@ -94,7 +122,7 @@ export const useLeaveWait = (courierId: string | undefined) => {
         queryKey: [QueryKeys.inProgressOrders],
       });
     },
-    [courierId, queryClient, t],
+    [alertFailure, courierId, queryClient],
   );
 
   // Asks first; nothing is sent unless the rider confirms.

@@ -783,6 +783,9 @@ const translations: typeof en = {
   auto_accepted_no_name: 'νέα παραγγελία',
   hand_back_not_yours:
     'Αυτή η παραγγελία δεν είναι πια δική σας. Ελέγξτε τις παραγγελίες σας.',
+  // Row 208: no answer, and the check after it got none either.
+  no_answer_unknown:
+    'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
   // Spec 0021: the one stop job card, its footer and its sheets.
   close: 'Κλείσιμο',
   stage_restaurant: 'Κατάστημα',
