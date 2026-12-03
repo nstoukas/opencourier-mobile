@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { services } from '@app/services/service';
@@ -20,6 +20,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
   let leaveWaitSpy: jest.SpyInstance;
+  let getInProgressOrdersSpy: jest.SpyInstance;
 
   const mockOrder: Order = {
     id: 'del-wait-123',
@@ -46,11 +47,16 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
     leaveWaitSpy = jest
       .spyOn(services.orderService, 'leaveWait')
       .mockResolvedValue({ status: 'ASSIGNING_COURIER' });
+    // Prevent any unmocked re-read of jobs from attempting a real HTTP request.
+    getInProgressOrdersSpy = jest
+      .spyOn(services.orderService, 'getInProgressOrders')
+      .mockResolvedValue([]);
   });
 
   afterEach(() => {
     alertSpy.mockRestore();
     leaveWaitSpy.mockRestore();
+    getInProgressOrdersSpy.mockRestore();
   });
 
   describe('useWaitClock', () => {
@@ -461,10 +467,13 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
         [QueryKeys.inProgressOrders],
         [mockOrder],
       );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
       const networkError = new AxiosError('Network Error');
       // No response object on networkError
       leaveWaitSpy.mockRejectedValueOnce(networkError);
+      // Re-reading jobs shows the order is still assigned to this rider (did not land).
+      getInProgressOrdersSpy.mockResolvedValueOnce([mockOrder]);
 
       const { result } = renderHook(() => useLeaveWait('courier-1'), {
         wrapper,
@@ -479,7 +488,13 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       );
 
       await act(async () => {
-        await confirmButton.onPress();
+        confirmButton.onPress();
+      });
+
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
       });
 
       // Shows no connection message
@@ -527,6 +542,359 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
         '',
         i18n.t('translations:leave_wait_failed'),
       );
+    });
+  });
+
+  describe('after no answer (scope row 208)', () => {
+    // Helper that triggers Leave, taps confirm, and waits until the final
+    // inProgressOrders invalidation completes so no async work leaks out.
+    const triggerLeaveAndWait = async (
+      result: { current: ReturnType<typeof useLeaveWait> },
+      invalidateSpy: jest.SpyInstance,
+      order: Order = mockOrder,
+    ) => {
+      act(() => {
+        result.current.leaveWait(order);
+      });
+      const confirmButton = alertSpy.mock.calls[0][2].find(
+        (b: any) => b.text === i18n.t('translations:leave_wait_confirm'),
+      );
+      await act(async () => {
+        confirmButton.onPress();
+      });
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
+      });
+    };
+
+    it('on timeout when the job is no longer in progress (LANDED): finishes silently like a yes and shows no alert', async () => {
+      const wrapper = createWrapper();
+      const otherJob: Order = {
+        id: 'del-other',
+        status: OrderStatus.dispatched,
+      } as Order;
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder, otherJob],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      const timeoutError = new AxiosError(
+        'timeout of 10000ms exceeded',
+        'ECONNABORTED',
+      );
+      leaveWaitSpy.mockRejectedValueOnce(timeoutError);
+      // Only another job remains, so mockOrder has already left this rider.
+      getInProgressOrdersSpy.mockResolvedValueOnce([otherJob]);
+
+      const { result } = renderHook(() => useLeaveWait('courier-1'), {
+        wrapper,
+      });
+
+      await triggerLeaveAndWait(result, invalidateSpy);
+
+      // Re-read the rider's jobs once after getting no answer.
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+
+      // Only the initial confirmation dialog was shown; no failure alert.
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+
+      // Waiting steps are dropped just like after a server yes.
+      expect(dropWaitingSteps).toHaveBeenCalledWith('courier-1', mockOrder.id);
+
+      // The job leaves the inProgressOrders cache immediately while other jobs stay.
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([otherJob]);
+
+      // Refreshes offers, earnings, and inProgressOrders.
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsMonth],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsDelivery],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+
+      // Busy indicator is cleared.
+      expect(result.current.leavingId).toBeNull();
+    });
+
+    it('on network error when the job list comes back empty (LANDED): finishes silently and drops waiting steps', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      leaveWaitSpy.mockRejectedValueOnce(new AxiosError('Network Error'));
+      getInProgressOrdersSpy.mockResolvedValueOnce([]);
+
+      const { result } = renderHook(() => useLeaveWait('courier-1'), {
+        wrapper,
+      });
+
+      await triggerLeaveAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(dropWaitingSteps).toHaveBeenCalledWith('courier-1', mockOrder.id);
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([]);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsMonth],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsDelivery],
+      });
+      expect(result.current.leavingId).toBeNull();
+    });
+
+    it('on timeout when the job is still the rider own (NOT_LANDED): alerts no connection and keeps the job', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      const timeoutError = new AxiosError(
+        'timeout of 10000ms exceeded',
+        'ECONNABORTED',
+      );
+      leaveWaitSpy.mockRejectedValueOnce(timeoutError);
+      getInProgressOrdersSpy.mockResolvedValueOnce([mockOrder]);
+
+      const { result } = renderHook(() => useLeaveWait('courier-1'), {
+        wrapper,
+      });
+
+      await triggerLeaveAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(2);
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        '',
+        'No connection. Try again when you have signal.',
+      );
+
+      // Step did not land: do not drop steps, keep job in cache, do not refresh offers/earnings.
+      expect(dropWaitingSteps).not.toHaveBeenCalled();
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([mockOrder]);
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsMonth],
+      });
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsDelivery],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.leavingId).toBeNull();
+    });
+
+    it('on no answer when re-reading jobs also fails (UNKNOWN): alerts non-failure message and keeps the job', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      leaveWaitSpy.mockRejectedValueOnce(
+        new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED'),
+      );
+      getInProgressOrdersSpy.mockRejectedValueOnce(
+        new AxiosError('Network Error'),
+      );
+
+      const { result } = renderHook(() => useLeaveWait('courier-1'), {
+        wrapper,
+      });
+
+      await triggerLeaveAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(2);
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        '',
+        'No connection. Check your jobs when you have signal.',
+      );
+      // Never shows a failure sentence when the outcome is unknown.
+      expect(alertSpy).not.toHaveBeenCalledWith(
+        '',
+        i18n.t('translations:hand_back_no_connection'),
+      );
+      expect(alertSpy).not.toHaveBeenCalledWith(
+        '',
+        i18n.t('translations:leave_wait_failed'),
+      );
+
+      expect(dropWaitingSteps).not.toHaveBeenCalled();
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([mockOrder]);
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsMonth],
+      });
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.earningsDelivery],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.leavingId).toBeNull();
+    });
+
+    it('shows the Greek no_answer_unknown sentence when re-reading jobs fails in Greek', async () => {
+      await i18n.changeLanguage('el');
+      let unmountHook: (() => void) | undefined;
+      try {
+        const wrapper = createWrapper();
+        queryClient.setQueryData<Order[]>(
+          [QueryKeys.inProgressOrders],
+          [mockOrder],
+        );
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+        leaveWaitSpy.mockRejectedValueOnce(new AxiosError('Network Error'));
+        getInProgressOrdersSpy.mockRejectedValueOnce(
+          new Error('Still offline'),
+        );
+
+        const { result, unmount } = renderHook(
+          () => useLeaveWait('courier-1'),
+          { wrapper },
+        );
+        unmountHook = unmount;
+
+        await triggerLeaveAndWait(result, invalidateSpy);
+
+        expect(alertSpy).toHaveBeenLastCalledWith(
+          '',
+          'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
+        );
+      } finally {
+        unmountHook?.();
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('makes no extra read of jobs on answered refusals (404, 409, 500) or non-Axios errors', async () => {
+      const error404 = new AxiosError('Not Found');
+      error404.response = {
+        status: 404,
+        statusText: 'Not Found',
+        headers: {},
+        config: {} as any,
+        data: { error: true },
+      };
+
+      const error409 = new AxiosError('Conflict');
+      error409.response = {
+        status: 409,
+        statusText: 'Conflict',
+        headers: {},
+        config: {} as any,
+        data: { error: true, result: [{ message: 'Too early to leave.' }] },
+      };
+
+      const error500 = new AxiosError('Server Error');
+      error500.response = {
+        status: 500,
+        statusText: 'Server Error',
+        headers: {},
+        config: {} as any,
+        data: {},
+      };
+
+      const cases: Array<{ error: unknown; expectedAlert: string }> = [
+        {
+          error: error404,
+          expectedAlert: i18n.t('translations:hand_back_not_yours'),
+        },
+        {
+          error: error409,
+          expectedAlert: 'Too early to leave.',
+        },
+        {
+          error: error500,
+          expectedAlert: i18n.t('translations:leave_wait_failed'),
+        },
+        {
+          error: new Error('Unexpected non-axios failure'),
+          expectedAlert: i18n.t('translations:hand_back_no_connection'),
+        },
+      ];
+
+      for (const { error, expectedAlert } of cases) {
+        jest.clearAllMocks();
+        const wrapper = createWrapper();
+        queryClient.setQueryData<Order[]>(
+          [QueryKeys.inProgressOrders],
+          [mockOrder],
+        );
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+        leaveWaitSpy.mockRejectedValueOnce(error);
+
+        const { result, unmount } = renderHook(
+          () => useLeaveWait('courier-1'),
+          { wrapper },
+        );
+
+        await triggerLeaveAndWait(result, invalidateSpy);
+
+        expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
+        expect(alertSpy).toHaveBeenLastCalledWith('', expectedAlert);
+        expect(dropWaitingSteps).not.toHaveBeenCalled();
+        expect(
+          queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+        ).toEqual([mockOrder]);
+        expect(result.current.leavingId).toBeNull();
+        unmount();
+      }
+    });
+
+    it('makes no extra read of jobs on success and clears leavingId', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      const { result } = renderHook(() => useLeaveWait('courier-1'), {
+        wrapper,
+      });
+
+      await triggerLeaveAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.leavingId).toBeNull();
     });
   });
 });

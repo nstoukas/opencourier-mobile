@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { services } from '@app/services/service';
@@ -15,6 +15,7 @@ import { OrderStatus } from '@app/types/enums';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { useHandBack, useHandBackCountdown } from './useHandBack';
 import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
 
 jest.mock('@app/services/jobStepOutbox', () => ({
   dropWaitingSteps: jest.fn().mockResolvedValue(undefined),
@@ -28,6 +29,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
   let handBackSpy: jest.SpyInstance;
+  let getInProgressOrdersSpy: jest.SpyInstance;
 
   const mockOrder: Order = {
     id: 'del-handback-123',
@@ -53,11 +55,16 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
     handBackSpy = jest
       .spyOn(services.orderService, 'handBack')
       .mockResolvedValue({ status: 'ASSIGNING_COURIER' });
+    // Prevent any unmocked re-read of jobs from attempting a real HTTP request.
+    getInProgressOrdersSpy = jest
+      .spyOn(services.orderService, 'getInProgressOrders')
+      .mockResolvedValue([]);
   });
 
   afterEach(() => {
     alertSpy.mockRestore();
     handBackSpy.mockRestore();
+    getInProgressOrdersSpy.mockRestore();
   });
 
   describe('useHandBackCountdown', () => {
@@ -290,10 +297,13 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
 
     it('on network failure (no response): shows no connection sentence', async () => {
       const wrapper = createWrapper();
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
       const networkError = new AxiosError('Network Error');
       // No response object
       handBackSpy.mockRejectedValueOnce(networkError);
+      // Re-reading jobs shows the order is still assigned to this rider (did not land).
+      getInProgressOrdersSpy.mockResolvedValueOnce([mockOrder]);
 
       const { result } = renderHook(() => useHandBack('courier-1'), {
         wrapper,
@@ -308,7 +318,13 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       );
 
       await act(async () => {
-        await confirmButton.onPress();
+        confirmButton.onPress();
+      });
+
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
@@ -433,6 +449,354 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(isHandBackInFlight(mockOrder.id)).toBe(false);
       // Hold is NOT dropped on failure
       expect(dropHeldArrival).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('after no answer (scope row 208)', () => {
+    // Helper that triggers Hand back, taps confirm, and waits until the final
+    // inProgressOrders invalidation completes so no async work leaks out.
+    const triggerHandBackAndWait = async (
+      result: { current: ReturnType<typeof useHandBack> },
+      invalidateSpy: jest.SpyInstance,
+      order: Order = mockOrder,
+    ) => {
+      act(() => {
+        result.current.handBack(order);
+      });
+      const confirmButton = alertSpy.mock.calls[0][2].find(
+        (b: any) => b.text === i18n.t('translations:hand_back_confirm'),
+      );
+      await act(async () => {
+        confirmButton.onPress();
+      });
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
+      });
+    };
+
+    it('on timeout when the job is no longer in progress (LANDED): finishes silently like a yes and shows no alert', async () => {
+      const wrapper = createWrapper();
+      const otherJob: Order = {
+        id: 'del-other',
+        status: OrderStatus.dispatched,
+      } as Order;
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder, otherJob],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      let wasInFlightWhenHoldDropped = false;
+      (dropHeldArrival as jest.Mock).mockImplementationOnce(async () => {
+        wasInFlightWhenHoldDropped = isHandBackInFlight(mockOrder.id);
+      });
+
+      const timeoutError = new AxiosError(
+        'timeout of 10000ms exceeded',
+        'ECONNABORTED',
+      );
+      handBackSpy.mockRejectedValueOnce(timeoutError);
+      // Only another job remains, so the hand back landed on the server.
+      getInProgressOrdersSpy.mockResolvedValueOnce([otherJob]);
+
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      await triggerHandBackAndWait(result, invalidateSpy);
+
+      // Re-read the rider's jobs once after getting no answer.
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+
+      // Only the initial confirmation dialog was shown; no failure alert.
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+
+      // Drops both waiting steps and held arrival (while still marked in flight).
+      expect(dropWaitingSteps).toHaveBeenCalledWith('courier-1', mockOrder.id);
+      expect(dropHeldArrival).toHaveBeenCalledWith('courier-1', mockOrder.id);
+      expect(wasInFlightWhenHoldDropped).toBe(true);
+
+      // Removes the job from inProgressOrders cache immediately while keeping other jobs.
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([otherJob]);
+
+      // Invalidates newOrders and inProgressOrders.
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+
+      // Clears busy indicator and in-flight flag.
+      expect(result.current.handingBackId).toBeNull();
+      expect(isHandBackInFlight(mockOrder.id)).toBe(false);
+    });
+
+    it('on network error when the job list comes back empty (LANDED): finishes silently and drops steps and held arrival', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      handBackSpy.mockRejectedValueOnce(new AxiosError('Network Error'));
+      getInProgressOrdersSpy.mockResolvedValueOnce([]);
+
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      await triggerHandBackAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(dropWaitingSteps).toHaveBeenCalledWith('courier-1', mockOrder.id);
+      expect(dropHeldArrival).toHaveBeenCalledWith('courier-1', mockOrder.id);
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([]);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(result.current.handingBackId).toBeNull();
+      expect(isHandBackInFlight(mockOrder.id)).toBe(false);
+    });
+
+    it('on timeout when the job is still the rider own (NOT_LANDED): alerts no connection and keeps the job', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      const timeoutError = new AxiosError(
+        'timeout of 10000ms exceeded',
+        'ECONNABORTED',
+      );
+      handBackSpy.mockRejectedValueOnce(timeoutError);
+      getInProgressOrdersSpy.mockResolvedValueOnce([mockOrder]);
+
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      await triggerHandBackAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(2);
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        '',
+        'No connection. Try again when you have signal.',
+      );
+
+      // Step did not land: keep waiting steps, held arrival, and cached job; do not refresh newOrders.
+      expect(dropWaitingSteps).not.toHaveBeenCalled();
+      expect(dropHeldArrival).not.toHaveBeenCalled();
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([mockOrder]);
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.handingBackId).toBeNull();
+      expect(isHandBackInFlight(mockOrder.id)).toBe(false);
+    });
+
+    it('on no answer when re-reading jobs also fails (UNKNOWN): alerts non-failure message and keeps the job', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      handBackSpy.mockRejectedValueOnce(
+        new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED'),
+      );
+      getInProgressOrdersSpy.mockRejectedValueOnce(
+        new AxiosError('Network Error'),
+      );
+
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      await triggerHandBackAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(2);
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        '',
+        'No connection. Check your jobs when you have signal.',
+      );
+      // Never shows a failure sentence when the outcome is unknown.
+      expect(alertSpy).not.toHaveBeenCalledWith(
+        '',
+        i18n.t('translations:hand_back_no_connection'),
+      );
+      expect(alertSpy).not.toHaveBeenCalledWith(
+        '',
+        i18n.t('translations:hand_back_failed'),
+      );
+
+      expect(dropWaitingSteps).not.toHaveBeenCalled();
+      expect(dropHeldArrival).not.toHaveBeenCalled();
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([mockOrder]);
+      expect(invalidateSpy).not.toHaveBeenCalledWith({
+        queryKey: [QueryKeys.newOrders],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.handingBackId).toBeNull();
+      expect(isHandBackInFlight(mockOrder.id)).toBe(false);
+    });
+
+    it('shows the Greek no_answer_unknown sentence when re-reading jobs fails in Greek', async () => {
+      await i18n.changeLanguage('el');
+      let unmountHook: (() => void) | undefined;
+      try {
+        const wrapper = createWrapper();
+        queryClient.setQueryData<Order[]>(
+          [QueryKeys.inProgressOrders],
+          [mockOrder],
+        );
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+        handBackSpy.mockRejectedValueOnce(new AxiosError('Network Error'));
+        getInProgressOrdersSpy.mockRejectedValueOnce(
+          new Error('Still offline'),
+        );
+
+        const { result, unmount } = renderHook(() => useHandBack('courier-1'), {
+          wrapper,
+        });
+        unmountHook = unmount;
+
+        await triggerHandBackAndWait(result, invalidateSpy);
+
+        expect(alertSpy).toHaveBeenLastCalledWith(
+          '',
+          'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
+        );
+      } finally {
+        unmountHook?.();
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('makes no extra read of jobs on answered refusals (404, 409, 500) or non-Axios errors', async () => {
+      const error404 = new AxiosError('Not Found');
+      error404.response = {
+        status: 404,
+        statusText: 'Not Found',
+        headers: {},
+        config: {} as any,
+        data: { error: true },
+      };
+
+      const error409 = new AxiosError('Conflict');
+      error409.response = {
+        status: 409,
+        statusText: 'Conflict',
+        headers: {},
+        config: {} as any,
+        data: {
+          error: true,
+          result: [{ message: 'The hand back window is over.' }],
+        },
+      };
+
+      const error500 = new AxiosError('Server Error');
+      error500.response = {
+        status: 500,
+        statusText: 'Server Error',
+        headers: {},
+        config: {} as any,
+        data: {},
+      };
+
+      const cases: Array<{ error: unknown; expectedAlert: string }> = [
+        {
+          error: error404,
+          expectedAlert: i18n.t('translations:hand_back_not_yours'),
+        },
+        {
+          error: error409,
+          expectedAlert: 'The hand back window is over.',
+        },
+        {
+          error: error500,
+          expectedAlert: i18n.t('translations:hand_back_failed'),
+        },
+        {
+          error: new Error('Unexpected non-axios failure'),
+          expectedAlert: i18n.t('translations:hand_back_no_connection'),
+        },
+      ];
+
+      for (const { error, expectedAlert } of cases) {
+        jest.clearAllMocks();
+        endHandBack(mockOrder.id);
+        const wrapper = createWrapper();
+        queryClient.setQueryData<Order[]>(
+          [QueryKeys.inProgressOrders],
+          [mockOrder],
+        );
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+        handBackSpy.mockRejectedValueOnce(error);
+
+        const { result, unmount } = renderHook(() => useHandBack('courier-1'), {
+          wrapper,
+        });
+
+        await triggerHandBackAndWait(result, invalidateSpy);
+
+        expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
+        expect(alertSpy).toHaveBeenLastCalledWith('', expectedAlert);
+        expect(dropWaitingSteps).not.toHaveBeenCalled();
+        expect(dropHeldArrival).not.toHaveBeenCalled();
+        expect(
+          queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+        ).toEqual([mockOrder]);
+        expect(result.current.handingBackId).toBeNull();
+        expect(isHandBackInFlight(mockOrder.id)).toBe(false);
+        unmount();
+      }
+    });
+
+    it('makes no extra read of jobs on success and clears handingBackId', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [mockOrder],
+      );
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      await triggerHandBackAndWait(result, invalidateSpy);
+
+      expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.inProgressOrders],
+      });
+      expect(result.current.handingBackId).toBeNull();
+      expect(isHandBackInFlight(mockOrder.id)).toBe(false);
     });
   });
 });
