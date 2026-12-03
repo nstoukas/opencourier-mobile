@@ -111,16 +111,46 @@ const ensureChannel = async () => {
 // Which notices were shown while the app runs (stop id and kind), so the live copy and the push post once.
 const shown = new Set<string>();
 
+const shownKey = (stopId: string, kind: DispatchStopNotice['kind']) =>
+  `${stopId}|${kind}`;
+
+// Pushes can arrive out of order: a STOPPED that comes after its own RESTARTED is stale (dispatch is already on), so
+// it is dropped rather than ringing over "Dispatch restarted" (row 207 review).
+const isStale = (notice: DispatchStopNotice, kindShown: string | undefined) =>
+  notice.kind === kindShown ||
+  (notice.kind === 'STOPPED' && kindShown === 'RESTARTED');
+
+// The memory above is lost when Android ends the app's process, so the tray is asked too: the stop's notice there
+// carries the kind it was posted with. Never throws: a tray that cannot be read counts as empty.
+const kindInTray = async (stopId: string): Promise<string | undefined> => {
+  try {
+    const displayed = await notifee.getDisplayedNotifications();
+    const kind = displayed.find(item => item.id === notificationId(stopId))
+      ?.notification?.data?.kind;
+    return typeof kind === 'string' ? kind : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export const showDispatchStopNotice = async (
   notice: DispatchStopNotice,
 ): Promise<void> => {
-  const key = `${notice.stopId}|${notice.kind}`;
-  if (shown.has(key)) {
+  const key = shownKey(notice.stopId, notice.kind);
+  if (
+    shown.has(key) ||
+    (notice.kind === 'STOPPED' &&
+      shown.has(shownKey(notice.stopId, 'RESTARTED')))
+  ) {
     return;
   }
   // Marked before the first await, so the two copies arriving together post one notice; given back on failure.
   shown.add(key);
   try {
+    if (isStale(notice, await kindInTray(notice.stopId))) {
+      // Already in the tray, or overtaken by its restart: keep the mark, post nothing.
+      return;
+    }
     await ensureChannel();
     const text = dispatchStopNoticeText(
       notice,
@@ -136,6 +166,8 @@ export const showDispatchStopNotice = async (
         pressAction: { id: 'default' },
       },
       ios: { sound: 'default' },
+      // Read back by kindInTray after the app's process was ended and started again.
+      data: { kind: notice.kind },
     });
   } catch (error) {
     shown.delete(key);
