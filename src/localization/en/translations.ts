@@ -1271,4 +1271,13 @@ export default {
   earnings_event_BOX_OVER_CAPACITY_CONFIRMED: 'Given to you past a full box',
   // Spec 0057: the restaurant confirmed an assumed size while the rider held the job.
   earnings_event_BOX_SIZE_CONFIRMED: 'Size confirmed',
+  // Row 194 (spec 0047): a split, so the job record never shows these as "Update". Short on purpose.
+  earnings_event_SPLIT_REQUESTED: 'Split asked for',
+  earnings_event_SPLIT_CONFIRMED: 'Order split',
+  earnings_event_SPLIT_REFUSED: 'Split refused',
+  earnings_event_SPLIT_CLOSED: 'Split request closed',
+  earnings_event_PARTNER_CHARGED_FOR_SPLIT: 'Restaurant charged',
+  earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Restaurant charge cancelled',
+  // The size dispatch set when it split the order (also a restaurant's size change while you held it).
+  earnings_event_BOX_SIZE_CHANGED: 'Size changed',
 };

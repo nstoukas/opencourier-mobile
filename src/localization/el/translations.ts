@@ -1339,6 +1339,15 @@ const translations: typeof en = {
   earnings_event_BOX_OVER_CAPACITY_CONFIRMED: 'Ανάθεση με ήδη γεμάτο κουτί',
   // Spec 0057: the restaurant confirmed an assumed size while the rider held the job.
   earnings_event_BOX_SIZE_CONFIRMED: 'Επιβεβαίωση μεγέθους',
+  // Row 194 (spec 0047): a split, so the job record never shows these as «Ενημέρωση». Short on purpose.
+  earnings_event_SPLIT_REQUESTED: 'Αίτημα διαχωρισμού',
+  earnings_event_SPLIT_CONFIRMED: 'Διαχωρισμός',
+  earnings_event_SPLIT_REFUSED: 'Άρνηση διαχωρισμού',
+  earnings_event_SPLIT_CLOSED: 'Κλείσιμο αιτήματος',
+  earnings_event_PARTNER_CHARGED_FOR_SPLIT: 'Χρέωση καταστήματος',
+  earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Ακύρωση χρέωσης',
+  // Το μέγεθος που όρισε ο συντονισμός στον διαχωρισμό (ή αλλαγή μεγέθους από το κατάστημα).
+  earnings_event_BOX_SIZE_CHANGED: 'Αλλαγή μεγέθους',
 };
 
 export default translations;
