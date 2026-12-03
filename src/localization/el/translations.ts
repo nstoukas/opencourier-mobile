@@ -13,6 +13,8 @@ const translations: typeof en = {
   dispatch_stopped_title: 'Παύση διανομών',
   dispatch_stops_soon_title: 'Παύση διανομών σε λίγο',
   // Row 207: the notice when a stop starts (its title above) or ends, and its Android channel.
+  dispatch_stopped_notice_until: 'Έως {{until}} ({{reason}})',
+  dispatch_stopped_notice_open: 'Έως την επανέναρξη ({{reason}})',
   dispatch_restarted_title: 'Επανέναρξη διανομών',
   dispatch_stop_channel: 'Παύσεις διανομών',
   // Spec 0013: the co-op issues and resets every rider's login.

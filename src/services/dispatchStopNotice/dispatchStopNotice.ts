@@ -9,6 +9,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { notificationText } from '@app/utilities/notificationText';
 import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
+import { renderServerText, whenText } from '@app/localization/serverText';
+import { toAppLanguage } from '@app/localization/appLanguage';
 
 // Row 207 (spec 0014's follow up): the server tells every Online rider when dispatch stops for heat or a storm, and
 // again when it restarts, over the live connection and by push. The phone reads the stop again (so Home's banner
@@ -77,8 +79,41 @@ export const parseDispatchStopNotice = (
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-// The notice's words in the rider's language. A stop: its title and the server's sentence ("until 17:00 (heat)").
-// A restart: the title alone, short (the operator wants the app's text short, decision of 23 Nov).
+// A stop's body, short (operator, 3 Dec, from the screenshots): the title already says dispatch stopped, so the
+// body is only until when and why, "Until 23:00 (heat)", and it fits on one line. Built from the sentence's own values
+// for the two codes the server sends a rider; anything else (an older server, a value missing) is null, and the
+// notice shows the server's whole sentence instead. The Home banner keeps the whole sentence.
+const shortStopBody = (
+  notice: DispatchStopNotice,
+  t: Translate,
+): string | null => {
+  const { reason, until } = notice.messageParams;
+  if (typeof reason !== 'string' || !reason) {
+    return null;
+  }
+  const reasonWord = renderServerText(
+    `server.enum.dispatchStopReason.${reason}`,
+  );
+  if (notice.messageCode === 'DISPATCH_STOPPED_RIDER') {
+    const ms = typeof until === 'string' ? Date.parse(until) : NaN;
+    if (Number.isNaN(ms)) {
+      return null;
+    }
+    return t('translations:dispatch_stopped_notice_until', {
+      until: whenText(ms, toAppLanguage(i18next.language)),
+      reason: reasonWord,
+    });
+  }
+  if (notice.messageCode === 'DISPATCH_STOPPED_RIDER_OPEN') {
+    return t('translations:dispatch_stopped_notice_open', {
+      reason: reasonWord,
+    });
+  }
+  return null;
+};
+
+// The notice's words in the rider's language. A stop: its title and, short, until when and why. A restart: the
+// title alone (the operator wants the app's text short, decision of 23 Nov).
 export const dispatchStopNoticeText = (
   notice: DispatchStopNotice,
   t: Translate,
@@ -86,10 +121,10 @@ export const dispatchStopNoticeText = (
   if (notice.kind === 'RESTARTED') {
     return { title: t('translations:dispatch_restarted_title') };
   }
-  const sentence = dispatchStopSentence(notice);
+  const body = shortStopBody(notice, t) ?? dispatchStopSentence(notice);
   return {
     title: t('translations:dispatch_stopped_title'),
-    body: sentence || undefined,
+    body: body || undefined,
   };
 };
 
