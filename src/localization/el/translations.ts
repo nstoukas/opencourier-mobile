@@ -1342,11 +1342,11 @@ const translations: typeof en = {
   // Row 194 (spec 0047): a split, so the job record never shows these as «Ενημέρωση». Short on purpose.
   earnings_event_SPLIT_REQUESTED: 'Αίτημα διαχωρισμού',
   earnings_event_SPLIT_CONFIRMED: 'Διαχωρισμός',
-  earnings_event_SPLIT_REFUSED: 'Άρνηση διαχωρισμού',
-  earnings_event_SPLIT_CLOSED: 'Κλείσιμο αιτήματος',
+  earnings_event_SPLIT_REFUSED: 'Απόρριψη διαχωρισμού',
+  earnings_event_SPLIT_CLOSED: 'Κλείσιμο αιτήματος διαχωρισμού',
   earnings_event_PARTNER_CHARGED_FOR_SPLIT: 'Χρέωση καταστήματος',
   earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Ακύρωση χρέωσης',
-  // Το μέγεθος που όρισε ο συντονισμός στον διαχωρισμό (ή αλλαγή μεγέθους από το κατάστημα).
+  // Το μέγεθος που όρισε ο συντονισμός στον διαχωρισμό.
   earnings_event_BOX_SIZE_CHANGED: 'Αλλαγή μεγέθους',
 };
 

@@ -1278,6 +1278,6 @@ export default {
   earnings_event_SPLIT_CLOSED: 'Split request closed',
   earnings_event_PARTNER_CHARGED_FOR_SPLIT: 'Restaurant charged',
   earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Restaurant charge cancelled',
-  // The size dispatch set when it split the order (also a restaurant's size change while you held it).
+  // The size dispatch set when it split the order (a restaurant cannot change the size once a rider holds it).
   earnings_event_BOX_SIZE_CHANGED: 'Size changed',
 };
