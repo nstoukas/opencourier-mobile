@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
 import { DispatchStopBanner } from './DispatchStopBanner';
 import { useDispatchState } from '@app/hooks/useDispatchState';
 import { styles } from './DispatchStopBanner.styles';
+import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
 
 jest.mock('@app/hooks/useDispatchState', () => ({
   useDispatchState: jest.fn(),
@@ -127,5 +128,56 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
     // Explicit inFront = true
     rerender(<DispatchStopBanner inFront={true} />);
     expect(useDispatchState).toHaveBeenLastCalledWith(true);
+  });
+
+  it('words the stop sentence through dispatchStopSentence in Greek and falls back on an unknown code (row 207)', async () => {
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-07-15T10:00:00Z'));
+    try {
+      await i18n.changeLanguage('el');
+      const codedStop = {
+        ...mockCurrent,
+        messageCode: 'DISPATCH_STOPPED_RIDER',
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      };
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: codedStop, next: null },
+      });
+
+      const { rerender, unmount } = render(<DispatchStopBanner />);
+
+      expect(screen.getByText('Παύση διανομών')).toBeTruthy();
+      expect(screen.getByText(dispatchStopSentence(codedStop))).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+        ),
+      ).toBeTruthy();
+
+      // Unknown code falls back to the English message even when the app is in Greek.
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: {
+            ...mockCurrent,
+            messageCode: 'UNKNOWN_FUTURE_CODE',
+            messageParams: {},
+          },
+          next: null,
+        },
+      });
+      rerender(<DispatchStopBanner />);
+      expect(
+        screen.getByText('Dispatch is stopped until 17:00 (heat).'),
+      ).toBeTruthy();
+      // Unmount before restoring language so useTranslation does not trigger an out-of-act update.
+      unmount();
+    } finally {
+      nowSpy.mockRestore();
+      await i18n.changeLanguage('en');
+    }
   });
 });

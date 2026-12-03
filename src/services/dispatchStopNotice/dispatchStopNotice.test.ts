@@ -1,0 +1,561 @@
+import { Platform } from 'react-native';
+import notifee, {
+  AndroidImportance,
+  AndroidVisibility,
+} from '@notifee/react-native';
+import { QueryClient } from '@tanstack/react-query';
+import i18n from '@app/localization/i18n';
+import enTranslations from '@app/localization/en/translations';
+import elTranslations from '@app/localization/el/translations';
+import { QueryKeys } from '@app/utilities/queryKeys';
+import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
+import {
+  DISPATCH_STOP_CHANNEL_ID,
+  DispatchStopNotice,
+  clearDispatchStopNotices,
+  dispatchStopNoticeText,
+  parseDispatchStopNotice,
+  receiveDispatchStopNotice,
+  resetDispatchStopNoticesForTests,
+  showDispatchStopNotice,
+} from './dispatchStopNotice';
+
+// Row 207 (spec 0014 follow-up): a dispatch stop or restart reaches riders over the live connection
+// and by push. The phone refetches dispatchState for the Home banner and posts one notice per stop
+// and kind on its own high-importance Android channel, in the rider's language.
+describe('dispatchStopNotice (spec 0014, row 207)', () => {
+  const originalOS = Platform.OS;
+  let queryClient: QueryClient;
+  let invalidateSpy: jest.SpyInstance;
+  let nowSpy: jest.SpyInstance;
+
+  // Live socket copy: JSON object with real params object and nulls on restart.
+  const liveStopped = {
+    kind: 'STOPPED' as const,
+    stopId: 'stop-1',
+    message: 'Dispatch is stopped until 17:00 (heat).',
+    messageCode: 'DISPATCH_STOPPED_RIDER',
+    messageParams: {
+      reason: 'HEAT',
+      until: '2026-07-15T14:00:00Z',
+    },
+    sentAt: '2026-07-15T10:00:00Z',
+  };
+
+  const liveRestarted = {
+    kind: 'RESTARTED' as const,
+    stopId: 'stop-1',
+    message: null,
+    messageCode: null,
+    messageParams: null,
+    sentAt: '2026-07-15T14:00:00Z',
+  };
+
+  // Push copy: FCM data-only payload where every value is a string ('' for none, JSON text for params).
+  const pushStopped = {
+    type: 'DISPATCH_STOP_CHANGED',
+    kind: 'STOPPED',
+    stopId: 'stop-1',
+    message: 'Dispatch is stopped until 17:00 (heat).',
+    messageCode: 'DISPATCH_STOPPED_RIDER',
+    messageParams: JSON.stringify({
+      reason: 'HEAT',
+      until: '2026-07-15T14:00:00Z',
+    }),
+    sentAt: '2026-07-15T10:00:00Z',
+  };
+
+  const pushRestarted = {
+    type: 'DISPATCH_STOP_CHANGED',
+    kind: 'RESTARTED',
+    stopId: 'stop-1',
+    message: '',
+    messageCode: '',
+    messageParams: '',
+    sentAt: '2026-07-15T14:00:00Z',
+  };
+
+  const stoppedNotice = (
+    overrides: Partial<DispatchStopNotice> = {},
+  ): DispatchStopNotice => ({
+    kind: 'STOPPED',
+    stopId: 'stop-1',
+    message: 'Dispatch is stopped until 17:00 (heat).',
+    messageCode: 'DISPATCH_STOPPED_RIDER',
+    messageParams: {
+      reason: 'HEAT',
+      until: '2026-07-15T14:00:00Z',
+    },
+    ...overrides,
+  });
+
+  const restartedNotice = (
+    overrides: Partial<DispatchStopNotice> = {},
+  ): DispatchStopNotice => ({
+    kind: 'RESTARTED',
+    stopId: 'stop-1',
+    message: '',
+    messageCode: null,
+    messageParams: {},
+    ...overrides,
+  });
+
+  const lastPosted = () => {
+    const calls = (notifee.displayNotification as jest.Mock).mock.calls;
+    return calls[calls.length - 1][0];
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    resetDispatchStopNoticesForTests();
+    Platform.OS = 'android';
+    await i18n.changeLanguage('en');
+    // Fix "today" on Athens time (UTC+3 in July) so "until 17:00" is deterministic.
+    nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-07-15T10:00:00Z'));
+    // gcTime: Infinity prevents a stray React Query timer from keeping Jest open.
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: Infinity },
+        mutations: { gcTime: Infinity },
+      },
+    });
+    invalidateSpy = jest
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockImplementation(() => Promise.resolve());
+  });
+
+  afterEach(async () => {
+    nowSpy.mockRestore();
+    Platform.OS = originalOS;
+    resetDispatchStopNoticesForTests();
+    queryClient.clear();
+    await i18n.changeLanguage('en');
+  });
+
+  describe('translations exist in both languages', () => {
+    it('defines dispatch_stopped_title, dispatch_restarted_title and dispatch_stop_channel in en and el', async () => {
+      expect(enTranslations.dispatch_stopped_title).toBeTruthy();
+      expect(enTranslations.dispatch_restarted_title).toBeTruthy();
+      expect(enTranslations.dispatch_stop_channel).toBeTruthy();
+
+      expect(elTranslations.dispatch_stopped_title).toBeTruthy();
+      expect(elTranslations.dispatch_restarted_title).toBeTruthy();
+      expect(elTranslations.dispatch_stop_channel).toBeTruthy();
+
+      await i18n.changeLanguage('en');
+      expect(i18n.t('translations:dispatch_stopped_title')).toBe(
+        enTranslations.dispatch_stopped_title,
+      );
+      expect(i18n.t('translations:dispatch_restarted_title')).toBe(
+        enTranslations.dispatch_restarted_title,
+      );
+
+      await i18n.changeLanguage('el');
+      expect(i18n.t('translations:dispatch_stopped_title')).toBe(
+        elTranslations.dispatch_stopped_title,
+      );
+      expect(i18n.t('translations:dispatch_restarted_title')).toBe(
+        elTranslations.dispatch_restarted_title,
+      );
+    });
+  });
+
+  describe('parseDispatchStopNotice', () => {
+    it('reads a live STOPPED object and a live RESTARTED object with nulls', () => {
+      expect(parseDispatchStopNotice(liveStopped)).toEqual({
+        kind: 'STOPPED',
+        stopId: 'stop-1',
+        message: 'Dispatch is stopped until 17:00 (heat).',
+        messageCode: 'DISPATCH_STOPPED_RIDER',
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      });
+
+      expect(parseDispatchStopNotice(liveRestarted)).toEqual({
+        kind: 'RESTARTED',
+        stopId: 'stop-1',
+        message: '',
+        messageCode: null,
+        messageParams: {},
+      });
+    });
+
+    it('reads push data where every field is a string ("" for none, JSON text for messageParams)', () => {
+      expect(parseDispatchStopNotice(pushStopped)).toEqual({
+        kind: 'STOPPED',
+        stopId: 'stop-1',
+        message: 'Dispatch is stopped until 17:00 (heat).',
+        messageCode: 'DISPATCH_STOPPED_RIDER',
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      });
+
+      expect(parseDispatchStopNotice(pushRestarted)).toEqual({
+        kind: 'RESTARTED',
+        stopId: 'stop-1',
+        message: '',
+        messageCode: null,
+        messageParams: {},
+      });
+    });
+
+    it.each([
+      ['invalid JSON', '{not valid json'],
+      ['JSON null', 'null'],
+      ['JSON number', '42'],
+      ['JSON string', '"heat"'],
+      ['empty string', ''],
+      ['number value', 123],
+    ])('reads bad messageParams (%s) as {}', (_label, badParams) => {
+      const parsed = parseDispatchStopNotice({
+        ...pushStopped,
+        messageParams: badParams,
+      });
+
+      expect(parsed).not.toBeNull();
+      expect(parsed?.messageParams).toEqual({});
+    });
+
+    it.each([
+      ['null', null],
+      ['undefined', undefined],
+      ['a string', 'DISPATCH_STOP_CHANGED'],
+      ['a number', 123],
+      ['missing kind', { stopId: 'stop-1' }],
+      ['unknown kind', { kind: 'PAUSED', stopId: 'stop-1' }],
+      ['lowercase kind', { kind: 'stopped', stopId: 'stop-1' }],
+      ['missing stopId', { kind: 'STOPPED' }],
+      ['empty stopId', { kind: 'STOPPED', stopId: '' }],
+      ['non-string stopId', { kind: 'STOPPED', stopId: 99 }],
+    ])('returns null for unreadable input: %s', (_label, bad) => {
+      expect(parseDispatchStopNotice(bad)).toBeNull();
+    });
+  });
+
+  describe('dispatchStopNoticeText (both languages)', () => {
+    const t = i18n.t.bind(i18n) as (
+      key: string,
+      options?: Record<string, unknown>,
+    ) => string;
+
+    it('in English: STOPPED uses dispatch_stopped_title and the rendered sentence; RESTARTED uses dispatch_restarted_title and no body', async () => {
+      await i18n.changeLanguage('en');
+
+      const stop = stoppedNotice();
+      expect(dispatchStopNoticeText(stop, t)).toEqual({
+        title: 'Dispatch stopped',
+        body: 'Dispatch is stopped until 17:00 (heat).',
+      });
+      // Matches the shared helper used by DispatchStopBanner.
+      expect(dispatchStopNoticeText(stop, t).body).toBe(
+        dispatchStopSentence(stop),
+      );
+
+      expect(dispatchStopNoticeText(restartedNotice(), t)).toEqual({
+        title: 'Dispatch restarted',
+      });
+      expect(dispatchStopNoticeText(restartedNotice(), t).body).toBeUndefined();
+    });
+
+    it('in Greek: STOPPED uses Greek title and Greek sentence from messageCode/messageParams; RESTARTED uses Greek title and no body', async () => {
+      await i18n.changeLanguage('el');
+
+      const stop = stoppedNotice();
+      expect(dispatchStopNoticeText(stop, t)).toEqual({
+        title: 'Παύση διανομών',
+        body: 'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+      });
+      expect(dispatchStopNoticeText(stop, t).body).toBe(
+        dispatchStopSentence(stop),
+      );
+
+      const openStop = stoppedNotice({
+        message: 'Dispatch is stopped until the co-op restarts it (storm).',
+        messageCode: 'DISPATCH_STOPPED_RIDER_OPEN',
+        messageParams: { reason: 'STORM' },
+      });
+      expect(dispatchStopNoticeText(openStop, t)).toEqual({
+        title: 'Παύση διανομών',
+        body: 'Οι διανομές έχουν σταματήσει μέχρι να τις ξεκινήσει ξανά ο συνεταιρισμός (καταιγίδα).',
+      });
+
+      expect(dispatchStopNoticeText(restartedNotice(), t)).toEqual({
+        title: 'Επανέναρξη διανομών',
+      });
+      expect(dispatchStopNoticeText(restartedNotice(), t).body).toBeUndefined();
+    });
+
+    it('falls back to the English message when the app has no text for messageCode (even in Greek)', async () => {
+      await i18n.changeLanguage('el');
+
+      const stop = stoppedNotice({
+        message: 'Dispatch is stopped for an unknown reason.',
+        messageCode: 'UNKNOWN_SERVER_NOTICE_CODE',
+      });
+      expect(dispatchStopNoticeText(stop, t)).toEqual({
+        title: 'Παύση διανομών',
+        body: 'Dispatch is stopped for an unknown reason.',
+      });
+    });
+
+    it('omits body on STOPPED when there is neither a known code nor a fallback message', () => {
+      const stop = stoppedNotice({
+        message: '',
+        messageCode: null,
+        messageParams: {},
+      });
+      expect(dispatchStopNoticeText(stop, t)).toEqual({
+        title: 'Dispatch stopped',
+        body: undefined,
+      });
+    });
+  });
+
+  describe('showDispatchStopNotice', () => {
+    it('creates Android channel dispatch-stop (HIGH, sound default) and posts with id dispatch-stop-<stopId>', async () => {
+      await showDispatchStopNotice(stoppedNotice());
+
+      expect(notifee.createChannel).toHaveBeenCalledTimes(1);
+      expect(notifee.createChannel).toHaveBeenCalledWith({
+        id: DISPATCH_STOP_CHANNEL_ID,
+        name: 'Dispatch stops',
+        importance: AndroidImportance.HIGH,
+        visibility: AndroidVisibility.PUBLIC,
+        sound: 'default',
+      });
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+      expect(lastPosted()).toEqual({
+        id: 'dispatch-stop-stop-1',
+        title: 'Dispatch stopped',
+        body: 'Dispatch is stopped until 17:00 (heat).',
+        android: {
+          channelId: 'dispatch-stop',
+          importance: AndroidImportance.HIGH,
+          pressAction: { id: 'default' },
+        },
+        ios: { sound: 'default' },
+      });
+    });
+
+    it('uses Greek channel name, title and body when app language is el', async () => {
+      await i18n.changeLanguage('el');
+
+      await showDispatchStopNotice(stoppedNotice());
+
+      expect(notifee.createChannel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'dispatch-stop',
+          name: 'Παύσεις διανομών',
+          importance: AndroidImportance.HIGH,
+          sound: 'default',
+        }),
+      );
+      expect(lastPosted()).toEqual(
+        expect.objectContaining({
+          id: 'dispatch-stop-stop-1',
+          title: 'Παύση διανομών',
+          body: 'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+        }),
+      );
+    });
+
+    it('HTML-escapes the body on Android and leaves it plain (skipping channel creation) on iOS', async () => {
+      Platform.OS = 'android';
+      await showDispatchStopNotice(
+        stoppedNotice({
+          stopId: 'stop-html-android',
+          message: '<b>Heat & storm</b>',
+          messageCode: null,
+        }),
+      );
+      expect(lastPosted().body).toBe('&lt;b&gt;Heat &amp; storm&lt;/b&gt;');
+
+      jest.clearAllMocks();
+      Platform.OS = 'ios';
+      await showDispatchStopNotice(
+        stoppedNotice({
+          stopId: 'stop-html-ios',
+          message: '<b>Heat & storm</b>',
+          messageCode: null,
+        }),
+      );
+      expect(notifee.createChannel).not.toHaveBeenCalled();
+      expect(lastPosted().body).toBe('<b>Heat & storm</b>');
+      expect(lastPosted().ios).toEqual({ sound: 'default' });
+    });
+
+    it('dedupes the same stopId and kind (sequential and concurrent)', async () => {
+      await showDispatchStopNotice(stoppedNotice());
+      await showDispatchStopNotice(stoppedNotice());
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      await Promise.all([
+        showDispatchStopNotice(stoppedNotice({ stopId: 'stop-race' })),
+        showDispatchStopNotice(stoppedNotice({ stopId: 'stop-race' })),
+      ]);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('posts both STOPPED and RESTARTED for the same stop using the same notification id (restart replaces stop)', async () => {
+      await showDispatchStopNotice(stoppedNotice({ stopId: 'stop-42' }));
+      await showDispatchStopNotice(restartedNotice({ stopId: 'stop-42' }));
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+      const [firstCall, secondCall] = (notifee.displayNotification as jest.Mock)
+        .mock.calls;
+      expect(firstCall[0].id).toBe('dispatch-stop-stop-42');
+      expect(firstCall[0].title).toBe('Dispatch stopped');
+      expect(firstCall[0].body).toBe('Dispatch is stopped until 17:00 (heat).');
+
+      expect(secondCall[0].id).toBe('dispatch-stop-stop-42');
+      expect(secondCall[0].title).toBe('Dispatch restarted');
+      expect(secondCall[0].body).toBeUndefined();
+    });
+
+    it('releases the dedupe mark on failure so a later copy can try again and succeed', async () => {
+      (notifee.displayNotification as jest.Mock).mockRejectedValueOnce(
+        new Error('notifee display failed'),
+      );
+
+      await expect(showDispatchStopNotice(stoppedNotice())).rejects.toThrow(
+        'notifee display failed',
+      );
+
+      // A later copy (e.g. push after live failed) can now post.
+      await showDispatchStopNotice(stoppedNotice());
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+
+      // Once posted, a third copy is deduped.
+      await showDispatchStopNotice(stoppedNotice());
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('receiveDispatchStopNotice', () => {
+    it('marks QueryKeys.dispatchState stale BEFORE posting the notice', async () => {
+      const order: string[] = [];
+      invalidateSpy.mockImplementation(({ queryKey }: any) => {
+        order.push(`invalidate:${queryKey[0]}`);
+        return Promise.resolve();
+      });
+      (notifee.displayNotification as jest.Mock).mockImplementationOnce(() => {
+        order.push('notice');
+        return Promise.resolve();
+      });
+
+      await receiveDispatchStopNotice(liveStopped, queryClient);
+
+      expect(order).toEqual([
+        `invalidate:${QueryKeys.dispatchState}`,
+        'notice',
+      ]);
+    });
+
+    it('still marks QueryKeys.dispatchState stale even when posting the notification fails', async () => {
+      (notifee.displayNotification as jest.Mock).mockRejectedValueOnce(
+        new Error('shade error'),
+      );
+
+      await expect(
+        receiveDispatchStopNotice(liveStopped, queryClient),
+      ).rejects.toThrow('shade error');
+
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.dispatchState],
+      });
+    });
+
+    it('posts once when live copy and push copy arrive for the same stop, invalidating dispatchState each time', async () => {
+      await receiveDispatchStopNotice(liveStopped, queryClient);
+      await receiveDispatchStopNotice(pushStopped, queryClient);
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+      expect(invalidateSpy).toHaveBeenCalledTimes(2);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.dispatchState],
+      });
+    });
+
+    it('handles a push RESTARTED after a live STOPPED, replacing the notice in the shade', async () => {
+      await receiveDispatchStopNotice(liveStopped, queryClient);
+      await receiveDispatchStopNotice(pushRestarted, queryClient);
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+      expect(lastPosted()).toEqual(
+        expect.objectContaining({
+          id: 'dispatch-stop-stop-1',
+          title: 'Dispatch restarted',
+          body: undefined,
+        }),
+      );
+    });
+
+    it('ignores unreadable messages without invalidating or posting', async () => {
+      await receiveDispatchStopNotice(null, queryClient);
+      await receiveDispatchStopNotice(
+        { kind: 'STOPPED', stopId: '' },
+        queryClient,
+      );
+      await receiveDispatchStopNotice(
+        { kind: 'OTHER', stopId: 'stop-1' },
+        queryClient,
+      );
+
+      expect(invalidateSpy).not.toHaveBeenCalled();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('clearDispatchStopNotices', () => {
+    it('cancels only displayed notifications whose id starts with dispatch-stop-', async () => {
+      (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([
+        { id: 'dispatch-stop-stop-1', notification: {} },
+        { id: 'split-del-1', notification: {} },
+        { id: 'dispatch-stop-stop-2', notification: {} },
+        { id: 'offer-trip-9', notification: {} },
+        { notification: {} },
+      ]);
+
+      clearDispatchStopNotices();
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(notifee.cancelNotification).toHaveBeenCalledTimes(2);
+      expect(notifee.cancelNotification).toHaveBeenCalledWith(
+        'dispatch-stop-stop-1',
+      );
+      expect(notifee.cancelNotification).toHaveBeenCalledWith(
+        'dispatch-stop-stop-2',
+      );
+    });
+
+    it('forgets shown notices so the same stop can be shown again to the next rider', async () => {
+      await showDispatchStopNotice(stoppedNotice());
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      clearDispatchStopNotices();
+      await showDispatchStopNotice(stoppedNotice());
+
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('never throws when notifee cannot list displayed notifications', async () => {
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+      (notifee.getDisplayedNotifications as jest.Mock).mockRejectedValueOnce(
+        new Error('notifee unavailable'),
+      );
+
+      expect(() => clearDispatchStopNotices()).not.toThrow();
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(notifee.cancelNotification).not.toHaveBeenCalled();
+      logSpy.mockRestore();
+    });
+  });
+});
