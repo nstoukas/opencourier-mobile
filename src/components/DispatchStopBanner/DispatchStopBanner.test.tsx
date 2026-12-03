@@ -56,9 +56,11 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
     const banner = screen.getByTestId('dispatch-stop-banner');
     expect(banner).toBeTruthy();
     expect(screen.getByText('Dispatch stopped')).toBeTruthy();
-    expect(screen.getByText('Dispatch is stopped until 17:00 (heat).')).toBeTruthy();
+    expect(
+      screen.getByText('Dispatch is stopped until 17:00 (heat).'),
+    ).toBeTruthy();
 
-    const card = (banner.children[0] as any);
+    const card = banner.children[0] as any;
     expect(card.props.accessibilityRole).toBe('alert');
     // Card uses stopped style
     expect(card.props.style).toEqual(
@@ -79,9 +81,11 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
     const banner = screen.getByTestId('dispatch-stop-banner');
     expect(banner).toBeTruthy();
     expect(screen.getByText('Dispatch stops soon')).toBeTruthy();
-    expect(screen.getByText('Dispatch stops today 18:00 (storm).')).toBeTruthy();
+    expect(
+      screen.getByText('Dispatch stops today 18:00 (storm).'),
+    ).toBeTruthy();
 
-    const card = (banner.children[0] as any);
+    const card = banner.children[0] as any;
     expect(card.props.accessibilityRole).toBe('text');
     // Card uses soon style
     expect(card.props.style).toEqual(
@@ -103,13 +107,17 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
     expect(banner).toBeTruthy();
     // Must show current stop details
     expect(screen.getByText('Dispatch stopped')).toBeTruthy();
-    expect(screen.getByText('Dispatch is stopped until 17:00 (heat).')).toBeTruthy();
-    const card = (banner.children[0] as any);
+    expect(
+      screen.getByText('Dispatch is stopped until 17:00 (heat).'),
+    ).toBeTruthy();
+    const card = banner.children[0] as any;
     expect(card.props.accessibilityRole).toBe('alert');
 
     // Must NOT show next stop details
     expect(screen.queryByText('Dispatch stops soon')).toBeNull();
-    expect(screen.queryByText('Dispatch stops today 18:00 (storm).')).toBeNull();
+    expect(
+      screen.queryByText('Dispatch stops today 18:00 (storm).'),
+    ).toBeNull();
   });
 
   it('passes inFront prop to useDispatchState (defaults to true)', () => {
@@ -237,9 +245,7 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
           'Οι διανομές έχουν σταματήσει μέχρι να τις ξεκινήσει ξανά ο συνεταιρισμός (καταιγίδα).',
         ),
       ).toBeTruthy();
-      expect(
-        screen.queryByText('Έως την επανέναρξη (καταιγίδα)'),
-      ).toBeNull();
+      expect(screen.queryByText('Έως την επανέναρξη (καταιγίδα)')).toBeNull();
       elRendered.unmount();
     } finally {
       cleanup();

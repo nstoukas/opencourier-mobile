@@ -490,15 +490,47 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
     });
 
     it.each([
-      ['missing reason on timed stop', 'DISPATCH_STOPPED_RIDER', { until: '2026-07-15T14:00:00Z' }],
-      ['empty reason on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: '', until: '2026-07-15T14:00:00Z' }],
-      ['non-string reason on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 42, until: '2026-07-15T14:00:00Z' }],
+      [
+        'missing reason on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { until: '2026-07-15T14:00:00Z' },
+      ],
+      [
+        'empty reason on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: '', until: '2026-07-15T14:00:00Z' },
+      ],
+      [
+        'non-string reason on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: 42, until: '2026-07-15T14:00:00Z' },
+      ],
       ['missing reason on open stop', 'DISPATCH_STOPPED_RIDER_OPEN', {}],
-      ['empty reason on open stop', 'DISPATCH_STOPPED_RIDER_OPEN', { reason: '' }],
-      ['missing until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT' }],
-      ['empty until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: '' }],
-      ['non-string until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: 1784124000000 }],
-      ['invalid date string for until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: 'not-a-date' }],
+      [
+        'empty reason on open stop',
+        'DISPATCH_STOPPED_RIDER_OPEN',
+        { reason: '' },
+      ],
+      [
+        'missing until on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: 'HEAT' },
+      ],
+      [
+        'empty until on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: 'HEAT', until: '' },
+      ],
+      [
+        'non-string until on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: 'HEAT', until: 1784124000000 },
+      ],
+      [
+        'invalid date string for until on timed stop',
+        'DISPATCH_STOPPED_RIDER',
+        { reason: 'HEAT', until: 'not-a-date' },
+      ],
     ])(
       'falls back to the whole server sentence on %s',
       async (_label, messageCode, messageParams) => {
@@ -565,13 +597,17 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(dispatchStopNoticeText(restartedWithExtras, t)).toEqual({
         title: 'Dispatch restarted',
       });
-      expect(dispatchStopNoticeText(restartedWithExtras, t).body).toBeUndefined();
+      expect(
+        dispatchStopNoticeText(restartedWithExtras, t).body,
+      ).toBeUndefined();
 
       await i18n.changeLanguage('el');
       expect(dispatchStopNoticeText(restartedWithExtras, t)).toEqual({
         title: 'Επανέναρξη διανομών',
       });
-      expect(dispatchStopNoticeText(restartedWithExtras, t).body).toBeUndefined();
+      expect(
+        dispatchStopNoticeText(restartedWithExtras, t).body,
+      ).toBeUndefined();
     });
   });
 
