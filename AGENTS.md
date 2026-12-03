@@ -53,7 +53,10 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - Location means precise (decision 17.22): ask with `requestAndroidLocation` (fine and coarse together); "Approximate" alone is
   its own answer, never "blocked". Every Android permission request goes through `askWithBlockedDetection`: no dialog within
   1.5 s counts as "don't ask again", because React Native otherwise answers only when the app next comes to the front.
-- Dispatch stops (spec 0014) reach the app only by polling `dispatch-state` (`useDispatchState`): every minute while Home
+- Dispatch stops (spec 0014) reach the app by the live `DISPATCH_STOP_CHANGED` and its push (row 207,
+  `services/dispatchStopNotice/`: it refetches `dispatch-state`, then posts one notice per stop and kind, checked against
+  the tray too, since the in memory mark is lost when Android ends the process), and by polling `dispatch-state`
+  (`useDispatchState`) for a phone that missed both: every minute while Home
   is in front and the app is active, and on returning to the foreground. No TanStack focus manager is wired to AppState
   here, so `refetchInterval` alone keeps running in the background; scope it by hand.
 - Contact from the job (row 72): every call, text and dispatch button on the in progress card hides once `isJobOver`
