@@ -32,6 +32,8 @@ export const JOB_FINISHED_BY_DISPATCH_EVENT = 'JOB_FINISHED_BY_DISPATCH';
 export const REMOVAL_REQUEST_DECIDED_EVENT = 'REMOVAL_REQUEST_DECIDED';
 // Dispatch answered this rider's split request (spec 0047).
 export const SPLIT_REQUEST_DECIDED_EVENT = 'SPLIT_REQUEST_DECIDED';
+// Dispatch stopped (heat, a storm) or restarted (row 207).
+export const DISPATCH_STOP_CHANGED_EVENT = 'DISPATCH_STOP_CHANGED';
 // Chat (spec 0034): a message in the rider's thread, and dispatch reading it.
 export const CHAT_MESSAGE_EVENT = 'CHAT_MESSAGE';
 export const CHAT_READ_BY_DISPATCH_EVENT = 'CHAT_READ_BY_DISPATCH';
@@ -131,6 +133,8 @@ export type LiveConnectionHandlers = {
   // Dispatch answered a removal request (spec 0035); the raw message, read by `parseRemovalDecision`.
   onRemovalRequestDecided?: (message: unknown) => void;
   onSplitRequestDecided?: (message: unknown) => void;
+  // Dispatch stopped or restarted (row 207); the raw message, read by `parseDispatchStopNotice`.
+  onDispatchStopChanged?: (message: unknown) => void;
   // Chat (spec 0034, AC-8): a message in the rider's thread (the raw message, read by
   // `isFromDispatch`), or dispatch reading it.
   onChatMessage?: (message: unknown) => void;
@@ -215,6 +219,9 @@ export class LiveConnection {
     );
     socket.on(SPLIT_REQUEST_DECIDED_EVENT, (message: unknown) =>
       this.handlers.onSplitRequestDecided?.(message),
+    );
+    socket.on(DISPATCH_STOP_CHANGED_EVENT, (message: unknown) =>
+      this.handlers.onDispatchStopChanged?.(message),
     );
     socket.on(CHAT_MESSAGE_EVENT, (message: unknown) =>
       this.handlers.onChatMessage?.(message),

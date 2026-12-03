@@ -1,0 +1,184 @@
+import { Platform } from 'react-native';
+import notifee, {
+  AndroidImportance,
+  AndroidVisibility,
+} from '@notifee/react-native';
+import i18next from 'i18next';
+// `type` brings in only the TypeScript description, no code.
+import type { QueryClient } from '@tanstack/react-query';
+import { QueryKeys } from '@app/utilities/queryKeys';
+import { notificationText } from '@app/utilities/notificationText';
+import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
+
+// Row 207 (spec 0014's follow up): the server tells every Online rider when dispatch stops for heat or a storm, and
+// again when it restarts, over the live connection and by push. The phone reads the stop again (so Home's banner
+// changes at once) and posts a notification with the phone's sound, for a rider who is riding with the app in a
+// pocket (value 3). The same notice comes twice (live and push): it is shown once.
+
+export const DISPATCH_STOP_CHANNEL_ID = 'dispatch-stop';
+
+const NOTIFICATION_ID_PREFIX = 'dispatch-stop-';
+// One id per stop: the restart replaces the stop's notice in the shade instead of stacking under it.
+const notificationId = (stopId: string): string =>
+  `${NOTIFICATION_ID_PREFIX}${stopId}`;
+
+export type DispatchStopNotice = {
+  kind: 'STOPPED' | 'RESTARTED';
+  stopId: string;
+  // The server's English sentence ('' on a restart, which the phone words itself).
+  message: string;
+  messageCode: string | null;
+  messageParams: Record<string, unknown>;
+};
+
+// The push sends the sentence's values as JSON text; the live connection sends an object. Anything unreadable is {}.
+const paramsOf = (raw: unknown): Record<string, unknown> => {
+  if (raw && typeof raw === 'object') {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === 'string' && raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+};
+
+// The live message (an object) or the push data (every value a string, '' for none): both read the same.
+export const parseDispatchStopNotice = (
+  raw: unknown,
+): DispatchStopNotice | null => {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const data = raw as Record<string, unknown>;
+  if (data.kind !== 'STOPPED' && data.kind !== 'RESTARTED') {
+    return null;
+  }
+  if (typeof data.stopId !== 'string' || !data.stopId) {
+    return null;
+  }
+  return {
+    kind: data.kind,
+    stopId: data.stopId,
+    message: typeof data.message === 'string' ? data.message : '',
+    messageCode:
+      typeof data.messageCode === 'string' && data.messageCode
+        ? data.messageCode
+        : null,
+    messageParams: paramsOf(data.messageParams),
+  };
+};
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+// The notice's words in the rider's language. A stop: its title and the server's sentence ("until 17:00 (heat)").
+// A restart: the title alone, short (the operator wants the app's text short, decision of 23 Nov).
+export const dispatchStopNoticeText = (
+  notice: DispatchStopNotice,
+  t: Translate,
+): { title: string; body?: string } => {
+  if (notice.kind === 'RESTARTED') {
+    return { title: t('translations:dispatch_restarted_title') };
+  }
+  const sentence = dispatchStopSentence(notice);
+  return {
+    title: t('translations:dispatch_stopped_title'),
+    body: sentence || undefined,
+  };
+};
+
+const ensureChannel = async () => {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  // HIGH with the phone's sound: a stop is a safety notice for someone on a moped. Android fixes a channel's
+  // importance and sound when it is first made, so a change needs a new channel id.
+  await notifee.createChannel({
+    id: DISPATCH_STOP_CHANNEL_ID,
+    name: i18next.t('translations:dispatch_stop_channel'),
+    importance: AndroidImportance.HIGH,
+    visibility: AndroidVisibility.PUBLIC,
+    sound: 'default',
+  });
+};
+
+// Which notices were shown while the app runs (stop id and kind), so the live copy and the push post once.
+const shown = new Set<string>();
+
+export const showDispatchStopNotice = async (
+  notice: DispatchStopNotice,
+): Promise<void> => {
+  const key = `${notice.stopId}|${notice.kind}`;
+  if (shown.has(key)) {
+    return;
+  }
+  // Marked before the first await, so the two copies arriving together post one notice; given back on failure.
+  shown.add(key);
+  try {
+    await ensureChannel();
+    const text = dispatchStopNoticeText(
+      notice,
+      i18next.t.bind(i18next) as Translate,
+    );
+    await notifee.displayNotification({
+      id: notificationId(notice.stopId),
+      title: text.title,
+      body: text.body ? notificationText(text.body) : undefined,
+      android: {
+        channelId: DISPATCH_STOP_CHANNEL_ID,
+        importance: AndroidImportance.HIGH,
+        pressAction: { id: 'default' },
+      },
+      ios: { sound: 'default' },
+    });
+  } catch (error) {
+    shown.delete(key);
+    throw error;
+  }
+};
+
+// A message from the live connection or a push: read the stop again (the banner), then show the notice. The
+// refetch goes first, so a notice that cannot be posted never stops it.
+export const receiveDispatchStopNotice = async (
+  raw: unknown,
+  queryClient: QueryClient,
+): Promise<void> => {
+  const notice = parseDispatchStopNotice(raw);
+  if (!notice) {
+    return;
+  }
+  queryClient.invalidateQueries({ queryKey: [QueryKeys.dispatchState] });
+  await showDispatchStopNotice(notice);
+};
+
+// For tests only: forget which notices were posted.
+export const resetDispatchStopNoticesForTests = (): void => {
+  shown.clear();
+};
+
+// At logout and session end: forget them and take them out of the shade, so the next rider never sees them.
+// Never throws.
+export const clearDispatchStopNotices = (): void => {
+  shown.clear();
+  notifee
+    .getDisplayedNotifications()
+    .then(displayed =>
+      Promise.all(
+        displayed
+          .filter(item => item.id?.startsWith(NOTIFICATION_ID_PREFIX))
+          .map(item => notifee.cancelNotification(item.id as string)),
+      ),
+    )
+    .catch(error =>
+      console.log(
+        'Could not clear the dispatch stop notifications',
+        (error as Error)?.message,
+      ),
+    );
+};

@@ -2,6 +2,9 @@ export default {
   // Spec 0014: the Home banner while dispatch is stopped, or about to be.
   dispatch_stopped_title: 'Dispatch stopped',
   dispatch_stops_soon_title: 'Dispatch stops soon',
+  // Row 207: the notice when a stop starts (its title above) or ends, and its Android channel.
+  dispatch_restarted_title: 'Dispatch restarted',
+  dispatch_stop_channel: 'Dispatch stops',
   // Spec 0013: the co-op issues and resets every rider's login.
   forgot_password: 'Forgot password?',
   accessibility: 'Accessibility',

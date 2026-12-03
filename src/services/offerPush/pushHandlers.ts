@@ -7,6 +7,7 @@
 // about an offer the server has already made, ended or recorded.
 
 import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
+import { receiveDispatchStopNotice } from '@app/services/dispatchStopNotice/dispatchStopNotice';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
   showJobEditedNotice,
@@ -116,6 +117,16 @@ export const onRemoteMessage = async (
     if (await AsyncStorage.getItem('token')) {
       await receiveJobFinished(message.data).catch(error =>
         console.log('Could not show the job finished notice', error),
+      );
+    }
+    return;
+  }
+  // Row 207: dispatch stopped or restarted. Only a phone still logged in shows it; the live copy and this one
+  // show once.
+  if (message.data?.type === 'DISPATCH_STOP_CHANGED') {
+    if (await AsyncStorage.getItem('token')) {
+      await receiveDispatchStopNotice(message.data, queryClient).catch(error =>
+        console.log('Could not show the dispatch stop notice', error),
       );
     }
     return;

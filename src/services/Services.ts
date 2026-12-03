@@ -21,6 +21,7 @@ import { clearJobEditMarks } from './jobEdits/jobEditMarks';
 import { clearJobEditedNotices } from './readyNotice/readyNotice';
 import { clearJobFinishedNotices } from './jobFinished/jobFinished';
 import { clearSplitNotices } from './splitNotice/splitNotice';
+import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
 import { setLatestFix } from './latestFix';
 import { clearHeldArrivals } from './heldArrivals';
 import { clearStatementFiles } from './statements/statementsApi';
@@ -78,6 +79,8 @@ const Services = (): Services => {
     clearJobEditedNotices().catch(() => undefined);
     clearJobFinishedNotices().catch(() => undefined);
     clearSplitNotices();
+    // Nor a dispatch stop notice sent to them (row 207).
+    clearDispatchStopNotices();
     // Nor what the last rider had seen of their chat (spec 0034, AC-12).
     clearChatSeen().catch(error =>
       console.log('Could not clear the chat seen mark', error),

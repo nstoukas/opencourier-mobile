@@ -8,6 +8,7 @@ import { parseJobEdited } from '@app/utilities/jobEdits';
 import { markJobEdited } from '@app/services/jobEdits/jobEditMarks';
 import { receiveRemovalDecision } from '@app/services/removalNotice/removalNotice';
 import { receiveSplitDecision } from '@app/services/splitNotice/splitNotice';
+import { receiveDispatchStopNotice } from '@app/services/dispatchStopNotice/dispatchStopNotice';
 import useUser from '@app/hooks/useUser';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -186,6 +187,13 @@ const SocketProvider = ({ children }: Props) => {
         queryClient.invalidateQueries({
           queryKey: [QueryKeys.inProgressOrders],
         });
+      },
+      // Row 207: dispatch stopped or restarted. The banner reads the stop again, and a
+      // notice with the phone's sound tells a rider whose app is not in front.
+      onDispatchStopChanged: (message: unknown) => {
+        receiveDispatchStopNotice(message, queryClient).catch(error =>
+          console.log('Could not show the dispatch stop notice', error),
+        );
       },
       // Spec 0035 (AC-11): dispatch answered a removal request.
       onRemovalRequestDecided: (message: unknown) => {

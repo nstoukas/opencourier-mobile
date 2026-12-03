@@ -12,6 +12,9 @@ const translations: typeof en = {
   // Spec 0014: the Home banner while dispatch is stopped, or about to be.
   dispatch_stopped_title: 'Παύση διανομών',
   dispatch_stops_soon_title: 'Παύση διανομών σε λίγο',
+  // Row 207: the notice when a stop starts (its title above) or ends, and its Android channel.
+  dispatch_restarted_title: 'Επανέναρξη διανομών',
+  dispatch_stop_channel: 'Παύσεις διανομών',
   // Spec 0013: the co-op issues and resets every rider's login.
   forgot_password: 'Ξεχάσατε τον κωδικό πρόσβασης;',
   accessibility: 'Προσβασιμότητα',

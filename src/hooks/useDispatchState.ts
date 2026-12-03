@@ -24,8 +24,9 @@ export type DispatchState = {
 const EVERY_MINUTE = 60_000;
 
 // Read when Home opens, every 60 s while Home is in front and the app is in the foreground, and when
-// the app comes back to the foreground (AC-7). The phone cannot hear of a stop any other way: there
-// is no push for it yet. `inFront` is Home's own useIsFocused, passed in so the hook needs no
+// the app comes back to the foreground (AC-7). Since row 207 a stop's start and end also arrive live and
+// by push (`dispatchStopNotice.ts`), which reads this query again at once; the polling stays for a phone
+// that missed both. `inFront` is Home's own useIsFocused, passed in so the hook needs no
 // navigator (row 29 review: it polled behind other screens and in the background).
 export const useDispatchState = (inFront: boolean = true) => {
   const [appActive, setAppActive] = useState(
