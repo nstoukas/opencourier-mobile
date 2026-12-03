@@ -7,6 +7,8 @@ import { QueryClient } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import enTranslations from '@app/localization/en/translations';
 import elTranslations from '@app/localization/el/translations';
+import { whenText } from '@app/localization/serverText';
+import { setAppLocale } from '@app/utilities/locale';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
 import {
@@ -114,6 +116,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       .mockResolvedValue([]);
     Platform.OS = 'android';
     await i18n.changeLanguage('en');
+    setAppLocale('en');
     // Fix "today" on Athens time (UTC+3 in July) so "until 17:00" is deterministic.
     nowSpy = jest
       .spyOn(Date, 'now')
@@ -136,17 +139,22 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
     resetDispatchStopNoticesForTests();
     queryClient.clear();
     await i18n.changeLanguage('en');
+    setAppLocale('en');
   });
 
   describe('translations exist in both languages', () => {
-    it('defines dispatch_stopped_title, dispatch_restarted_title and dispatch_stop_channel in en and el', async () => {
+    it('defines dispatch_stopped_title, dispatch_restarted_title, dispatch_stop_channel and short notice body keys in en and el', async () => {
       expect(enTranslations.dispatch_stopped_title).toBeTruthy();
       expect(enTranslations.dispatch_restarted_title).toBeTruthy();
       expect(enTranslations.dispatch_stop_channel).toBeTruthy();
+      expect(enTranslations.dispatch_stopped_notice_until).toBeTruthy();
+      expect(enTranslations.dispatch_stopped_notice_open).toBeTruthy();
 
       expect(elTranslations.dispatch_stopped_title).toBeTruthy();
       expect(elTranslations.dispatch_restarted_title).toBeTruthy();
       expect(elTranslations.dispatch_stop_channel).toBeTruthy();
+      expect(elTranslations.dispatch_stopped_notice_until).toBeTruthy();
+      expect(elTranslations.dispatch_stopped_notice_open).toBeTruthy();
 
       await i18n.changeLanguage('en');
       expect(i18n.t('translations:dispatch_stopped_title')).toBe(
@@ -155,6 +163,17 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(i18n.t('translations:dispatch_restarted_title')).toBe(
         enTranslations.dispatch_restarted_title,
       );
+      expect(
+        i18n.t('translations:dispatch_stopped_notice_until', {
+          until: '17:00',
+          reason: 'heat',
+        }),
+      ).toBe('Until 17:00 (heat)');
+      expect(
+        i18n.t('translations:dispatch_stopped_notice_open', {
+          reason: 'heat',
+        }),
+      ).toBe('Until restarted (heat)');
 
       await i18n.changeLanguage('el');
       expect(i18n.t('translations:dispatch_stopped_title')).toBe(
@@ -163,6 +182,17 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(i18n.t('translations:dispatch_restarted_title')).toBe(
         elTranslations.dispatch_restarted_title,
       );
+      expect(
+        i18n.t('translations:dispatch_stopped_notice_until', {
+          until: '17:00',
+          reason: 'καύσωνας',
+        }),
+      ).toBe('Έως 17:00 (καύσωνας)');
+      expect(
+        i18n.t('translations:dispatch_stopped_notice_open', {
+          reason: 'καύσωνας',
+        }),
+      ).toBe('Έως την επανέναρξη (καύσωνας)');
     });
   });
 
@@ -248,16 +278,16 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       options?: Record<string, unknown>,
     ) => string;
 
-    it('in English: STOPPED uses dispatch_stopped_title and the rendered sentence; RESTARTED uses dispatch_restarted_title and no body', async () => {
+    it('in English: STOPPED uses dispatch_stopped_title and the short body; RESTARTED uses dispatch_restarted_title and no body', async () => {
       await i18n.changeLanguage('en');
 
       const stop = stoppedNotice();
       expect(dispatchStopNoticeText(stop, t)).toEqual({
         title: 'Dispatch stopped',
-        body: 'Dispatch is stopped until 17:00 (heat).',
+        body: 'Until 17:00 (heat)',
       });
-      // Matches the shared helper used by DispatchStopBanner.
-      expect(dispatchStopNoticeText(stop, t).body).toBe(
+      // Unlike the Home banner (dispatchStopSentence), the notification body stays short.
+      expect(dispatchStopNoticeText(stop, t).body).not.toBe(
         dispatchStopSentence(stop),
       );
 
@@ -267,15 +297,15 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(dispatchStopNoticeText(restartedNotice(), t).body).toBeUndefined();
     });
 
-    it('in Greek: STOPPED uses Greek title and Greek sentence from messageCode/messageParams; RESTARTED uses Greek title and no body', async () => {
+    it('in Greek: STOPPED uses Greek title and short Greek body from messageCode/messageParams; RESTARTED uses Greek title and no body', async () => {
       await i18n.changeLanguage('el');
 
       const stop = stoppedNotice();
       expect(dispatchStopNoticeText(stop, t)).toEqual({
         title: 'Παύση διανομών',
-        body: 'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+        body: 'Έως 17:00 (καύσωνας)',
       });
-      expect(dispatchStopNoticeText(stop, t).body).toBe(
+      expect(dispatchStopNoticeText(stop, t).body).not.toBe(
         dispatchStopSentence(stop),
       );
 
@@ -286,7 +316,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       });
       expect(dispatchStopNoticeText(openStop, t)).toEqual({
         title: 'Παύση διανομών',
-        body: 'Οι διανομές έχουν σταματήσει μέχρι να τις ξεκινήσει ξανά ο συνεταιρισμός (καταιγίδα).',
+        body: 'Έως την επανέναρξη (καταιγίδα)',
       });
 
       expect(dispatchStopNoticeText(restartedNotice(), t)).toEqual({
@@ -294,6 +324,207 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       });
       expect(dispatchStopNoticeText(restartedNotice(), t).body).toBeUndefined();
     });
+
+    it.each([
+      ['HEAT', 'heat', 'καύσωνας'],
+      ['STORM', 'storm', 'καταιγίδα'],
+      ['OTHER', 'other reasons', 'άλλοι λόγοι'],
+    ])(
+      'translates reason %s in both languages for timed and open-ended stops',
+      async (reasonCode, expectedEn, expectedEl) => {
+        const timed = stoppedNotice({
+          messageCode: 'DISPATCH_STOPPED_RIDER',
+          messageParams: {
+            reason: reasonCode,
+            until: '2026-07-15T14:00:00Z',
+          },
+        });
+        const open = stoppedNotice({
+          messageCode: 'DISPATCH_STOPPED_RIDER_OPEN',
+          messageParams: { reason: reasonCode },
+        });
+
+        await i18n.changeLanguage('en');
+        expect(dispatchStopNoticeText(timed, t)).toEqual({
+          title: 'Dispatch stopped',
+          body: `Until 17:00 (${expectedEn})`,
+        });
+        expect(dispatchStopNoticeText(open, t)).toEqual({
+          title: 'Dispatch stopped',
+          body: `Until restarted (${expectedEn})`,
+        });
+
+        await i18n.changeLanguage('el');
+        expect(dispatchStopNoticeText(timed, t)).toEqual({
+          title: 'Παύση διανομών',
+          body: `Έως 17:00 (${expectedEl})`,
+        });
+        expect(dispatchStopNoticeText(open, t)).toEqual({
+          title: 'Παύση διανομών',
+          body: `Έως την επανέναρξη (${expectedEl})`,
+        });
+      },
+    );
+
+    it('uses Europe/Athens time and names the day via whenText when until is tomorrow or a later date', async () => {
+      // 2026-07-16T06:00:00Z is 09:00 tomorrow in Athens (UTC+3).
+      const tomorrowStop = stoppedNotice({
+        messageParams: {
+          reason: 'STORM',
+          until: '2026-07-16T06:00:00Z',
+        },
+      });
+
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      expect(dispatchStopNoticeText(tomorrowStop, t).body).toBe(
+        'Until 09:00 tomorrow (storm)',
+      );
+
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      expect(dispatchStopNoticeText(tomorrowStop, t).body).toBe(
+        'Έως 09:00 αύριο (καταιγίδα)',
+      );
+
+      // Crossing midnight on Athens time while still the same UTC day:
+      // 20:30Z = 23:30 Athens (July 15), 22:00Z = 01:00 Athens (July 16 -> tomorrow).
+      nowSpy.mockReturnValue(Date.parse('2026-07-15T20:30:00Z'));
+      const pastMidnightAthens = stoppedNotice({
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T22:00:00Z',
+        },
+      });
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      expect(dispatchStopNoticeText(pastMidnightAthens, t).body).toBe(
+        'Until 01:00 tomorrow (heat)',
+      );
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      expect(dispatchStopNoticeText(pastMidnightAthens, t).body).toBe(
+        'Έως 01:00 αύριο (καύσωνας)',
+      );
+
+      // A later date (3 days ahead) delegates day wording to whenText.
+      nowSpy.mockReturnValue(Date.parse('2026-07-15T10:00:00Z'));
+      const laterIso = '2026-07-18T06:00:00Z';
+      const laterMs = Date.parse(laterIso);
+      const laterStop = stoppedNotice({
+        messageParams: {
+          reason: 'OTHER',
+          until: laterIso,
+        },
+      });
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      expect(dispatchStopNoticeText(laterStop, t).body).toBe(
+        `Until ${whenText(laterMs, 'en')} (other reasons)`,
+      );
+      expect(dispatchStopNoticeText(laterStop, t).body).toContain('09:00 on');
+
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      expect(dispatchStopNoticeText(laterStop, t).body).toBe(
+        `Έως ${whenText(laterMs, 'el')} (άλλοι λόγοι)`,
+      );
+      expect(dispatchStopNoticeText(laterStop, t).body).toContain('09:00 στις');
+
+      // Winter time in Europe/Athens is UTC+2 (15:00Z = 17:00 Athens, not 18:00).
+      nowSpy.mockReturnValue(Date.parse('2026-01-15T10:00:00Z'));
+      const winterStop = stoppedNotice({
+        messageParams: {
+          reason: 'STORM',
+          until: '2026-01-15T15:00:00Z',
+        },
+      });
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      expect(dispatchStopNoticeText(winterStop, t).body).toBe(
+        'Until 17:00 (storm)',
+      );
+    });
+
+    it('falls back to dispatchStopSentence when messageCode is another known code or null', async () => {
+      // Another known server notice code (not the two rider codes): renders that code's whole sentence.
+      const otherKnownCode = stoppedNotice({
+        message: 'Delivery is stopped until 17:00 (heat).',
+        messageCode: 'DISPATCH_STOPPED_RESTAURANT',
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      });
+      await i18n.changeLanguage('en');
+      expect(dispatchStopNoticeText(otherKnownCode, t)).toEqual({
+        title: 'Dispatch stopped',
+        body: 'Delivery is stopped until 17:00 (heat).',
+      });
+      expect(dispatchStopNoticeText(otherKnownCode, t).body).toBe(
+        dispatchStopSentence(otherKnownCode),
+      );
+
+      await i18n.changeLanguage('el');
+      expect(dispatchStopNoticeText(otherKnownCode, t)).toEqual({
+        title: 'Παύση διανομών',
+        body: 'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+      });
+      expect(dispatchStopNoticeText(otherKnownCode, t).body).toBe(
+        dispatchStopSentence(otherKnownCode),
+      );
+
+      // null messageCode: falls back to the server's English message even when the app is in Greek.
+      const noCode = stoppedNotice({
+        message: 'Dispatch is stopped by the co-op.',
+        messageCode: null,
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      });
+      expect(dispatchStopNoticeText(noCode, t)).toEqual({
+        title: 'Παύση διανομών',
+        body: 'Dispatch is stopped by the co-op.',
+      });
+    });
+
+    it.each([
+      ['missing reason on timed stop', 'DISPATCH_STOPPED_RIDER', { until: '2026-07-15T14:00:00Z' }],
+      ['empty reason on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: '', until: '2026-07-15T14:00:00Z' }],
+      ['non-string reason on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 42, until: '2026-07-15T14:00:00Z' }],
+      ['missing reason on open stop', 'DISPATCH_STOPPED_RIDER_OPEN', {}],
+      ['empty reason on open stop', 'DISPATCH_STOPPED_RIDER_OPEN', { reason: '' }],
+      ['missing until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT' }],
+      ['empty until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: '' }],
+      ['non-string until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: 1784124000000 }],
+      ['invalid date string for until on timed stop', 'DISPATCH_STOPPED_RIDER', { reason: 'HEAT', until: 'not-a-date' }],
+    ])(
+      'falls back to the whole server sentence on %s',
+      async (_label, messageCode, messageParams) => {
+        const stop = stoppedNotice({
+          messageCode,
+          messageParams,
+        });
+
+        await i18n.changeLanguage('en');
+        const enResult = dispatchStopNoticeText(stop, t);
+        expect(enResult).toEqual({
+          title: 'Dispatch stopped',
+          body: dispatchStopSentence(stop),
+        });
+        // Must use the whole sentence fallback ("Dispatch is stopped ..."), never the short "Until ..." body.
+        expect(enResult.body).toMatch(/^Dispatch is stopped /);
+
+        await i18n.changeLanguage('el');
+        const elResult = dispatchStopNoticeText(stop, t);
+        expect(elResult).toEqual({
+          title: 'Παύση διανομών',
+          body: dispatchStopSentence(stop),
+        });
+        expect(elResult.body).toMatch(/^Οι διανομές έχουν σταματήσει /);
+      },
+    );
 
     it('falls back to the English message when the app has no text for messageCode (even in Greek)', async () => {
       await i18n.changeLanguage('el');
@@ -319,6 +550,29 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
         body: undefined,
       });
     });
+
+    it('keeps RESTARTED title-only with no body even if message or code fields are populated', async () => {
+      const restartedWithExtras = restartedNotice({
+        message: 'Dispatch has restarted.',
+        messageCode: 'DISPATCH_STOPPED_RIDER',
+        messageParams: {
+          reason: 'HEAT',
+          until: '2026-07-15T14:00:00Z',
+        },
+      });
+
+      await i18n.changeLanguage('en');
+      expect(dispatchStopNoticeText(restartedWithExtras, t)).toEqual({
+        title: 'Dispatch restarted',
+      });
+      expect(dispatchStopNoticeText(restartedWithExtras, t).body).toBeUndefined();
+
+      await i18n.changeLanguage('el');
+      expect(dispatchStopNoticeText(restartedWithExtras, t)).toEqual({
+        title: 'Επανέναρξη διανομών',
+      });
+      expect(dispatchStopNoticeText(restartedWithExtras, t).body).toBeUndefined();
+    });
   });
 
   describe('showDispatchStopNotice', () => {
@@ -338,7 +592,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(lastPosted()).toEqual({
         id: 'dispatch-stop-stop-1',
         title: 'Dispatch stopped',
-        body: 'Dispatch is stopped until 17:00 (heat).',
+        body: 'Until 17:00 (heat)',
         android: {
           channelId: 'dispatch-stop',
           importance: AndroidImportance.HIGH,
@@ -366,7 +620,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
         expect.objectContaining({
           id: 'dispatch-stop-stop-1',
           title: 'Παύση διανομών',
-          body: 'Οι διανομές έχουν σταματήσει έως τις 17:00 (καύσωνας).',
+          body: 'Έως 17:00 (καύσωνας)',
         }),
       );
     });
@@ -417,7 +671,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
         .mock.calls;
       expect(firstCall[0].id).toBe('dispatch-stop-stop-42');
       expect(firstCall[0].title).toBe('Dispatch stopped');
-      expect(firstCall[0].body).toBe('Dispatch is stopped until 17:00 (heat).');
+      expect(firstCall[0].body).toBe('Until 17:00 (heat)');
       expect(firstCall[0].data).toEqual({ kind: 'STOPPED' });
 
       expect(secondCall[0].id).toBe('dispatch-stop-stop-42');

@@ -143,7 +143,7 @@ describe('SocketProvider DISPATCH_STOP_CHANGED (spec 0014, row 207)', () => {
       expect.objectContaining({
         id: 'dispatch-stop-stop-socket-1',
         title: 'Dispatch stopped',
-        body: 'Dispatch is stopped until 17:00 (heat).',
+        body: 'Until 17:00 (heat)',
       }),
     );
   });

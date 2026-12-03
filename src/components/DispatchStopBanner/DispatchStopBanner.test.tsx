@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { cleanup, render, screen } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { DispatchStopBanner } from './DispatchStopBanner';
 import { useDispatchState } from '@app/hooks/useDispatchState';
@@ -176,6 +176,73 @@ describe('DispatchStopBanner (spec 0014 AC-7, review fix af6d39c)', () => {
       // Unmount before restoring language so useTranslation does not trigger an out-of-act update.
       unmount();
     } finally {
+      cleanup();
+      nowSpy.mockRestore();
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('keeps showing the whole sentence (not the short notice body) for timed and open stops in both languages (row 207 follow-up)', async () => {
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-07-15T10:00:00Z'));
+    const timedStop = {
+      ...mockCurrent,
+      messageCode: 'DISPATCH_STOPPED_RIDER',
+      messageParams: {
+        reason: 'HEAT',
+        until: '2026-07-15T14:00:00Z',
+      },
+    };
+    const openStop = {
+      ...mockCurrent,
+      endsAt: null,
+      message: 'Dispatch is stopped until the co-op restarts it (storm).',
+      messageCode: 'DISPATCH_STOPPED_RIDER_OPEN',
+      messageParams: { reason: 'STORM' },
+    };
+
+    try {
+      await i18n.changeLanguage('en');
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: timedStop, next: null },
+      });
+      const { rerender, unmount } = render(<DispatchStopBanner />);
+      expect(
+        screen.getByText('Dispatch is stopped until 17:00 (heat).'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Until 17:00 (heat)')).toBeNull();
+
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: openStop, next: null },
+      });
+      rerender(<DispatchStopBanner />);
+      expect(
+        screen.getByText(
+          'Dispatch is stopped until the co-op restarts it (storm).',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText('Until restarted (storm)')).toBeNull();
+
+      // Unmount before changing language so useTranslation does not update outside act.
+      unmount();
+
+      await i18n.changeLanguage('el');
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: openStop, next: null },
+      });
+      const elRendered = render(<DispatchStopBanner />);
+      expect(
+        screen.getByText(
+          'Οι διανομές έχουν σταματήσει μέχρι να τις ξεκινήσει ξανά ο συνεταιρισμός (καταιγίδα).',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText('Έως την επανέναρξη (καταιγίδα)'),
+      ).toBeNull();
+      elRendered.unmount();
+    } finally {
+      cleanup();
       nowSpy.mockRestore();
       await i18n.changeLanguage('en');
     }
