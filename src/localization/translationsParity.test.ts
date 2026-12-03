@@ -437,6 +437,72 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
       },
     );
   });
+
+  // Row 194 (decision 194.1): every split event (plus BOX_SIZE_CHANGED written by a split)
+  // has its own short label in both languages so the job record never falls back to "Update".
+  describe('row 194 split job record labels', () => {
+    const enMap = en as Record<string, string>;
+    const elMap = el as Record<string, string>;
+
+    const splitEventLabels: Array<{
+      type: string;
+      en: string;
+      el: string;
+    }> = [
+      {
+        type: 'SPLIT_REQUESTED',
+        en: 'Split asked for',
+        el: 'Αίτημα διαχωρισμού',
+      },
+      {
+        type: 'SPLIT_CONFIRMED',
+        en: 'Order split',
+        el: 'Διαχωρισμός',
+      },
+      {
+        type: 'SPLIT_REFUSED',
+        en: 'Split refused',
+        el: 'Απόρριψη διαχωρισμού',
+      },
+      {
+        type: 'SPLIT_CLOSED',
+        en: 'Split request closed',
+        el: 'Κλείσιμο αιτήματος διαχωρισμού',
+      },
+      {
+        type: 'PARTNER_CHARGED_FOR_SPLIT',
+        en: 'Restaurant charged',
+        el: 'Χρέωση καταστήματος',
+      },
+      {
+        type: 'PARTNER_SPLIT_CHARGE_VOIDED',
+        en: 'Restaurant charge cancelled',
+        el: 'Ακύρωση χρέωσης',
+      },
+      {
+        type: 'BOX_SIZE_CHANGED',
+        en: 'Size changed',
+        el: 'Αλλαγή μεγέθους',
+      },
+    ];
+
+    it.each(splitEventLabels)(
+      'defines a non-empty English and Greek label for $type distinct from the Update fallback',
+      ({ type, en: expectedEn, el: expectedEl }) => {
+        const key = `earnings_event_${type}`;
+
+        expect(enMap[key]).toBeDefined();
+        expect(enMap[key].trim().length).toBeGreaterThan(0);
+        expect(enMap[key]).not.toBe(enMap.earnings_event_update);
+        expect(enMap[key]).toBe(expectedEn);
+
+        expect(elMap[key]).toBeDefined();
+        expect(elMap[key].trim().length).toBeGreaterThan(0);
+        expect(elMap[key]).not.toBe(elMap.earnings_event_update);
+        expect(elMap[key]).toBe(expectedEl);
+      },
+    );
+  });
 });
 
 describe('Backend path resolution and skip guard', () => {

@@ -564,6 +564,253 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       }
     });
 
+    describe('Split event labels (row 194, decision 194.1)', () => {
+      // All six split events plus BOX_SIZE_CHANGED (written when dispatch confirms a split).
+      const splitTimelineCases: Array<{
+        type: string;
+        who: 'YOU' | 'DISPATCH' | 'SYSTEM';
+        enLabel: string;
+        enActor: string;
+        elLabel: string;
+        elActor: string;
+      }> = [
+        {
+          type: 'SPLIT_REQUESTED',
+          who: 'YOU',
+          enLabel: 'Split asked for',
+          enActor: 'You',
+          elLabel: 'Αίτημα διαχωρισμού',
+          elActor: 'Εσείς',
+        },
+        {
+          type: 'SPLIT_CONFIRMED',
+          who: 'DISPATCH',
+          enLabel: 'Order split',
+          enActor: 'Dispatch',
+          elLabel: 'Διαχωρισμός',
+          elActor: 'Συντονισμός',
+        },
+        {
+          type: 'SPLIT_REFUSED',
+          who: 'DISPATCH',
+          enLabel: 'Split refused',
+          enActor: 'Dispatch',
+          elLabel: 'Απόρριψη διαχωρισμού',
+          elActor: 'Συντονισμός',
+        },
+        {
+          type: 'SPLIT_CLOSED',
+          who: 'SYSTEM',
+          enLabel: 'Split request closed',
+          enActor: 'System',
+          elLabel: 'Κλείσιμο αιτήματος διαχωρισμού',
+          elActor: 'Σύστημα',
+        },
+        {
+          type: 'PARTNER_CHARGED_FOR_SPLIT',
+          who: 'SYSTEM',
+          enLabel: 'Restaurant charged',
+          enActor: 'System',
+          elLabel: 'Χρέωση καταστήματος',
+          elActor: 'Σύστημα',
+        },
+        {
+          type: 'PARTNER_SPLIT_CHARGE_VOIDED',
+          who: 'DISPATCH',
+          enLabel: 'Restaurant charge cancelled',
+          enActor: 'Dispatch',
+          elLabel: 'Ακύρωση χρέωσης',
+          elActor: 'Συντονισμός',
+        },
+        {
+          type: 'BOX_SIZE_CHANGED',
+          who: 'DISPATCH',
+          enLabel: 'Size changed',
+          enActor: 'Dispatch',
+          elLabel: 'Αλλαγή μεγέθους',
+          elActor: 'Συντονισμός',
+        },
+      ];
+
+      it.each(splitTimelineCases)(
+        'renders $type as "$enLabel" in English (with and without actor) and never "Update"',
+        ({ type, who, enLabel, enActor }) => {
+          const deliveryWithSplitEvent: EarningsDeliveryDetail = {
+            ...sampleDelivery,
+            timeline: [
+              {
+                type,
+                at: '2026-11-20T12:05:00.000Z',
+                who,
+                anotherRider: false,
+              },
+              {
+                type,
+                at: '2026-11-20T12:06:00.000Z',
+                who: null,
+                anotherRider: false,
+              },
+            ],
+          };
+
+          (useEarningsDelivery as jest.Mock).mockReturnValue({
+            data: deliveryWithSplitEvent,
+            isLoading: false,
+            isError: false,
+            isRefetching: false,
+            refetch: jest.fn(),
+          });
+
+          render(<EarningsDelivery {...defaultProps} />);
+
+          expect(screen.getByText(`${enLabel} · ${enActor}`)).toBeTruthy();
+          expect(screen.getByText(enLabel)).toBeTruthy();
+
+          // Never falls back to the generic "Update" label
+          expect(screen.queryByText(`Update · ${enActor}`)).toBeNull();
+          expect(screen.queryByText('Update')).toBeNull();
+        },
+      );
+
+      it.each(splitTimelineCases)(
+        'renders $type as "$elLabel" in Greek (with and without actor) and never "Ενημέρωση"',
+        async ({ type, who, elLabel, elActor, enActor }) => {
+          const deliveryWithSplitEvent: EarningsDeliveryDetail = {
+            ...sampleDelivery,
+            timeline: [
+              {
+                type,
+                at: '2026-11-20T12:05:00.000Z',
+                who,
+                anotherRider: false,
+              },
+              {
+                type,
+                at: '2026-11-20T12:06:00.000Z',
+                who: null,
+                anotherRider: false,
+              },
+            ],
+          };
+
+          (useEarningsDelivery as jest.Mock).mockReturnValue({
+            data: deliveryWithSplitEvent,
+            isLoading: false,
+            isError: false,
+            isRefetching: false,
+            refetch: jest.fn(),
+          });
+
+          // Switch language to Greek for this test and always restore English afterward
+          await act(async () => {
+            await i18n.changeLanguage('el');
+          });
+          try {
+            const { unmount } = render(<EarningsDelivery {...defaultProps} />);
+
+            expect(screen.getByText(`${elLabel} · ${elActor}`)).toBeTruthy();
+            expect(screen.getByText(elLabel)).toBeTruthy();
+
+            // Never falls back to Greek or English generic update text
+            expect(screen.queryByText(`Ενημέρωση · ${elActor}`)).toBeNull();
+            expect(screen.queryByText('Ενημέρωση')).toBeNull();
+            expect(screen.queryByText(`Update · ${enActor}`)).toBeNull();
+            expect(screen.queryByText('Update')).toBeNull();
+
+            unmount();
+          } finally {
+            await act(async () => {
+              await i18n.changeLanguage('en');
+            });
+          }
+        },
+      );
+
+      it('hides a split event label behind "Another rider took it" when anotherRider is true (en and el)', async () => {
+        const deliveryWithOtherRiderSplit: EarningsDeliveryDetail = {
+          ...sampleDelivery,
+          timeline: [
+            {
+              type: 'SPLIT_REQUESTED',
+              at: '2026-11-20T12:05:00.000Z',
+              who: null,
+              anotherRider: true,
+            },
+          ],
+        };
+
+        (useEarningsDelivery as jest.Mock).mockReturnValue({
+          data: deliveryWithOtherRiderSplit,
+          isLoading: false,
+          isError: false,
+          isRefetching: false,
+          refetch: jest.fn(),
+        });
+
+        // English: shows generic another-rider text, never the split label or Update
+        const firstRender = render(<EarningsDelivery {...defaultProps} />);
+        expect(screen.getByText('Another rider took it')).toBeTruthy();
+        expect(screen.queryByText('Split asked for')).toBeNull();
+        expect(screen.queryByText('Update')).toBeNull();
+        firstRender.unmount();
+
+        // Greek: shows Greek another-rider text, never the split label or Ενημέρωση
+        await act(async () => {
+          await i18n.changeLanguage('el');
+        });
+        try {
+          const secondRender = render(<EarningsDelivery {...defaultProps} />);
+          expect(screen.getByText('Την πήρε άλλος διανομέας')).toBeTruthy();
+          expect(screen.queryByText('Αίτημα διαχωρισμού')).toBeNull();
+          expect(screen.queryByText('Ενημέρωση')).toBeNull();
+          secondRender.unmount();
+        } finally {
+          await act(async () => {
+            await i18n.changeLanguage('en');
+          });
+        }
+      });
+
+      it('still falls back to "Update" / "Ενημέρωση" when an event type has no label', async () => {
+        const deliveryWithUnlabelledSplit: EarningsDeliveryDetail = {
+          ...sampleDelivery,
+          timeline: [
+            {
+              type: 'SPLIT_UNLABELLED_FUTURE_EVENT',
+              at: '2026-11-20T12:05:00.000Z',
+              who: 'DISPATCH',
+              anotherRider: false,
+            },
+          ],
+        };
+
+        (useEarningsDelivery as jest.Mock).mockReturnValue({
+          data: deliveryWithUnlabelledSplit,
+          isLoading: false,
+          isError: false,
+          isRefetching: false,
+          refetch: jest.fn(),
+        });
+
+        const firstRender = render(<EarningsDelivery {...defaultProps} />);
+        expect(screen.getByText('Update · Dispatch')).toBeTruthy();
+        firstRender.unmount();
+
+        await act(async () => {
+          await i18n.changeLanguage('el');
+        });
+        try {
+          const secondRender = render(<EarningsDelivery {...defaultProps} />);
+          expect(screen.getByText('Ενημέρωση · Συντονισμός')).toBeTruthy();
+          secondRender.unmount();
+        } finally {
+          await act(async () => {
+            await i18n.changeLanguage('en');
+          });
+        }
+      });
+    });
+
     it('shows "D MMM, HH:mm" on another Athens day than line before, clock only on same day, and first line shows day when differing from first job accept day (AC-11)', () => {
       // First job accepted on 2026-11-20T12:00:00Z (Athens day: 20 Nov)
       const deliveryWithMultiDayTimeline: EarningsDeliveryDetail = {
