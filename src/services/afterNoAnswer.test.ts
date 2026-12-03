@@ -50,12 +50,36 @@ describe('afterNoAnswer (scope row 208)', () => {
       expect(gotNoAnswer(timeoutError)).toBe(true);
     });
 
+    it('returns true for an Axios 502 Bad Gateway response (proxy gave up waiting)', () => {
+      expect(gotNoAnswer(makeAnsweredAxiosError(502, 'Bad Gateway'))).toBe(
+        true,
+      );
+    });
+
+    it('returns true for an Axios 504 Gateway Timeout response (proxy gave up waiting)', () => {
+      expect(gotNoAnswer(makeAnsweredAxiosError(504, 'Gateway Timeout'))).toBe(
+        true,
+      );
+    });
+
     it('returns false for answered Axios errors (404, 409, 500)', () => {
       expect(gotNoAnswer(makeAnsweredAxiosError(404, 'Not Found'))).toBe(false);
       expect(gotNoAnswer(makeAnsweredAxiosError(409, 'Conflict'))).toBe(false);
       expect(
         gotNoAnswer(makeAnsweredAxiosError(500, 'Internal Server Error')),
       ).toBe(false);
+    });
+
+    it('returns false for other server answers (500, 503, 400)', () => {
+      expect(
+        gotNoAnswer(makeAnsweredAxiosError(500, 'Internal Server Error')),
+      ).toBe(false);
+      expect(
+        gotNoAnswer(makeAnsweredAxiosError(503, 'Service Unavailable')),
+      ).toBe(false);
+      expect(gotNoAnswer(makeAnsweredAxiosError(400, 'Bad Request'))).toBe(
+        false,
+      );
     });
 
     it('returns false for non-Axios errors and non-error values', () => {
