@@ -166,13 +166,17 @@ export const useLocationTracking = (
         if (refusedByServer) {
           return;
         }
+        // Marked as sent at once, so fixes arriving while this send is on its way never go out too (spec 0022,
+        // AC-13: no finer data than before); a send that fails takes the mark back, so the next fix tries again.
+        const before = lastForwarded;
+        const sent: ForwardedFix = { latitude, longitude, at: now };
+        lastForwarded = sent;
         services.userService
           .setUserLocation({ latitude, longitude })
-          .then(() => {
-            // Counted as sent only once the server has it, so a failed send is tried again on the next fix.
-            lastForwarded = { latitude, longitude, at: now };
-          })
           .catch(error => {
+            if (lastForwarded === sent) {
+              lastForwarded = before;
+            }
             if (isOfflineRefusal(error)) {
               refusedByServer = true;
               // Outside an SOS nothing else needs this watch, so it stops quietly; during an SOS it
