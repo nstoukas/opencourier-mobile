@@ -18,7 +18,7 @@ import {
 import {
   ForwardedFix,
   TrackingMode,
-  WATCH_OPTIONS,
+  osWatchOptions,
   ordinaryModeFor,
   shouldForwardOrdinaryFix,
   trackingModeFor,
@@ -149,25 +149,29 @@ export const useLocationTracking = (
               console.log('Could not keep an SOS point', error),
             );
           }
-          // The ordinary location, no more often than without the SOS.
-          const now = Date.now();
-          if (
-            !shouldForwardOrdinaryFix(
-              ordinaryModeNow.current,
-              lastForwarded,
-              { latitude, longitude },
-              now,
-            )
-          ) {
-            return;
-          }
-          lastForwarded = { latitude, longitude, at: now };
+        }
+        // The ordinary location: when the rider moved enough, or every 4 minutes even when still (spec 0066). During
+        // an SOS, no more often than without it.
+        const now = Date.now();
+        if (
+          !shouldForwardOrdinaryFix(
+            mode === TrackingMode.Sos ? ordinaryModeNow.current : mode,
+            lastForwarded,
+            { latitude, longitude },
+            now,
+          )
+        ) {
+          return;
         }
         if (refusedByServer) {
           return;
         }
         services.userService
           .setUserLocation({ latitude, longitude })
+          .then(() => {
+            // Counted as sent only once the server has it, so a failed send is tried again on the next fix.
+            lastForwarded = { latitude, longitude, at: now };
+          })
           .catch(error => {
             if (isOfflineRefusal(error)) {
               refusedByServer = true;
@@ -194,7 +198,7 @@ export const useLocationTracking = (
             : cached,
         );
       },
-      WATCH_OPTIONS[mode],
+      osWatchOptions(mode),
       code => {
         // Row 156: location switched off on the phone. Other errors (a slow fix) never warn.
         if (active && LOCATION_OFF_ERROR_CODES.includes(code)) {

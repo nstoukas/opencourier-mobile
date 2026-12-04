@@ -101,11 +101,13 @@ export type ForwardedFix = {
   at: number;
 };
 
-// During an SOS the one watch gives a fix every 5 s, but dispatch must get no
-// finer data than before (spec 0022, AC-13). A fix goes out as the ordinary
-// location only as often as the mode the rider would otherwise be in allows:
-// at least its `fastestInterval` after the last one sent and at least its
-// `distanceFilter` away from it. With no ordinary mode (Offline, no job),
+// Whether a fix goes out as the ordinary location. The watch delivers fixes at
+// its interval whether or not the phone moved (`osWatchOptions`), so this decides:
+// at least the mode's `fastestInterval` after the last one sent and at least its
+// `distanceFilter` away from it, or `POSITION_REFRESH_MS` after it whatever the
+// distance (spec 0066). During an SOS the one watch gives a fix every 5 s, but
+// dispatch must get no finer data than before (spec 0022, AC-13), so the mode the
+// rider would otherwise be in decides. With no ordinary mode (Offline, no job),
 // nothing goes out at all. The first fix of a mode always goes out.
 export const shouldForwardOrdinaryFix = (
   ordinaryMode: TrackingMode,
@@ -123,8 +125,26 @@ export const shouldForwardOrdinaryFix = (
     return true;
   }
   const options = WATCH_OPTIONS[ordinaryMode];
+  const sinceLast = now - last.at;
+  // Spec 0066 (row 209): a still phone still says it is alive, so matching never mistakes a rider waiting without
+  // moving for a phone that died.
+  if (sinceLast >= POSITION_REFRESH_MS) {
+    return true;
+  }
   return (
-    now - last.at >= options.fastestInterval &&
+    sinceLast >= options.fastestInterval &&
     metresBetween(last, fix) >= options.distanceFilter
   );
 };
+
+// Spec 0066 (row 209): while Online, a position goes to the server at least this often even when the rider has not
+// moved: under the co-op's smallest setting for "an old position" (5 minutes) and the dispatch map's 5 minute rule.
+export const POSITION_REFRESH_MS = 4 * 60 * 1000;
+
+// What the phone's location watch itself is asked for. While waiting or on a job the OS delivers a fix at the mode's
+// interval even when the phone is still (no OS distance filter), so the 4 minute send above can happen with the
+// screen off: the watch's callback reaches the app in the background, a plain timer might not. Which fixes are sent is
+// decided by `shouldForwardOrdinaryFix`, with the mode's distance. SOS already takes every fix.
+export const osWatchOptions = (
+  mode: TrackingMode.Waiting | TrackingMode.Job | TrackingMode.Sos,
+): WatchOptions => ({ ...WATCH_OPTIONS[mode], distanceFilter: 0 });

@@ -195,6 +195,11 @@ const SocketProvider = ({ children }: Props) => {
           console.log('Could not show the dispatch stop notice', error),
         );
       },
+      // Spec 0066 (row 209): an admin, or Last call ending at an accept, changed this rider's status. The rider is
+      // read again, so tracking follows the new status at once (an Offline stops it).
+      onCourierStatusChanged: () => {
+        queryClient.invalidateQueries({ queryKey: [QueryKeys.user] });
+      },
       // Spec 0035 (AC-11): dispatch answered a removal request.
       onRemovalRequestDecided: (message: unknown) => {
         receiveRemovalDecision(message, queryClient).catch(error =>

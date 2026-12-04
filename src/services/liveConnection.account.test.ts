@@ -55,6 +55,7 @@ describe('LiveConnection: a connection the server refused with a code (spec 0051
       onRemovalRequestDecided: jest.fn(),
       onSplitRequestDecided: jest.fn(),
       onDispatchStopChanged: jest.fn(),
+      onCourierStatusChanged: jest.fn(),
       onChatMessage: jest.fn(),
       onChatReadByDispatch: jest.fn(),
       onRefusedWithCode: jest.fn(),

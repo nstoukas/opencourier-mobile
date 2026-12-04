@@ -131,6 +131,15 @@ export const onRemoteMessage = async (
     }
     return;
   }
+  // Spec 0066 (row 209): the rider's status changed on the server. A phone asleep reads the rider again, so an admin's
+  // Offline stops its tracking at once (Android starts tracking only with the app in front, so an Online waits for
+  // that). Only a phone still logged in.
+  if (message.data?.type === 'COURIER_STATUS_CHANGED') {
+    if (await AsyncStorage.getItem('token')) {
+      queryClient.invalidateQueries({ queryKey: [QueryKeys.user] });
+    }
+    return;
+  }
   // Spec 0035 (AC-11): dispatch answered a removal request. Only a phone still logged in shows it.
   if (message.data?.type === 'REMOVAL_REQUEST_DECIDED') {
     if (await AsyncStorage.getItem('token')) {
