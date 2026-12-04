@@ -25,6 +25,7 @@ import type { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import { EventType, type Event } from '@notifee/react-native';
 import { queryClient } from '@app/services/queryClient';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { refreshJobsThenRider } from '@app/services/refreshRiderAndJobs';
 import { Order } from '@app/types/types';
 import { isHomeInFront } from '@app/navigation/navigationRef';
 import { fromNotificationData, parseOfferMessage } from './offerMessage';
@@ -136,7 +137,10 @@ export const onRemoteMessage = async (
   // that). Only a phone still logged in.
   if (message.data?.type === 'COURIER_STATUS_CHANGED') {
     if (await AsyncStorage.getItem('token')) {
-      queryClient.invalidateQueries({ queryKey: [QueryKeys.user] });
+      // Jobs first, then the rider (row 209 review), awaited so a phone woken only for this finishes the reads.
+      await refreshJobsThenRider(queryClient).catch(error =>
+        console.log('Could not read the rider again', error),
+      );
     }
     return;
   }

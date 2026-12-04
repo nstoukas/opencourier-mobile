@@ -127,8 +127,9 @@ export const shouldForwardOrdinaryFix = (
   const options = WATCH_OPTIONS[ordinaryMode];
   const sinceLast = now - last.at;
   // Spec 0066 (row 209): a still phone still says it is alive, so matching never mistakes a rider waiting without
-  // moving for a phone that died.
-  if (sinceLast >= POSITION_REFRESH_MS) {
+  // moving for a phone that died. Fixes come once per watch interval, so the send is due one interval early: the
+  // fix that lands next is then never later than POSITION_REFRESH_MS (row 209 review).
+  if (sinceLast >= POSITION_REFRESH_MS - options.interval) {
     return true;
   }
   return (
@@ -138,7 +139,7 @@ export const shouldForwardOrdinaryFix = (
 };
 
 // Spec 0066 (row 209): while Online, a position goes to the server at least this often even when the rider has not
-// moved: under the co-op's smallest setting for "an old position" (5 minutes) and the dispatch map's 5 minute rule.
+// moved (sent from one watch interval before it, so the fix that lands is never later): under the co-op's smallest setting for "an old position" (5 minutes) and the dispatch map's 5 minute rule.
 export const POSITION_REFRESH_MS = 4 * 60 * 1000;
 
 // What the phone's location watch itself is asked for. While waiting or on a job the OS delivers a fix at the mode's

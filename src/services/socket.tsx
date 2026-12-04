@@ -12,6 +12,7 @@ import { receiveDispatchStopNotice } from '@app/services/dispatchStopNotice/disp
 import useUser from '@app/hooks/useUser';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { refreshJobsThenRider } from '@app/services/refreshRiderAndJobs';
 import { inProgressOrdersAsShown } from '@app/utilities/inProgressListFilter';
 import { useJobStepOutbox, useOutboxItems } from '@app/hooks/useJobStepOutbox';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -198,7 +199,10 @@ const SocketProvider = ({ children }: Props) => {
       // Spec 0066 (row 209): an admin, or Last call ending at an accept, changed this rider's status. The rider is
       // read again, so tracking follows the new status at once (an Offline stops it).
       onCourierStatusChanged: () => {
-        queryClient.invalidateQueries({ queryKey: [QueryKeys.user] });
+        // Jobs first, then the rider (row 209 review): see refreshJobsThenRider.
+        refreshJobsThenRider(queryClient).catch(error =>
+          console.log('Could not read the rider again', error),
+        );
       },
       // Spec 0035 (AC-11): dispatch answered a removal request.
       onRemovalRequestDecided: (message: unknown) => {
