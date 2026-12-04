@@ -188,7 +188,7 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
   });
 
   describe('Clause 2: Watch options for waiting vs on a job', () => {
-    it('passes waiting options to watchPosition when rider has no in-progress delivery', async () => {
+    it('passes waiting options with distanceFilter 0 to watchPosition when rider has no in-progress delivery', async () => {
       mockGetInProgressOrders.mockResolvedValue([]);
 
       const { result } = renderHook(
@@ -197,18 +197,22 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
       );
 
       expect(result.current).toBe(TrackingMode.Waiting);
+      // Spec 0066 (AC-5): OS distance filter is 0 so still phones still get periodic fixes; accuracy stays rough.
       expect(Geolocation.watchPosition).toHaveBeenCalledWith(
         expect.any(Function),
         expect.any(Function),
         {
-          ...WATCH_OPTIONS[TrackingMode.Waiting],
+          interval: 60000,
+          fastestInterval: 30000,
+          distanceFilter: 0,
+          enableHighAccuracy: false,
           showLocationDialog: false,
           showsBackgroundLocationIndicator: true,
         },
       );
     });
 
-    it('passes job options to watchPosition when rider has an in-progress delivery', async () => {
+    it('passes job options with distanceFilter 0 to watchPosition when rider has an in-progress delivery', async () => {
       // Pre-seed query cache with an active job
       queryClient.setQueryData([QueryKeys.inProgressOrders], [activeJob]);
 
@@ -218,11 +222,15 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
       );
 
       expect(result.current).toBe(TrackingMode.Job);
+      // Spec 0066 (AC-5): OS distance filter is 0 so still phones at pickup/dropoff still refresh; accuracy stays precise.
       expect(Geolocation.watchPosition).toHaveBeenCalledWith(
         expect.any(Function),
         expect.any(Function),
         {
-          ...WATCH_OPTIONS[TrackingMode.Job],
+          interval: 10000,
+          fastestInterval: 10000,
+          distanceFilter: 0,
+          enableHighAccuracy: true,
           showLocationDialog: false,
           showsBackgroundLocationIndicator: true,
         },

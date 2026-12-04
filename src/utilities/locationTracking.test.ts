@@ -1,8 +1,10 @@
 import { UserStatus } from '@app/types/types';
 import {
+  POSITION_REFRESH_MS,
   TrackingMode,
   WATCH_OPTIONS,
   ordinaryModeFor,
+  osWatchOptions,
   shouldForwardOrdinaryFix,
   trackingModeFor,
 } from './locationTracking';
@@ -175,6 +177,157 @@ describe('locationTracking (Row 67, Row 73, spec 0022, AC-5, AC-13, decision 73.
       expect(
         shouldForwardOrdinaryFix(TrackingMode.Job, last, move50m, 20000),
       ).toBe(true);
+    });
+  });
+
+  describe('still-phone refresh and osWatchOptions (spec 0066, row 209, AC-5)', () => {
+    const origin = { latitude: 39.3622, longitude: 22.9425 };
+
+    it('pins POSITION_REFRESH_MS to 4 minutes (240000 ms)', () => {
+      expect(POSITION_REFRESH_MS).toBe(4 * 60 * 1000);
+    });
+
+    it('osWatchOptions returns distanceFilter 0 while keeping each mode’s interval, fastestInterval, and accuracy', () => {
+      // Waiting: rough accuracy (enableHighAccuracy: false), 60 s interval, literal distanceFilter 0
+      expect(osWatchOptions(TrackingMode.Waiting)).toEqual({
+        interval: 60000,
+        fastestInterval: 30000,
+        distanceFilter: 0,
+        enableHighAccuracy: false,
+      });
+
+      // Job: precise accuracy (enableHighAccuracy: true), 10 s interval, literal distanceFilter 0
+      expect(osWatchOptions(TrackingMode.Job)).toEqual({
+        interval: 10000,
+        fastestInterval: 10000,
+        distanceFilter: 0,
+        enableHighAccuracy: true,
+      });
+
+      // SOS: precise accuracy, 5 s interval, literal distanceFilter 0
+      expect(osWatchOptions(TrackingMode.Sos)).toEqual({
+        interval: 5000,
+        fastestInterval: 5000,
+        distanceFilter: 0,
+        enableHighAccuracy: true,
+      });
+
+      // Must not mutate the original WATCH_OPTIONS objects used by the move gate
+      expect(WATCH_OPTIONS[TrackingMode.Waiting].distanceFilter).toBe(100);
+      expect(WATCH_OPTIONS[TrackingMode.Job].distanceFilter).toBe(30);
+    });
+
+    it('Waiting mode: forwards a still fix once POSITION_REFRESH_MS minus the 60 s interval (180 s) has passed', () => {
+      const last = { ...origin, at: 1_000_000 };
+      const dueAt = last.at + POSITION_REFRESH_MS - 60_000; // 180_000 ms after last
+
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Waiting, last, origin, dueAt - 1),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Waiting, last, origin, dueAt),
+      ).toBe(true);
+    });
+
+    it('Waiting mode: still fixes spaced 59.9 s apart reach the server no later than 4 minutes', () => {
+      const sentAt = 1_000_000;
+      const last = { ...origin, at: sentAt };
+      const spacingMs = 59_900;
+
+      // 1st, 2nd, and 3rd fixes (59.9 s, 119.8 s, 179.7 s) are below 180 s -> held back
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Waiting,
+          last,
+          origin,
+          sentAt + spacingMs,
+        ),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Waiting,
+          last,
+          origin,
+          sentAt + spacingMs * 2,
+        ),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Waiting,
+          last,
+          origin,
+          sentAt + spacingMs * 3,
+        ),
+      ).toBe(false);
+
+      // 4th fix arrives at 239.6 s (still <= 4 min) and must be forwarded so it never slips to ~5 min
+      const fourthFixAt = sentAt + spacingMs * 4;
+      expect(fourthFixAt - sentAt).toBeLessThanOrEqual(POSITION_REFRESH_MS);
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Waiting,
+          last,
+          origin,
+          fourthFixAt,
+        ),
+      ).toBe(true);
+    });
+
+    it('Job mode: forwards a still fix once POSITION_REFRESH_MS minus the 10 s interval (230 s) has passed', () => {
+      const last = { ...origin, at: 1_000_000 };
+      const dueAt = last.at + POSITION_REFRESH_MS - 10_000; // 230_000 ms after last
+
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Job, last, origin, dueAt - 1),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Job, last, origin, dueAt),
+      ).toBe(true);
+    });
+
+    it('Job mode: still fixes spaced 9.9 s apart reach the server no later than 4 minutes', () => {
+      const sentAt = 1_000_000;
+      const last = { ...origin, at: sentAt };
+      const spacingMs = 9_900;
+
+      // 23rd fix at 227.7 s is below 230 s -> held back
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Job,
+          last,
+          origin,
+          sentAt + spacingMs * 23,
+        ),
+      ).toBe(false);
+
+      // 24th fix at 237.6 s (still <= 4 min) must be forwarded so it never slips past 4 min
+      const twentyFourthFixAt = sentAt + spacingMs * 24;
+      expect(twentyFourthFixAt - sentAt).toBeLessThanOrEqual(
+        POSITION_REFRESH_MS,
+      );
+      expect(
+        shouldForwardOrdinaryFix(
+          TrackingMode.Job,
+          last,
+          origin,
+          twentyFourthFixAt,
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false for TrackingMode.Off and TrackingMode.Sos even after POSITION_REFRESH_MS has passed', () => {
+      const last = { ...origin, at: 1_000_000 };
+      const muchLater = last.at + POSITION_REFRESH_MS + 60_000;
+
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Off, last, origin, muchLater),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Sos, undefined, origin, last.at),
+      ).toBe(false);
+      expect(
+        shouldForwardOrdinaryFix(TrackingMode.Sos, last, origin, muchLater),
+      ).toBe(false);
     });
   });
 });
