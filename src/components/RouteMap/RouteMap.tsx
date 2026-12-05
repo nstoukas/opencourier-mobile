@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import MapView, { Callout, Polyline } from 'react-native-maps';
 import { useTranslation } from 'react-i18next';
 import {
@@ -19,6 +25,7 @@ import { HouseLineIcon } from 'phosphor-react-native/src/icons/HouseLine';
 import { PickupPoint, RouteLeg, RoutePoint, RouteStop } from '@app/types/route';
 import { FALLBACK_CENTRE, isRiderLeg } from '@app/utilities/routeLegs';
 import { StillMarker } from '@app/components/RouteMap/StillMarker';
+import { fitPadding } from '@app/components/RouteMap/fitPadding';
 
 type Props = {
   // The legs to draw, already filtered by `visibleLegs` (spec 0018, AC-6).
@@ -50,7 +57,6 @@ type Props = {
 const NO_STOPS: RouteStop[] = [];
 
 const ZOOMED_IN = { latitudeDelta: 0.02, longitudeDelta: 0.02 };
-const EDGE = 48;
 
 // Spec 0018: the full screen map behind home. It draws the rider (from the
 // phone), the restaurant and customer pins, each route leg, and, when on, a
@@ -69,6 +75,9 @@ export const RouteMap = ({
   topInset = 0,
 }: Props) => {
   const { t } = useTranslation();
+  // The window's height now; unlike a value read once at start, this hook
+  // gives the new height after the phone turns, and redraws with it.
+  const { height: windowHeight } = useWindowDimensions();
   // `useRef` holds the map itself, so the fit and recentre can move it.
   const mapRef = useRef<MapView>(null);
 
@@ -94,15 +103,9 @@ export const RouteMap = ({
     if (!map) {
       return;
     }
-    // The room each fit leaves around the points. EDGE past each slot keeps a
-    // pin's own picture (drawn around its point) clear of the slot too. At the
-    // top, never less than the fixed margin used before the slot was measured.
-    const edgePadding = {
-      top: Math.max(EDGE * 2, topInset + EDGE),
-      right: EDGE,
-      bottom: bottomInset + EDGE,
-      left: EDGE,
-    };
+    // The room each fit leaves around the points: clear of the top slot and
+    // the card, but always leaving a band of map to fit into (row 215).
+    const edgePadding = fitPadding(windowHeight, topInset, bottomInset);
     // With an offer or job: everything on it. With nothing: the rider, then the
     // restaurants, then Volos (AC-5).
     const hasJob =
@@ -127,8 +130,9 @@ export const RouteMap = ({
   // first becomes available for this key: the map itself (Android ignores a
   // fit before it is ready), the card's height, the top slot's height, the
   // route's lines, the rider's own position, or (with no job) the restaurants
-  // (Fable's review). Each of these flips once, so the fit runs a few times at
-  // most per delivery and status.
+  // (Fable's review). Each of these is checked as "known yet or not", so the
+  // fit runs a few times at most per delivery and status; a later change in a
+  // height (a banner, the card growing) does not fit again by itself.
   const [mapReady, setMapReady] = useState(false);
   const hasOwnPosition = ownPosition !== null;
   const hasLegs = legs.length > 0;

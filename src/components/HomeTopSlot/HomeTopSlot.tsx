@@ -48,7 +48,8 @@ export const HomeTopSlot = ({
       style={[styles.container, { paddingTop: top + space['2'] }]}
       testID="home-top-slot"
       pointerEvents="box-none"
-      // The slot sits at the very top, so its height is also where it ends.
+      // The slot sits at the very top of Home, the same parent the map fills,
+      // so its height is also where it ends on the map.
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
       <View style={styles.row}>
         {/* The white frame holds the avatar and the connection dot; the status
