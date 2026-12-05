@@ -52,9 +52,12 @@
         android:name="app.notifee.core.ForegroundService"
         android:exported="false"
         android:foregroundServiceType="location" />
+      <!-- Row 216: portrait only, like the iPhone build (Info.plist). Home's card and map are laid
+           out for an upright phone; turned sideways the card covered most of the map. -->
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
+        android:screenOrientation="portrait"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
@@ -69,6 +72,7 @@
       <activity
         android:name=".OfferAlertActivity"
         android:label="@string/app_name"
+        android:screenOrientation="portrait"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
         android:launchMode="singleInstance"
         android:taskAffinity="com.opendeli.offeralert"
