@@ -3,6 +3,8 @@ buildscript {
         buildToolsVersion = "35.0.0"
         minSdkVersion = 23
         compileSdkVersion = 35
+        // Raising this to 36 (Android 16) makes large screens (tablets, unfolded
+        // foldables) ignore the manifest's portrait lock (row 216).
         targetSdkVersion = 35
         ndkVersion = "26.1.10909125"
         kotlinVersion = "1.9.22"

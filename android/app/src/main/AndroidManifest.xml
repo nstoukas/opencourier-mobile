@@ -68,7 +68,8 @@
         </intent-filter>
       </activity>
       <!-- The offer screen an alert opens (row 58). The only screen allowed over the
-           lock screen: it shows the offer card's facts and nothing else. -->
+           lock screen: it shows the offer card's facts and nothing else. Portrait only too
+           (row 216), so a phone lying sideways does not get a sideways alert. -->
       <activity
         android:name=".OfferAlertActivity"
         android:label="@string/app_name"
