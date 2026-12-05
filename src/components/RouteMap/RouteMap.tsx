@@ -40,6 +40,10 @@ type Props = {
   fitKey: string;
   // Room the bottom card takes, so the fit keeps the route above it.
   bottomInset: number;
+  // Room the top slot takes (badge, hours, SOS, banners), so the fit keeps the
+  // pins below it. Left out or 0 until it is measured: the fit then keeps the
+  // fixed top margin it always had.
+  topInset?: number;
 };
 
 // One empty list for every single order, so the memo below keeps its value.
@@ -62,6 +66,7 @@ export const RouteMap = ({
   onToggleRestaurantLayer,
   fitKey,
   bottomInset,
+  topInset = 0,
 }: Props) => {
   const { t } = useTranslation();
   // `useRef` holds the map itself, so the fit and recentre can move it.
@@ -89,20 +94,21 @@ export const RouteMap = ({
     if (!map) {
       return;
     }
+    // The room each fit leaves around the points. EDGE past each slot keeps a
+    // pin's own picture (drawn around its point) clear of the slot too. At the
+    // top, never less than the fixed margin used before the slot was measured.
+    const edgePadding = {
+      top: Math.max(EDGE * 2, topInset + EDGE),
+      right: EDGE,
+      bottom: bottomInset + EDGE,
+      left: EDGE,
+    };
     // With an offer or job: everything on it. With nothing: the rider, then the
     // restaurants, then Volos (AC-5).
     const hasJob =
       pickup !== undefined || dropoff !== undefined || stops.length > 0;
     if (hasJob && fitPoints.length > 1) {
-      map.fitToCoordinates(fitPoints, {
-        edgePadding: {
-          top: EDGE * 2,
-          right: EDGE,
-          bottom: bottomInset + EDGE,
-          left: EDGE,
-        },
-        animated: true,
-      });
+      map.fitToCoordinates(fitPoints, { edgePadding, animated: true });
       return;
     }
     if (ownPosition) {
@@ -110,15 +116,7 @@ export const RouteMap = ({
       return;
     }
     if (pickupPoints.length > 1) {
-      map.fitToCoordinates(pickupPoints, {
-        edgePadding: {
-          top: EDGE * 2,
-          right: EDGE,
-          bottom: bottomInset + EDGE,
-          left: EDGE,
-        },
-        animated: true,
-      });
+      map.fitToCoordinates(pickupPoints, { edgePadding, animated: true });
       return;
     }
     map.animateToRegion({ ...FALLBACK_CENTRE, ...ZOOMED_IN });
@@ -127,13 +125,15 @@ export const RouteMap = ({
   // Fit once per delivery and status, so a rider who zoomed keeps the zoom
   // through the minute refetches, and again only when something the fit needs
   // first becomes available for this key: the map itself (Android ignores a
-  // fit before it is ready), the card's height, the route's lines, the rider's
-  // own position, or (with no job) the restaurants (Fable's review). Each of
-  // these flips once, so the fit runs a few times at most per delivery and status.
+  // fit before it is ready), the card's height, the top slot's height, the
+  // route's lines, the rider's own position, or (with no job) the restaurants
+  // (Fable's review). Each of these flips once, so the fit runs a few times at
+  // most per delivery and status.
   const [mapReady, setMapReady] = useState(false);
   const hasOwnPosition = ownPosition !== null;
   const hasLegs = legs.length > 0;
   const insetKnown = bottomInset > 0;
+  const topInsetKnown = topInset > 0;
   const hasPickupPoints = pickupPoints.length > 0;
   useEffect(() => {
     if (mapReady) {
@@ -141,7 +141,15 @@ export const RouteMap = ({
     }
     // `frame` reads the latest props; only these changes should move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, mapReady, hasOwnPosition, hasLegs, insetKnown, hasPickupPoints]);
+  }, [
+    fitKey,
+    mapReady,
+    hasOwnPosition,
+    hasLegs,
+    insetKnown,
+    topInsetKnown,
+    hasPickupPoints,
+  ]);
 
   return (
     <View style={StyleSheet.absoluteFill} testID="route-map">

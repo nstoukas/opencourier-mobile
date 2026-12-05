@@ -25,6 +25,9 @@ type Props = {
   // Shown in the top row between the badge and SOS: the shift's hours and pay
   // (spec 0040, AC-10). Centred in the room left between them.
   middle?: ReactNode;
+  // Called with the slot's height, from the top of the screen to the bottom of
+  // the last banner, so the map's fit keeps pins out from under it.
+  onHeight?: (height: number) => void;
 };
 
 // Spec 0018 (AC-14): the top of home, over the map. The badge opens the side
@@ -37,13 +40,16 @@ export const HomeTopSlot = ({
   children,
   sosAction,
   middle,
+  onHeight,
 }: Props) => {
   const { top } = useSafeAreaInsets();
   return (
     <View
       style={[styles.container, { paddingTop: top + space['2'] }]}
       testID="home-top-slot"
-      pointerEvents="box-none">
+      pointerEvents="box-none"
+      // The slot sits at the very top, so its height is also where it ends.
+      onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
       <View style={styles.row}>
         {/* The white frame holds the avatar and the connection dot; the status
             word hangs centred under the frame, its top touching the frame's

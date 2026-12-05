@@ -345,6 +345,9 @@ export const HomeScreen = ({ navigation }: Props) => {
   };
 
   const [cardHeight, setCardHeight] = useState(0);
+  // The top slot's height (badge, hours, SOS, banners), so the map's fit keeps
+  // pins out from under it, as the card's height does at the bottom.
+  const [topSlotHeight, setTopSlotHeight] = useState(0);
 
   // Spec 0053: the riders' notes on a held job's stop. Adding and editing open the note screen,
   // deleting asks first; upvote and flag go straight to the server.
@@ -647,11 +650,13 @@ export const HomeScreen = ({ navigation }: Props) => {
           (shownStack ? stackServerStatuses : serverStatus) ?? ''
         }`}
         bottomInset={cardHeight}
+        topInset={topSlotHeight}
       />
       <HomeTopSlot
         userStatus={userStatus}
         connectionStatus={connectionStatus}
         onMenu={() => navigation.toggleDrawer()}
+        onHeight={setTopSlotHeight}
         sosAction={
           showSosPill ? <SosHoldButton onHeld={onSosHeld} /> : undefined
         }
