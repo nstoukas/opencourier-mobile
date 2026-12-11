@@ -138,7 +138,12 @@ const SocketProvider = ({ children }: Props) => {
       // moment, and Android may refuse the restart in the background.
       onDeliveryStatusUpdated: () => {
         // cancelledJobs: a job of this rider's cancelled now shows its card at once (spec 0015).
-        refetch([QueryKeys.newOrders, QueryKeys.cancelledJobs]);
+        // takenAwayJobs: a job reassigned away or returned by a dispatch stop shows its card at once (spec 0070).
+        refetch([
+          QueryKeys.newOrders,
+          QueryKeys.cancelledJobs,
+          QueryKeys.takenAwayJobs,
+        ]);
         // Spec 0042: a cancel, reassignment or end by dispatch changes the rider's Earnings rows and the
         // job's detail; mark them stale so an open Earnings screen reads them again (AC-13).
         queryClient.invalidateQueries({ queryKey: [QueryKeys.earningsMonth] });

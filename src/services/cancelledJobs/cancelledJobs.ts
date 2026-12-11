@@ -91,8 +91,9 @@ const ALERTED_KEY = 'cancelledJobsAlerted';
 const ACKNOWLEDGED_KEY = 'cancelledJobsAcknowledged';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-// Creating a channel that exists already changes nothing, so this runs before every alert.
-const ensureCancelledChannel = async () => {
+// Creating a channel that exists already changes nothing, so this runs before every alert. Shared with the taken away
+// alert (spec 0070), which rings on the same channel.
+export const ensureCancelledChannel = async () => {
   if (Platform.OS !== 'android') {
     return;
   }
@@ -111,9 +112,10 @@ const ensureCancelledChannel = async () => {
 
 // Ids kept on the phone with the time they were added, pruned after 24 hours (the server only
 // sends jobs cancelled in the last 24 hours, so an older id can never come back).
-type IdTimes = Record<string, number>;
+export type IdTimes = Record<string, number>;
 
-const readIds = async (key: string, now: number): Promise<IdTimes> => {
+// Exported for the taken away card (spec 0070), which keeps its own keys the same way.
+export const readIds = async (key: string, now: number): Promise<IdTimes> => {
   try {
     const raw = await AsyncStorage.getItem(key);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -134,7 +136,7 @@ const readIds = async (key: string, now: number): Promise<IdTimes> => {
   }
 };
 
-const addId = async (key: string, id: string, now: number) => {
+export const addId = async (key: string, id: string, now: number) => {
   const ids = await readIds(key, now);
   ids[id] = now;
   await AsyncStorage.setItem(key, JSON.stringify(ids));

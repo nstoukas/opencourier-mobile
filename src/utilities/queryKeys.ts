@@ -15,6 +15,8 @@ export const QueryKeys = {
   jobContact: 'jobContact',
   // The rider's jobs cancelled after they accepted them (spec 0015); saved to disk too.
   cancelledJobs: 'cancelledJobs',
+  // Spec 0070: the rider's jobs taken away (a Reassign or a dispatch stop) in the last 24 hours.
+  takenAwayJobs: 'takenAwayJobs',
   // The road route of the offer or job on home (spec 0018). Never saved to disk:
   // it says where the rider is.
   deliveryRoute: 'deliveryRoute',

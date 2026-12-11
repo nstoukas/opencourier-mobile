@@ -700,6 +700,12 @@ export default {
   earnings_cancelled_job: 'Cancelled job',
   // Row 112 review: paid when an admin moved the job to another rider.
   earnings_reassigned_job: 'Reassigned job',
+  // Spec 0070: a job taken away (short words; operator 23 Nov).
+  taken_away_reassigned: 'Given to another rider',
+  taken_away_stop: 'Dispatch stopped',
+  taken_away_pay: 'Pay: {{amount}}',
+  taken_away_pay_ask: 'Pay: ask dispatch',
+  taken_away_keep_food: 'Keep the food. Call dispatch.',
   earnings_dispatch_stop: 'Dispatch stop',
   earnings_settled: '{{what}} · counted in the delivery',
   // Spec 0016: floor and doorbell on the job screen, and moving a wrong pin.

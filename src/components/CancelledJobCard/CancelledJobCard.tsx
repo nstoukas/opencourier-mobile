@@ -32,12 +32,18 @@ const NOTE_MAX = 500;
 type Props = {
   // Whether Home is the screen in front (its useIsFocused): the list polls only then.
   inFront?: boolean;
+  // Spec 0070 (AC-8): told whether this card covers the screen now, so Home shows one full screen card at a time (a
+  // cancelled job first, then a taken away one).
+  onShowingChange?: (showing: boolean) => void;
 };
 
 // Spec 0015, AC-7 and AC-8. Covers the whole screen while a cancelled job still needs the rider:
 // the pay, who cancelled, and what to do with the food. After a pickup it stays until the rider
 // says what happened to the food; before a pickup, until they tap OK. Nothing about the customer.
-export const CancelledJobCard = ({ inFront = true }: Props) => {
+export const CancelledJobCard = ({
+  inFront = true,
+  onShowingChange,
+}: Props) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data: jobs } = useCancelledJobs(inFront);
@@ -69,6 +75,12 @@ export const CancelledJobCard = ({ inFront = true }: Props) => {
     setNote('');
     setErrorText(null);
   }, [job?.id]);
+
+  // Spec 0070 (AC-8): covering the screen means a job needing the rider and not set aside behind its banner.
+  const showing = !!job && !later.has(job.id);
+  useEffect(() => {
+    onShowingChange?.(showing);
+  }, [showing, onShowingChange]);
 
   if (!job) {
     return null;

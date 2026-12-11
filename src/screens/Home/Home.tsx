@@ -9,6 +9,7 @@ import { DispatchStopBanner } from '@app/components/DispatchStopBanner/DispatchS
 import { ShiftBanner } from '@app/components/ShiftBanner/ShiftBanner';
 import { TimeWorkedCounter } from '@app/components/TimeWorkedCounter/TimeWorkedCounter';
 import { CancelledJobCard } from '@app/components/CancelledJobCard/CancelledJobCard';
+import { TakenAwayJobCard } from '@app/components/TakenAwayJobCard/TakenAwayJobCard';
 import { RemovalNotices } from '@app/components/RemovalNotices/RemovalNotices';
 import { RefusedSteps } from '@app/components/RefusedSteps/RefusedSteps';
 import { NewOrderCell } from '@app/components/NewOrderCell/NewOrderCell';
@@ -135,6 +136,13 @@ export const HomeScreen = ({ navigation }: Props) => {
   const { locationPermission, requestLocationPermission } =
     useLocationPermission();
   const isFocused = useIsFocused();
+  // Spec 0070 (AC-8): whether the cancelled job card covers the screen; the taken away card waits until it does not.
+  const [cancelledShowing, setCancelledShowing] = useState(false);
+  // Spec 0070 (AC-3): the rider's chat with dispatch, not tagged with an order (the job is no longer theirs).
+  const openDispatchChat = useCallback(
+    () => navigation.navigate(MainScreens.Chat),
+    [navigation],
+  );
   const { data: jobContact } = useJobContact(isFocused);
   const dispatchPhoneNumber = jobContact?.dispatchPhoneNumber;
   const userStatus = user?.status ?? UserStatus.Offline;
@@ -672,7 +680,14 @@ export const HomeScreen = ({ navigation }: Props) => {
         {/* Dispatch stopped for heat or a storm, or about to be (spec 0014). */}
         <DispatchStopBanner inFront={isFocused} />
         {/* Spec 0015: a job this rider held was cancelled. */}
-        <CancelledJobCard inFront={isFocused} />
+        <CancelledJobCard
+          inFront={isFocused}
+          onShowingChange={setCancelledShowing}
+        />
+        {/* Spec 0070: a job this rider held was taken away. One full screen card at a time: a cancelled one first. */}
+        {cancelledShowing ? null : (
+          <TakenAwayJobCard inFront={isFocused} onOpenChat={openDispatchChat} />
+        )}
         {/* Spec 0035: dispatch's answer to a removal request, until tapped. */}
         <RemovalNotices />
         {/* Steps the co-op refused after they waited for signal (spec 0009). */}

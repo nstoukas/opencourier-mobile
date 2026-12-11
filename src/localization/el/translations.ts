@@ -732,6 +732,12 @@ const translations: typeof en = {
   earnings_cancelled_job: 'Ακυρωμένη παραγγελία',
   // Row 112 review: paid when an admin moved the job to another rider.
   earnings_reassigned_job: 'Δόθηκε σε άλλον διανομέα',
+  // Spec 0070: μια διανομή που σας αφαιρέθηκε (σύντομα, όπως ζήτησε ο χειριστής στις 23/11).
+  taken_away_reassigned: 'Δόθηκε σε άλλον διανομέα',
+  taken_away_stop: 'Παύση διανομών',
+  taken_away_pay: 'Αμοιβή: {{amount}}',
+  taken_away_pay_ask: 'Αμοιβή: ρωτήστε τον συντονισμό',
+  taken_away_keep_food: 'Κρατήστε το φαγητό. Καλέστε τον συντονισμό.',
   earnings_dispatch_stop: 'Παύση διανομών',
   earnings_settled: '{{what}} · μετρήθηκε στη διανομή',
   // Spec 0016: floor and doorbell on the job screen, and moving a wrong pin.

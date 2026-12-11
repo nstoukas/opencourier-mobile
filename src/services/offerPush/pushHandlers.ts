@@ -46,6 +46,10 @@ import { answerOffer } from './answerOffer';
 import { onOnlineSignDismissed } from '@app/services/onlineService';
 import { alertNewCancelledJobs } from '@app/services/cancelledJobs/cancelledJobs';
 import {
+  alertNewTakenAway,
+  fetchTakenAwayJobs,
+} from '@app/services/takenAwayJobs/takenAwayJobs';
+import {
   noticeChatMessage,
   openChatFromNotice,
 } from '@app/services/chat/chatNotice';
@@ -82,6 +86,19 @@ export const onRemoteMessage = async (
     ) {
       await alertNewCancelledJobs([{ id: deliveryId, pickupBusinessName: '' }]);
       queryClient.invalidateQueries({ queryKey: [QueryKeys.cancelledJobs] });
+    }
+    return;
+  }
+  // Spec 0070 (AC-1, AC-9): a job this rider held was taken away. The push carries the delivery and the kind only, so the
+  // app reads its own list and alerts from it (a Reassign rings once per entry; a dispatch stop's entries stay silent).
+  if (message.data?.type === 'JOB_TAKEN_AWAY') {
+    if (await AsyncStorage.getItem('token')) {
+      try {
+        await alertNewTakenAway(await fetchTakenAwayJobs());
+      } catch {
+        // No signal: the card shows when the app next reads the list.
+      }
+      queryClient.invalidateQueries({ queryKey: [QueryKeys.takenAwayJobs] });
     }
     return;
   }
