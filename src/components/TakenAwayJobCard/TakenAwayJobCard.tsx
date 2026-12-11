@@ -21,13 +21,20 @@ type Props = {
   inFront?: boolean;
   // Opens the rider's chat with dispatch, not tagged with the order (the server refuses a tag on an order no longer held).
   onOpenChat?: () => void;
+  // Spec 0070 (AC-8, review): a cancelled job's card covers the screen (or may, not known yet). This card then shows
+  // nothing, but stays mounted, so its list keeps polling and alerting and a card set aside with Later stays set aside.
+  covered?: boolean;
 };
 
 // Spec 0070 (row 225). A job this rider held was taken away: given to another rider, or returned by a dispatch stop.
 // Covers the screen like a cancelled job (Home shows it only when no cancelled job is showing, AC-8): what happened, the
 // pay, and after a pickup to keep the food and call dispatch. OK closes it for good; Later, Back and Chat set it aside
 // behind a banner. Nothing about the customer, the admin's note or the other rider.
-export const TakenAwayJobCard = ({ inFront = true, onOpenChat }: Props) => {
+export const TakenAwayJobCard = ({
+  inFront = true,
+  onOpenChat,
+  covered = false,
+}: Props) => {
   const { t } = useTranslation();
   const { data: jobs } = useTakenAwayJobs(inFront);
   const { data: contact } = useJobContact(inFront);
@@ -45,7 +52,7 @@ export const TakenAwayJobCard = ({ inFront = true, onOpenChat }: Props) => {
   const job = acknowledged
     ? takenAwayNeedingAttention(jobs, acknowledged)
     : undefined;
-  if (!job) {
+  if (!job || covered) {
     return null;
   }
 

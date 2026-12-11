@@ -137,7 +137,10 @@ export const HomeScreen = ({ navigation }: Props) => {
     useLocationPermission();
   const isFocused = useIsFocused();
   // Spec 0070 (AC-8): whether the cancelled job card covers the screen; the taken away card waits until it does not.
-  const [cancelledShowing, setCancelledShowing] = useState(false);
+  // null: not known yet (the cancelled card has not read the phone), treated as covering.
+  const [cancelledShowing, setCancelledShowing] = useState<boolean | null>(
+    null,
+  );
   // Spec 0070 (AC-3): the rider's chat with dispatch, not tagged with an order (the job is no longer theirs).
   const openDispatchChat = useCallback(
     () => navigation.navigate(MainScreens.Chat),
@@ -685,9 +688,11 @@ export const HomeScreen = ({ navigation }: Props) => {
           onShowingChange={setCancelledShowing}
         />
         {/* Spec 0070: a job this rider held was taken away. One full screen card at a time: a cancelled one first. */}
-        {cancelledShowing ? null : (
-          <TakenAwayJobCard inFront={isFocused} onOpenChat={openDispatchChat} />
-        )}
+        <TakenAwayJobCard
+          inFront={isFocused}
+          onOpenChat={openDispatchChat}
+          covered={cancelledShowing !== false}
+        />
         {/* Spec 0035: dispatch's answer to a removal request, until tapped. */}
         <RemovalNotices />
         {/* Steps the co-op refused after they waited for signal (spec 0009). */}

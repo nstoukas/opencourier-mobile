@@ -33,8 +33,8 @@ type Props = {
   // Whether Home is the screen in front (its useIsFocused): the list polls only then.
   inFront?: boolean;
   // Spec 0070 (AC-8): told whether this card covers the screen now, so Home shows one full screen card at a time (a
-  // cancelled job first, then a taken away one).
-  onShowingChange?: (showing: boolean) => void;
+  // cancelled job first, then a taken away one). null until the phone's record of closed cards is read: not known yet.
+  onShowingChange?: (showing: boolean | null) => void;
 };
 
 // Spec 0015, AC-7 and AC-8. Covers the whole screen while a cancelled job still needs the rider:
@@ -76,8 +76,9 @@ export const CancelledJobCard = ({
     setErrorText(null);
   }, [job?.id]);
 
-  // Spec 0070 (AC-8): covering the screen means a job needing the rider and not set aside behind its banner.
-  const showing = !!job && !later.has(job.id);
+  // Spec 0070 (AC-8): covering the screen means a job needing the rider and not set aside behind its banner. Unknown
+  // (null) until the closed cards are read, so the taken away card never shows in that first moment (review).
+  const showing = acknowledged === null ? null : !!job && !later.has(job.id);
   useEffect(() => {
     onShowingChange?.(showing);
   }, [showing, onShowingChange]);
