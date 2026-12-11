@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 220 (a stuck offer is visible and can be cleared; spec 0069) copied the new server codes `RIDER_HAS_JOB` and `STUCK_OFFER`, `STUCK_OFFER_PAIR`, `STUCK_OFFER_ADD_ON` word for word. Merged 12 December.
+
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word; Earnings labels a stop payout "Παύση διανομών" (no longer "Δόθηκε σε άλλον διανομέα") and shows a payout settled into the delivery at 0 with "· μετρήθηκε στη διανομή" (`a764665`); tests by agy `7dc0b66`. Merged 12 December.
 
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`e5ab54d`, plainer Greek after review `fb6fa75`), which the parity test checks. Merged 11 December.
