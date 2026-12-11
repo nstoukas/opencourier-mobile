@@ -371,8 +371,8 @@ export default {
   going_offline: 'Going Offline?',
   going_last_call: 'Setting to Last Call?',
   start_recieving_orders: 'Start receiving new orders and earning money.',
-  switching_disrupts_orders:
-    'Switching often disrupts orders. Stay online for smooth operations.',
+  // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
+  offline_no_new_offers: "You won't get new offers.",
   ending_soon: 'Ensure you complete pending orders.',
   go_online: 'Go Online',
   go_offline: 'Go offline',

@@ -35,7 +35,7 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
       case UserStatus.Online:
         return t('translations:start_recieving_orders');
       case UserStatus.Offline:
-        return t('translations:switching_disrupts_orders');
+        return t('translations:offline_no_new_offers');
       case UserStatus.LastCall:
         return t('translations:ending_soon');
     }

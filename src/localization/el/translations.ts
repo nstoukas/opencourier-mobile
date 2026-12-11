@@ -397,8 +397,8 @@ const translations: typeof en = {
   going_last_call: 'Θέλετε να ορίσετε «Τελευταία παραγγελία»;',
   start_recieving_orders:
     'Αρχίστε να λαμβάνετε νέες παραγγελίες και να κερδίζετε.',
-  switching_disrupts_orders:
-    'Οι συχνές αλλαγές διαταράσσουν τις παραγγελίες. Μείνετε σε σύνδεση για ομαλή λειτουργία.',
+  // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
+  offline_no_new_offers: 'Δεν θα λαμβάνετε νέες προτάσεις.',
   ending_soon: 'Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.',
   go_online: 'Μετάβαση σε σύνδεση',
   go_offline: 'Μετάβαση εκτός σύνδεσης',
