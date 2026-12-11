@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word; Earnings labels a stop payout "Παύση διανομών" (no longer "Δόθηκε σε άλλον διανομέα") and shows a payout settled into the delivery at 0 with "· μετρήθηκε στη διανομή" (`a764665`); tests by agy `7dc0b66`. Merged 12 December.
+
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`e5ab54d`, plainer Greek after review `fb6fa75`), which the parity test checks. Merged 11 December.
 
 Scope row 219 (Reassign offers only riders who can take the job, from the test round) added the server code `RIDER_OFFLINE` (an admin's reassign or hand offer to an Offline rider is refused); its wording is copied here word for word in both languages, which the parity test checks (merged 11 December).
