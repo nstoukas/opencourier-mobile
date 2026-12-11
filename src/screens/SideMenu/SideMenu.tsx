@@ -41,6 +41,8 @@ type Props = DrawerContentComponentProps;
 
 // Row 84: auto accept moved to Settings, one of its six; Location stays here.
 const section1 = [SideMenuItem.Location];
+// Row 223: the payout method screen is gone (it asked for card details and saved nothing) until row 38
+// builds real payout details.
 // Row 84: Account (Change password, Changes by the co-op, licences) sits before Settings. Row 137: the
 // Support entry, which never did anything, is gone (operator, 23 Nov); Chat reaches dispatch.
 const section2 = [
@@ -48,7 +50,6 @@ const section2 = [
   SideMenuItem.Chat,
   SideMenuItem.Earnings,
   SideMenuItem.Complaints,
-  SideMenuItem.Payout,
   SideMenuItem.Account,
   SideMenuItem.Settings,
   SideMenuItem.Logout,
@@ -62,7 +63,6 @@ const section2WithShifts = [
   SideMenuItem.Shifts,
   SideMenuItem.Earnings,
   SideMenuItem.Complaints,
-  SideMenuItem.Payout,
   SideMenuItem.Account,
   SideMenuItem.Settings,
   SideMenuItem.Logout,
@@ -226,9 +226,6 @@ export const SideMenu = ({ navigation }: Props) => {
         // Spec 0052 (cross check 11): Complaints sits in the side menu. No count or badge: the push and
         // the card say when one needs a reply (value 5).
         navigation.navigate(DrawerScreens.Complaints);
-        break;
-      case SideMenuItem.Payout:
-        navigation.navigate(DrawerScreens.PaymentMethods);
         break;
       case SideMenuItem.Account:
         // A screen of the main stack, which holds the drawer (row 84).

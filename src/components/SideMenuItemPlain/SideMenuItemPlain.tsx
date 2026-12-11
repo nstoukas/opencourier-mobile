@@ -11,7 +11,6 @@ import { SideMenuItem } from '@app/types/types';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@app/components/Icon/Icon';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
-import { CardholderIcon } from 'phosphor-react-native/src/icons/Cardholder';
 import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
 import { MegaphoneSimpleIcon } from 'phosphor-react-native/src/icons/MegaphoneSimple';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
@@ -50,8 +49,6 @@ export const SideMenuItemPlain = ({
         return { glyph: PiggyBankIcon, weight: 'fill' as const };
       case SideMenuItem.Complaints:
         return { glyph: MegaphoneSimpleIcon, weight: 'fill' as const };
-      case SideMenuItem.Payout:
-        return { glyph: CardholderIcon, weight: 'fill' as const };
       case SideMenuItem.Account:
         return { glyph: UserCircleIcon, weight: 'fill' as const };
       case SideMenuItem.Settings:

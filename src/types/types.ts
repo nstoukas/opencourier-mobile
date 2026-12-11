@@ -30,7 +30,6 @@ export enum SideMenuItem {
   Shifts = 'shifts',
   // Spec 0052: complaints both ways.
   Complaints = 'complaints',
-  Payout = 'payout_method',
   // Row 84: the rider's account, out of Settings.
   Account = 'account',
   Settings = 'settings',
@@ -71,11 +70,6 @@ export enum CustomerNotes {
   BellnotRung = 'bell_not_rung',
   HandleWithCare = 'handle_with_care',
   DontBlockDoor = 'dont_block_door',
-}
-
-export enum PaymentTabItem {
-  Bank = 'bank',
-  DirectDebit = 'direct_debit',
 }
 
 export type Courier = {

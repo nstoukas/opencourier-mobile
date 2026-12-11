@@ -4,7 +4,6 @@ import { HomeScreen } from '@app/screens/Home/Home';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { SideMenu } from '@app/screens/SideMenu/SideMenu';
 import { Earnings } from '@app/screens/Earnings/Earnings';
-import { PaymentMethods } from '@app/screens/PaymentMethods/PaymentMethods';
 import { SettingsScreen } from '@app/screens/Settings/Settings';
 import { ShiftsScreen } from '@app/screens/Shifts/Shifts';
 import { Complaints } from '@app/screens/Complaints/Complaints';
@@ -37,11 +36,6 @@ export const DrawerStack = () => {
       <DrawerNavigator.Screen
         name={DrawerScreens.Complaints}
         component={Complaints}
-        options={DEFAULT_OPTIONS}
-      />
-      <DrawerNavigator.Screen
-        name={DrawerScreens.PaymentMethods}
-        component={PaymentMethods}
         options={DEFAULT_OPTIONS}
       />
       <DrawerNavigator.Screen

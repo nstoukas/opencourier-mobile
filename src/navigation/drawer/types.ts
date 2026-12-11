@@ -10,7 +10,6 @@ export enum DrawerScreens {
   Shifts = 'Shifts',
   // Spec 0052: complaints the rider filed and the ones about them, with the reply box.
   Complaints = 'Complaints',
-  PaymentMethods = 'PaymentMethods',
   Settings = 'Settings',
 }
 
@@ -19,7 +18,6 @@ export type DrawerStackParamList = {
   Earnings: undefined;
   Shifts: undefined;
   Complaints: undefined;
-  PaymentMethods: undefined;
   Settings: undefined;
 };
 
