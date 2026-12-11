@@ -199,4 +199,47 @@ describe('HomeTopSlot (spec 0018, AC-14, row 134 Clauses 2 & 3)', () => {
       });
     }
   });
+
+  it('calls onHeight with the container layout height when onLayout fires (row 215)', () => {
+    const onHeightMock = jest.fn();
+    const { getByTestId } = render(
+      <HomeTopSlot
+        userStatus={UserStatus.Online}
+        connectionStatus="connected"
+        onMenu={jest.fn()}
+        onHeight={onHeightMock}
+      />,
+    );
+
+    const slot = getByTestId('home-top-slot');
+    // React Native fires layout with nativeEvent.layout.height after measuring the slot
+    fireEvent(slot, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 118 } },
+    });
+    expect(onHeightMock).toHaveBeenCalledTimes(1);
+    expect(onHeightMock).toHaveBeenCalledWith(118);
+
+    // When a banner appears and grows the slot, the new height is reported too
+    fireEvent(slot, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 184 } },
+    });
+    expect(onHeightMock).toHaveBeenCalledTimes(2);
+    expect(onHeightMock).toHaveBeenLastCalledWith(184);
+  });
+
+  it('does not throw on layout when onHeight is omitted (row 215)', () => {
+    const { getByTestId } = render(
+      <HomeTopSlot
+        userStatus={UserStatus.Online}
+        connectionStatus="connected"
+        onMenu={jest.fn()}
+      />,
+    );
+
+    expect(() => {
+      fireEvent(getByTestId('home-top-slot'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 118 } },
+      });
+    }).not.toThrow();
+  });
 });

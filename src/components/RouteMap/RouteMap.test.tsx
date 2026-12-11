@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus, Dimensions } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import MapView from 'react-native-maps';
 import '@app/localization/i18n';
@@ -844,6 +844,382 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // 2. Must not use bare <Marker in JSX (all markers must use StillMarker)
       const bareMarkerJsxMatch = routeMapSource.match(/<Marker[\s/>]/);
       expect(bareMarkerJsxMatch).toBeNull();
+    });
+  });
+
+  describe('map fit top slot padding (row 215)', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('job fit: keeps the 96 dp top floor when topInset is omitted, 0, or short, and follows topInset + 48 when taller', () => {
+      // Omitted topInset -> 96 dp floor, right/left 48, bottom = bottomInset + 48
+      const { rerender } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+          animated: true,
+        }),
+      );
+
+      // Explicit topInset={0} on a new fitKey -> still 96 dp floor
+      rerender(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-2-ACCEPTED"
+          bottomInset={100}
+          topInset={0}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // Short topInset={30} (30 + 48 = 78 < 96) -> still clamped to 96 dp floor
+      rerender(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-3-ACCEPTED"
+          bottomInset={100}
+          topInset={30}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // Measured topInset={118} -> top padding becomes 118 + 48 = 166
+      rerender(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-4-ACCEPTED"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+    });
+
+    it('restaurants fit (no job, no own position): uses the same 96 dp floor and follows topInset + 48', () => {
+      const { rerender } = render(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-1"
+          bottomInset={100}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        pickupPoints,
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+          animated: true,
+        }),
+      );
+
+      // Short topInset={30} keeps 96 dp floor
+      rerender(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-2"
+          bottomInset={100}
+          topInset={30}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        pickupPoints,
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // Measured topInset={118} -> top padding becomes 166
+      rerender(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-3"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        pickupPoints,
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+    });
+
+    it('refits once when topInset first becomes known (0 -> >0), does NOT refit on later height changes, and recentre uses the latest height', () => {
+      const { rerender, getByTestId } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+          topInset={0}
+        />,
+      );
+
+      // Initial fit before top slot is measured uses the 96 dp floor
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // topInset first becomes > 0: refits once with 118 + 48 = 166
+      rerender(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(2);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // A banner arrives later (118 -> 180): must NOT refit, keeping the rider's zoom
+      rerender(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+          topInset={180}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(2);
+
+      // Tapping recentre picks up the current taller topInset (180 + 48 = 228)
+      fireEvent.press(getByTestId('map-recentre-button'));
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(3);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 228, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+    });
+
+    it('restaurants fit also refits once when topInset first becomes known and ignores later height changes', () => {
+      const { rerender } = render(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-"
+          bottomInset={100}
+          topInset={0}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        pickupPoints,
+        expect.objectContaining({
+          edgePadding: { top: 96, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // First measurement arrives: refits once with 166
+      rerender(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(2);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        pickupPoints,
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      // Later banner makes top slot taller: does NOT refit
+      rerender(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-"
+          bottomInset={100}
+          topInset={180}
+        />,
+      );
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(2);
+    });
+
+    it('shrinks padding to leave at least the 120 dp band in landscape (~411 dp height) for both job and restaurants fits', () => {
+      // Simulate a sideways phone screen (height 411 dp) via Dimensions, which backs useWindowDimensions
+      const originalGet = Dimensions.get.bind(Dimensions);
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockImplementation(dim =>
+          dim === 'window'
+            ? { width: 915, height: 411, scale: 2.625, fontScale: 1 }
+            : originalGet(dim),
+        );
+
+      const { rerender } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-landscape-ACCEPTED"
+          bottomInset={310}
+          topInset={118}
+        />,
+      );
+
+      const jobPadding = mockFitToCoordinates.mock.calls[0][1].edgePadding;
+      expect(jobPadding).toEqual({ top: 61, right: 48, bottom: 229, left: 48 });
+      expect(411 - jobPadding.top - jobPadding.bottom).toBeGreaterThanOrEqual(
+        120,
+      );
+
+      // Same band rule holds for the restaurants fit
+      mockFitToCoordinates.mockClear();
+      rerender(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          ownPosition={null}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-landscape"
+          bottomInset={310}
+          topInset={118}
+        />,
+      );
+
+      const restPadding = mockFitToCoordinates.mock.calls[0][1].edgePadding;
+      expect(restPadding).toEqual({
+        top: 61,
+        right: 48,
+        bottom: 229,
+        left: 48,
+      });
+      expect(411 - restPadding.top - restPadding.bottom).toBeGreaterThanOrEqual(
+        120,
+      );
     });
   });
 });

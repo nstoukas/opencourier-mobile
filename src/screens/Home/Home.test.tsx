@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import MapView from 'react-native-maps';
 import ActionSheet from 'react-native-action-sheet';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -1336,6 +1337,65 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
         OFFER_STATUS,
       ]);
       expect(fallbackQuery).toBeDefined();
+
+      unmount();
+    });
+  });
+
+  describe('row 215: HomeTopSlot height feeds RouteMap topInset', () => {
+    it('passes the measured top slot height to RouteMap, refits once with top + 48, and ignores later height growth', async () => {
+      const mockFitToCoordinates = (MapView as any)
+        .fitToCoordinates as jest.Mock;
+      mockFitToCoordinates.mockClear();
+
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [
+        { ...mockJob, status: OrderStatus.dispatched },
+      ];
+
+      const component = renderHome();
+      const { getByTestId, unmount } = component;
+
+      // Wait for the route query to settle so subsequent assertions only observe layout changes
+      await waitFor(() => {
+        expect(
+          component.UNSAFE_getByType(RouteMap).props.legs.length,
+        ).toBeGreaterThan(0);
+      });
+
+      // Before HomeTopSlot lays out, topInset is 0 and the map uses the 96 dp floor
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(0);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: expect.objectContaining({ top: 96 }),
+        }),
+      );
+
+      const callsBeforeLayout = mockFitToCoordinates.mock.calls.length;
+
+      // First layout of HomeTopSlot reports 118 dp -> topInset updates and map refits with 166 dp
+      fireEvent(getByTestId('home-top-slot'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 118 } },
+      });
+
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(118);
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(callsBeforeLayout + 1);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: expect.objectContaining({ top: 166 }),
+        }),
+      );
+
+      // A banner arriving later grows the slot to 180 dp -> topInset tracks it, no extra refit
+      fireEvent(getByTestId('home-top-slot'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 180 } },
+      });
+
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(180);
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(callsBeforeLayout + 1);
 
       unmount();
     });
