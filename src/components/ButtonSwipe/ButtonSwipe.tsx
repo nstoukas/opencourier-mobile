@@ -35,6 +35,7 @@ export function swipeWidthFor(windowWidth: number): number {
 export function useSwipeWidth(): number {
   return swipeWidthFor(useWindowDimensions().width);
 }
+
 const BUTTON_HEIGHT = 48;
 const BUTTON_PADDING = 7;
 
@@ -70,6 +71,9 @@ const ButtonSwipe: FunctionComponent<Props> = ({
   const knob = knobRoom - 2;
   const swipeRange = buttonWidth - 2 * BUTTON_PADDING - knobRoom;
   const halfWay = buttonWidth / 2 - knobRoom / 2;
+  // The knob's place is not moved when the width changes: a resize while it rests at the
+  // end or is in hand draws it past the edge until the parent's `key` remounts the swipe.
+  // Accepted (row 217 review): rare on a portrait only app, and short.
   const X = useSharedValue(0);
 
   useEffect(() => {

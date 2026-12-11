@@ -6,6 +6,8 @@ import * as constants from './constants';
 // Fails if any non-test source file under src/ (or App.tsx) calls Dimensions.get(
 // or exports SCREEN_WIDTH or SCREEN_HEIGHT again, or if constants.ts re-adds the
 // deleted screen-size constants.
+// Not caught (row 217 review): `Dimensions` imported under another name,
+// `initialWindowMetrics` from safe area context, or a size read in root index.js.
 
 const rootDir = path.resolve(__dirname, '../..');
 const srcDir = path.resolve(__dirname, '..');
