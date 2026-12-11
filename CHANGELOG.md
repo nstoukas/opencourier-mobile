@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`e5ab54d`, plainer Greek after review `fb6fa75`), which the parity test checks. Merged 11 December.
+
 Scope row 219 (Reassign offers only riders who can take the job, from the test round) added the server code `RIDER_OFFLINE` (an admin's reassign or hand offer to an Offline rider is refused); its wording is copied here word for word in both languages, which the parity test checks (merged 11 December).
 
 Scope row 223 (the payout method screen collects nothing it cannot use, from the test round) was built on the branch `fix/payout-screen-hidden` and merged in on 11 December. The side menu's payout method screen asked for a US style bank code and account number, or a card number, expiry, CVV and postcode, and its Save did nothing: what a rider typed was thrown away. Deleted with everything only it used (the screen, `PaymentTabs`, `PaymentTabItem` and `SideMenuItem.Payout`, the drawer route, the menu entry and icon, eight text keys) until row 38 builds real payout details (`7b0eaa6`; tests by agy `073e883`, incl. guards against card fields, no-op saves and a payout route, which row 38 will loosen; 3935 pass). Reviewed by Fable (approve with nits).
