@@ -310,4 +310,54 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
       }
     });
   });
+
+  describe('Row 217: live window width', () => {
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    afterEach(() => {
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+    });
+
+    const setWindowSize = (width: number, height: number) => {
+      const next = { width, height, scale: 2, fontScale: 1 };
+      act(() => {
+        Dimensions.set({ window: next, screen: next });
+      });
+    };
+
+    it('updates the answers row width to match the swipe width when the window resizes', () => {
+      // Start sideways (844 wide), as if a push woke the app while another app was landscape.
+      setWindowSize(844, 390);
+
+      const { getByTestId, unmount } = render(
+        <OfferAnswers
+          order={dummyOrder}
+          acceptLabel="Accept"
+          acceptHint="Hold to take this order"
+          onAccept={jest.fn()}
+          onDecline={jest.fn()}
+        />,
+      );
+
+      const rowWidth = () =>
+        StyleSheet.flatten(
+          getByTestId('offer-answers').props.children.props.style,
+        ).width;
+
+      expect(rowWidth()).toBeCloseTo(swipeWidthFor(844));
+
+      // Rotate to portrait (390 wide): row shrinks live to match upright swipe width.
+      setWindowSize(390, 844);
+      expect(rowWidth()).toBeCloseTo(swipeWidthFor(390));
+
+      // Resize to a narrow screen (320 wide): row follows again.
+      setWindowSize(320, 640);
+      expect(rowWidth()).toBeCloseTo(swipeWidthFor(320));
+
+      unmount();
+    });
+  });
 });

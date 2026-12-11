@@ -1,4 +1,5 @@
 import React from 'react';
+import { Animated, Dimensions, StyleSheet } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import '@app/localization/i18n';
 import { StackOfferCell } from './StackOfferCell';
@@ -289,6 +290,75 @@ describe('StackOfferCell (spec 0048, row 80, AC-9, AC-10)', () => {
 
       const offerAnswers = component!.root.findAllByType(OfferAnswers);
       expect(offerAnswers).toHaveLength(0);
+
+      act(() => {
+        component.unmount();
+      });
+    });
+  });
+
+  describe('Row 217: live countdown bar width and stripe count', () => {
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    afterEach(() => {
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+      jest.restoreAllMocks();
+    });
+
+    const setWindowSize = (width: number, height: number) => {
+      const next = { width, height, scale: 2, fontScale: 1 };
+      act(() => {
+        Dimensions.set({ window: next, screen: next });
+      });
+    };
+
+    const readWidth = (width: unknown): number =>
+      typeof width === 'number'
+        ? width
+        : (width as { __getValue: () => number }).__getValue();
+
+    it('updates countdown bar width and stripe count on live resize without restarting the animation', () => {
+      const timingSpy = jest.spyOn(Animated, 'timing');
+      setWindowSize(844, 390);
+
+      let component: renderer.ReactTestRenderer;
+      act(() => {
+        component = renderer.create(
+          <StackOfferCell
+            order={order1}
+            partner={order2}
+            stops={stops}
+            onAccept={jest.fn()}
+            onDecline={jest.fn()}
+            millisRemaining={30000} // 50% elapsed of 60s
+            totalMillis={60000}
+            millisWaited={30000}
+          />,
+        );
+      });
+
+      const readBarState = () => {
+        const stripes = component!.root.findAllByType(Paralelogram);
+        const progressBar = stripes[0].parent!.findByType(Animated.View);
+        const flatStyle = StyleSheet.flatten(progressBar.props.style);
+        return {
+          stripeCount: stripes.length,
+          barWidth: readWidth(flatStyle.width),
+        };
+      };
+
+      expect(readBarState().stripeCount).toBe(Math.floor(844 / 16));
+      expect(readBarState().barWidth).toBeCloseTo(0.5 * (844 - 54));
+      expect(timingSpy).toHaveBeenCalledTimes(1);
+
+      setWindowSize(390, 844);
+
+      expect(readBarState().stripeCount).toBe(Math.floor(390 / 16));
+      expect(readBarState().barWidth).toBeCloseTo(0.5 * (390 - 54));
+      expect(timingSpy).toHaveBeenCalledTimes(1);
 
       act(() => {
         component.unmount();

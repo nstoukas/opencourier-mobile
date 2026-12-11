@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Animated, Dimensions, StyleSheet, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { Order } from '@app/types/types';
 import '@app/localization/i18n';
@@ -541,6 +541,79 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
       const offerAnswers = component!.root.findAllByType(OfferAnswers);
       expect(offerAnswers).toHaveLength(0);
+
+      act(() => {
+        component.unmount();
+      });
+    });
+  });
+
+  describe('Row 217: live countdown bar width and stripe count', () => {
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    afterEach(() => {
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+      jest.restoreAllMocks();
+    });
+
+    const setWindowSize = (width: number, height: number) => {
+      const next = { width, height, scale: 2, fontScale: 1 };
+      act(() => {
+        Dimensions.set({ window: next, screen: next });
+      });
+    };
+
+    // Reads either a plain number or an Animated node's current value.
+    const readWidth = (width: unknown): number =>
+      typeof width === 'number'
+        ? width
+        : (width as { __getValue: () => number }).__getValue();
+
+    it('updates countdown bar width and stripe count on live resize without restarting the animation', () => {
+      const timingSpy = jest.spyOn(Animated, 'timing');
+      // Start sideways (844 wide -> bar fullWidth 790, stripes floor(844 / 16) = 52).
+      setWindowSize(844, 390);
+
+      let component: renderer.ReactTestRenderer;
+      act(() => {
+        component = renderer.create(
+          <NewOrderCell
+            order={dummyOrder}
+            autoAcceptOrders={false}
+            onAccept={jest.fn()}
+            onDecline={jest.fn()}
+            millisRemaining={30000} // 50% elapsed of 60s
+            totalMillis={60000}
+            millisWaited={30000}
+          />,
+        );
+      });
+
+      const readBarState = () => {
+        const stripes = component!.root.findAllByType(Paralelogram);
+        // The progress Animated.View sits beside the Paralelogram stripes inside containerLoader.
+        const progressBar = stripes[0].parent!.findByType(Animated.View);
+        const flatStyle = StyleSheet.flatten(progressBar.props.style);
+        return {
+          stripeCount: stripes.length,
+          barWidth: readWidth(flatStyle.width),
+        };
+      };
+
+      expect(readBarState().stripeCount).toBe(Math.floor(844 / 16));
+      expect(readBarState().barWidth).toBeCloseTo(0.5 * (844 - 54));
+      expect(timingSpy).toHaveBeenCalledTimes(1);
+
+      // Rotate upright (390 wide -> bar fullWidth 336, stripes floor(390 / 16) = 24).
+      setWindowSize(390, 844);
+
+      expect(readBarState().stripeCount).toBe(Math.floor(390 / 16));
+      expect(readBarState().barWidth).toBeCloseTo(0.5 * (390 - 54));
+      // Resizing must not restart the countdown animation.
+      expect(timingSpy).toHaveBeenCalledTimes(1);
 
       act(() => {
         component.unmount();

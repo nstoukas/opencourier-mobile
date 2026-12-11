@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { ScrollView as RNGHScrollView } from 'react-native-gesture-handler';
-import { render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import { HomeCard, HomeCardMode } from './HomeCard';
 import i18n from '@app/localization/i18n';
@@ -174,5 +174,53 @@ describe('HomeCard (spec 0018, AC-8)', () => {
       expect(queryByTestId('home-card-previous')).toBeNull();
       expect(queryByTestId('home-card-next')).toBeNull();
     });
+  });
+
+  describe('Row 217: live window height cap (half the window height)', () => {
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    afterEach(() => {
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+    });
+
+    const setWindowSize = (width: number, height: number) => {
+      const next = { width, height, scale: 2, fontScale: 1 };
+      act(() => {
+        Dimensions.set({ window: next, screen: next });
+      });
+    };
+
+    it.each([HomeCardMode.Offer, HomeCardMode.Job])(
+      'updates ScrollView maxHeight to half the window height on live resize in %s mode',
+      mode => {
+        // Start sideways (height 390 -> maxHeight 195).
+        setWindowSize(844, 390);
+
+        const { UNSAFE_getByType, unmount } = render(
+          <HomeCard {...defaultProps} mode={mode}>
+            <Text>Card Content</Text>
+          </HomeCard>,
+        );
+
+        const scrollMaxHeight = () =>
+          StyleSheet.flatten(UNSAFE_getByType(RNGHScrollView).props.style)
+            .maxHeight;
+
+        expect(scrollMaxHeight()).toBeCloseTo(390 / 2);
+
+        // Rotate upright (height 844 -> maxHeight 422).
+        setWindowSize(390, 844);
+        expect(scrollMaxHeight()).toBeCloseTo(844 / 2);
+
+        // Resize to a shorter split-screen window (height 500 -> maxHeight 250).
+        setWindowSize(390, 500);
+        expect(scrollMaxHeight()).toBeCloseTo(250);
+
+        unmount();
+      },
+    );
   });
 });

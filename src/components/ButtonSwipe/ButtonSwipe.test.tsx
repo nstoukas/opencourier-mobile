@@ -1,9 +1,9 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { PanGestureHandler } from 'react-native-gesture-handler';
 import * as Reanimated from 'react-native-reanimated';
-import ButtonSwipe, { swipeWidthFor } from './ButtonSwipe';
+import ButtonSwipe, { swipeWidthFor, useSwipeWidth } from './ButtonSwipe';
 
 // Row 217 (mechanical): the swipe's width for the test window, as BUTTON_WIDTH was.
 const BUTTON_WIDTH = swipeWidthFor(Dimensions.get('window').width);
@@ -224,6 +224,126 @@ describe('ButtonSwipe (spec 0018, spec 0019, AC-5, Pin 4, row 134 Clause 5)', ()
       );
 
       expect(queryByText('Lone Title')).toBeTruthy();
+    });
+  });
+
+  describe('Live window width (row 217)', () => {
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    // Restore Jest's default window dimensions after each test so tests never leak size changes.
+    afterEach(() => {
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+      jest.restoreAllMocks();
+    });
+
+    const setWindowSize = (width: number, height: number) => {
+      const next = { width, height, scale: 2, fontScale: 1 };
+      act(() => {
+        Dimensions.set({ window: next, screen: next });
+      });
+    };
+
+    it('swipeWidthFor computes windowWidth / 1.2 for portrait, landscape, and zero width', () => {
+      expect(swipeWidthFor(390)).toBeCloseTo(325);
+      expect(swipeWidthFor(844)).toBeCloseTo(844 / 1.2);
+      expect(swipeWidthFor(0)).toBe(0);
+    });
+
+    it('useSwipeWidth updates when the window changes size', () => {
+      const seen: number[] = [];
+      function WidthProbe() {
+        seen.push(useSwipeWidth());
+        return null;
+      }
+
+      setWindowSize(844, 390);
+      const { unmount } = render(<WidthProbe />);
+      expect(seen[seen.length - 1]).toBeCloseTo(swipeWidthFor(844));
+
+      setWindowSize(390, 844);
+      expect(seen[seen.length - 1]).toBeCloseTo(swipeWidthFor(390));
+
+      unmount();
+    });
+
+    it('updates container width, travel (swipeRange), and half way point when the window rotates from sideways to upright', () => {
+      let capturedHandlers: any = null;
+      jest
+        .spyOn(Reanimated, 'useAnimatedGestureHandler')
+        .mockImplementation((handlers: any) => {
+          capturedHandlers = handlers;
+          return handlers;
+        });
+      const withTimingSpy = jest.spyOn(Reanimated, 'withTiming');
+      const onSwipedMock = jest.fn();
+
+      // App wakes while another app holds the phone sideways (844 wide).
+      setWindowSize(844, 390);
+
+      const { UNSAFE_getByType, unmount } = render(
+        <ButtonSwipe
+          isSwiped={false}
+          onSwiped={onSwipedMock}
+          enabled={true}
+          title="Slide to Complete"
+          isLoading={false}
+        />,
+      );
+
+      const containerStyleBefore = StyleSheet.flatten(
+        UNSAFE_getByType(PanGestureHandler).parent!.props.style,
+      );
+      expect(containerStyleBefore.width).toBeCloseTo(swipeWidthFor(844));
+
+      // Phone turns upright (390 wide) without restarting the app.
+      setWindowSize(390, 844);
+
+      const uprightWidth = swipeWidthFor(390); // 325 px
+      const containerStyleAfter = StyleSheet.flatten(
+        UNSAFE_getByType(PanGestureHandler).parent!.props.style,
+      );
+      expect(containerStyleAfter.width).toBeCloseTo(uprightWidth);
+      expect(containerStyleAfter.width).toBeLessThan(390);
+
+      // Default height 48 => knobRoom = 48 - 14 = 34.
+      // New swipeRange = 325 - 14 - 34 = 277; new halfWay = 325 / 2 - 17 = 145.5.
+      const knobRoom = 34;
+      const expectedSwipeRange = uprightWidth - 14 - knobRoom;
+      const expectedHalfWay = uprightWidth / 2 - knobRoom / 2;
+
+      const ctx = { completed: false };
+      capturedHandlers.onStart({}, ctx);
+
+      // Just below the NEW halfWay -> bounces back and calls onSwiped(false).
+      withTimingSpy.mockClear();
+      onSwipedMock.mockClear();
+      capturedHandlers.onActive({ translationX: expectedHalfWay - 1 }, ctx);
+      capturedHandlers.onEnd();
+      expect(onSwipedMock).toHaveBeenCalledWith(false);
+      expect(withTimingSpy).toHaveBeenCalledWith(0);
+
+      // At the NEW halfWay -> completes and snaps to the NEW swipeRange (not the old sideways one).
+      withTimingSpy.mockClear();
+      onSwipedMock.mockClear();
+      capturedHandlers.onActive({ translationX: expectedHalfWay }, ctx);
+      capturedHandlers.onEnd();
+      expect(onSwipedMock).toHaveBeenCalledWith(true);
+      expect(withTimingSpy).toHaveBeenCalledWith(expectedSwipeRange);
+
+      // A drag beyond the new swipeRange (which would have been inside the old sideways range)
+      // must NOT move X past the new swipeRange when starting from 0.
+      withTimingSpy.mockClear();
+      onSwipedMock.mockClear();
+      capturedHandlers.onActive({ translationX: 0 }, ctx);
+      capturedHandlers.onActive({ translationX: expectedSwipeRange + 50 }, ctx);
+      capturedHandlers.onEnd();
+      // Since translationX > new swipeRange was rejected, X stayed at 0 (< halfWay).
+      expect(onSwipedMock).toHaveBeenCalledWith(false);
+
+      unmount();
     });
   });
 });
