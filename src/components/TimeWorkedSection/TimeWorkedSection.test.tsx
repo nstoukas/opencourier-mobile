@@ -82,6 +82,9 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
     it('defines mapping for all compensation reasons', () => {
       expect(REASON_KEYS.CANCELLATION).toBe('earnings_cancelled_job');
       expect(REASON_KEYS.REASSIGNMENT).toBe('earnings_reassigned_job');
+      // Spec 0068 (AC-5): dispatch stop payouts use their own key, never the reassignment label.
+      expect(REASON_KEYS.DISPATCH_STOP).toBe('earnings_dispatch_stop');
+      expect(REASON_KEYS.DISPATCH_STOP).not.toBe(REASON_KEYS.REASSIGNMENT);
       expect(REASON_KEYS.WAITING).toBe('earnings_waiting');
       expect(REASON_KEYS.REMOVAL).toBe('earnings_removal');
       expect(REASON_KEYS.RETURN_TRIP).toBe('earnings_return_trip');

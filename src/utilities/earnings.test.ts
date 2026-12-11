@@ -282,6 +282,173 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
 
       expect(jobMoneyCents(job)).toBe(350 + 150 + 50); // 550 cents
     });
+
+    // Spec 0068 (AC-4): the server sends amountCents as 0 once a stop or Reassign payout is
+    // settled into the same rider's delivery pay, and puts the original amount in settledAmountCents.
+    it('equals delivery money alone when a stop payout is settled (amountCents 0, settledAmountCents set)', () => {
+      const job: EarningsJob = {
+        deliveryId: 'del-settled-stop',
+        acceptedAt: '2026-12-11T12:00:00.000Z',
+        endedAt: '2026-12-11T12:20:00.000Z',
+        endEventType: 'DROPPED_OFF',
+        droppedOff: true,
+        paidWaitSeconds: 0,
+        deliveryMoneyCents: 450,
+        compensations: [
+          {
+            id: 'comp-stop-1',
+            reason: 'DISPATCH_STOP',
+            amountCents: 0,
+            settledAmountCents: 307,
+            createdAt: '2026-12-11T11:30:00.000Z',
+            addedLater: false,
+          },
+        ],
+        paidKm: 2.0,
+        dropoffArea: 'Center',
+        pickupWaitSeconds: 60,
+        cancelledAfterPickup: false,
+        endLabel: null,
+        pickupName: 'Souvlaki',
+      };
+
+      expect(jobMoneyCents(job)).toBe(450);
+    });
+
+    it('equals delivery money alone when multiple settled stop payouts exist on the same job', () => {
+      const job: EarningsJob = {
+        deliveryId: 'del-two-stops',
+        acceptedAt: '2026-12-11T13:00:00.000Z',
+        endedAt: '2026-12-11T13:20:00.000Z',
+        endEventType: 'DROPPED_OFF',
+        droppedOff: true,
+        paidWaitSeconds: 0,
+        deliveryMoneyCents: 450,
+        compensations: [
+          {
+            id: 'comp-stop-1',
+            reason: 'DISPATCH_STOP',
+            amountCents: 0,
+            settledAmountCents: 307,
+            createdAt: '2026-12-11T11:00:00.000Z',
+            addedLater: false,
+          },
+          {
+            id: 'comp-stop-2',
+            reason: 'DISPATCH_STOP',
+            amountCents: 0,
+            settledAmountCents: 307,
+            createdAt: '2026-12-11T12:00:00.000Z',
+            addedLater: false,
+          },
+        ],
+        paidKm: 2.0,
+        dropoffArea: 'Center',
+        pickupWaitSeconds: 60,
+        cancelledAfterPickup: false,
+        endLabel: null,
+        pickupName: 'Souvlaki',
+      };
+
+      expect(jobMoneyCents(job)).toBe(450);
+    });
+
+    it('counts unsettled payouts while ignoring settledAmountCents on settled ones', () => {
+      const job: EarningsJob = {
+        deliveryId: 'del-mixed',
+        acceptedAt: '2026-12-11T12:00:00.000Z',
+        endedAt: '2026-12-11T12:25:00.000Z',
+        endEventType: 'DROPPED_OFF',
+        droppedOff: true,
+        paidWaitSeconds: 300,
+        deliveryMoneyCents: 450,
+        compensations: [
+          {
+            id: 'comp-reassigned',
+            reason: 'REASSIGNMENT',
+            amountCents: 0,
+            settledAmountCents: 250,
+            createdAt: '2026-12-11T11:30:00.000Z',
+            addedLater: false,
+          },
+          {
+            id: 'comp-wait',
+            reason: 'WAITING',
+            amountCents: 80,
+            settledAmountCents: null,
+            createdAt: '2026-12-11T12:15:00.000Z',
+            addedLater: false,
+          },
+        ],
+        paidKm: 2.0,
+        dropoffArea: 'Center',
+        pickupWaitSeconds: 300,
+        cancelledAfterPickup: false,
+        endLabel: null,
+        pickupName: 'Souvlaki',
+      };
+
+      expect(jobMoneyCents(job)).toBe(530);
+    });
+
+    it('counts an unsettled stop payout when the rider did not deliver the job', () => {
+      const job: EarningsJob = {
+        deliveryId: 'del-stop-only',
+        acceptedAt: '2026-12-11T11:00:00.000Z',
+        endedAt: '2026-12-11T11:10:00.000Z',
+        endEventType: 'RETURNED_TO_WAITING',
+        droppedOff: false,
+        paidWaitSeconds: 0,
+        deliveryMoneyCents: 0,
+        compensations: [
+          {
+            id: 'comp-stop-unsettled',
+            reason: 'DISPATCH_STOP',
+            amountCents: 307,
+            settledAmountCents: null,
+            createdAt: '2026-12-11T11:10:00.000Z',
+            addedLater: false,
+          },
+        ],
+        paidKm: 2.0,
+        dropoffArea: 'Center',
+        pickupWaitSeconds: 0,
+        cancelledAfterPickup: false,
+        endLabel: 'ENDED',
+        pickupName: 'Souvlaki',
+      };
+
+      expect(jobMoneyCents(job)).toBe(307);
+    });
+
+    it('handles an older server answer without settledAmountCents unchanged', () => {
+      const job: EarningsJob = {
+        deliveryId: 'del-older-server',
+        acceptedAt: '2026-12-11T12:00:00.000Z',
+        endedAt: '2026-12-11T12:20:00.000Z',
+        endEventType: 'DROPPED_OFF',
+        droppedOff: true,
+        paidWaitSeconds: 0,
+        deliveryMoneyCents: 450,
+        compensations: [
+          {
+            id: 'comp-legacy',
+            reason: 'DISPATCH_STOP',
+            amountCents: 307,
+            createdAt: '2026-12-11T11:30:00.000Z',
+            addedLater: false,
+          },
+        ],
+        paidKm: 2.0,
+        dropoffArea: 'Center',
+        pickupWaitSeconds: 0,
+        cancelledAfterPickup: false,
+        endLabel: null,
+        pickupName: 'Souvlaki',
+      };
+
+      expect(jobMoneyCents(job)).toBe(757);
+    });
   });
 
   describe('jobMinutes', () => {
