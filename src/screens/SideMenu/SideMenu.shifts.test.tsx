@@ -129,14 +129,13 @@ describe('SideMenu Shifts item (spec 0027, AC-1, AC-10)', () => {
       ).toEqual([]);
     });
 
-    it('without shifts the list is Orders, Chat, Earnings, Complaints, Payout, Account, Settings, Logout', () => {
+    it('without shifts the list is Orders, Chat, Earnings, Complaints, Account, Settings, Logout', () => {
       contact({ dispatchPhoneNumber: null, shiftsEnabled: false });
       expect(items()).toEqual([
         SideMenuItem.Orders,
         SideMenuItem.Chat,
         SideMenuItem.Earnings,
         SideMenuItem.Complaints,
-        SideMenuItem.Payout,
         SideMenuItem.Account,
         SideMenuItem.Settings,
         SideMenuItem.Logout,
@@ -151,7 +150,6 @@ describe('SideMenu Shifts item (spec 0027, AC-1, AC-10)', () => {
         SideMenuItem.Shifts,
         SideMenuItem.Earnings,
         SideMenuItem.Complaints,
-        SideMenuItem.Payout,
         SideMenuItem.Account,
         SideMenuItem.Settings,
         SideMenuItem.Logout,

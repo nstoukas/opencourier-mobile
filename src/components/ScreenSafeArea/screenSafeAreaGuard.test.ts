@@ -92,14 +92,13 @@ describe('Screen safe area guard (row 104)', () => {
     );
   });
 
-  // The screens moved off React Native's SafeAreaView (row 104, updated row 17, row 84).
+  // The screens moved off React Native's SafeAreaView (row 104, updated row 17, row 84, row 223).
   const screens = [
     'screens/Account/Account.tsx',
     'screens/Earnings/Earnings.tsx',
     'screens/EarningsDelivery/EarningsDelivery.tsx',
     'screens/Licences/Licences.tsx',
     'screens/OfferAlert/OfferAlertScreen.tsx',
-    'screens/PaymentMethods/PaymentMethods.tsx',
     'screens/PayoutActivity/PayoutActivity.tsx',
     'screens/ReportIssue/ReportIssue.tsx',
     'screens/Settings/Settings.tsx',
@@ -112,8 +111,8 @@ describe('Screen safe area guard (row 104)', () => {
     'screens/Permissions/Permissions.tsx',
   ];
 
-  it('lists 16 screens', () => {
-    expect(new Set(screens).size).toBe(16);
+  it('lists 15 screens', () => {
+    expect(new Set(screens).size).toBe(15);
   });
 
   it.each(screens)('src/%s imports and renders ScreenSafeArea', screen => {

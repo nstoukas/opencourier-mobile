@@ -84,11 +84,11 @@ describe('SideMenu Complaints item (spec 0052, cross check 11, AC-8)', () => {
 
     const earningsIndex = itemKeys.indexOf(SideMenuItem.Earnings);
     const complaintsIndex = itemKeys.indexOf(SideMenuItem.Complaints);
-    const payoutIndex = itemKeys.indexOf(SideMenuItem.Payout);
+    const accountIndex = itemKeys.indexOf(SideMenuItem.Account);
 
     expect(earningsIndex).toBeGreaterThanOrEqual(0);
     expect(complaintsIndex).toBe(earningsIndex + 1);
-    expect(payoutIndex).toBe(complaintsIndex + 1);
+    expect(accountIndex).toBe(complaintsIndex + 1);
   });
 
   it('lists Complaints right after Earnings when shifts are enabled', () => {
