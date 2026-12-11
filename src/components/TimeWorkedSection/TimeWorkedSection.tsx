@@ -27,6 +27,8 @@ import { styles } from './TimeWorkedSection.styles';
 export const REASON_KEYS: Record<string, string> = {
   CANCELLATION: 'earnings_cancelled_job',
   REASSIGNMENT: 'earnings_reassigned_job',
+  // Spec 0068: a dispatch stop returned the job before pickup (no longer labelled as given to someone else).
+  DISPATCH_STOP: 'earnings_dispatch_stop',
   WAITING: 'earnings_waiting',
   REMOVAL: 'earnings_removal',
   RETURN_TRIP: 'earnings_return_trip',

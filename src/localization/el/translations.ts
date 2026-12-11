@@ -732,6 +732,8 @@ const translations: typeof en = {
   earnings_cancelled_job: 'Ακυρωμένη παραγγελία',
   // Row 112 review: paid when an admin moved the job to another rider.
   earnings_reassigned_job: 'Δόθηκε σε άλλον διανομέα',
+  earnings_dispatch_stop: 'Παύση διανομών',
+  earnings_settled: '{{what}} · μετρήθηκε στη διανομή',
   // Spec 0016: floor and doorbell on the job screen, and moving a wrong pin.
   dropoff_floor: 'Όροφος {{floor}}',
   dropoff_doorbell: 'Κουδούνι {{doorbell}}',
@@ -1331,6 +1333,9 @@ const translations: typeof en = {
   earnings_event_PARTNER_CHARGED_FOR_REMOVAL: 'Χρέωση καταστήματος',
   earnings_event_COURIER_PAID_FOR_RETURN_TRIP:
     'Αμοιβή για τη διαδρομή επιστροφής',
+  earnings_event_COURIER_PAID_FOR_DISPATCH_STOP: 'Αμοιβή για παύση διανομών',
+  earnings_event_COURIER_PAID_FOR_REASSIGNMENT: 'Αμοιβή για αλλαγή διανομέα',
+  earnings_event_COURIER_PAY_SETTLED: 'Μετρήθηκε στη διανομή',
   earnings_event_REVIEW_REQUESTED: 'Αίτημα επανεξέτασης',
   earnings_event_REVIEW_ANSWERED: 'Απάντηση σε επανεξέταση',
   earnings_event_COURIER_PAID_FOR_REVIEW:

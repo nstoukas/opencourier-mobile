@@ -209,16 +209,21 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                     minutes: c.waitMinutes,
                   })
                 : reason;
+            // Spec 0068 (AC-5): a payout settled because the rider delivered this order after all: listed, at 0.
+            const shown =
+              c.settledAmountCents !== undefined && c.settledAmountCents !== null
+                ? t('translations:earnings_settled', { what: withMinutes })
+                : withMinutes;
             return (
               <DetailRow
                 key={`${c.reason}-${c.createdAt}-${index}`}
                 label={
                   c.addedLater
                     ? t('translations:earnings_added_later', {
-                        what: withMinutes,
+                        what: shown,
                         day: day(c.createdAt),
                       })
-                    : withMinutes
+                    : shown
                 }
                 value={money(c.amountCents)}
               />

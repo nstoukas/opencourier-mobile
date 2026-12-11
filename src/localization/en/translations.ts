@@ -700,6 +700,8 @@ export default {
   earnings_cancelled_job: 'Cancelled job',
   // Row 112 review: paid when an admin moved the job to another rider.
   earnings_reassigned_job: 'Reassigned job',
+  earnings_dispatch_stop: 'Dispatch stop',
+  earnings_settled: '{{what}} · counted in the delivery',
   // Spec 0016: floor and doorbell on the job screen, and moving a wrong pin.
   dropoff_floor: 'Floor {{floor}}',
   dropoff_doorbell: 'Doorbell {{doorbell}}',
@@ -1263,6 +1265,9 @@ export default {
   earnings_event_COURIER_PAID_FOR_REMOVAL: 'Paid for coming off the job',
   earnings_event_PARTNER_CHARGED_FOR_REMOVAL: 'Restaurant charged',
   earnings_event_COURIER_PAID_FOR_RETURN_TRIP: 'Paid for the trip back',
+  earnings_event_COURIER_PAID_FOR_DISPATCH_STOP: 'Paid for a dispatch stop',
+  earnings_event_COURIER_PAID_FOR_REASSIGNMENT: 'Paid for a reassignment',
+  earnings_event_COURIER_PAY_SETTLED: 'Counted in the delivery',
   earnings_event_REVIEW_REQUESTED: 'Review asked for',
   earnings_event_REVIEW_ANSWERED: 'Review answered',
   earnings_event_COURIER_PAID_FOR_REVIEW: 'Pay corrected after a review',

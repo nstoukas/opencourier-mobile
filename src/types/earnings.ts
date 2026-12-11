@@ -91,7 +91,10 @@ export interface EarningsTimelineLine {
 
 export interface EarningsCompensationLine {
   reason: string;
+  // The counted amount: 0 once the payout was settled into the delivery's pay (spec 0068).
   amountCents: number;
+  // Spec 0068: the amount paid, when settled; absent from an older server.
+  settledAmountCents?: number | null;
   waitMinutes: number | null;
   createdAt: string;
   addedLater: boolean;
