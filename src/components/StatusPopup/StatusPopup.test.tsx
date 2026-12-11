@@ -1,0 +1,180 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
+import i18n from '@app/localization/i18n';
+import { UserStatus } from '@app/types/types';
+import { StatusPopup } from './StatusPopup';
+
+// Helper: reads the text of every rendered <Text> node inside the popup so tests can
+// check the complete copy shown to the rider, not just one matching line.
+const allVisibleTexts = (
+  nodes: Array<{ props: { children?: unknown } }>,
+): string[] =>
+  nodes.map(node =>
+    Array.isArray(node.props.children)
+      ? node.props.children.join('')
+      : String(node.props.children ?? ''),
+  );
+
+// Scope row 224 (binding value 4): Going Offline asks nothing of the rider.
+// The Offline confirmation dialog must state only what going Offline does, in both
+// Greek and English, with no wording that nudges or asks the rider to stay online.
+describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () => {
+  beforeEach(async () => {
+    // jest.setup.js starts tests in English; reset before each test so language never leaks.
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+  });
+
+  afterEach(async () => {
+    // Unmount mounted components before resetting language.
+    cleanup();
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+  });
+
+  describe('UserStatus.Offline in English (en)', () => {
+    it('shows only the neutral offline sentence and no line asking the rider to stay online', () => {
+      const { getByText, queryByText, UNSAFE_getAllByType } = render(
+        <StatusPopup
+          type={UserStatus.Offline}
+          onAccept={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+
+      // The exact new subtitle must be rendered.
+      expect(getByText("You won't get new offers.")).toBeTruthy();
+
+      // Check every visible text line in the popup so no hidden or extra nudge can slip in.
+      const texts = allVisibleTexts(UNSAFE_getAllByType(Text));
+      expect(texts).toEqual([
+        'Going Offline?',
+        "You won't get new offers.",
+        'Go offline',
+        'Cancel',
+      ]);
+
+      // Neither the old wording nor a raw translation key fallback may appear.
+      const joined = texts.join(' ');
+      expect(joined).not.toMatch(/stay\s+online/i);
+      expect(joined).not.toMatch(/switching\s+often/i);
+      expect(joined).not.toMatch(/disrupts?\s+orders?/i);
+      expect(joined).not.toMatch(/smooth\s+operations?/i);
+      expect(queryByText(/switching_disrupts_orders/i)).toBeNull();
+      expect(queryByText(/offline_no_new_offers/i)).toBeNull();
+    });
+  });
+
+  describe('UserStatus.Offline in Greek (el)', () => {
+    it('shows only the neutral Greek offline sentence and no line asking the rider to stay online', async () => {
+      // Switch language before mounting because StatusPopup memoizes its translated strings on type.
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+
+      const { getByText, queryByText, UNSAFE_getAllByType } = render(
+        <StatusPopup
+          type={UserStatus.Offline}
+          onAccept={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+
+      // The exact new Greek subtitle must be rendered.
+      expect(getByText('Δεν θα λαμβάνετε νέες προτάσεις.')).toBeTruthy();
+
+      // Check every visible text line in the popup in Greek.
+      const texts = allVisibleTexts(UNSAFE_getAllByType(Text));
+      expect(texts).toEqual([
+        'Θέλετε να περάσετε εκτός σύνδεσης;',
+        'Δεν θα λαμβάνετε νέες προτάσεις.',
+        'Μετάβαση εκτός σύνδεσης',
+        'Άκυρο',
+      ]);
+
+      // Neither the old Greek wording, English fallback, nor a raw key may appear.
+      const joined = texts.join(' ');
+      expect(joined).not.toMatch(/μείνε(?:τε)?\s+σε\s+σύνδεση/iu);
+      expect(joined).not.toMatch(/παραμείνε(?:τε)?\s+σε\s+σύνδεση/iu);
+      expect(joined).not.toMatch(/διαταράσσ/iu);
+      expect(joined).not.toMatch(/συχνές\s+αλλαγές/iu);
+      expect(joined).not.toMatch(/ομαλή\s+λειτουργία/iu);
+      expect(joined).not.toMatch(/stay\s+online/i);
+      expect(queryByText("You won't get new offers.")).toBeNull();
+      expect(queryByText(/switching_disrupts_orders/i)).toBeNull();
+      expect(queryByText(/offline_no_new_offers/i)).toBeNull();
+    });
+  });
+
+  describe('Offline confirm actions', () => {
+    it('calls onAccept with UserStatus.Offline when the confirm button is pressed', () => {
+      const onAccept = jest.fn();
+      const onCancel = jest.fn();
+      const { getByText } = render(
+        <StatusPopup
+          type={UserStatus.Offline}
+          onAccept={onAccept}
+          onCancel={onCancel}
+        />,
+      );
+
+      fireEvent.press(getByText('Go offline'));
+
+      expect(onAccept).toHaveBeenCalledTimes(1);
+      expect(onAccept).toHaveBeenCalledWith(UserStatus.Offline);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('calls onCancel and does not accept when Cancel is pressed', () => {
+      const onAccept = jest.fn();
+      const onCancel = jest.fn();
+      const { getByText } = render(
+        <StatusPopup
+          type={UserStatus.Offline}
+          onAccept={onAccept}
+          onCancel={onCancel}
+        />,
+      );
+
+      fireEvent.press(getByText('Cancel'));
+
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(onAccept).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('other status popups remain unaffected', () => {
+    it('shows the Online copy for UserStatus.Online and not the Offline sentence', () => {
+      const { getByText, queryByText } = render(
+        <StatusPopup
+          type={UserStatus.Online}
+          onAccept={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+
+      expect(getByText('Going Online?')).toBeTruthy();
+      expect(
+        getByText('Start receiving new orders and earning money.'),
+      ).toBeTruthy();
+      expect(queryByText("You won't get new offers.")).toBeNull();
+    });
+
+    it('shows the Last Call copy for UserStatus.LastCall and not the Offline sentence', () => {
+      const { getByText, queryByText } = render(
+        <StatusPopup
+          type={UserStatus.LastCall}
+          onAccept={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+
+      expect(getByText('Setting to Last Call?')).toBeTruthy();
+      expect(getByText('Ensure you complete pending orders.')).toBeTruthy();
+      expect(queryByText("You won't get new offers.")).toBeNull();
+    });
+  });
+});
