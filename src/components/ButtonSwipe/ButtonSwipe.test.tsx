@@ -1,9 +1,12 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { PanGestureHandler } from 'react-native-gesture-handler';
 import * as Reanimated from 'react-native-reanimated';
-import ButtonSwipe, { BUTTON_WIDTH } from './ButtonSwipe';
+import ButtonSwipe, { swipeWidthFor } from './ButtonSwipe';
+
+// Row 217 (mechanical): the swipe's width for the test window, as BUTTON_WIDTH was.
+const BUTTON_WIDTH = swipeWidthFor(Dimensions.get('window').width);
 
 describe('ButtonSwipe (spec 0018, spec 0019, AC-5, Pin 4, row 134 Clause 5)', () => {
   it('passes activeOffsetX [-10, 10] to its PanGestureHandler', () => {

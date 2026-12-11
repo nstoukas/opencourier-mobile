@@ -5,7 +5,7 @@ import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { Order } from '@app/types/types';
 import { HoldButton } from '../HoldButton/HoldButton';
-import { BUTTON_WIDTH } from '../ButtonSwipe/ButtonSwipe';
+import { useSwipeWidth } from '../ButtonSwipe/ButtonSwipe';
 import { color, control, space } from '@app/styles/theme';
 
 // How long each answer must be held (row 135, operator 23 Nov). Accept is
@@ -43,10 +43,11 @@ export const OfferAnswers = ({
   style,
 }: Props) => {
   const { t } = useTranslation();
+  const swipeWidth = useSwipeWidth();
 
   return (
     <View style={[pinned && styles.pinned, style]} testID="offer-answers">
-      <View style={styles.row}>
+      <View style={[styles.row, { width: swipeWidth }]}>
         <HoldButton
           holdMs={DECLINE_HOLD_MS}
           onHeld={() => onDecline(order)}
@@ -80,10 +81,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: color.border,
   },
-  // As wide as the job's swipe and centred, so the footer keeps one width.
+  // As wide as the job's swipe (its width is set where it is drawn) and
+  // centred, so the footer keeps one width.
   row: {
     flexDirection: 'row',
-    width: BUTTON_WIDTH,
     alignSelf: 'center',
     gap: space['3'],
   },

@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -10,7 +10,10 @@ import el from '@app/localization/el/translations';
 import { OfferAnswers, ACCEPT_HOLD_MS, DECLINE_HOLD_MS } from './OfferAnswers';
 import { Order } from '@app/types/types';
 import { HoldButton } from '../HoldButton/HoldButton';
-import { BUTTON_WIDTH } from '../ButtonSwipe/ButtonSwipe';
+import { swipeWidthFor } from '../ButtonSwipe/ButtonSwipe';
+
+// Row 217 (mechanical): the swipe's width for the test window, as BUTTON_WIDTH was.
+const BUTTON_WIDTH = swipeWidthFor(Dimensions.get('window').width);
 import { color, control, space } from '@app/styles/theme';
 
 describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {

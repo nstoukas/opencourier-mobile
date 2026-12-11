@@ -1,25 +1,28 @@
 import { Colors } from '@app/styles/colors';
-import { SCREEN_WIDTH } from '@app/utilities/constants';
 import { StyleSheet } from 'react-native';
 import { control, radius, typeScale } from '@app/styles/theme';
 
 const TOTAL_HORIZONTAL_SPACING = 32;
+
+// Row 217: the tabs' widths for a window this wide, worked out on every draw
+// from the window's current width (never a width read once at start).
+export function tabWidthsFor(windowWidth: number) {
+  const tabsWidth = windowWidth - TOTAL_HORIZONTAL_SPACING;
+  return { tabs: tabsWidth, tab: tabsWidth / 2 };
+}
 
 export const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
   },
   tabs: {
-    width: SCREEN_WIDTH - TOTAL_HORIZONTAL_SPACING,
     flexDirection: 'row',
   },
   tab: {
     // A rider taps this: at least 48 px tall (spec 0007).
     minHeight: control.xl,
-    width: (SCREEN_WIDTH - TOTAL_HORIZONTAL_SPACING) / 2,
   },
   indicator: {
-    width: (SCREEN_WIDTH - TOTAL_HORIZONTAL_SPACING) / 2,
     height: 4,
     backgroundColor: Colors.black1,
     marginTop: 12,

@@ -7,12 +7,12 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@app/components/Icon/Icon';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
-import { SCREEN_HEIGHT } from '@app/utilities/constants';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
 type Props = {
@@ -35,6 +35,8 @@ export const JobSheet = ({
 }: Props) => {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  // Row 217: the window's current height, so the cap follows a resize.
+  const { height: windowHeight } = useWindowDimensions();
   return (
     <Modal
       visible={visible}
@@ -62,7 +64,9 @@ export const JobSheet = ({
             <Icon icon={XIcon} />
           </TouchableOpacity>
         </View>
-        <ScrollView style={styles.body}>{children}</ScrollView>
+        <ScrollView style={{ maxHeight: windowHeight * 0.6 }}>
+          {children}
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -94,8 +98,5 @@ const styles = StyleSheet.create({
     height: control.xl,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  body: {
-    maxHeight: SCREEN_HEIGHT * 0.6,
   },
 });

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { PanGestureHandler } from 'react-native-gesture-handler';
 import Animated, {
@@ -17,14 +18,23 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { SCREEN_WIDTH } from '@app/utilities/constants';
 import LinearGradient from 'react-native-linear-gradient';
 import { radius, typeScale } from '@app/styles/theme';
 import { Icon } from '@app/components/Icon/Icon';
 import { CheckFatIcon } from 'phosphor-react-native/src/icons/CheckFat';
 
-// Exported so a button beside a swipe can match its width (spec 0019).
-export const BUTTON_WIDTH = SCREEN_WIDTH / 1.2;
+// The swipe's width for a window this wide (row 217: from the window's current
+// width, never a width read once at start). Exported so a button beside a swipe
+// can match its width (spec 0019).
+export function swipeWidthFor(windowWidth: number): number {
+  return windowWidth / 1.2;
+}
+
+// A hook: `useWindowDimensions` draws the component again whenever the
+// window's size changes, so the width it returns is always the current one.
+export function useSwipeWidth(): number {
+  return swipeWidthFor(useWindowDimensions().width);
+}
 const BUTTON_HEIGHT = 48;
 const BUTTON_PADDING = 7;
 
@@ -55,10 +65,11 @@ const ButtonSwipe: FunctionComponent<Props> = ({
   // rest of the width (spec 0019: a taller swipe gets a thumb sized knob).
   // The room for the knob sets how far it travels; the knob drawn is 2 px
   // smaller, so a default 48 px swipe draws its 32 px knob exactly as before.
+  const buttonWidth = useSwipeWidth();
   const knobRoom = height - 2 * BUTTON_PADDING;
   const knob = knobRoom - 2;
-  const swipeRange = BUTTON_WIDTH - 2 * BUTTON_PADDING - knobRoom;
-  const halfWay = BUTTON_WIDTH / 2 - knobRoom / 2;
+  const swipeRange = buttonWidth - 2 * BUTTON_PADDING - knobRoom;
+  const halfWay = buttonWidth / 2 - knobRoom / 2;
   const X = useSharedValue(0);
 
   useEffect(() => {
@@ -116,7 +127,8 @@ const ButtonSwipe: FunctionComponent<Props> = ({
   };
 
   return (
-    <View style={[styles.swipeContainer, { height }, style]}>
+    <View
+      style={[styles.swipeContainer, { height, width: buttonWidth }, style]}>
       {isLoading ? (
         <View style={styles.activityIndicator}>
           <ActivityIndicator size="small" color={Colors.white} />
@@ -199,7 +211,6 @@ const ButtonSwipe: FunctionComponent<Props> = ({
 const styles = StyleSheet.create({
   swipeContainer: {
     height: BUTTON_HEIGHT,
-    width: BUTTON_WIDTH,
     padding: BUTTON_PADDING,
     display: 'flex',
     alignItems: 'center',

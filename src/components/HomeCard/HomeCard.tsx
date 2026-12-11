@@ -1,5 +1,11 @@
 import React, { ReactNode } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Gesture handler's own ScrollView, so the swipes inside the card (also gesture
@@ -10,7 +16,6 @@ import { Button, ButtonType } from '@app/components/Button/Button';
 import { Icon } from '@app/components/Icon/Icon';
 import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
-import { SCREEN_HEIGHT } from '@app/utilities/constants';
 import {
   color,
   control,
@@ -74,6 +79,8 @@ export const HomeCard = ({
 }: Props) => {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  // Row 217: the window's current height, so the cap follows a resize.
+  const { height: windowHeight } = useWindowDimensions();
 
   const idle = () => {
     switch (mode) {
@@ -166,7 +173,10 @@ export const HomeCard = ({
       )}
       {mode === HomeCardMode.Offer || mode === HomeCardMode.Job ? (
         <>
-          <ScrollView style={styles.scroll} nestedScrollEnabled>
+          {/* Half the screen at most; the content scrolls inside (AC-8). */}
+          <ScrollView
+            style={{ maxHeight: windowHeight / 2 }}
+            nestedScrollEnabled>
             {children}
           </ScrollView>
           {footer}
@@ -189,10 +199,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius['2xl'],
     paddingTop: space['3'],
     ...shadow.lg,
-  },
-  scroll: {
-    // Half the screen at most; the content scrolls inside (AC-8).
-    maxHeight: SCREEN_HEIGHT / 2,
   },
   idle: {
     paddingHorizontal: space['4'],

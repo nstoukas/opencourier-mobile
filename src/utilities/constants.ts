@@ -8,13 +8,11 @@ import {
   Vehicle,
   WeightOrder,
 } from '@app/types/types';
-import { Dimensions } from 'react-native';
 
-export const SCREEN_HEIGHT = Dimensions.get('window').height;
-export const SCREEN_WIDTH = Dimensions.get('window').width;
+// Row 217: no screen size lives here. A size read once when the JavaScript
+// starts stays wrong if the app started sideways; components read the window's
+// current size with `useWindowDimensions` instead.
 export const SCREEN_HORIZONTAL_MARGIN = 32;
-
-export const isSmallDevice = SCREEN_WIDTH < 330;
 
 // Offer timing on the phone (spec 0002). The deadline itself always comes
 // from the server; these only say when the phone looks again or alerts again.

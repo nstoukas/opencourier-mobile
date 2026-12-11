@@ -5,8 +5,9 @@ import {
   TouchableOpacity,
   View,
   Text,
+  useWindowDimensions,
 } from 'react-native';
-import { styles } from './PaymentTabs.styles';
+import { styles, tabWidthsFor } from './PaymentTabs.styles';
 import { PaymentTabItem } from '@app/types/types';
 import { Colors } from '@app/styles/colors';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +20,7 @@ type Props = {
 
 export const PaymentTabs = ({ style, selectedTab, onTabSelected }: Props) => {
   const { t } = useTranslation();
+  const widths = tabWidthsFor(useWindowDimensions().width);
   const tabs: PaymentTabItem[] = [
     PaymentTabItem.Bank,
     PaymentTabItem.DirectDebit,
@@ -30,20 +32,24 @@ export const PaymentTabs = ({ style, selectedTab, onTabSelected }: Props) => {
 
   const TabItem = ({ tab }: { tab: PaymentTabItem }) => {
     return (
-      <TouchableOpacity style={styles.tab} onPress={() => onTabSelected(tab)}>
+      <TouchableOpacity
+        style={[styles.tab, { width: widths.tab }]}
+        onPress={() => onTabSelected(tab)}>
         <View style={styles.containerTabText}>
           <Text style={[styles.textTab, { color: tabSelectedColor(tab) }]}>
             {t(`translations:${tab}`)}
           </Text>
         </View>
-        {selectedTab === tab && <View style={styles.indicator} />}
+        {selectedTab === tab && (
+          <View style={[styles.indicator, { width: widths.tab }]} />
+        )}
       </TouchableOpacity>
     );
   };
 
   return (
     <View style={[styles.container, style]}>
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, { width: widths.tabs }]}>
         {tabs.map(tab => {
           // Each tab is a different value, so the tab itself is its key.
           return <TabItem key={tab} tab={tab} />;

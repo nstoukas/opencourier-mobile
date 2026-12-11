@@ -1,5 +1,11 @@
 import React from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Order, StackStop } from '@app/types/types';
 import { OfferAnswers } from '../OfferAnswers/OfferAnswers';
@@ -9,13 +15,13 @@ import { styles as offerStyles } from '../NewOrderCell/NewOrderCell.styles';
 import { color, space, typeScale } from '@app/styles/theme';
 import { Colors } from '@app/styles/colors';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
-import { SCREEN_WIDTH } from '@app/utilities/constants';
 import { useCountdownBar } from '@app/hooks/useCountdownBar';
 import { LegFigures } from '@app/utilities/routeLegs';
 
 const PARALELOGRAM_WIDTH = 16;
 const PARALELOGRAM_HEIGHT = 8;
-const PROGRESS_BAR_WIDTH = SCREEN_WIDTH - 54;
+// The bar is the window's width less this (row 217: the current width).
+const PROGRESS_BAR_INSET = 54;
 
 type Props = {
   // The two orders offered together (spec 0048, AC-4), and their stops in order.
@@ -69,12 +75,14 @@ export const StackOfferCell = ({
     formatCurrencyFromCents(cents, order.currencyCode);
 
   const hasDeadline = millisRemaining !== null;
+  const { width: windowWidth } = useWindowDimensions();
+  const progressBarWidth = windowWidth - PROGRESS_BAR_INSET;
+  const numberOfParalelograms = Math.floor(windowWidth / PARALELOGRAM_WIDTH);
   const widthAnimation = useCountdownBar(
     millisRemaining ?? 0,
     totalMillis ?? 0,
-    PROGRESS_BAR_WIDTH,
+    progressBarWidth,
   );
-  const numberOfParalelograms = Math.floor(SCREEN_WIDTH / PARALELOGRAM_WIDTH);
 
   return (
     <View style={offerStyles.container} testID="stack-offer-card">

@@ -1,5 +1,12 @@
 import React from 'react';
-import { StyleProp, ViewStyle, View, Text, Animated } from 'react-native';
+import {
+  StyleProp,
+  ViewStyle,
+  View,
+  Text,
+  Animated,
+  useWindowDimensions,
+} from 'react-native';
 import { styles } from './NewOrderCell.styles';
 import { Order } from '@app/types/types';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +15,6 @@ import { offerTripLines } from '@app/utilities/offerTrip';
 import { boxSizeLine } from '@app/utilities/boxSize';
 import { legLine } from '@app/utilities/legs';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
-import { SCREEN_WIDTH } from '@app/utilities/constants';
 import { Paralelogram } from '../Paralelogram/Paralelogram';
 import { Colors } from '@app/styles/colors';
 import { useCountdownBar } from '@app/hooks/useCountdownBar';
@@ -19,7 +25,8 @@ import { StorefrontIcon } from 'phosphor-react-native/src/icons/Storefront';
 const PARALELOGRAM_WIDTH = 16;
 const PARALELOGRAM_HEIGHT = 8;
 
-const PROGRESS_BAR_WIDTH = SCREEN_WIDTH - 54;
+// The bar is the window's width less this (row 217: the current width).
+const PROGRESS_BAR_INSET = 54;
 
 type Props = {
   style?: StyleProp<ViewStyle>;
@@ -69,7 +76,9 @@ export const NewOrderCell = ({
   const boxSize = boxSizeLine(order.boxSize, t);
   // Spec 0046 (AC-7): "Leg 1 of 2" when the order goes as several deliveries.
   const leg = legLine(order, t);
-  const numberOfParalelograms = Math.floor(SCREEN_WIDTH / PARALELOGRAM_WIDTH);
+  const { width: windowWidth } = useWindowDimensions();
+  const progressBarWidth = windowWidth - PROGRESS_BAR_INSET;
+  const numberOfParalelograms = Math.floor(windowWidth / PARALELOGRAM_WIDTH);
 
   // An offer with a deadline shows a countdown bar; one without shows how
   // long it has waited instead.
@@ -77,7 +86,7 @@ export const NewOrderCell = ({
   const widthAnimation = useCountdownBar(
     millisRemaining ?? 0,
     totalMillis ?? 0,
-    PROGRESS_BAR_WIDTH,
+    progressBarWidth,
   );
 
   const paralelogramColor = (index: number) => {
