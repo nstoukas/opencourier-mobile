@@ -325,6 +325,7 @@ export const serverEl: ServerTranslations = {
       ACCOUNT_TOO_MANY_TRIES:
         'Πάρα πολλές λάθος προσπάθειες. Δοκιμάστε ξανά σε μία ώρα.',
       RIDER_DEACTIVATED: 'Ο λογαριασμός του διανομέα είναι απενεργοποιημένος.',
+      RIDER_OFFLINE: 'Ο διανομέας είναι εκτός σύνδεσης, οπότε δεν μπορεί να πάρει δουλειά.',
       OFFLINE_POSITION_REFUSED:
         'Είστε εκτός σύνδεσης, οπότε δεν αποθηκεύεται θέση',
       ADD_ON_NOT_AUTOMATIC:

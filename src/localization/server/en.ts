@@ -315,6 +315,7 @@ export const serverEn = {
         'Your new password must be different from the current one.',
       ACCOUNT_TOO_MANY_TRIES: 'Too many wrong passwords. Try again in an hour.',
       RIDER_DEACTIVATED: "This rider's account is deactivated.",
+      RIDER_OFFLINE: 'This rider is Offline, so they cannot be given a job.',
       OFFLINE_POSITION_REFUSED: 'You are Offline, so no position is stored',
       ADD_ON_NOT_AUTOMATIC:
         'One more order on the way is never accepted automatically. Open it and choose.',
