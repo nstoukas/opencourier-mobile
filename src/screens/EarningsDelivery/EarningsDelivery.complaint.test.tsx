@@ -15,6 +15,20 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
+// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// render the screen without a QueryClientProvider.
+jest.mock('@app/hooks/useReviewRequests', () => ({
+  useOpenReview: jest.fn(() => ({
+    data: null,
+    isLoading: false,
+    refetch: jest.fn(),
+  })),
+  useWithdrawReviewRequest: jest.fn(() => ({
+    confirmWithdraw: jest.fn(),
+    isPending: false,
+  })),
+}));
+
 // Spec 0052 (AC-2): "Make a complaint" button on a job's delivery details in Earnings.
 describe('EarningsDelivery Complaint navigation (spec 0052, AC-2)', () => {
   const mockNavigation: any = {

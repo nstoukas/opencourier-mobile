@@ -19,6 +19,20 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
+// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// render the screen without a QueryClientProvider.
+jest.mock('@app/hooks/useReviewRequests', () => ({
+  useOpenReview: jest.fn(() => ({
+    data: null,
+    isLoading: false,
+    refetch: jest.fn(),
+  })),
+  useWithdrawReviewRequest: jest.fn(() => ({
+    confirmWithdraw: jest.fn(),
+    isPending: false,
+  })),
+}));
+
 // Spec 0068 (AC-4, AC-5, AC-6): dispatch stop payout label, settled payouts at 0,
 // backward compatibility with older servers lacking settledAmountCents, and new pay timeline events.
 describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6)', () => {

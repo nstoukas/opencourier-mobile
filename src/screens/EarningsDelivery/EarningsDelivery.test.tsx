@@ -17,6 +17,20 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
+// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// render the screen without a QueryClientProvider and assume no open review is blocking Ask.
+jest.mock('@app/hooks/useReviewRequests', () => ({
+  useOpenReview: jest.fn(() => ({
+    data: null,
+    isLoading: false,
+    refetch: jest.fn(),
+  })),
+  useWithdrawReviewRequest: jest.fn(() => ({
+    confirmWithdraw: jest.fn(),
+    isPending: false,
+  })),
+}));
+
 describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
   const mockNavigation: any = {
     goBack: jest.fn(),

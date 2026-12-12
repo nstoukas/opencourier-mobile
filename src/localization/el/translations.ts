@@ -1028,6 +1028,10 @@ const translations: typeof en = {
   review_correction: 'Ποσό {{amount}} προστέθηκε στην αμοιβή σας',
   review_answered_on: 'Απαντήθηκε {{when}}',
   review_withdrawn: 'Ανακαλέσατε αυτό το αίτημα.',
+  // Row 229: the job page's heading for an open review request about this job.
+  review_open_title: 'Ανοιχτό αίτημα επανεξέτασης',
+  // Row 229: what a screen reader says while the job page checks for an open request.
+  review_open_loading: 'Έλεγχος για αίτημα επανεξέτασης',
   review_withdraw: 'Ανάκληση',
   review_withdraw_title: 'Ανάκληση αυτού του αιτήματος;',
   review_withdraw_body:

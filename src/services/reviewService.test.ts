@@ -2,6 +2,7 @@ import reviewService, {
   ReviewService,
   SendReviewInput,
   REVIEW_PAGE_SIZE,
+  REVIEW_MAX_PAGE_SIZE,
 } from './reviewService';
 import type { UClient } from './Client';
 import {
@@ -99,6 +100,34 @@ describe('reviewService (spec 0038, AC-1, AC-8, AC-11, AC-13)', () => {
         params: { page: 1, perPage: REVIEW_PAGE_SIZE },
       });
       expect(result).toEqual(pagedResult);
+    });
+
+    // Row 229: the job page asks for the server's max page size (100) when looking up an open review.
+    it('passes a custom perPage (100 / REVIEW_MAX_PAGE_SIZE) to GET review-requests', async () => {
+      expect(REVIEW_MAX_PAGE_SIZE).toBe(100);
+      const pagedResult: PagedList<ReviewRequest> = {
+        data: [],
+        pagination: { currentPage: 2, nextPage: null, totalItems: 0 },
+      };
+
+      mockClient.get.mockResolvedValueOnce({
+        data: { result: pagedResult },
+      } as any);
+
+      const result = await service.getReviewRequests(2, REVIEW_MAX_PAGE_SIZE);
+
+      expect(mockClient.get).toHaveBeenCalledWith('review-requests', {
+        params: { page: 2, perPage: 100 },
+      });
+      expect(result).toEqual(pagedResult);
+    });
+
+    it('rejects when GET review-requests fails', async () => {
+      mockClient.get.mockRejectedValueOnce(new Error('Network Error'));
+
+      await expect(
+        service.getReviewRequests(1, REVIEW_MAX_PAGE_SIZE),
+      ).rejects.toThrow('Network Error');
     });
   });
 

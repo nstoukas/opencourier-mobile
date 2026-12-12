@@ -55,6 +55,12 @@ export const styles = StyleSheet.create({
   reviewButton: {
     marginTop: 10,
   },
+  // Row 229: an open review past its due date.
+  reviewOverdue: {
+    fontSize: typeScale['body-sm'].fontSize,
+    fontWeight: '600',
+    color: color.destructive,
+  },
   rowSeparator: {
     height: 1,
     backgroundColor: Colors.gray1,

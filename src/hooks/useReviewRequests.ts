@@ -8,7 +8,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { services } from '@app/services/service';
-import { SendReviewInput } from '@app/services/reviewService';
+import {
+  REVIEW_MAX_PAGE_SIZE,
+  SendReviewInput,
+} from '@app/services/reviewService';
+import { findOpenReview } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { serverMessage } from './useMoveDropoffPin';
 import { currentLanguage } from '@app/localization/appLanguage';
@@ -34,6 +38,22 @@ export const useReviewRequests = () =>
       services.reviewService.getReviewRequests(pageParam),
     initialPageParam: 1,
     getNextPageParam: last => last.pagination?.nextPage ?? undefined,
+  });
+
+// Row 229: the open review request about this delivery, if the rider has one, for the job page. Its
+// key starts with the list's, so sending or withdrawing (both invalidate `reviewRequests`) reads it
+// again. Never saved to disk, like the list: an open request may have been answered since.
+export const useOpenReview = (deliveryId: string) =>
+  useQuery({
+    queryKey: [QueryKeys.reviewRequests, 'openFor', deliveryId],
+    queryFn: () =>
+      findOpenReview(deliveryId, page =>
+        services.reviewService.getReviewRequests(page, REVIEW_MAX_PAGE_SIZE),
+      ),
+    staleTime: 0,
+    // One retry, not React Query's three: the Ask button waits for this read, so a failing list must
+    // give it back within seconds (review M1). Pulling the page down reads it again.
+    retry: 1,
   });
 
 // Pages of "What changed" (AC-13), newest first.
@@ -102,9 +122,10 @@ export const useWithdrawReviewRequest = () => {
           : serverMessage(error) ?? t('translations:review_send_failed'),
       );
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: [QueryKeys.reviewRequests] });
-    },
+    // Returning the promise makes React Query wait for the reread, so `isPending` (and the disabled
+    // Withdraw button) lasts until the card has changed and a second tap cannot hit a closed request.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: [QueryKeys.reviewRequests] }),
   });
 
   const confirmWithdraw = (id: string) => {
