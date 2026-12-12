@@ -608,7 +608,8 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
         MainScreens.RequestReview,
         {
           deliveryId: 'del-123',
-          deliveryLabel: 'Souvlaki Bar, 10 Dec',
+          deliveryLabel: 'Souvlaki Bar · #el-123',
+          payDay: '10 Dec',
         },
       );
     });
