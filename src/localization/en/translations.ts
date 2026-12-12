@@ -977,6 +977,8 @@ export default {
   review_withdrawn: 'You withdrew this request.',
   // Row 229: the job page's heading for an open review request about this job.
   review_open_title: 'Review request open',
+  // Row 229: what a screen reader says while the job page checks for an open request.
+  review_open_loading: 'Checking for a review request',
   review_withdraw: 'Withdraw',
   review_withdraw_title: 'Withdraw this request?',
   review_withdraw_body:

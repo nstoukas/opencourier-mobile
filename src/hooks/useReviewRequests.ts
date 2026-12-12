@@ -51,6 +51,9 @@ export const useOpenReview = (deliveryId: string) =>
         services.reviewService.getReviewRequests(page, REVIEW_MAX_PAGE_SIZE),
       ),
     staleTime: 0,
+    // One retry, not React Query's three: the Ask button waits for this read, so a failing list must
+    // give it back within seconds (review M1). Pulling the page down reads it again.
+    retry: 1,
   });
 
 // Pages of "What changed" (AC-13), newest first.
@@ -119,9 +122,10 @@ export const useWithdrawReviewRequest = () => {
           : serverMessage(error) ?? t('translations:review_send_failed'),
       );
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: [QueryKeys.reviewRequests] });
-    },
+    // Returning the promise makes React Query wait for the reread, so `isPending` (and the disabled
+    // Withdraw button) lasts until the card has changed and a second tap cannot hit a closed request.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: [QueryKeys.reviewRequests] }),
   });
 
   const confirmWithdraw = (id: string) => {

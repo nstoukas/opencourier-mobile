@@ -360,7 +360,10 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                     flashes up and then turns into the open request. If they cannot be read (no
                     signal), the button shows as before and the server still refuses a second. */}
                 {openReview.isLoading ? (
-                  <ActivityIndicator testID="earnings-review-loading" />
+                  <ActivityIndicator
+                    testID="earnings-review-loading"
+                    accessibilityLabel={t('translations:review_open_loading')}
+                  />
                 ) : (
                   <Button
                     type={ButtonType.gray}
