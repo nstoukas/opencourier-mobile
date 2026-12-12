@@ -251,8 +251,8 @@ describe('SocketProvider and useConnectionStatus', () => {
         });
       });
 
-      // newOrders, cancelledJobs, earningsMonth, earningsDelivery, and inProgressOrders are called in the first wave
-      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(5);
+      // newOrders, cancelledJobs, takenAwayJobs (spec 0070), earningsMonth, earningsDelivery, and inProgressOrders are called in the first wave
+      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(6);
       expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(1, {
         queryKey: [QueryKeys.newOrders],
       });
@@ -260,12 +260,15 @@ describe('SocketProvider and useConnectionStatus', () => {
         queryKey: [QueryKeys.cancelledJobs],
       });
       expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(3, {
-        queryKey: [QueryKeys.earningsMonth],
+        queryKey: [QueryKeys.takenAwayJobs],
       });
       expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(4, {
-        queryKey: [QueryKeys.earningsDelivery],
+        queryKey: [QueryKeys.earningsMonth],
       });
       expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(5, {
+        queryKey: [QueryKeys.earningsDelivery],
+      });
+      expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(6, {
         queryKey: [QueryKeys.inProgressOrders],
       });
 
@@ -279,9 +282,9 @@ describe('SocketProvider and useConnectionStatus', () => {
         resolveInProgress();
       });
 
-      // Now user must be invalidated (6th call, strictly after inProgressOrders resolves)
-      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(6);
-      expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(6, {
+      // Now user must be invalidated (7th call, strictly after inProgressOrders resolves)
+      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(7);
+      expect(invalidateQueriesSpy).toHaveBeenNthCalledWith(7, {
         queryKey: [QueryKeys.user],
       });
 

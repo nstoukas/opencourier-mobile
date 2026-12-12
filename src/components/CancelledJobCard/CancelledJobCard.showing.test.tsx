@@ -1,0 +1,133 @@
+import React from 'react';
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
+import {
+  acknowledgeJob,
+  CancelledJob,
+  loadAcknowledged,
+} from '@app/services/cancelledJobs/cancelledJobs';
+import { CancelledJobCard } from './CancelledJobCard';
+
+jest.mock('@app/hooks/useCancelledJobs');
+
+jest.mock('@app/services/cancelledJobs/cancelledJobs', () => {
+  const actual = jest.requireActual(
+    '@app/services/cancelledJobs/cancelledJobs',
+  );
+  return {
+    ...actual,
+    loadAcknowledged: jest.fn(),
+    acknowledgeJob: jest.fn(),
+  };
+});
+
+// Spec 0070 (AC-8, review fix): CancelledJobCard reports whether it covers the screen
+// (null while reading storage, true while its modal is up, false otherwise) so Home shows
+// one full screen card at a time and never opens two modals on a cold start.
+describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
+  let queryClient: QueryClient;
+
+  const prePickupCancelled: CancelledJob = {
+    id: 'del-canc-1',
+    orderReference: 'ORD-1',
+    pickupName: 'Taverna',
+    pickupBusinessName: 'Ouzeri Volos',
+    pickupAddress: 'Iasonos 10, Volos',
+    pickupPhoneNumber: '+302421011111',
+    cancelledBy: 'RESTAURANT',
+    cancelledAt: '2026-12-12T10:00:00.000Z',
+    pickedUp: false,
+    payAmount: 350,
+    currencyCode: 'EUR',
+    foodOutcome: null,
+  };
+
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    (acknowledgeJob as jest.Mock).mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    queryClient.clear();
+  });
+
+  it('reports null while loadAcknowledged is pending, then false when there are no jobs', async () => {
+    let resolveLoad!: (ids: Set<string>) => void;
+    (loadAcknowledged as jest.Mock).mockReturnValue(
+      new Promise<Set<string>>(resolve => {
+        resolveLoad = resolve;
+      }),
+    );
+    (useCancelledJobs as jest.Mock).mockReturnValue({ data: [] });
+    const onShowingChange = jest.fn();
+
+    render(<CancelledJobCard onShowingChange={onShowingChange} />, { wrapper });
+
+    // Unknown until phone storage answers: must be null, never false.
+    await waitFor(() => expect(onShowingChange).toHaveBeenCalledWith(null));
+    expect(onShowingChange).not.toHaveBeenCalledWith(false);
+
+    await act(async () => {
+      resolveLoad(new Set());
+    });
+
+    await waitFor(() =>
+      expect(onShowingChange).toHaveBeenLastCalledWith(false),
+    );
+  });
+
+  it('reports null -> true when a job shows, false on Later, true on banner tap, and false on OK', async () => {
+    let resolveLoad!: (ids: Set<string>) => void;
+    (loadAcknowledged as jest.Mock).mockReturnValue(
+      new Promise<Set<string>>(resolve => {
+        resolveLoad = resolve;
+      }),
+    );
+    (useCancelledJobs as jest.Mock).mockReturnValue({
+      data: [prePickupCancelled],
+    });
+    const onShowingChange = jest.fn();
+
+    render(<CancelledJobCard onShowingChange={onShowingChange} />, { wrapper });
+
+    await waitFor(() => expect(onShowingChange).toHaveBeenCalledWith(null));
+
+    await act(async () => {
+      resolveLoad(new Set());
+    });
+
+    await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(true));
+
+    // Later moves the card behind a banner -> no longer covering the screen.
+    fireEvent.press(screen.getByText('Later'));
+    await waitFor(() =>
+      expect(onShowingChange).toHaveBeenLastCalledWith(false),
+    );
+
+    // Tapping the banner reopens the full screen card -> covering again.
+    fireEvent.press(screen.getByTestId('cancelled-job-banner'));
+    await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(true));
+
+    // OK closes it for good -> no longer covering.
+    await act(async () => {
+      fireEvent.press(screen.getByText('OK'));
+    });
+    await waitFor(() =>
+      expect(onShowingChange).toHaveBeenLastCalledWith(false),
+    );
+  });
+});
