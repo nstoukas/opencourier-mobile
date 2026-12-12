@@ -90,4 +90,7 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 10,
   },
+  callDispatch: {
+    marginBottom: 10,
+  },
 });

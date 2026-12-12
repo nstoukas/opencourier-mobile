@@ -529,12 +529,15 @@ export default {
   // Row 228: each Report issue row names a problem; a tap picks it, Send report sends it.
   wrong_address: 'Wrong address',
   no_signal: 'No signal or GPS',
-  order_handed: 'Handed to the customer elsewhere',
+  // ORDER_HANDED: the food is with the customer but the job is still open; dispatch reads
+  // "Order handed to the customer" for the same event.
+  order_handed: 'Already handed to the customer',
   food_not_ready: 'Marked ready, but not ready',
   thanks_for_report: 'Thanks for reporting your issue',
-  // Row 228: after a Report issue is sent, who sees it and what to do if it is urgent.
+  // Row 228: after a Report issue is sent, who sees it; Call dispatch shows below when the
+  // co-op has set a number.
   report_issue_sent_title: 'Report sent',
-  report_issue_sent_body: 'Dispatch sees it. For help now, call them.',
+  report_issue_sent_body: 'Dispatch sees it.',
   report_and_finalize: 'Report Issue and Finalize Delivery',
   report_sent_back: 'Back to the delivery',
   report_product: 'Report a product',
@@ -545,10 +548,10 @@ export default {
     'This job can no longer take a product report. Tell dispatch instead.',
   report_failed_title: 'Report not sent',
   report_failed_body:
-    'The report could not reach the co-op. Check your signal and try again.',
+    'The report could not reach dispatch. Check your signal and try again.',
   report_refused_body:
-    'The co-op could not accept this report (the delivery may no longer be yours). Call the co-op instead.',
-  report_note_placeholder: 'What happened? The co-op reads this.',
+    'Dispatch could not accept this report (the delivery may no longer be yours). Call dispatch instead.',
+  report_note_placeholder: 'What happened? Dispatch reads this.',
   report_send: 'Send report',
   handed_to_customer: 'Handed Over Directly To Customer',
   slide_to_start: 'Slide to start accepting deliveries',

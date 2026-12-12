@@ -9,6 +9,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import axios from 'axios';
@@ -26,8 +27,11 @@ import { Icon } from '@app/components/Icon/Icon';
 import { RadioButtonIcon } from 'phosphor-react-native/src/icons/RadioButton';
 import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 import { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
+import { PhoneOutgoingIcon } from 'phosphor-react-native/src/icons/PhoneOutgoing';
 import { services } from '@app/services/service';
 import { DeliveryIssueReason } from '@app/types/enums';
+import { useJobContact } from '@app/hooks/useJobContact';
+import { telUrl } from '@app/utilities/jobContact';
 
 type Props = MainScreenProp<MainScreens.ReportIssue>;
 
@@ -47,6 +51,10 @@ export const ReportIssue = ({ navigation, route }: Props) => {
   // Other needs a note before it can go (decision 66.16).
   const writingNote = chosen === DeliveryIssueReason.Other;
   const [note, setNote] = useState<string>('');
+  // The co-op's dispatch line (row 72), the same saved answer Home reads. false: no ten minute
+  // timer, since this screen is open only briefly. Null or missing: no call button.
+  const { data: contact } = useJobContact(false);
+  const dispatchPhone = contact?.dispatchPhoneNumber ?? null;
 
   const items = [
     {
@@ -172,6 +180,11 @@ export const ReportIssue = ({ navigation, route }: Props) => {
               <FlatList
                 keyExtractor={item => item.reason}
                 data={items}
+                // The rows are one choice out of the list, so screen readers say "1 of 5".
+                accessibilityRole="radiogroup"
+                // With the note's keyboard up, a tap on another row picks it at once
+                // instead of only closing the keyboard (React Native's default).
+                keyboardShouldPersistTaps="handled"
                 // extraData is FlatList's documented way to redraw its rows when
                 // something outside data changes: here, the picked reason's dot.
                 extraData={chosen}
@@ -228,10 +241,23 @@ export const ReportIssue = ({ navigation, route }: Props) => {
             <Text style={styles.textThanks}>
               {t('translations:report_issue_sent_title')}
             </Text>
-            {/* Says who reads it, and to call for anything urgent (row 228). */}
+            {/* Says who reads it (row 228). */}
             <Text style={styles.textErrors}>
               {t('translations:report_issue_sent_body')}
             </Text>
+            {/* For help now: the dialer opens with dispatch's number, only when the co-op set one. */}
+            {dispatchPhone ? (
+              <Button
+                style={styles.callDispatch}
+                type={ButtonType.white}
+                icon={PhoneOutgoingIcon}
+                iconWeight="fill"
+                title={t('translations:call_dispatch')}
+                onPress={() =>
+                  Linking.openURL(telUrl(dispatchPhone)).catch(() => undefined)
+                }
+              />
+            ) : null}
             <Button
               type={ButtonType.yellow}
               title={t('translations:report_sent_back')}
