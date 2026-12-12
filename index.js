@@ -9,6 +9,7 @@ import {
 } from '@app/services/offerPush/pushHandlers';
 import { OfferAlertScreen } from '@app/screens/OfferAlert/OfferAlertScreen';
 import './src/localization/i18n';
+import { keepChannelNamesInLanguage } from '@app/services/notifications/channelNames';
 
 // Offer push (row 58, spec 0003). These are registered here, before any
 // screen, so they also work when Android starts the app only to handle a push
@@ -19,6 +20,8 @@ messaging().setBackgroundMessageHandler(message =>
 );
 notifee.onBackgroundEvent(onNotificationEvent);
 notifee.onForegroundEvent(onNotificationEvent);
+// Row 237: the notification channels keep the app's language in Android's settings.
+keepChannelNamesInLanguage();
 // The "online" foreground service (row 68). Its task never finishes, so the
 // service lives until the app stops it (stopForegroundService) when tracking ends.
 // Do not make it resolve: notifee would then stop the service, and the location

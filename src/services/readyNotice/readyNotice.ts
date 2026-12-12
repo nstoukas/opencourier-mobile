@@ -68,6 +68,21 @@ export const showReadyNotice = async (
   }
 };
 
+// Row 237 (test round F12): a ready notice is about collecting the food, so it leaves the tray once the job
+// moves past the restaurant (picked up, delivered, cancelled or taken away). The mark goes too, so a later
+// change of the same job could show again. Never throws: a notice that cannot be cancelled is left.
+export const cancelReadyNotice = async (deliveryId: string): Promise<void> => {
+  lastShown.delete(deliveryId);
+  try {
+    await notifee.cancelNotification(`ready-${deliveryId}`);
+  } catch (error) {
+    console.log(
+      'Could not clear the ready notification',
+      (error as Error)?.message,
+    );
+  }
+};
+
 // For tests only: forget which changes were shown.
 export const resetReadyNoticeForTests = (): void => {
   lastShown.clear();

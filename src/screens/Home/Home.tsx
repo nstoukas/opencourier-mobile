@@ -31,6 +31,11 @@ import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { useHomeOrders } from '@app/hooks/useHomeOrders';
 import useUser from '@app/hooks/useUser';
+import { useIsDispatchStopped } from '@app/hooks/useDispatchState';
+import {
+  setNoteDeleted,
+  setStatusConfirm,
+} from '@app/navigation/modalCallbacks';
 import { useConnectionStatus } from '@app/services/socket';
 import { prepareToGoOnline } from '@app/services/offerPush/goOnlineChecks';
 import { confirmLocationForOnline } from '@app/services/locationForOnline';
@@ -136,6 +141,8 @@ export const HomeScreen = ({ navigation }: Props) => {
   const { locationPermission, requestLocationPermission } =
     useLocationPermission();
   const isFocused = useIsFocused();
+  // Row 237: under the stop banner, "Waiting for offers" is not true; the card leaves it out.
+  const dispatchStopped = useIsDispatchStopped();
   // Spec 0070 (AC-8): whether the cancelled job card covers the screen; the taken away card waits until it does not.
   // null: not known yet (the cancelled card has not read the phone), treated as covering.
   const [cancelledShowing, setCancelledShowing] = useState<boolean | null>(
@@ -371,23 +378,22 @@ export const HomeScreen = ({ navigation }: Props) => {
       }),
     onEdit: note =>
       navigation.navigate(RootScreen.AddNoteModal, { noteToEdit: note }),
-    onDelete: note =>
-      navigation.navigate(RootScreen.DeleteNoteModal, {
-        note,
-        onNoteDeleted: deleted => deleteNote(deleted.id),
-      }),
+    onDelete: note => {
+      // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
+      setNoteDeleted(deleted => deleteNote(deleted.id));
+      navigation.navigate(RootScreen.DeleteNoteModal, { note });
+    },
     onUpvote: note => toggleUpvote(note.id),
     onFlag: note => flagNote({ id: note.id }),
     isBusy: note => isBusy(note.id),
     retentionDays: jobContact?.addressNoteRetentionDays,
   });
 
-  const confirmStatus = (newStatus: UserStatus) =>
-    navigation.navigate(RootScreen.UserStatusModal, {
-      status: newStatus,
-      onAccept: () => updateStatus(newStatus),
-      onCancel: () => undefined,
-    });
+  const confirmStatus = (newStatus: UserStatus) => {
+    // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
+    setStatusConfirm(() => updateStatus(newStatus));
+    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus });
+  };
 
   // Changes after a refused swipe, so the Go Online knob springs back (a
   // ButtonSwipe only resets when its key changes).
@@ -714,6 +720,7 @@ export const HomeScreen = ({ navigation }: Props) => {
         onStayOnline={() => updateStatus(UserStatus.Online)}
         onGoOffline={() => confirmStatus(UserStatus.Offline)}
         onHeight={setCardHeight}
+        dispatchStopped={dispatchStopped}
         footer={renderFooter()}>
         {renderShown()}
       </HomeCard>

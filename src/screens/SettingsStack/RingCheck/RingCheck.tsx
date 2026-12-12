@@ -20,6 +20,7 @@ import {
   RingCheckItem,
 } from '@app/services/ringCheck';
 import { styles } from './RingCheck.styles';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 type Props = MainScreenProp<MainScreens.RingCheck>;
 
@@ -92,7 +93,7 @@ const RingCheckCard = ({ item }: { item: RingCheckItem }) => {
       <View style={styles.cardHeader}>
         <Icon icon={ICONS[item.id]} size={24} />
         <Text style={styles.cardTitle}>
-          {t(`translations:ring_check_label_${item.id}`)}
+          {withRoomForAccent(t(`translations:ring_check_label_${item.id}`))}
         </Text>
         {problem === null ? (
           <>

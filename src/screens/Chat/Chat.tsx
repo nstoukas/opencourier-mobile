@@ -142,9 +142,10 @@ export const Chat = ({ navigation, route }: Props) => {
     const time = moment(message.createdAt).format(formatShift);
     const order = message.orderReference ? ` · #${message.orderReference}` : '';
     if (message.senderKind === 'DISPATCH') {
-      return `${
-        message.senderName ?? t('translations:chat_dispatch')
-      } · ${time}${order}`;
+      // Row 237 (test round F12): always the app's own word. The server's senderName is the English
+      // "Dispatch" on every dispatch message (never a person's name, spec 0034 AC-5), so a Greek chat
+      // showed it in English.
+      return `${t('translations:chat_dispatch')} · ${time}${order}`;
     }
     const read = message.readByDispatch
       ? ` · ${t('translations:chat_read')}`

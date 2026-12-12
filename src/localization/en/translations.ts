@@ -369,7 +369,8 @@ export default {
   start_recieving_orders: 'Start receiving new orders and earning money.',
   // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
   offline_no_new_offers: "You won't get new offers.",
-  ending_soon: 'Ensure you complete pending orders.',
+  // Row 237: says what Last call does (it used to say only to finish pending orders).
+  ending_soon: 'You go Offline once you accept your next order.',
   go_online: 'Go Online',
   go_offline: 'Go offline',
   confirm_last_call: 'Confirm Last Call',
@@ -421,8 +422,11 @@ export default {
   photo_taken: 'Photo taken. Attach this photo?',
   add_note: 'Add note',
   // Spec 0054: words that were written straight into code (the logout question, a failed change).
-  logout_confirm_title: 'Notice',
-  logout_confirm_body: 'Are you sure you want to log out?',
+  // Row 237: says what logging out does (the title was "Notice").
+  logout_confirm_title: 'Log out?',
+  logout_confirm_body:
+    'You go Offline and this phone gets no offers until you log in again.',
+  logout_confirm_button: 'Log out',
   yes: 'Yes',
   change_failed_title: "That didn't go through",
   accept_failed_title: 'Error accepting order',
@@ -537,7 +541,6 @@ export default {
   // "Order handed to the customer" for the same event.
   order_handed: 'Already handed to the customer',
   food_not_ready: 'Marked ready, but not ready',
-  thanks_for_report: 'Thanks for reporting your issue',
   // Row 228: after a Report issue is sent, who sees it; Call dispatch shows below when the
   // co-op has set a number.
   report_issue_sent_title: 'Report sent',

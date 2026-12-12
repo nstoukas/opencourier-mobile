@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { RootScreen, RootScreenProp } from '@app/navigation/types';
+import { runNoteDeleted } from '@app/navigation/modalCallbacks';
 import { styles } from './DeleteNote.styles';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
@@ -20,10 +21,10 @@ type Props = RootScreenProp<RootScreen.DeleteNoteModal>;
 
 export const DeleteNote = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
-  const { note, onNoteDeleted } = route.params;
+  const { note } = route.params;
 
   const onDeletePress = () => {
-    onNoteDeleted && onNoteDeleted(note);
+    runNoteDeleted(note);
     navigation.goBack();
   };
 

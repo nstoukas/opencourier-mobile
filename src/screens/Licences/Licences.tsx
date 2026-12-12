@@ -10,6 +10,21 @@ import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 
 type Props = MainScreenProp<MainScreens.Licences>;
 
+/**
+ * A key of licenses.json, "name@version", split at its last "@". Row 237 (test round F14): the old code
+ * dropped every "@", so a scoped package such as "@notifee/react-native" lost the "@" of its scope, and
+ * took the first run of digits as the version ("base64-js" lost its "64").
+ */
+export const licenceNameAndVersion = (
+  key: string,
+): { name: string; version: string } => {
+  const at = key.lastIndexOf('@');
+  // 0 is the scope's own "@" ("@scope/name" with no version): no version to split off.
+  return at > 0
+    ? { name: key.slice(0, at), version: key.slice(at + 1) }
+    : { name: key, version: '' };
+};
+
 export interface ILicense {
   licenses: string;
   repository: string;
@@ -28,8 +43,6 @@ export const LicencesScreen = ({ navigation }: Props) => {
   const licenses: {
     [id: string]: ILicense;
   } = require('../../../licenses.json');
-  const numberRegex = /\d+(\.\d+)*/;
-  const atRegex = /(?:@)/gi;
 
   const [finalLicense, setFinalLicence] = useState<IFinalLicense[]>([]);
 
@@ -67,16 +80,7 @@ export const LicencesScreen = ({ navigation }: Props) => {
   useEffect(() => {
     var temp: IFinalLicense[] = [];
     for (let key in licenses) {
-      const version = key.match(numberRegex);
-      const nameWithoutVersion = key
-        .replace(atRegex, '')
-        .replace(version ? version[0] : '', '');
-
-      temp.push({
-        name: nameWithoutVersion,
-        version: version ? version[0] : '',
-        licenseSpecs: licenses[key],
-      });
+      temp.push({ ...licenceNameAndVersion(key), licenseSpecs: licenses[key] });
     }
     setFinalLicence(temp);
   }, []);

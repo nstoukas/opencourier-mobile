@@ -22,7 +22,8 @@ export const styles = StyleSheet.create({
     right: 48,
     textAlign: 'center',
     fontWeight: '700',
-    fontSize: typeScale.h2.fontSize,
+    // Row 237: the same size as every other screen's title (it was h2).
+    fontSize: typeScale.h1.fontSize,
     color: color.foreground,
   },
   about: {

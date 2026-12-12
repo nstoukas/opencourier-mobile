@@ -56,3 +56,13 @@ export const useDispatchState = (inFront: boolean = true) => {
 
   return query;
 };
+
+// Row 237 (test round F12): whether a dispatch stop is on now, read from the same cache the banner keeps
+// fresh. `enabled: false` makes this a reader only: it never asks the server and adds no second timer.
+export const useIsDispatchStopped = (): boolean => {
+  const { data } = useQuery<DispatchState>({
+    queryKey: [QueryKeys.dispatchState],
+    enabled: false,
+  });
+  return Boolean(data?.current);
+};

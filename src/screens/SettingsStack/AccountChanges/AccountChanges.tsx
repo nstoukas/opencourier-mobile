@@ -9,7 +9,7 @@ import {
   AccountChange,
   fetchAccountChanges,
 } from '@app/services/account/accountApi';
-import { coopClock, coopDate } from '@app/utilities/timeWorked';
+import { coopDayAndClock, withMonthLabel } from '@app/utilities/dateLabels';
 import { styles } from '../EmergencyContact/EmergencyContact.styles';
 
 type Props = MainScreenProp<MainScreens.AccountChanges>;
@@ -35,7 +35,8 @@ export const accountChangeLine = (
     // Spec 0050 (cross check 14): an admin downloaded this rider's statement ("2026-10 PDF").
     case 'STATEMENT_DOWNLOADED':
       return t('translations:account_change_statement', {
-        month: change.newValue ?? '',
+        // Row 237: "Οκτώβριος 2026 PDF", not the raw "2026-10 PDF".
+        month: withMonthLabel(change.newValue ?? ''),
       });
     default: {
       const empty = t('translations:account_change_empty');
@@ -91,8 +92,8 @@ export const AccountChanges = ({ navigation }: Props) => {
           renderItem={({ item }) => (
             <View style={styles.textField} testID={`account-change-${item.id}`}>
               <Text style={styles.textInfo}>
-                {coopDate(Date.parse(item.createdAt))}{' '}
-                {coopClock(Date.parse(item.createdAt))}
+                {/* Row 237: the day in words, not the ISO date. */}
+                {coopDayAndClock(Date.parse(item.createdAt))}
               </Text>
               <Text style={styles.line}>{accountChangeLine(item, t)}</Text>
               {item.reason ? (

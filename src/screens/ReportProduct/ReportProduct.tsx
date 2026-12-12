@@ -81,10 +81,18 @@ export const ReportProduct = ({ navigation, route }: Props) => {
         itemName: item === SOMETHING_ELSE ? undefined : item,
         note: note.trim() || undefined,
       });
-      // Says it went, so the rider knows before the job screen comes back.
-      Alert.alert(t('translations:thanks_for_report'), '', [
-        { text: 'OK', onPress: () => navigation.goBack() },
-      ]);
+      // Says it went and who sees it, so the rider knows before the job screen comes back. Row 237: the
+      // same words as a sent Report issue (row 228); the thanks had no body and an English OK.
+      Alert.alert(
+        t('translations:report_issue_sent_title'),
+        t('translations:report_issue_sent_body'),
+        [
+          {
+            text: t('translations:report_sent_back'),
+            onPress: () => navigation.goBack(),
+          },
+        ],
+      );
     } catch (error) {
       // The message only: the whole error would print the rider's token in the log.
       console.log('Could not send the report', (error as Error)?.message);

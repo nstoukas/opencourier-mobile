@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Alert, Linking } from 'react-native';
 import { RootScreen } from '@app/navigation/types';
+import { setStatusConfirm } from '@app/navigation/modalCallbacks';
 import { styles } from './SideMenu.styles';
 import {
   DrawerContentComponentProps,
@@ -201,7 +202,11 @@ export const SideMenu = ({ navigation }: Props) => {
       t('translations:logout_confirm_title'),
       t('translations:logout_confirm_body'),
       [
-        { text: t('translations:yes'), onPress: onLogoutHandle },
+        // Row 237: the button names the act, not "Yes".
+        {
+          text: t('translations:logout_confirm_button'),
+          onPress: onLogoutHandle,
+        },
         { text: t('translations:cancel'), style: 'cancel' },
       ],
     );
@@ -247,26 +252,24 @@ export const SideMenu = ({ navigation }: Props) => {
     if (status === UserStatus.Offline && newStatus === UserStatus.LastCall) {
       return;
     }
-    navigation.navigate(RootScreen.UserStatusModal, {
-      status: newStatus,
-      onAccept: async () => {
-        if (newStatus === UserStatus.Online) {
-          // Location first: refused, the rider stays as they are and is told
-          // why (row 17, spec 0039, AC-16).
-          if (
-            !(await confirmLocationForOnline(() => requestLocationPermission()))
-          ) {
-            return;
-          }
-          // Then, the first time, ask for the alert permissions; every time,
-          // warn if the phone is on silent (spec 0003, AC-8, AC-9). The rider
-          // decides; either answer goes Online.
-          await prepareToGoOnline();
+    // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
+    setStatusConfirm(async () => {
+      if (newStatus === UserStatus.Online) {
+        // Location first: refused, the rider stays as they are and is told
+        // why (row 17, spec 0039, AC-16).
+        if (
+          !(await confirmLocationForOnline(() => requestLocationPermission()))
+        ) {
+          return;
         }
-        updateStatus(newStatus);
-      },
-      onCancel: () => undefined,
+        // Then, the first time, ask for the alert permissions; every time,
+        // warn if the phone is on silent (spec 0003, AC-8, AC-9). The rider
+        // decides; either answer goes Online.
+        await prepareToGoOnline();
+      }
+      updateStatus(newStatus);
     });
+    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus });
   };
 
   return (

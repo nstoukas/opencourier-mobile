@@ -17,6 +17,7 @@ import {
 } from '@app/services/offerPush/phone';
 import { ensureOfferChannels } from '@app/services/offerPush/offerAlert';
 import { styles } from './OfferSound.styles';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 type Props = MainScreenProp<MainScreens.OfferSound>;
 
@@ -73,7 +74,7 @@ export const OfferSound = ({ navigation }: Props) => {
         <View style={styles.navHeader}>
           <BackNavButton onPress={() => navigation.goBack()} />
           <Text style={styles.title} accessibilityRole="header">
-            {t('translations:offer_sound')}
+            {withRoomForAccent(t('translations:offer_sound'))}
           </Text>
         </View>
         <ScrollView contentContainerStyle={styles.content}>

@@ -91,7 +91,8 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
           accessibilityRole="text"
           testID="job-removal-waiting">
           <Icon icon={ClockIcon} size={18} tone="muted-foreground" />
-          <Text style={styles.waitingText} numberOfLines={1}>
+          {/* Row 237: two lines, so "keep working this order" is never cut off on a narrow phone. */}
+          <Text style={styles.waitingText} numberOfLines={2}>
             {t('translations:removal_waiting')}
           </Text>
         </View>
@@ -110,7 +111,8 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
           accessibilityRole="button"
           testID="job-removal-declined">
           <Icon icon={WarningIcon} size={18} tone="destructive" />
-          <Text style={styles.refusedText} numberOfLines={1}>
+          {/* Row 237: with no note there is nothing to tap, so the whole sentence gets two lines. */}
+          <Text style={styles.refusedText} numberOfLines={refusalNote ? 1 : 2}>
             {refusalNote
               ? t('translations:removal_declined_with_note', {
                   note: refusalNote,

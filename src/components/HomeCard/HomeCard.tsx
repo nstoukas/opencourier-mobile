@@ -59,6 +59,8 @@ type Props = {
   onGoOffline: () => void;
   // Reported so the map keeps the route above the card.
   onHeight?: (height: number) => void;
+  // Row 237: a dispatch stop is on, so no offers come; "Waiting for offers" is left out under its banner.
+  dispatchStopped?: boolean;
 };
 
 // Spec 0018 (AC-8): the fixed card at the bottom of home. It never moves
@@ -76,6 +78,7 @@ export const HomeCard = ({
   onStayOnline,
   onGoOffline,
   onHeight,
+  dispatchStopped = false,
 }: Props) => {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
@@ -100,9 +103,11 @@ export const HomeCard = ({
       case HomeCardMode.Online:
         return (
           <>
-            <Text style={styles.message} testID="home-card-waiting">
-              {t('translations:waiting_for_offers')}
-            </Text>
+            {!dispatchStopped && (
+              <Text style={styles.message} testID="home-card-waiting">
+                {t('translations:waiting_for_offers')}
+              </Text>
+            )}
             <Button
               type={ButtonType.black}
               title={t('translations:last_call_button')}

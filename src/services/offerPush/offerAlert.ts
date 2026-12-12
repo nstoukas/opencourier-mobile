@@ -37,7 +37,7 @@ export const OFFERS_INSISTENT_CHANNEL_ID = 'offers-insistent';
 // first made: the default sound once, one short buzz, never the offer ring.
 export const OFFERS_CALM_CHANNEL_ID = 'offers-calm';
 // Short, silent notices ("This offer has ended") after a lock screen answer.
-const NOTICES_CHANNEL_ID = 'offer-notices';
+export const NOTICES_CHANNEL_ID = 'offer-notices';
 
 const OFFER_SOUND = 'offer_ring';
 // The insistent ring vibrates longer (AC-7): buzz 800 ms, pause 300 ms, three

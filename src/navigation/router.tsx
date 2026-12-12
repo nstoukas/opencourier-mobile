@@ -17,6 +17,7 @@ import useUser from '@app/hooks/useUser';
 import { useLocationTracking } from '@app/hooks/useLocationTracking';
 import { useOfflineWithoutLocation } from '@app/hooks/useOfflineWithoutLocation';
 import { useArrivalDetection } from '@app/hooks/useArrivalDetection';
+import { useClearPassedReadyNotices } from '@app/hooks/useClearPassedReadyNotices';
 import { useSos } from '@app/hooks/useSos';
 import { SosScreen } from '@app/screens/Sos/SosScreen';
 import { SessionEndedNotice } from '@app/components/SessionEndedNotice/SessionEndedNotice';
@@ -28,6 +29,8 @@ const DEFAULT_OPTIONS = { headerShown: false };
 // Renders nothing: it only runs arrival detection (spec 0021).
 const ArrivalDetector = ({ courierId }: { courierId: string | undefined }) => {
   useArrivalDetection(courierId);
+  // Row 237: a food ready notice leaves the tray once its job moves past the restaurant.
+  useClearPassedReadyNotices(courierId);
   return null;
 };
 

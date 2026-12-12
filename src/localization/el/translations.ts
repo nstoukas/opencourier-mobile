@@ -394,7 +394,9 @@ const translations: typeof en = {
     'Αρχίστε να λαμβάνετε νέες παραγγελίες και να κερδίζετε.',
   // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
   offline_no_new_offers: 'Δεν θα λαμβάνετε νέες προτάσεις.',
-  ending_soon: 'Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.',
+  // Row 237: says what Last call does.
+  ending_soon:
+    'Περνάτε εκτός σύνδεσης μόλις αποδεχτείτε την επόμενη παραγγελία.',
   go_online: 'Μετάβαση σε σύνδεση',
   go_offline: 'Μετάβαση εκτός σύνδεσης',
   confirm_last_call: 'Επιβεβαίωση τελευταίας παραγγελίας',
@@ -446,8 +448,11 @@ const translations: typeof en = {
   photo_taken: 'Η φωτογραφία τραβήχτηκε. Να επισυναφθεί;',
   add_note: 'Προσθήκη σημείωσης',
   // Spec 0054: words that were written straight into code (the logout question, a failed change).
-  logout_confirm_title: 'Ειδοποίηση',
-  logout_confirm_body: 'Θέλετε σίγουρα να αποσυνδεθείτε;',
+  // Row 237: says what logging out does.
+  logout_confirm_title: 'Αποσύνδεση;',
+  logout_confirm_body:
+    'Περνάτε εκτός σύνδεσης και το κινητό δεν λαμβάνει προτάσεις μέχρι να συνδεθείτε ξανά.',
+  logout_confirm_button: 'Αποσύνδεση',
   yes: 'Ναι',
   change_failed_title: 'Η αλλαγή δεν έγινε',
   accept_failed_title: 'Η αποδοχή δεν έγινε',
@@ -561,7 +566,6 @@ const translations: typeof en = {
   // διαβάζει «Η παραγγελία δόθηκε στον πελάτη» για το ίδιο γεγονός.
   order_handed: 'Δόθηκε ήδη στον πελάτη',
   food_not_ready: 'Σημειώθηκε έτοιμη, αλλά δεν ήταν',
-  thanks_for_report: 'Ευχαριστούμε που αναφέρατε το πρόβλημα',
   // Row 228: μετά την αποστολή, ποιος τη βλέπει· η Κλήση στον συντονισμό φαίνεται από κάτω όταν
   // ο συνεταιρισμός έχει ορίσει αριθμό.
   report_issue_sent_title: 'Η αναφορά στάλθηκε',

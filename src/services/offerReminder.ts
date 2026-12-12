@@ -16,7 +16,7 @@ import { OFFER_REMINDER_LONGER_AFTER_MS } from '@app/utilities/constants';
 // Its own Android channel, so these reminders keep a sound even if the rider
 // changes the settings of the push channel. Android fixes a channel's sound
 // when the channel is first made; vibration is left to the code below.
-const REMINDER_CHANNEL_ID = 'offer_reminders';
+export const REMINDER_CHANNEL_ID = 'offer_reminders';
 
 // Vibration patterns: wait, buzz, pause, buzz... in milliseconds (Android).
 // iOS ignores the pattern and always buzzes once.

@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { styles } from './Button.styles';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 export enum ButtonType {
   red,
@@ -159,7 +160,8 @@ export const Button = ({
         <Text
           style={[styles.textTitle, { color: color[look.text] }, textStyle]}
           numberOfLines={2}>
-          {title}
+          {/* Row 237: room for the accent of a Greek capital such as Έ, which Android cut. */}
+          {withRoomForAccent(title)}
         </Text>
       )}
       {!isLoading && icon && iconPosition === 'right' && (

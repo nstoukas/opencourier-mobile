@@ -20,10 +20,9 @@ export type RootStackParamList = {
   Sos: undefined;
   Auth: undefined;
   Main: undefined;
+  // Row 237: only data here; what the confirm runs is set with setStatusConfirm (modalCallbacks.ts).
   UserStatusModal: {
     status: UserStatus;
-    onAccept: (status: UserStatus) => void;
-    onCancel: () => void;
   };
   // Spec 0053: a new note on one stop of a job the rider holds, or an edit of the rider's own note.
   // The screen sends it itself (with the personal data warning) and goes back once it is saved.
@@ -32,9 +31,9 @@ export type RootStackParamList = {
     stop?: NoteStop;
     noteToEdit?: Note;
   };
+  // Row 237: what Delete runs is set with setNoteDeleted (modalCallbacks.ts).
   DeleteNoteModal: {
     note: Note;
-    onNoteDeleted: (note: Note) => void;
   };
   DatePickerScreen: {
     startOrEndShift: 'start' | 'end';

@@ -16,8 +16,9 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: space['4'],
   },
+  // Row 237: the same size as every other screen's title (it was h3, smaller than the rest).
   title: {
-    ...typeScale.h3,
+    ...typeScale.h1,
     color: color.foreground,
     marginLeft: space['4'],
     flex: 1,

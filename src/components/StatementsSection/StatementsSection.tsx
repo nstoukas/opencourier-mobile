@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Colors } from '@app/styles/colors';
 import { color, radius, typeScale } from '@app/styles/theme';
+import { monthLabel } from '@app/utilities/dateLabels';
 import {
   StatementFormat,
   fetchStatementMonths,
@@ -57,7 +58,8 @@ export const StatementsSection = () => {
       ) : (
         months.map(month => (
           <View key={month} style={styles.row} testID={`statement-${month}`}>
-            <Text style={styles.month}>{month}</Text>
+            {/* Row 237: "Νοέμβριος 2026", not the raw "2026-11". */}
+            <Text style={styles.month}>{monthLabel(month)}</Text>
             {(['pdf', 'csv'] as StatementFormat[]).map(format => (
               <TouchableOpacity
                 key={format}
@@ -66,7 +68,7 @@ export const StatementsSection = () => {
                 onPress={() => open(month, format)}
                 accessibilityRole="button"
                 accessibilityLabel={t('translations:statements_open', {
-                  month,
+                  month: monthLabel(month),
                   format: format.toUpperCase(),
                 })}
                 testID={`statement-${month}-${format}`}>
