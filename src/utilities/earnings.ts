@@ -50,36 +50,65 @@ export interface MergedMonths {
   jobsInNoShift: EarningsJob[];
 }
 
-// Two months' answers as one: a shift that crosses the month's end is in both, each with only its own
-// month's jobs, so its jobs are joined back together.
+// The time a shift covers, in ms; an open shift runs on without an end.
+const shiftSpan = (shift: EarningsShift) => ({
+  start: Date.parse(shift.startedAt),
+  end: shift.endedAt ? Date.parse(shift.endedAt) : Infinity,
+});
+
+// One rider's shifts never overlap, so two entries from different months' answers that overlap are the
+// same shift. Their starts can differ: a month's answer cuts a shift that began before its read start
+// at that start (`startedBeforeRange`), so a shift left open across the 1st comes back with its true
+// start from last month and a cut start from this month (row 226).
+const sameShift = (a: EarningsShift, b: EarningsShift): boolean => {
+  const x = shiftSpan(a);
+  const y = shiftSpan(b);
+  return x.start === y.start || (x.start < y.end && y.start < x.end);
+};
+
+// Two months' answers as one. A shift that crosses the month's start is in both, each with only its
+// own month's jobs: it is listed once, with the newer month's figures (the read the Home hours chip
+// matches, row 226), and its jobs are joined back together.
 export const mergeMonths = (months: EarningsMonth[]): MergedMonths => {
   const days = new Map<string, EarningsDay>();
   const weeks = new Map<string, EarningsWeek>();
-  const shifts = new Map<string, EarningsShift>();
+  const shifts: EarningsShift[] = [];
   const loose = new Map<string, EarningsJob>();
-  for (const month of months) {
+  // Oldest month first, so a newer month's entry always replaces an older one.
+  const ordered = [...months].sort((a, b) => (a.month < b.month ? -1 : 1));
+  for (const month of ordered) {
     month.days.forEach(day => days.set(day.date, day));
     month.weeks.forEach(week => weeks.set(week.weekStart, week));
+    // Compared only with earlier months' entries: shifts within one answer never overlap. An entry
+    // already replaced is not matched again (an older answer saved hours ago can still show a shift
+    // open that has since ended, so it would overlap the next shift too).
+    const earlier = [...shifts];
     for (const shift of month.shifts) {
-      const known = shifts.get(shift.startedAt);
-      if (!known) {
-        shifts.set(shift.startedAt, shift);
+      const known = earlier.filter(
+        old => shifts.includes(old) && sameShift(old, shift),
+      );
+      if (known.length === 0) {
+        shifts.push(shift);
         continue;
       }
-      const jobs = new Map(known.jobs.map(job => [jobKey(job), job]));
+      const jobs = new Map<string, EarningsJob>();
+      known.forEach(old => old.jobs.forEach(job => jobs.set(jobKey(job), job)));
       shift.jobs.forEach(job => jobs.set(jobKey(job), job));
-      shifts.set(shift.startedAt, { ...known, jobs: [...jobs.values()] });
+      const at = shifts.indexOf(known[0]);
+      // The newer entry takes the place of the first older one; any other older one is dropped.
+      shifts.splice(at, 1, { ...shift, jobs: [...jobs.values()] });
+      known.slice(1).forEach(old => shifts.splice(shifts.indexOf(old), 1));
     }
     month.jobsInNoShift.forEach(job => loose.set(jobKey(job), job));
   }
-  const first = months[0];
+  const first = ordered[0];
   return {
     reachFrom: first?.reachFrom ?? null,
     recordedFrom: first?.recordedFrom ?? null,
     currencyCode: first?.currencyCode ?? 'EUR',
     days: [...days.values()],
     weeks: [...weeks.values()],
-    shifts: [...shifts.values()],
+    shifts,
     jobsInNoShift: [...loose.values()],
   };
 };
