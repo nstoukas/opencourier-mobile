@@ -1,13 +1,21 @@
 import React from 'react';
 import { Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import axios from 'axios';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  cleanup,
+} from '@testing-library/react-native';
 import { ReportIssue } from './ReportIssue';
 import { services } from '@app/services/service';
 import { DeliveryIssueReason } from '@app/types/enums';
 import i18n from '@app/localization/i18n';
+import enTranslations from '@app/localization/en/translations';
+import elTranslations from '@app/localization/el/translations';
 
-// Mock services so orderService.reportIssue can be controlled in tests
+// Mock services so orderService.reportIssue can be controlled in tests.
 jest.mock('@app/services/service', () => ({
   services: {
     orderService: {
@@ -16,7 +24,7 @@ jest.mock('@app/services/service', () => ({
   },
 }));
 
-// Creates a deferred promise whose resolve/reject can be triggered at any time
+// Creates a deferred promise whose resolve/reject can be triggered at any time.
 function createDeferred<T = any>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
   let reject!: (reason?: any) => void;
@@ -27,13 +35,18 @@ function createDeferred<T = any>() {
   return { promise, resolve, reject };
 }
 
-describe('ReportIssue screen (decision 66.11)', () => {
+describe('ReportIssue screen', () => {
   let alertSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
 
   const mockOrder = {
     id: 'test-order-456',
   } as any;
+
+  const orderWithFoodReady = {
+    ...mockOrder,
+    foodReadyAt: '2026-11-09T12:00:00.000Z',
+  };
 
   const mockNavigation: any = {
     goBack: jest.fn(),
@@ -49,81 +62,120 @@ describe('ReportIssue screen (decision 66.11)', () => {
     },
   };
 
-  beforeEach(() => {
+  const getSendButton = () =>
+    screen.UNSAFE_getByProps({
+      title: i18n.t('translations:report_send'),
+    });
+
+  // Presses a reason row by its translation key; with row 228 this only picks it.
+  const pressRow = async (key: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByText(i18n.t(`translations:${key}`)));
+      jest.runOnlyPendingTimers();
+    });
+  };
+
+  // Presses the Send report confirm button.
+  const pressSendReport = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+      jest.runOnlyPendingTimers();
+    });
+  };
+
+  beforeEach(async () => {
     jest.clearAllMocks();
+    // Fake timers keep TouchableOpacity's press animations inside act().
+    jest.useFakeTimers();
+    await i18n.changeLanguage('en');
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    cleanup();
+    jest.useRealTimers();
     alertSpy.mockRestore();
     consoleLogSpy.mockRestore();
+    await i18n.changeLanguage('en');
   });
 
-  describe('Clause 2: Each row sends its own reason with order.id', () => {
-    it('sends WRONG_ADDRESS when Wrong address row is pressed', async () => {
+  describe('Row 228, Clause 1: Choosing a reason confirms before sending', () => {
+    it('does not show Send report until a reason is picked', () => {
+      render(<ReportIssue {...defaultProps} />);
+
+      expect(screen.queryByText(i18n.t('translations:report_send'))).toBeNull();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+    });
+
+    it('tapping Wrong address sends nothing until Send report is pressed, then sends WRONG_ADDRESS with order.id and no note', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportIssue {...defaultProps} />);
 
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
+      // Tap row -> picks only, sends nothing, and does not open the note input.
+      await pressRow('wrong_address');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+      expect(
+        screen.queryByPlaceholderText(
+          i18n.t('translations:report_note_placeholder'),
+        ),
+      ).toBeNull();
 
+      // Confirm via Send report.
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
       expect(services.orderService.reportIssue).toHaveBeenCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.WrongAddress,
+        note: undefined,
       });
     });
 
-    it('sends NO_SIGNAL when No signal row is pressed', async () => {
+    it('tapping No signal or GPS sends nothing until Send report is pressed, then sends NO_SIGNAL with order.id and no note', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportIssue {...defaultProps} />);
 
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-      });
+      await pressRow('no_signal');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
 
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
       expect(services.orderService.reportIssue).toHaveBeenCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.NoSignal,
+        note: undefined,
       });
     });
 
-    it('sends ORDER_HANDED when Order handed row is pressed', async () => {
+    it('tapping Handed to the customer elsewhere sends nothing until Send report is pressed, then sends ORDER_HANDED with order.id and no note', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportIssue {...defaultProps} />);
 
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:order_handed')));
-      });
+      await pressRow('order_handed');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
 
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
       expect(services.orderService.reportIssue).toHaveBeenCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.OrderHanded,
+        note: undefined,
       });
     });
 
-    it('sends FOOD_NOT_READY when Marked ready but not ready row is pressed on order with foodReadyAt', async () => {
+    it('tapping Marked ready, but not ready (when foodReadyAt is set) sends nothing until Send report is pressed, then sends FOOD_NOT_READY with order.id', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
       });
-
-      const orderWithFoodReady = {
-        ...mockOrder,
-        foodReadyAt: '2026-11-09T12:00:00.000Z',
-      };
 
       render(
         <ReportIssue
@@ -132,23 +184,239 @@ describe('ReportIssue screen (decision 66.11)', () => {
         />,
       );
 
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:food_not_ready')),
-        );
-      });
+      await pressRow('food_not_ready');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
 
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
       expect(services.orderService.reportIssue).toHaveBeenCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.FoodNotReady,
+        note: undefined,
       });
       expect(DeliveryIssueReason.FoodNotReady).toBe('FOOD_NOT_READY');
     });
+
+    it('tapping another row changes the pick so Send report sends the last row tapped, not the first', async () => {
+      (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+
+      render(
+        <ReportIssue
+          {...defaultProps}
+          route={{ params: { order: orderWithFoodReady } }}
+        />,
+      );
+
+      // Tap through several reasons; none of these taps send anything.
+      await pressRow('wrong_address');
+      await pressRow('no_signal');
+      await pressRow('food_not_ready');
+      await pressRow('order_handed');
+
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // Send report sends only the last row tapped.
+      await pressSendReport();
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+      expect(services.orderService.reportIssue).toHaveBeenCalledWith({
+        id: 'test-order-456',
+        reason: DeliveryIssueReason.OrderHanded,
+        note: undefined,
+      });
+    });
+
+    it('switching from a non-Other row to Other opens the note field and disables Send report until a note is typed', async () => {
+      (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('wrong_address');
+      expect(getSendButton().props.disabled).toBe(false);
+
+      // Switch to Other: note field opens, Send report waits for text.
+      await pressRow('other');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+      expect(getSendButton().props.disabled).toBe(true);
+
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      await act(async () => {
+        fireEvent.changeText(input, '  Customer left the building  ');
+      });
+      expect(getSendButton().props.disabled).toBe(false);
+
+      await pressSendReport();
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+      expect(services.orderService.reportIssue).toHaveBeenCalledWith({
+        id: 'test-order-456',
+        reason: DeliveryIssueReason.Other,
+        note: 'Customer left the building',
+      });
+    });
   });
 
-  describe('Marked Ready But Not Ready issue option (spec 0033, AC-9, decision 23.16)', () => {
-    it('lists Marked Ready But Not Ready only when order.foodReadyAt is set, and omits it when missing or null', () => {
+  describe('Row 228, Clause 2: The rows are worded as problems (en & el)', () => {
+    it('defines the exact problem-worded labels in en and el translation files', () => {
+      expect(enTranslations.wrong_address).toBe('Wrong address');
+      expect(enTranslations.no_signal).toBe('No signal or GPS');
+      expect(enTranslations.order_handed).toBe(
+        'Handed to the customer elsewhere',
+      );
+      expect(enTranslations.food_not_ready).toBe('Marked ready, but not ready');
+
+      expect(elTranslations.wrong_address).toBe('Λάθος διεύθυνση');
+      expect(elTranslations.no_signal).toBe('Χωρίς σήμα ή GPS');
+      expect(elTranslations.order_handed).toBe('Δόθηκε στον πελάτη αλλού');
+      expect(elTranslations.food_not_ready).toBe(
+        'Σημειώθηκε έτοιμη, αλλά δεν ήταν',
+      );
+    });
+
+    it('renders the exact English problem-worded labels on screen', async () => {
+      await i18n.changeLanguage('en');
+
+      render(
+        <ReportIssue
+          {...defaultProps}
+          route={{ params: { order: orderWithFoodReady } }}
+        />,
+      );
+
+      expect(screen.getByText('Wrong address')).toBeTruthy();
+      expect(screen.getByText('No signal or GPS')).toBeTruthy();
+      expect(screen.getByText('Handed to the customer elsewhere')).toBeTruthy();
+      expect(screen.getByText('Marked ready, but not ready')).toBeTruthy();
+    });
+
+    it('renders the exact Greek problem-worded labels on screen', async () => {
+      await i18n.changeLanguage('el');
+
+      render(
+        <ReportIssue
+          {...defaultProps}
+          route={{ params: { order: orderWithFoodReady } }}
+        />,
+      );
+
+      expect(screen.getByText('Λάθος διεύθυνση')).toBeTruthy();
+      expect(screen.getByText('Χωρίς σήμα ή GPS')).toBeTruthy();
+      expect(screen.getByText('Δόθηκε στον πελάτη αλλού')).toBeTruthy();
+      expect(screen.getByText('Σημειώθηκε έτοιμη, αλλά δεν ήταν')).toBeTruthy();
+    });
+  });
+
+  describe('Row 228, Clause 3: The thanks says who sees it (en & el)', () => {
+    it('defines the exact sent title and body naming dispatch (en) and συντονισμός (el)', () => {
+      expect(enTranslations.report_issue_sent_title).toBe('Report sent');
+      expect(enTranslations.report_issue_sent_body).toBe(
+        'Dispatch sees it. For help now, call them.',
+      );
+
+      expect(elTranslations.report_issue_sent_title).toBe('Η αναφορά στάλθηκε');
+      expect(elTranslations.report_issue_sent_body).toBe(
+        'Τη βλέπει ο συντονισμός. Για άμεση βοήθεια, καλέστε τον.',
+      );
+    });
+
+    it('shows the English sent title and body naming dispatch after a successful send', async () => {
+      await i18n.changeLanguage('en');
+      (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+
+      render(<ReportIssue {...defaultProps} />);
+
+      // Not shown before picking or after only picking a reason.
+      expect(screen.queryByText('Report sent')).toBeNull();
+      expect(
+        screen.queryByText('Dispatch sees it. For help now, call them.'),
+      ).toBeNull();
+
+      await pressRow('wrong_address');
+      expect(screen.queryByText('Report sent')).toBeNull();
+      expect(
+        screen.queryByText('Dispatch sees it. For help now, call them.'),
+      ).toBeNull();
+
+      await pressSendReport();
+      expect(screen.getByText('Report sent')).toBeTruthy();
+      expect(
+        screen.getByText('Dispatch sees it. For help now, call them.'),
+      ).toBeTruthy();
+    });
+
+    it('shows the Greek sent title and body naming συντονισμός after a successful send', async () => {
+      await i18n.changeLanguage('el');
+      (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('wrong_address');
+      expect(screen.queryByText('Η αναφορά στάλθηκε')).toBeNull();
+      expect(
+        screen.queryByText(
+          'Τη βλέπει ο συντονισμός. Για άμεση βοήθεια, καλέστε τον.',
+        ),
+      ).toBeNull();
+
+      await pressSendReport();
+      expect(screen.getByText('Η αναφορά στάλθηκε')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Τη βλέπει ο συντονισμός. Για άμεση βοήθεια, καλέστε τον.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('does not show the thanks after only picking a reason, while pending, or after a failed send (reasons list stays)', async () => {
+      const deferred = createDeferred();
+      (services.orderService.reportIssue as jest.Mock).mockReturnValue(
+        deferred.promise,
+      );
+
+      render(<ReportIssue {...defaultProps} />);
+
+      // After picking only: no thanks.
+      await pressRow('no_signal');
+      expect(screen.queryByText('Report sent')).toBeNull();
+      expect(
+        screen.queryByText('Dispatch sees it. For help now, call them.'),
+      ).toBeNull();
+
+      // While pending: no thanks, reasons remain.
+      await pressSendReport();
+      expect(screen.queryByText('Report sent')).toBeNull();
+      expect(
+        screen.queryByText('Dispatch sees it. For help now, call them.'),
+      ).toBeNull();
+      expect(screen.getByText('No signal or GPS')).toBeTruthy();
+
+      // After rejection: no thanks, reasons list stays on screen.
+      await act(async () => {
+        deferred.reject(new Error('Network down'));
+      });
+      expect(screen.queryByText('Report sent')).toBeNull();
+      expect(
+        screen.queryByText('Dispatch sees it. For help now, call them.'),
+      ).toBeNull();
+      expect(screen.getByText('Wrong address')).toBeTruthy();
+      expect(screen.getByText('No signal or GPS')).toBeTruthy();
+      expect(screen.getByText('Handed to the customer elsewhere')).toBeTruthy();
+    });
+  });
+
+  describe('Marked ready, but not ready option (spec 0033, AC-9, decision 23.16)', () => {
+    it('lists Marked ready, but not ready only when order.foodReadyAt is set, and omits it when missing or null', () => {
       // Case 1: foodReadyAt missing/undefined
       const { unmount } = render(<ReportIssue {...defaultProps} />);
       expect(
@@ -170,10 +438,6 @@ describe('ReportIssue screen (decision 66.11)', () => {
       unmountNull();
 
       // Case 3: foodReadyAt is set
-      const orderWithFoodReady = {
-        ...mockOrder,
-        foodReadyAt: '2026-11-09T12:00:00.000Z',
-      };
       render(
         <ReportIssue
           {...defaultProps}
@@ -185,15 +449,10 @@ describe('ReportIssue screen (decision 66.11)', () => {
       ).toBeTruthy();
     });
 
-    it('sends FOOD_NOT_READY and shows thank you view on resolution', async () => {
+    it('sends FOOD_NOT_READY on Send report and shows the sent view on resolution', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
       });
-
-      const orderWithFoodReady = {
-        ...mockOrder,
-        foodReadyAt: '2026-11-09T12:00:00.000Z',
-      };
 
       render(
         <ReportIssue
@@ -202,25 +461,27 @@ describe('ReportIssue screen (decision 66.11)', () => {
         />,
       );
 
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:food_not_ready')),
-        );
-      });
+      await pressRow('food_not_ready');
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      await pressSendReport();
 
       expect(services.orderService.reportIssue).toHaveBeenCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.FoodNotReady,
+        note: undefined,
       });
-
       expect(
-        screen.getByText(i18n.t('translations:thanks_for_report')),
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:report_issue_sent_body')),
       ).toBeTruthy();
     });
   });
 
-  describe('Clause 3: Thank you view appears ONLY after reportIssue resolves', () => {
-    it('does not show thank you view while pending, and shows it once resolved', async () => {
+  describe('Sent view lifecycle, retry, locking, and Back button (decision 66.11)', () => {
+    it('shows the sent view and Back button ONLY after reportIssue resolves and hides the reason rows', async () => {
       const deferred = createDeferred();
       (services.orderService.reportIssue as jest.Mock).mockReturnValue(
         deferred.promise,
@@ -228,22 +489,20 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
       render(<ReportIssue {...defaultProps} />);
 
-      // Initially neither thank you text nor the back button are shown
       expect(
-        screen.queryByText(i18n.t('translations:thanks_for_report')),
+        screen.queryByText(i18n.t('translations:report_issue_sent_title')),
       ).toBeNull();
       expect(
         screen.queryByText(i18n.t('translations:report_sent_back')),
       ).toBeNull();
 
-      // Tap an issue row to start sending
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
+      // Pick a row and press Send report to start the request.
+      await pressRow('wrong_address');
+      await pressSendReport();
 
-      // While call is pending, thank you view is still NOT shown
+      // While pending, sent view is still NOT shown and rows remain.
       expect(
-        screen.queryByText(i18n.t('translations:thanks_for_report')),
+        screen.queryByText(i18n.t('translations:report_issue_sent_title')),
       ).toBeNull();
       expect(
         screen.queryByText(i18n.t('translations:report_sent_back')),
@@ -252,14 +511,16 @@ describe('ReportIssue screen (decision 66.11)', () => {
         screen.getByText(i18n.t('translations:wrong_address')),
       ).toBeTruthy();
 
-      // Resolve reportIssue
+      // Resolve reportIssue.
       await act(async () => {
         deferred.resolve({ data: {} });
       });
 
-      // After resolution: thank you view and back button are shown, rows are gone
       expect(
-        screen.getByText(i18n.t('translations:thanks_for_report')),
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:report_issue_sent_body')),
       ).toBeTruthy();
       expect(
         screen.getByText(i18n.t('translations:report_sent_back')),
@@ -268,10 +529,8 @@ describe('ReportIssue screen (decision 66.11)', () => {
         screen.queryByText(i18n.t('translations:wrong_address')),
       ).toBeNull();
     });
-  });
 
-  describe('Clause 4: When reportIssue rejects, shows alert, keeps rows, and unlocks screen', () => {
-    it('alerts with failure title and body, keeps rows on screen, and allows subsequent taps', async () => {
+    it('when reportIssue rejects, alerts with failure title and body, keeps rows, and unlocks for retry', async () => {
       const deferred = createDeferred();
       (services.orderService.reportIssue as jest.Mock).mockReturnValue(
         deferred.promise,
@@ -279,32 +538,26 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
       render(<ReportIssue {...defaultProps} />);
 
-      // Tap an issue row
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
+      await pressRow('wrong_address');
+      await pressSendReport();
 
-      // Reject the call
       await act(async () => {
         deferred.reject(new Error('Network disconnected'));
       });
 
-      // Alert.alert must be called with failure title and body
       expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledWith(
         i18n.t('translations:report_failed_title'),
         i18n.t('translations:report_failed_body'),
       );
 
-      // Thank you view does NOT appear
+      // Sent view does NOT appear and rows stay on screen.
       expect(
-        screen.queryByText(i18n.t('translations:thanks_for_report')),
+        screen.queryByText(i18n.t('translations:report_issue_sent_title')),
       ).toBeNull();
       expect(
         screen.queryByText(i18n.t('translations:report_sent_back')),
       ).toBeNull();
-
-      // The three rows stay on screen
       expect(
         screen.getByText(i18n.t('translations:wrong_address')),
       ).toBeTruthy();
@@ -313,34 +566,32 @@ describe('ReportIssue screen (decision 66.11)', () => {
         screen.getByText(i18n.t('translations:order_handed')),
       ).toBeTruthy();
 
-      // Screen is not left locked: a later tap calls reportIssue again
+      // Screen is unlocked: picking another reason and pressing Send report retries.
       const retryDeferred = createDeferred();
       (services.orderService.reportIssue as jest.Mock).mockReturnValue(
         retryDeferred.promise,
       );
 
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-      });
+      await pressRow('no_signal');
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
 
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(2);
       expect(services.orderService.reportIssue).toHaveBeenLastCalledWith({
         id: 'test-order-456',
         reason: DeliveryIssueReason.NoSignal,
+        note: undefined,
       });
 
-      // When the retry resolves, thank you view appears
       await act(async () => {
         retryDeferred.resolve({ data: {} });
       });
       expect(
-        screen.getByText(i18n.t('translations:thanks_for_report')),
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
       ).toBeTruthy();
     });
-  });
 
-  describe('Clause 5: Exactly one call for a double tap while pending', () => {
-    it('does not send a second report when tapped twice while pending', async () => {
+    it('does not send a second report when Send report or another row is tapped while pending', async () => {
       const deferred = createDeferred();
       (services.orderService.reportIssue as jest.Mock).mockReturnValue(
         deferred.promise,
@@ -348,31 +599,28 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
       render(<ReportIssue {...defaultProps} />);
 
-      // First tap begins sending
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
+      await pressRow('wrong_address');
+      await pressSendReport();
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
 
-      // Second tap on the same or another row while call is in flight
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-      });
+      // While sending, Send button is disabled and shows a loading spinner.
+      expect(getSendButton().props.disabled).toBe(true);
+      expect(getSendButton().props.isLoading).toBe(true);
 
-      // Still exactly one call
+      // Attempt pressing Send report again and tapping another row while in flight.
+      await act(async () => {
+        fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
+      });
+      await pressRow('no_signal');
+
       expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
 
-      // Clean up pending promise
       await act(async () => {
         deferred.resolve({ data: {} });
       });
     });
-  });
 
-  describe('Clause 6: "Back to the delivery" button calls navigation.goBack', () => {
     it('calls navigation.goBack when "Back to the delivery" is pressed', async () => {
       (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
         data: {},
@@ -380,463 +628,299 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
       render(<ReportIssue {...defaultProps} />);
 
-      // Trigger resolution so thank you view is displayed
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:wrong_address')));
-      });
+      await pressRow('wrong_address');
+      await pressSendReport();
 
       const backToDeliveryButton = screen.getByText(
         i18n.t('translations:report_sent_back'),
       );
       expect(backToDeliveryButton).toBeTruthy();
 
-      fireEvent.press(backToDeliveryButton);
+      await act(async () => {
+        fireEvent.press(backToDeliveryButton);
+        jest.runOnlyPendingTimers();
+      });
       expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('Report issue offers Other, with a note (decision 66.16)', () => {
-    describe('Clause 1: Offers a fourth row, Other, beside the three existing reasons', () => {
-      it('renders all four reason rows: wrong address, no signal, order handed over, and other', () => {
-        render(<ReportIssue {...defaultProps} />);
+    it('renders all four default reason rows: wrong address, no signal, order handed, and other', () => {
+      render(<ReportIssue {...defaultProps} />);
 
-        expect(
-          screen.getByText(i18n.t('translations:wrong_address')),
-        ).toBeTruthy();
-        expect(screen.getByText(i18n.t('translations:no_signal'))).toBeTruthy();
-        expect(
-          screen.getByText(i18n.t('translations:order_handed')),
-        ).toBeTruthy();
-        expect(screen.getByText(i18n.t('translations:other'))).toBeTruthy();
-      });
+      expect(
+        screen.getByText(i18n.t('translations:wrong_address')),
+      ).toBeTruthy();
+      expect(screen.getByText(i18n.t('translations:no_signal'))).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:order_handed')),
+      ).toBeTruthy();
+      expect(screen.getByText(i18n.t('translations:other'))).toBeTruthy();
     });
 
-    describe('Clause 2: Tapping Other does NOT send anything and opens a note field on the same screen', () => {
-      it('does not call orderService.reportIssue and opens the note field on the same screen', async () => {
-        render(<ReportIssue {...defaultProps} />);
+    it('tapping Other does NOT send anything and opens the note field on the same screen', async () => {
+      render(<ReportIssue {...defaultProps} />);
 
-        // Note field is not visible initially
-        expect(
-          screen.queryByPlaceholderText(
-            i18n.t('translations:report_note_placeholder'),
-          ),
-        ).toBeNull();
-
-        // Tap "Other" row
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
-        // Does NOT send anything
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // Opens note field on the same screen
-        expect(
-          screen.getByPlaceholderText(
-            i18n.t('translations:report_note_placeholder'),
-          ),
-        ).toBeTruthy();
-
-        // The reason rows remain visible on the same screen
-        expect(screen.getByText(i18n.t('translations:other'))).toBeTruthy();
-        expect(
-          screen.getByText(i18n.t('translations:wrong_address')),
-        ).toBeTruthy();
-      });
-    });
-
-    describe('Clause 3: Note field allows 500 characters at most with a visible counter "n/500"', () => {
-      it('has maxLength of 500 and updates counter as text changes', async () => {
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
-        const input = screen.getByPlaceholderText(
+      expect(
+        screen.queryByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
-        );
-        expect(input.props.maxLength).toBe(500);
+        ),
+      ).toBeNull();
 
-        // Initially counter shows 0/500
-        expect(screen.getByText('0/500')).toBeTruthy();
+      await pressRow('other');
 
-        // Change text to 20 characters
-        await act(async () => {
-          fireEvent.changeText(input, 'Customer not at home');
-        });
-        expect(screen.getByText('20/500')).toBeTruthy();
-
-        // Change text to 500 characters
-        const maxNote = 'A'.repeat(500);
-        await act(async () => {
-          fireEvent.changeText(input, maxNote);
-        });
-        expect(screen.getByText('500/500')).toBeTruthy();
-      });
-    });
-
-    describe('Clause 4: Send report is disabled while note is empty or whitespace only, enabled with real text', () => {
-      beforeEach(() => {
-        jest.useFakeTimers();
-      });
-
-      afterEach(() => {
-        jest.useRealTimers();
-      });
-
-      it('disables Send report when empty, spaces, tabs, or newlines, and enables when note has real text', async () => {
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
-        const input = screen.getByPlaceholderText(
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+      expect(
+        screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
-        );
-        const getSendButton = () =>
-          screen.UNSAFE_getByProps({
-            title: i18n.t('translations:report_send'),
-          });
-
-        const pressSendButton = async () => {
-          await act(async () => {
-            fireEvent.press(
-              screen.getByText(i18n.t('translations:report_send')),
-            );
-            jest.runOnlyPendingTimers();
-          });
-        };
-
-        // 1. Initially empty: button is disabled, press does not send
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // 2. Spaces only: disabled
-        await act(async () => {
-          fireEvent.changeText(input, '    ');
-        });
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // 3. Tabs only: disabled
-        await act(async () => {
-          fireEvent.changeText(input, '\t\t');
-        });
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // 4. Newlines only: disabled
-        await act(async () => {
-          fireEvent.changeText(input, '\n\n\r\n');
-        });
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // 5. Mixed whitespace: disabled
-        await act(async () => {
-          fireEvent.changeText(input, '  \t \n  ');
-        });
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // 6. Real text: enabled
-        await act(async () => {
-          fireEvent.changeText(input, 'Access code was rejected');
-        });
-        expect(getSendButton().props.disabled).toBe(false);
-
-        // 7. Erasing back to spaces disables it again
-        await act(async () => {
-          fireEvent.changeText(input, '  ');
-        });
-        expect(getSendButton().props.disabled).toBe(true);
-        await pressSendButton();
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-      });
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(i18n.t('translations:other'))).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:wrong_address')),
+      ).toBeTruthy();
     });
 
-    describe('Clause 5: Send report sends { reason: OTHER, note } with note trimmed to orderService.reportIssue', () => {
-      it('trims note and sends reason: OTHER with trimmed note', async () => {
-        (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
-          data: {},
-        });
+    it('limits the note field to 500 characters and updates the visible "n/500" counter', async () => {
+      render(<ReportIssue {...defaultProps} />);
 
-        render(<ReportIssue {...defaultProps} />);
+      await pressRow('other');
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      expect(input.props.maxLength).toBe(500);
+      expect(screen.getByText('0/500')).toBeTruthy();
 
-        const input = screen.getByPlaceholderText(
+      await act(async () => {
+        fireEvent.changeText(input, 'Customer not at home');
+      });
+      expect(screen.getByText('20/500')).toBeTruthy();
+
+      const maxNote = 'A'.repeat(500);
+      await act(async () => {
+        fireEvent.changeText(input, maxNote);
+      });
+      expect(screen.getByText('500/500')).toBeTruthy();
+    });
+
+    it('disables Send report when Other note is empty or whitespace only, and enables it with real text', async () => {
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('other');
+
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+
+      // 1. Initially empty
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // 2. Spaces only
+      await act(async () => {
+        fireEvent.changeText(input, '    ');
+      });
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // 3. Tabs only
+      await act(async () => {
+        fireEvent.changeText(input, '\t\t');
+      });
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // 4. Newlines only
+      await act(async () => {
+        fireEvent.changeText(input, '\n\n\r\n');
+      });
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // 5. Mixed whitespace
+      await act(async () => {
+        fireEvent.changeText(input, '  \t \n  ');
+      });
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+
+      // 6. Real text enables Send report
+      await act(async () => {
+        fireEvent.changeText(input, 'Access code was rejected');
+      });
+      expect(getSendButton().props.disabled).toBe(false);
+
+      // 7. Erasing back to spaces disables it again
+      await act(async () => {
+        fireEvent.changeText(input, '  ');
+      });
+      expect(getSendButton().props.disabled).toBe(true);
+      await pressSendReport();
+      expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+    });
+
+    it('trims the note and sends reason: OTHER with the trimmed note', async () => {
+      (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('other');
+
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      await act(async () => {
+        fireEvent.changeText(
+          input,
+          '   Customer changed delivery instructions to rear gate \n  ',
+        );
+      });
+
+      await pressSendReport();
+
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+      expect(services.orderService.reportIssue).toHaveBeenCalledWith({
+        id: 'test-order-456',
+        reason: DeliveryIssueReason.Other,
+        note: 'Customer changed delivery instructions to rear gate',
+      });
+      expect(
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeTruthy();
+    });
+
+    it('prevents duplicate sends when Send report is pressed multiple times while pending via Other', async () => {
+      const deferred = createDeferred();
+      (services.orderService.reportIssue as jest.Mock).mockReturnValue(
+        deferred.promise,
+      );
+
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('other');
+
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      await act(async () => {
+        fireEvent.changeText(input, 'Intercom broken');
+      });
+
+      await pressSendReport();
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+      expect(getSendButton().props.disabled).toBe(true);
+      expect(getSendButton().props.isLoading).toBe(true);
+
+      await act(async () => {
+        fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
+      });
+      await pressRow('wrong_address');
+
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        deferred.resolve({ data: {} });
+        jest.runOnlyPendingTimers();
+      });
+      expect(
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeTruthy();
+    });
+
+    it('on failed send via Other, shows failure alert, preserves note, does not show sent view, and unlocks for retry', async () => {
+      const deferred = createDeferred();
+      (services.orderService.reportIssue as jest.Mock).mockReturnValue(
+        deferred.promise,
+      );
+
+      render(<ReportIssue {...defaultProps} />);
+
+      await pressRow('other');
+
+      const input = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      await act(async () => {
+        fireEvent.changeText(input, 'Road was closed for parade');
+      });
+
+      await pressSendReport();
+
+      await act(async () => {
+        deferred.reject(new Error('Connection lost'));
+      });
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledWith(
+        i18n.t('translations:report_failed_title'),
+        i18n.t('translations:report_failed_body'),
+      );
+
+      expect(
+        screen.queryByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:report_sent_back')),
+      ).toBeNull();
+
+      expect(
+        screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
-        );
+        ),
+      ).toBeTruthy();
+      expect(input.props.value).toBe('Road was closed for parade');
 
-        // Note with leading and trailing whitespace and newlines
-        await act(async () => {
-          fireEvent.changeText(
-            input,
-            '   Customer changed delivery instructions to rear gate \n  ',
-          );
-        });
+      const retryDeferred = createDeferred();
+      (services.orderService.reportIssue as jest.Mock).mockReturnValue(
+        retryDeferred.promise,
+      );
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
-        });
+      await pressSendReport();
 
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-        expect(services.orderService.reportIssue).toHaveBeenCalledWith({
-          id: 'test-order-456',
-          reason: DeliveryIssueReason.Other,
-          note: 'Customer changed delivery instructions to rear gate',
-        });
-
-        // When resolved, thank you view appears
-        expect(
-          screen.getByText(i18n.t('translations:thanks_for_report')),
-        ).toBeTruthy();
-      });
-    });
-
-    describe('Clause 6: The three other rows still send at once with { reason } alone and NO note', () => {
-      it('sends WRONG_ADDRESS at once without note and does not open note field', async () => {
-        (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
-          data: {},
-        });
-
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
-
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-        const calledArgs = (services.orderService.reportIssue as jest.Mock).mock
-          .calls[0][0];
-        expect(calledArgs.id).toBe('test-order-456');
-        expect(calledArgs.reason).toBe(DeliveryIssueReason.WrongAddress);
-        expect(calledArgs.note).toBeUndefined();
-
-        // Note input was never opened
-        expect(
-          screen.queryByPlaceholderText(
-            i18n.t('translations:report_note_placeholder'),
-          ),
-        ).toBeNull();
+      expect(services.orderService.reportIssue).toHaveBeenCalledTimes(2);
+      expect(services.orderService.reportIssue).toHaveBeenLastCalledWith({
+        id: 'test-order-456',
+        reason: DeliveryIssueReason.Other,
+        note: 'Road was closed for parade',
       });
 
-      it('sends NO_SIGNAL at once with note: undefined', async () => {
-        (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
-          data: {},
-        });
-
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-        });
-
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-        const calledArgs = (services.orderService.reportIssue as jest.Mock).mock
-          .calls[0][0];
-        expect(calledArgs.reason).toBe(DeliveryIssueReason.NoSignal);
-        expect(calledArgs.note).toBeUndefined();
+      await act(async () => {
+        retryDeferred.resolve({ data: {} });
       });
-
-      it('sends ORDER_HANDED at once with note: undefined', async () => {
-        (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
-          data: {},
-        });
-
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:order_handed')),
-          );
-        });
-
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-        const calledArgs = (services.orderService.reportIssue as jest.Mock).mock
-          .calls[0][0];
-        expect(calledArgs.reason).toBe(DeliveryIssueReason.OrderHanded);
-        expect(calledArgs.note).toBeUndefined();
-      });
-    });
-
-    describe('Clause 7: While report is sending via Other, a second tap cannot send it twice', () => {
-      beforeEach(() => {
-        jest.useFakeTimers();
-      });
-
-      afterEach(() => {
-        jest.useRealTimers();
-      });
-
-      it('prevents duplicate sends when Send report is pressed multiple times while pending', async () => {
-        const deferred = createDeferred();
-        (services.orderService.reportIssue as jest.Mock).mockReturnValue(
-          deferred.promise,
-        );
-
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
-        const input = screen.getByPlaceholderText(
-          i18n.t('translations:report_note_placeholder'),
-        );
-        await act(async () => {
-          fireEvent.changeText(input, 'Intercom broken');
-        });
-
-        const getSendButton = () =>
-          screen.UNSAFE_getByProps({
-            title: i18n.t('translations:report_send'),
-          });
-
-        // First tap on Send report starts sending
-        await act(async () => {
-          fireEvent.press(getSendButton());
-        });
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-
-        // While sending is true, the button is disabled and loading
-        expect(getSendButton().props.disabled).toBe(true);
-        expect(getSendButton().props.isLoading).toBe(true);
-
-        // Attempt second tap on Send report while in flight
-        await act(async () => {
-          fireEvent.press(getSendButton());
-        });
-
-        // Attempt tap on another row while in flight
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
-
-        // Still only one call
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
-
-        // Resolve call
-        await act(async () => {
-          deferred.resolve({ data: {} });
-          jest.runOnlyPendingTimers();
-        });
-
-        expect(
-          screen.getByText(i18n.t('translations:thanks_for_report')),
-        ).toBeTruthy();
-      });
-    });
-
-    describe('Clause 8: A failed send via Other shows failure alert and does not show thank you state', () => {
-      it('shows failure alert, preserves note field and content, does not show thank you, and unlocks for retry', async () => {
-        const deferred = createDeferred();
-        (services.orderService.reportIssue as jest.Mock).mockReturnValue(
-          deferred.promise,
-        );
-
-        render(<ReportIssue {...defaultProps} />);
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
-        const input = screen.getByPlaceholderText(
-          i18n.t('translations:report_note_placeholder'),
-        );
-        await act(async () => {
-          fireEvent.changeText(input, 'Road was closed for parade');
-        });
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
-        });
-
-        // Reject the pending call
-        await act(async () => {
-          deferred.reject(new Error('Connection lost'));
-        });
-
-        // Failure alert is shown
-        expect(alertSpy).toHaveBeenCalledTimes(1);
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:report_failed_title'),
-          i18n.t('translations:report_failed_body'),
-        );
-
-        // Thank you state is NOT shown
-        expect(
-          screen.queryByText(i18n.t('translations:thanks_for_report')),
-        ).toBeNull();
-        expect(
-          screen.queryByText(i18n.t('translations:report_sent_back')),
-        ).toBeNull();
-
-        // Note input is still on screen and preserves the typed text
-        expect(
-          screen.getByPlaceholderText(
-            i18n.t('translations:report_note_placeholder'),
-          ),
-        ).toBeTruthy();
-        expect(input.props.value).toBe('Road was closed for parade');
-
-        // Send button is unlocked so rider can retry
-        const retryDeferred = createDeferred();
-        (services.orderService.reportIssue as jest.Mock).mockReturnValue(
-          retryDeferred.promise,
-        );
-
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
-        });
-
-        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(2);
-        expect(services.orderService.reportIssue).toHaveBeenLastCalledWith({
-          id: 'test-order-456',
-          reason: DeliveryIssueReason.Other,
-          note: 'Road was closed for parade',
-        });
-
-        // Successful retry shows thank you
-        await act(async () => {
-          retryDeferred.resolve({ data: {} });
-        });
-        expect(
-          screen.getByText(i18n.t('translations:thanks_for_report')),
-        ).toBeTruthy();
-      });
+      expect(
+        screen.getByText(i18n.t('translations:report_issue_sent_title')),
+      ).toBeTruthy();
     });
   });
 
   describe('Review rulings & Decision 66.17 (rows wait, refused vs failed, failure log)', () => {
-    describe('Decision 66.17, rows wait: while note has non-blank text, tapping other rows sends nothing', () => {
-      it('while the note has non-blank text, tapping Wrong address, No signal or Order handed sends nothing', async () => {
-        render(<ReportIssue {...defaultProps} />);
-
-        // Open note box via Other
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
+    describe('Decision 66.17: a typed note disables the other rows', () => {
+      it('while the note has non-blank text, tapping other reason rows does not change the pick and sends nothing without the note', async () => {
+        (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
+          data: {},
         });
+
+        render(
+          <ReportIssue
+            {...defaultProps}
+            route={{ params: { order: orderWithFoodReady } }}
+          />,
+        );
+
+        await pressRow('other');
 
         const input = screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
         );
-
-        // Type non-blank text into the note
         await act(async () => {
           fireEvent.changeText(
             input,
@@ -844,68 +928,70 @@ describe('ReportIssue screen (decision 66.11)', () => {
           );
         });
 
-        // Tapping the other rows does not trigger a send
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-        });
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:order_handed')),
-          );
-        });
+        // Tapping any other row must not change the pick or send anything.
+        await pressRow('wrong_address');
+        await pressRow('no_signal');
+        await pressRow('order_handed');
+        await pressRow('food_not_ready');
 
-        // Nothing sent
         expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // Thank you view is not shown, and typed note stays
         expect(
-          screen.queryByText(i18n.t('translations:thanks_for_report')),
+          screen.queryByText(i18n.t('translations:report_issue_sent_title')),
         ).toBeNull();
+        // Note input stays open with the typed text intact.
+        expect(
+          screen.getByPlaceholderText(
+            i18n.t('translations:report_note_placeholder'),
+          ),
+        ).toBeTruthy();
         expect(input.props.value).toBe(
           'Customer requested delivery at back entrance',
         );
+
+        // Pressing Send report still sends Other with the note, never the tapped row.
+        await pressSendReport();
+        expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
+        expect(services.orderService.reportIssue).toHaveBeenCalledWith({
+          id: 'test-order-456',
+          reason: DeliveryIssueReason.Other,
+          note: 'Customer requested delivery at back entrance',
+        });
       });
 
-      it('with an empty or blank note, Wrong address, No signal and Order handed send at once as before', async () => {
+      it('with an empty or blank note, tapping another row changes the pick (without sending yet) and Send report sends that reason', async () => {
         (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
           data: {},
         });
 
-        // 1. With empty note (writingNote is open, but note is "")
+        // 1. Empty note
         const { unmount } = render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
+        await pressRow('other');
+        await pressRow('wrong_address');
 
-        // Note is empty: tapping Wrong address sends at once
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
+        // Picking does not send yet and closes the note field.
+        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
+        expect(
+          screen.queryByPlaceholderText(
+            i18n.t('translations:report_note_placeholder'),
+          ),
+        ).toBeNull();
 
+        await pressSendReport();
         expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
         expect(services.orderService.reportIssue).toHaveBeenCalledWith({
           id: 'test-order-456',
           reason: DeliveryIssueReason.WrongAddress,
+          note: undefined,
         });
 
         unmount();
         jest.clearAllMocks();
 
-        // 2. With blank note (whitespace only: spaces, tabs, newlines)
+        // 2. Whitespace-only note
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
-
+        await pressRow('other');
         const input = screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
         );
@@ -913,67 +999,62 @@ describe('ReportIssue screen (decision 66.11)', () => {
           fireEvent.changeText(input, '   \t\n   ');
         });
 
-        // Note is blank: tapping No signal sends at once
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:no_signal')));
-        });
+        await pressRow('no_signal');
+        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
 
+        await pressSendReport();
         expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
         expect(services.orderService.reportIssue).toHaveBeenCalledWith({
           id: 'test-order-456',
           reason: DeliveryIssueReason.NoSignal,
+          note: undefined,
         });
       });
 
-      it('clearing the note re-enables Wrong address, No signal and Order handed to send', async () => {
+      it('clearing a typed note re-enables the other rows so tapping one changes the pick', async () => {
         (services.orderService.reportIssue as jest.Mock).mockResolvedValue({
           data: {},
         });
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
+        await pressRow('other');
 
         const input = screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
         );
 
-        // Type note -> rows are waiting
+        // Type note -> other rows are disabled.
         await act(async () => {
           fireEvent.changeText(input, 'Intercom broken');
         });
+        await pressRow('order_handed');
+        expect(
+          screen.getByPlaceholderText(
+            i18n.t('translations:report_note_placeholder'),
+          ),
+        ).toBeTruthy();
 
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:order_handed')),
-          );
-        });
-        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
-
-        // Clear the note
+        // Clear the note -> other rows become clickable again.
         await act(async () => {
           fireEvent.changeText(input, '');
         });
 
-        // Now tapping Order handed sends at once
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:order_handed')),
-          );
-        });
+        await pressRow('order_handed');
+        expect(services.orderService.reportIssue).not.toHaveBeenCalled();
 
+        await pressSendReport();
         expect(services.orderService.reportIssue).toHaveBeenCalledTimes(1);
         expect(services.orderService.reportIssue).toHaveBeenCalledWith({
           id: 'test-order-456',
           reason: DeliveryIssueReason.OrderHanded,
+          note: undefined,
         });
       });
     });
 
     describe('Decision 66.17, refused: alert body differentiates server response from network failure', () => {
-      it('when reportIssue rejects with an axios error that has a response (e.g. 404), alert body is report_refused_body, no thank you, and note stays', async () => {
+      it('when reportIssue rejects with an axios error that has a response (e.g. 404), alert body is report_refused_body, no sent view, and note stays', async () => {
         const axiosError404 = new axios.AxiosError(
           'Request failed with status code 404',
           'ERR_BAD_REQUEST',
@@ -994,9 +1075,7 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
+        await pressRow('other');
 
         const input = screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
@@ -1005,23 +1084,16 @@ describe('ReportIssue screen (decision 66.11)', () => {
           fireEvent.changeText(input, 'Building security denied entry');
         });
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
-        });
+        await pressSendReport();
 
-        // Alert body is report_refused_body
         expect(alertSpy).toHaveBeenCalledTimes(1);
         expect(alertSpy).toHaveBeenCalledWith(
           i18n.t('translations:report_failed_title'),
           i18n.t('translations:report_refused_body'),
         );
-
-        // No thank you view
         expect(
-          screen.queryByText(i18n.t('translations:thanks_for_report')),
+          screen.queryByText(i18n.t('translations:report_issue_sent_title')),
         ).toBeNull();
-
-        // The note stays on screen
         expect(
           screen.getByPlaceholderText(
             i18n.t('translations:report_note_placeholder'),
@@ -1030,13 +1102,13 @@ describe('ReportIssue screen (decision 66.11)', () => {
         expect(input.props.value).toBe('Building security denied entry');
       });
 
-      it('when reportIssue rejects with an axios error with no response (network error), alert body is report_failed_body, no thank you, and note stays', async () => {
+      it('when reportIssue rejects with an axios error with no response (network error), alert body is report_failed_body, no sent view, and note stays', async () => {
         const networkError = new axios.AxiosError(
           'Network Error',
           'ERR_NETWORK',
           undefined,
           undefined,
-          undefined, // no response!
+          undefined,
         );
 
         (services.orderService.reportIssue as jest.Mock).mockRejectedValue(
@@ -1045,9 +1117,7 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:other')));
-        });
+        await pressRow('other');
 
         const input = screen.getByPlaceholderText(
           i18n.t('translations:report_note_placeholder'),
@@ -1056,23 +1126,16 @@ describe('ReportIssue screen (decision 66.11)', () => {
           fireEvent.changeText(input, 'Elevator out of order');
         });
 
-        await act(async () => {
-          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
-        });
+        await pressSendReport();
 
-        // Alert body is report_failed_body
         expect(alertSpy).toHaveBeenCalledTimes(1);
         expect(alertSpy).toHaveBeenCalledWith(
           i18n.t('translations:report_failed_title'),
           i18n.t('translations:report_failed_body'),
         );
-
-        // No thank you view
         expect(
-          screen.queryByText(i18n.t('translations:thanks_for_report')),
+          screen.queryByText(i18n.t('translations:report_issue_sent_title')),
         ).toBeNull();
-
-        // The note stays on screen
         expect(
           screen.getByPlaceholderText(
             i18n.t('translations:report_note_placeholder'),
@@ -1088,11 +1151,8 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
+        await pressRow('wrong_address');
+        await pressSendReport();
 
         expect(alertSpy).toHaveBeenCalledTimes(1);
         expect(alertSpy).toHaveBeenCalledWith(
@@ -1113,18 +1173,13 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
+        await pressRow('wrong_address');
+        await pressSendReport();
 
-        // console.log is called with the message string only
         expect(consoleLogSpy).toHaveBeenCalledWith(
           'Could not send the report',
           'Sensitive socket error with auth key',
         );
-        // Ensure the error object itself is NOT passed to console.log
         expect(consoleLogSpy).not.toHaveBeenCalledWith(
           'Could not send the report',
           sensitiveError,
@@ -1145,11 +1200,8 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
         render(<ReportIssue {...defaultProps} />);
 
-        await act(async () => {
-          fireEvent.press(
-            screen.getByText(i18n.t('translations:wrong_address')),
-          );
-        });
+        await pressRow('wrong_address');
+        await pressSendReport();
 
         expect(consoleLogSpy).toHaveBeenCalledWith(
           'Could not send the report',
@@ -1172,14 +1224,12 @@ describe('ReportIssue screen (decision 66.11)', () => {
 
     it('uses behavior "padding" on KeyboardAvoidingView on Android as well as iOS', () => {
       try {
-        // Test Android behavior
         Platform.OS = 'android';
         const androidRender = render(<ReportIssue {...defaultProps} />);
         const androidKav = androidRender.UNSAFE_getByType(KeyboardAvoidingView);
         expect(androidKav.props.behavior).toBe('padding');
         androidRender.unmount();
 
-        // Test iOS behavior
         Platform.OS = 'ios';
         const iosRender = render(<ReportIssue {...defaultProps} />);
         const iosKav = iosRender.UNSAFE_getByType(KeyboardAvoidingView);
