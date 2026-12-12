@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { styles } from './EmergencyContact.styles';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -20,6 +21,12 @@ import {
   fetchEmergencyContact,
   saveEmergencyContact,
 } from '@app/services/account/accountApi';
+import { normalizeEmergencyContactPhone } from '@app/utilities/emergencyContactPhone';
+import { refusalText, renderServerText } from '@app/localization/serverText';
+
+// Row 227: the server's code for a phone that is not an international number, worded in
+// src/localization/server/*.ts (copies of the backend's).
+const NOT_INTERNATIONAL = 'EMERGENCY_PHONE_NOT_INTERNATIONAL';
 
 type Props = MainScreenProp<MainScreens.EmergencyContact>;
 
@@ -30,6 +37,10 @@ export const EmergencyContact = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  // The phone the server holds, so a save that empties it can say the co-op now has no number.
+  const [storedPhone, setStoredPhone] = useState<string | null>(null);
+  // Row 227: why the phone was refused, on the phone or by the server; cleared as the rider types.
+  const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   // Review fix: Save stays off until the stored contact has loaded, so a failed load can never save blanks
   // over it.
@@ -41,6 +52,7 @@ export const EmergencyContact = ({ navigation }: Props) => {
       .then(contact => {
         setName(contact.name ?? '');
         setPhone(contact.phone ?? '');
+        setStoredPhone(contact.phone ?? null);
         setLoaded('ok');
       })
       .catch(() => setLoaded('failed'));
@@ -48,16 +60,39 @@ export const EmergencyContact = ({ navigation }: Props) => {
   useEffect(load, []);
 
   const save = async () => {
+    // Row 227: the server's own rule, checked first so the rider sees why at once; nothing is sent.
+    const checked = normalizeEmergencyContactPhone(phone);
+    if (checked === null) {
+      setPhoneError(renderServerText(`server.error.${NOT_INTERNATIONAL}`));
+      return;
+    }
+    setPhoneError(undefined);
     setBusy(true);
     try {
       await saveEmergencyContact({
         name: name.trim() || null,
         phone: phone.trim() || null,
       });
-      Alert.alert(t('translations:emergency_contact_saved'));
+      // Emptying a stored number is said plainly: the co-op now has nobody to call (row 227).
+      Alert.alert(
+        storedPhone && checked === ''
+          ? t('translations:emergency_contact_removed')
+          : t('translations:emergency_contact_saved'),
+      );
       navigation.goBack();
-    } catch {
-      Alert.alert(t('translations:emergency_contact_failed'));
+    } catch (failure) {
+      // A 400 carries the server's coded refusal, in the rider's language when the app knows the code.
+      const result =
+        axios.isAxiosError(failure) && failure.response?.status === 400
+          ? failure.response.data?.result
+          : undefined;
+      const refusal = Array.isArray(result) ? result[0] : undefined;
+      const words = refusalText(refusal);
+      if (words && refusal?.code === NOT_INTERNATIONAL) {
+        setPhoneError(words);
+      } else {
+        Alert.alert(words ?? t('translations:emergency_contact_failed'));
+      }
     } finally {
       setBusy(false);
     }
@@ -85,7 +120,10 @@ export const EmergencyContact = ({ navigation }: Props) => {
             <TextField
               value={phone}
               placeholder={t('translations:emergency_contact_phone')}
-              onChangeText={setPhone}
+              onChangeText={text => {
+                setPhone(text);
+                setPhoneError(undefined);
+              }}
               keyboardType="phone-pad"
               maxLength={32}
               style={[styles.textField, { marginBottom: 2 }]}
@@ -96,6 +134,14 @@ export const EmergencyContact = ({ navigation }: Props) => {
                 {t('translations:include_code')}
               </Text>
             </View>
+            {phoneError ? (
+              <Text
+                style={styles.error}
+                accessibilityRole="alert"
+                testID="emergency-contact-phone-error">
+                {phoneError}
+              </Text>
+            ) : null}
             {loaded === 'failed' ? (
               <Text
                 style={styles.error}

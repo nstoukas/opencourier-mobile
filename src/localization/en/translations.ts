@@ -325,6 +325,7 @@ export default {
   emergency_contact_load_failed:
     'Could not load your contact. Tap here to try again.',
   emergency_contact_failed: 'Could not save. Try again.',
+  emergency_contact_removed: 'Removed. The co-op has no number to call.',
   session_ended_title: 'Please log in again',
   session_ended_body:
     'Your login has expired, so the app logged you out. Log in again to get orders.',

@@ -350,6 +350,8 @@ const translations: typeof en = {
   emergency_contact_load_failed:
     'Δεν ήταν δυνατή η φόρτωση της επαφής σας. Πατήστε εδώ για νέα προσπάθεια.',
   emergency_contact_failed: 'Δεν ήταν δυνατή η αποθήκευση. Δοκιμάστε ξανά.',
+  emergency_contact_removed:
+    'Αφαιρέθηκε. Ο συνεταιρισμός δεν έχει αριθμό για κλήση.',
   session_ended_title: 'Συνδεθείτε ξανά',
   session_ended_body:
     'Η σύνδεσή σας έληξε και η εφαρμογή σάς αποσύνδεσε. Συνδεθείτε ξανά για να λαμβάνετε παραγγελίες.',
