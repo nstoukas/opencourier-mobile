@@ -164,7 +164,11 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
     const orderCode = `#${orderCodeOf(data.deliveryId)}`;
     const deliveryLabel = `${data.pickupName} · ${orderCode}`;
     // Row 230: "4 Dec", the accept day this pay counts on in Earnings; null with no job.
-    const payDay = payDayOf(data.jobs);
+    // Null too while the rider still holds the job, or when nothing was earned (review ruling):
+    // the line would name a day for pay that does not exist yet, or at all.
+    const stillHeld = data.jobs.some(job => job.endLabel === 'IN_PROGRESS');
+    const payDay =
+      breakdown.totalCents > 0 && !stillHeld ? payDayOf(data.jobs) : null;
     // Row 229: null when the rider has no open request about this delivery (or it is still loading).
     const open = openReview.data ?? null;
 

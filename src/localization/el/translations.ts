@@ -1298,8 +1298,9 @@ const translations: typeof en = {
   earnings_dropoff_area: 'Περιοχή παράδοσης',
   earnings_paid_km: 'Αμειβόμενα km',
   earnings_your_job: 'Η παραγγελία σας, {{day}} {{time}}',
-  // Row 230: the day a job's pay counts on in Earnings, and why.
-  earnings_pay_day: 'Η αμοιβή μετρά στις {{day}}, μέρα αποδοχής',
+  // Row 230: the day a job's pay counts on in Earnings, and why. The date follows a colon, so no
+  // preposition is needed ("στις 1 Δεκ" was wrong on the 1st of a month).
+  earnings_pay_day: 'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: {{day}}',
   earnings_job_wait: 'αναμονή παραλαβής {{minutes}} λ.',
   earnings_timeline: 'Τι έγινε',
   earnings_event_by: '{{what}} · {{who}}',

@@ -1231,7 +1231,7 @@ export default {
   earnings_paid_km: 'Paid km',
   earnings_your_job: 'Your job, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why.
-  earnings_pay_day: 'Pay counts on {{day}}, the day you accepted it',
+  earnings_pay_day: 'Pay counts on the day you accepted it: {{day}}',
   earnings_job_wait: 'pickup wait {{minutes}} min',
   earnings_timeline: 'What happened',
   earnings_event_by: '{{what}} · {{who}}',
