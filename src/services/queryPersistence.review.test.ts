@@ -38,6 +38,15 @@ describe('queryPersistence does not persist review directive queries (spec 0038,
     ).toBe(false);
   });
 
+  // Row 229: the job page's open-review query shares the reviewRequests prefix and is never saved to disk.
+  it('drops useOpenReview query ([reviewRequests, openFor, deliveryId]) from persistence', () => {
+    const openReviewQuery = {
+      queryKey: [QueryKeys.reviewRequests, 'openFor', 'del-1'],
+      state: { status: 'success', data: { id: 'rev-1', status: 'OPEN' } },
+    } as unknown as Query;
+    expect(shouldKeepQuery(openReviewQuery)).toBe(false);
+  });
+
   it('drops settingChanges query from persistence even when holding data', () => {
     const settingChangesData = {
       pages: [{ data: [{ at: '2026-11-19T00:00:00Z', label: 'Rate' }] }],

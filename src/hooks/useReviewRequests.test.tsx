@@ -6,9 +6,11 @@ import axios from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { services } from '@app/services/service';
+import { client } from '@app/services/Client';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import {
   useHowItWorks,
+  useOpenReview,
   useReviewRequests,
   useSettingChanges,
   useSendReviewRequest,
@@ -189,6 +191,201 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         expect(getRequestsSpy).toHaveBeenCalledWith(2);
         expect(result.current.data?.pages).toHaveLength(2);
       });
+    });
+  });
+
+  describe('useOpenReview (scope row 229)', () => {
+    // Spying on the underlying HTTP client verifies both useOpenReview and reviewService together.
+    let clientGetSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      clientGetSpy = jest.spyOn(client, 'get');
+    });
+
+    afterEach(() => {
+      clientGetSpy.mockRestore();
+    });
+
+    const makeReview = (overrides: Record<string, any> = {}) => ({
+      id: 'rev-1',
+      topic: 'PAY',
+      note: 'Pay check',
+      status: 'OPEN',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      dueAt: '2026-12-24T10:00:00.000Z',
+      overdue: false,
+      outcome: null,
+      answer: null,
+      answeredAt: null,
+      withdrawnAt: null,
+      correctionCents: null,
+      correctionCurrency: null,
+      delivery: {
+        id: 'del-target',
+        pickupName: 'Souvlaki Bar',
+        createdAt: '2026-12-10T09:00:00.000Z',
+      },
+      ...overrides,
+    });
+
+    it('reads GET review-requests with perPage 100 across pages until it finds the open request for this delivery', async () => {
+      const target = makeReview({ id: 'rev-found-p2' });
+      clientGetSpy
+        .mockResolvedValueOnce({
+          data: {
+            result: {
+              data: [
+                makeReview({
+                  id: 'rev-other',
+                  delivery: {
+                    id: 'del-other',
+                    pickupName: 'Other',
+                    createdAt: '2026-12-10T08:00:00.000Z',
+                  },
+                }),
+                makeReview({ id: 'rev-general', delivery: null }),
+                makeReview({ id: 'rev-answered', status: 'ANSWERED' }),
+                makeReview({ id: 'rev-withdrawn', status: 'WITHDRAWN' }),
+              ],
+              pagination: { currentPage: 1, nextPage: 2, totalItems: 105 },
+            },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            result: {
+              data: [target],
+              pagination: { currentPage: 2, nextPage: 3, totalItems: 105 },
+            },
+          },
+        });
+
+      const { result } = renderHook(() => useOpenReview('del-target'), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toEqual(target);
+      expect(clientGetSpy).toHaveBeenCalledTimes(2);
+      expect(clientGetSpy).toHaveBeenNthCalledWith(1, 'review-requests', {
+        params: { page: 1, perPage: 100 },
+      });
+      expect(clientGetSpy).toHaveBeenNthCalledWith(2, 'review-requests', {
+        params: { page: 2, perPage: 100 },
+      });
+
+      // Key starts with reviewRequests so withdraw/send invalidation refreshes it; staleTime is 0.
+      const query = queryClient.getQueryCache().find({
+        queryKey: [QueryKeys.reviewRequests, 'openFor', 'del-target'],
+        exact: true,
+      });
+      expect(query).toBeDefined();
+      expect((query?.options as any)?.staleTime).toBe(0);
+    });
+
+    it('stops after 5 pages (never asks for page 6) and returns null when no open request matches', async () => {
+      clientGetSpy.mockImplementation(async (_path, config) => {
+        const page = config?.params?.page ?? 1;
+        return {
+          data: {
+            result: {
+              data: [
+                makeReview({
+                  id: `rev-p${page}`,
+                  delivery: {
+                    id: `del-other-${page}`,
+                    pickupName: 'Other',
+                    createdAt: '2026-12-10T08:00:00.000Z',
+                  },
+                }),
+              ],
+              pagination: {
+                currentPage: page,
+                nextPage: page + 1,
+                totalItems: 600,
+              },
+            },
+          },
+        };
+      });
+
+      const { result } = renderHook(() => useOpenReview('del-missing'), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toBeNull();
+      expect(clientGetSpy).toHaveBeenCalledTimes(5);
+      expect(clientGetSpy.mock.calls.map(c => c[1]?.params)).toEqual([
+        { page: 1, perPage: 100 },
+        { page: 2, perPage: 100 },
+        { page: 3, perPage: 100 },
+        { page: 4, perPage: 100 },
+        { page: 5, perPage: 100 },
+      ]);
+    });
+
+    it('refetches when reviewRequests is invalidated after withdrawing a request', async () => {
+      const openReq = makeReview({ id: 'rev-to-withdraw' });
+      clientGetSpy
+        .mockResolvedValueOnce({
+          data: {
+            result: {
+              data: [openReq],
+              pagination: { currentPage: 1, nextPage: null, totalItems: 1 },
+            },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            result: {
+              data: [{ ...openReq, status: 'WITHDRAWN' }],
+              pagination: { currentPage: 1, nextPage: null, totalItems: 1 },
+            },
+          },
+        });
+      const withdrawSpy = jest
+        .spyOn(services.reviewService, 'withdrawReviewRequest')
+        .mockResolvedValueOnce({ ...openReq, status: 'WITHDRAWN' } as any);
+
+      const wrapper = createWrapper();
+      const { result, unmount } = renderHook(
+        () => ({
+          open: useOpenReview('del-target'),
+          withdraw: useWithdrawReviewRequest(),
+        }),
+        { wrapper },
+      );
+
+      await waitFor(() => expect(result.current.open.data).toEqual(openReq));
+
+      act(() => {
+        result.current.withdraw.confirmWithdraw('rev-to-withdraw');
+      });
+      const buttons = alertSpy.mock.calls[0][2];
+      act(() => {
+        buttons[1].onPress();
+      });
+
+      await waitFor(() => {
+        expect(result.current.open.data).toBeNull();
+        expect(result.current.withdraw.isPending).toBe(false);
+      });
+      expect(withdrawSpy).toHaveBeenCalledWith('rev-to-withdraw');
+      expect(clientGetSpy).toHaveBeenCalledTimes(2);
+      unmount();
+      withdrawSpy.mockRestore();
+    });
+
+    it('reports an error and leaves data undefined when GET review-requests fails', async () => {
+      clientGetSpy.mockRejectedValueOnce(new Error('No connection'));
+
+      const { result } = renderHook(() => useOpenReview('del-target'), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(result.current.data).toBeUndefined();
     });
   });
 
