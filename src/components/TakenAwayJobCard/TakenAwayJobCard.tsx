@@ -12,6 +12,7 @@ import {
   takenAwayTitle,
 } from '@app/services/takenAwayJobs/takenAwayJobs';
 import { telUrl } from '@app/utilities/jobContact';
+import { orderCodeOf } from '@app/utilities/jobCard';
 import { PhoneOutgoingIcon } from 'phosphor-react-native/src/icons/PhoneOutgoing';
 // The cancelled job card's look (spec 0070: the same card, its own words).
 import { styles } from '@app/components/CancelledJobCard/CancelledJobCard.styles';
@@ -68,9 +69,9 @@ export const TakenAwayJobCard = ({
       return next;
     });
 
-  const order = job.orderReference
-    ? `${job.restaurantName} · #${job.orderReference}`
-    : job.restaurantName;
+  // The order as the rest of the app names it: its code, the last six characters of the delivery id (spec 0021), never the
+  // restaurant's own reference, which can be long (seen on the emulator, run7.19).
+  const order = `${job.restaurantName} · #${orderCodeOf(job.deliveryId)}`;
   const dispatchPhone = contact?.dispatchPhoneNumber ?? null;
 
   if (later.has(job.id)) {
