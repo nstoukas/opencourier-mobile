@@ -21,7 +21,8 @@ export enum UserStatus {
 }
 
 export enum SideMenuItem {
-  Location = 'real_time_location',
+  // Row 233: the phone's location permission, worded as such (value 5), never "real time".
+  Location = 'location_permission',
   Orders = 'orders',
   // Spec 0034: the chat with dispatch, with no delivery tag.
   Chat = 'chat',

@@ -98,7 +98,9 @@ export default {
   shift_action_failed:
     "Couldn't reach the co-op. Try again when you have signal.",
   waitingNewOrders: 'WaitingNewOrders',
-  real_time_location: 'Real-time location',
+  // Row 233: the side menu's switch is the permission, not live tracking (value 5).
+  location_permission: 'Location permission',
+  location_permission_hint: 'Used only to dispatch and deliver',
   auto_accept_orders: 'Auto accept orders',
   orders: 'Orders',
   earnings: 'Earnings',
