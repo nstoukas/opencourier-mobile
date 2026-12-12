@@ -29,6 +29,7 @@ import { RemovalReason } from '@app/types/types';
 import { touchRow } from '@app/utilities/touch';
 import { removalReasonLabel } from '@app/utilities/removalRequest';
 import { currentLanguage } from '@app/localization/appLanguage';
+import { useWritingNote } from '@app/hooks/useWritingNote';
 import { styles } from './RequestRemoval.styles';
 
 type Props = MainScreenProp<MainScreens.RequestRemoval>;
@@ -48,8 +49,9 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
   const [selected, setSelected] = useState<RemovalReason | null>(null);
   const [note, setNote] = useState<string>('');
   // True while the rider writes the note (row 234): the keyboard is up and shrinks the reason
-  // list, which can hide the chosen reason, so the note box repeats it.
-  const [writing, setWriting] = useState(false);
+  // list, which can hide the chosen reason, so the note box repeats it. It ends on blur or
+  // when the keyboard hides (row 234 review).
+  const { noteRef, writing, onFocus, onBlur } = useWritingNote();
 
   const trimmed = note.trim();
   const canSend = !!selected && (!selected.needsNote || !!trimmed) && !sending;
@@ -80,8 +82,9 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
         style={touchRow}
         disabled={sending}
         onPress={() => setSelected(item)}
+        // Row 234 review: a radio says it is chosen with `checked`, as in Report issue and Report product.
         accessibilityRole="radio"
-        accessibilityState={{ selected: isSelected }}
+        accessibilityState={{ checked: isSelected }}
         testID={`removal-reason-${item.id}`}>
         <View style={styles.row}>
           <Icon
@@ -113,6 +116,8 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
           style={styles.list}
           data={reasons.data}
           keyExtractor={item => item.id}
+          // The reasons are one choice out of several, so the list is their radio group (row 234 review).
+          accessibilityRole="radiogroup"
           keyboardShouldPersistTaps="handled"
           renderItem={renderReason}
         />
@@ -166,9 +171,10 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
 
           {selected && (
             <View style={[styles.noteBox, noteBoxInset]}>
-              {/* Row 234: the chosen reason and whether it pays stay in sight above the note. */}
+              {/* Row 234: the chosen reason and whether it pays stay in sight above the note.
+                  Two lines at most, so a long reason never cuts off "Paid" or "Not paid". */}
               {writing && (
-                <Text style={styles.chosenLine} numberOfLines={1}>
+                <Text style={styles.chosenLine} numberOfLines={2}>
                   {`${removalReasonLabel(selected, currentLanguage())} · ${t(
                     selected.paid
                       ? 'translations:removal_paid'
@@ -180,11 +186,12 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
                   raises the keyboard when a note is needed. The text is kept in state. */}
               <TextInput
                 key={selected.id}
+                ref={noteRef}
                 style={styles.noteInput}
                 value={note}
                 onChangeText={setNote}
-                onFocus={() => setWriting(true)}
-                onBlur={() => setWriting(false)}
+                onFocus={onFocus}
+                onBlur={onBlur}
                 placeholder={t(
                   selected.needsNote
                     ? 'translations:removal_note_required'

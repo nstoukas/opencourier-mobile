@@ -18,6 +18,7 @@ import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { services } from '@app/services/service';
 import { orderItemsOf } from '@app/utilities/orderItems';
+import { useWritingNote } from '@app/hooks/useWritingNote';
 import { styles } from './ReportProduct.styles';
 
 type Props = MainScreenProp<MainScreens.ReportProduct>;
@@ -40,8 +41,8 @@ export const ReportProduct = ({ navigation, route }: Props) => {
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   // True while the rider writes the note: the keyboard is up and may cover the chips, so the
-  // choice is repeated above the note (row 234).
-  const [writing, setWriting] = useState(false);
+  // choice is repeated above the note (row 234). It ends on blur or when the keyboard hides.
+  const { noteRef, writing, onFocus, onBlur } = useWritingNote();
   // useRef keeps one value across redraws without redrawing; here, a handle on the ScrollView.
   const scrollRef = useRef<ScrollView>(null);
 
@@ -174,11 +175,12 @@ export const ReportProduct = ({ navigation, route }: Props) => {
             </Text>
           )}
           <TextInput
+            ref={noteRef}
             style={styles.noteInput}
             value={note}
             onChangeText={setNote}
-            onFocus={() => setWriting(true)}
-            onBlur={() => setWriting(false)}
+            onFocus={onFocus}
+            onBlur={onBlur}
             placeholder={t('translations:report_note_placeholder')}
             multiline
             maxLength={NOTE_MAX_LENGTH}
