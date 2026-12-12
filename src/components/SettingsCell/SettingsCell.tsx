@@ -10,6 +10,7 @@ import {
 import { styles } from './SettingsCell.styles';
 import { useTranslation } from 'react-i18next';
 import { hitSlopFor } from '@app/utilities/touch';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { Icon } from '@app/components/Icon/Icon';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
@@ -67,10 +68,13 @@ export const SettingsCell = ({
           style={styles.content}
           onPress={() => onPress && onPress(title)}>
           <View style={styles.containerVerticalText}>
-            <Text style={styles.textTitle}>{t(`translations:${title}`)}</Text>
+            {/* Row 237: room for the accent of a Greek capital such as Ή, which Android cut. */}
+            <Text style={styles.textTitle}>
+              {withRoomForAccent(t(`translations:${title}`))}
+            </Text>
             {subtitle !== undefined && (
               <Text style={styles.textSubtitle}>
-                {t(`translations:${subtitle}`)}
+                {withRoomForAccent(t(`translations:${subtitle}`))}
               </Text>
             )}
           </View>
@@ -87,9 +91,11 @@ export const SettingsCell = ({
             onSwitchValueChange && onSwitchValueChange(!switchValue)
           }>
           <View style={styles.containerVerticalText}>
-            <Text style={styles.textTitle}>{t(`translations:${title}`)}</Text>
+            <Text style={styles.textTitle}>
+              {withRoomForAccent(t(`translations:${title}`))}
+            </Text>
             <Text style={styles.textSubtitle}>
-              {t(`translations:${subtitle}`)}
+              {withRoomForAccent(t(`translations:${subtitle}`))}
             </Text>
           </View>
           <Switch

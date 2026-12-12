@@ -17,6 +17,7 @@ import { Note } from '@app/types/types';
 import { hitSlopFor } from '@app/utilities/touch';
 import { color, control, space, typeScale } from '@app/styles/theme';
 import { capitals } from '@app/utilities/capitals';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 // Spec 0053: what a rider can do with notes about the place of this stop. Left out (as in older
 // callers and tests), the riders' notes are plain text and nothing can be added.
@@ -61,7 +62,8 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
   const flag = () =>
     Alert.alert(
       t('translations:address_note_flag_title'),
-      t('translations:address_note_flag_body'),
+      // Row 237: an Android dialog cuts a leading Έ's accent too.
+      withRoomForAccent(t('translations:address_note_flag_body')),
       [
         { text: t('translations:cancel'), style: 'cancel' },
         {

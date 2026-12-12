@@ -30,6 +30,7 @@ import {
 } from '@app/utilities/earnings';
 import { orderCodeOf } from '@app/utilities/jobCard';
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import {
   useOpenReview,
   useWithdrawReviewRequest,
@@ -237,7 +238,8 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                 : reason;
             // Spec 0068 (AC-5): a payout settled because the rider delivered this order after all: listed, at 0.
             const shown =
-              c.settledAmountCents !== undefined && c.settledAmountCents !== null
+              c.settledAmountCents !== undefined &&
+              c.settledAmountCents !== null
                 ? t('translations:earnings_settled', { what: withMinutes })
                 : withMinutes;
             return (
@@ -347,9 +349,11 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                 </Text>
               ) : (
                 <Text style={styles.rowLabel}>
-                  {t('translations:review_due', {
-                    when: `${day(open.dueAt)}, ${clock(open.dueAt)}`,
-                  })}
+                  {withRoomForAccent(
+                    t('translations:review_due', {
+                      when: `${day(open.dueAt)}, ${clock(open.dueAt)}`,
+                    }),
+                  )}
                 </Text>
               )}
               <View style={styles.reviewButton}>

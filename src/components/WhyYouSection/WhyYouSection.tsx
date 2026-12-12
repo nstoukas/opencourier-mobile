@@ -5,6 +5,7 @@ import { EarningsWhyYou } from '@app/types/earnings';
 import { Colors } from '@app/styles/colors';
 import { color, radius, typeScale } from '@app/styles/theme';
 import { kmNumber } from '@app/utilities/locale';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 // Spec 0045 (row 14): why this job came to the rider, in plain words, from the reason the server recorded
 // at the offer. Only the rider's own figures arrive here (the server's allow list); no place in line, no
@@ -152,7 +153,8 @@ export const WhyYouSection = ({ whyYou, money, onHowItWorks }: Props) => {
       </Text>
       {whyYouLines(whyYou, t, money).map(line => (
         <Text key={line} style={styles.line}>
-          {line}
+          {/* Row 237: «Ήσασταν…» starts with a capital whose accent Android cut. */}
+          {withRoomForAccent(line)}
         </Text>
       ))}
       <TouchableOpacity

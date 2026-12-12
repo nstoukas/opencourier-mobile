@@ -12,6 +12,7 @@ import { AuthFrame } from '../AuthFrame';
 import { authStyles } from '../auth.styles';
 import { showAuthError } from '../showAuthError';
 import { sendLanguageToServer } from '@app/localization/languageApi';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 type Props = AuthScreenProp<AuthScreen.EnterCode>;
 
@@ -147,7 +148,7 @@ export const EnterCode = ({ navigation, route }: Props) => {
       </TouchableOpacity>
       {resent && wait > 0 && (
         <Text style={authStyles.confirmation} accessibilityLiveRegion="polite">
-          {t('translations:code_sent_again')}
+          {withRoomForAccent(t('translations:code_sent_again'))}
         </Text>
       )}
     </AuthFrame>

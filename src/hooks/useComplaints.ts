@@ -13,6 +13,7 @@ import { FileComplaintInput } from '@app/services/complaintService';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 import { Complaint, ComplaintPage } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { serverMessage } from './useMoveDropoffPin';
 
 // Spec 0052 (row 83): the rider's complaints. Online only, like review requests: nothing is queued for
@@ -75,7 +76,10 @@ export const useFileComplaint = () => {
       console.log('Could not file the complaint', (error as Error)?.message);
       Alert.alert(
         t('translations:complaint_send_failed_title'),
-        failureText(error, t, 'translations:complaint_already_open'),
+        // Row 237: an Android dialog cuts a leading Έ's accent too.
+        withRoomForAccent(
+          failureText(error, t, 'translations:complaint_already_open'),
+        ),
       );
     },
     onSettled: () => {

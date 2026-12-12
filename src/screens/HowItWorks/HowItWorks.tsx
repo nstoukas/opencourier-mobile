@@ -28,6 +28,7 @@ import { clearReviewNotice } from '@app/services/reviewNotice';
 import { ReviewRequest } from '@app/types/types';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { styles } from './HowItWorks.styles';
 
 type Props = MainScreenProp<MainScreens.HowItWorks>;
@@ -137,9 +138,11 @@ export const HowItWorks = ({ navigation }: Props) => {
               </Text>
             ) : (
               <Text style={styles.muted}>
-                {t('translations:review_due', {
-                  when: dayAndTime(request.dueAt),
-                })}
+                {withRoomForAccent(
+                  t('translations:review_due', {
+                    when: dayAndTime(request.dueAt),
+                  }),
+                )}
               </Text>
             )}
             <View style={styles.buttonGap}>

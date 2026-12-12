@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { readyLine } from '@app/utilities/readySignals';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { color, typeScale } from '@app/styles/theme';
 
 // How often the minutes are worked out again (spec 0023, AC-7).
@@ -37,11 +38,7 @@ export const ReadyLine = ({ foodReadyAt, readyAtOnPhone }: Props) => {
     return () => clearInterval(timer);
   }, [foodReadyAt, readyAtOnPhone]);
 
-  const line = readyLine(
-    { foodReadyAt, readyAtOnPhone },
-    Date.now(),
-    t,
-  );
+  const line = readyLine({ foodReadyAt, readyAtOnPhone }, Date.now(), t);
   if (line === '') {
     return null;
   }
@@ -49,7 +46,8 @@ export const ReadyLine = ({ foodReadyAt, readyAtOnPhone }: Props) => {
     <Text
       style={[styles.line, foodReadyAt ? styles.ready : null]}
       testID="job-ready-line">
-      {line}
+      {/* Row 237: «Έτοιμο» starts with a capital whose accent Android cut. */}
+      {withRoomForAccent(line)}
     </Text>
   );
 };

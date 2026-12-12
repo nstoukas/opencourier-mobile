@@ -14,6 +14,7 @@ import {
 } from '@app/services/reviewService';
 import { findOpenReview } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { serverMessage } from './useMoveDropoffPin';
 import { currentLanguage } from '@app/localization/appLanguage';
 
@@ -88,11 +89,14 @@ export const useSendReviewRequest = () => {
       const reason = serverMessage(error);
       Alert.alert(
         t('translations:review_send_failed_title'),
-        !answered
-          ? t('translations:review_send_no_connection')
-          : alreadyOpen
-          ? t('translations:review_send_already_open')
-          : reason ?? t('translations:review_send_failed'),
+        // Row 237: an Android dialog cuts a leading Έ's accent too.
+        withRoomForAccent(
+          !answered
+            ? t('translations:review_send_no_connection')
+            : alreadyOpen
+            ? t('translations:review_send_already_open')
+            : reason ?? t('translations:review_send_failed'),
+        ),
       );
     },
     onSettled: () => {

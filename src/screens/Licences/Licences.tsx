@@ -6,6 +6,7 @@ import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@app/components/Icon/Icon';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 
 type Props = MainScreenProp<MainScreens.Licences>;
@@ -66,7 +67,7 @@ export const LicencesScreen = ({ navigation }: Props) => {
         <View style={styles.cellContent}>
           <Text style={styles.textCellTitle}>{item.name}</Text>
           <Text style={styles.textCellInfo}>
-            {`${t('translations:version')}: ` + item.version}
+            {withRoomForAccent(`${t('translations:version')}: ` + item.version)}
           </Text>
           <Text style={styles.textCellInfo}>
             {`${t('translations:license')}: ` + item.licenseSpecs.licenses}

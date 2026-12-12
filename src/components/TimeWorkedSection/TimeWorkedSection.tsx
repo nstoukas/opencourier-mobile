@@ -18,6 +18,7 @@ import {
   formatShare,
   formatWorkDuration,
 } from '@app/utilities/timeWorked';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { styles } from './TimeWorkedSection.styles';
 
 // Spec 0040's shift row and co-op card, reused by the Earnings screen (spec 0042, AC-6). The day list
@@ -143,14 +144,17 @@ export const ShiftRow = ({
             </Text>
           )}
           <Text style={styles.line}>
-            {shift.endedAt
-              ? t('translations:time_worked_shift', {
-                  start: clock(shift.startedAt),
-                  end: clock(shift.endedAt),
-                })
-              : t('translations:time_worked_shift_open', {
-                  start: clock(shift.startedAt),
-                })}
+            {/* Row 237: «Έναρξη…» starts with a capital whose accent Android cut. */}
+            {withRoomForAccent(
+              shift.endedAt
+                ? t('translations:time_worked_shift', {
+                    start: clock(shift.startedAt),
+                    end: clock(shift.endedAt),
+                  })
+                : t('translations:time_worked_shift_open', {
+                    start: clock(shift.startedAt),
+                  }),
+            )}
             {' · '}
             {formatWorkDuration(shift.workSeconds)}
             {' · '}

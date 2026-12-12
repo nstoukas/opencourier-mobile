@@ -25,6 +25,7 @@ import { useSendReviewRequest } from '@app/hooks/useReviewRequests';
 import { ReviewTopic } from '@app/types/types';
 import { touchRow } from '@app/utilities/touch';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { styles } from '../RequestRemoval/RequestRemoval.styles';
 
 type Props = MainScreenProp<MainScreens.RequestReview>;
@@ -74,11 +75,13 @@ export const RequestReview = ({ navigation, route }: Props) => {
           Alert.alert(
             t('translations:review_sent_title'),
             due
-              ? t('translations:review_due', {
-                  when: `${due.format(formatSpaced)}, ${due.format(
-                    formatShift,
-                  )}`,
-                })
+              ? withRoomForAccent(
+                  t('translations:review_due', {
+                    when: `${due.format(formatSpaced)}, ${due.format(
+                      formatShift,
+                    )}`,
+                  }),
+                )
               : undefined,
           );
           navigation.goBack();

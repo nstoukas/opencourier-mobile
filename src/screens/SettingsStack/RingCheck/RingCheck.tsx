@@ -62,7 +62,7 @@ export const RingCheck = ({ navigation }: Props) => {
           <Text style={styles.intro}>{t('translations:ring_check_intro')}</Text>
           {/* Said aloud by a screen reader when the answer changes. */}
           <Text style={styles.summary} accessibilityLiveRegion="polite">
-            {summary}
+            {withRoomForAccent(summary)}
           </Text>
           {items?.map(item => (
             <RingCheckCard key={item.id} item={item} />
