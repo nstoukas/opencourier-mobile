@@ -85,30 +85,26 @@ describe('EarningsDelivery Complaint navigation (spec 0052, AC-2)', () => {
       screen.getByText(i18n.t('translations:complaint_from_delivery_hint')),
     ).toBeTruthy();
 
-    const fileButton = screen.getByText(
-      i18n.t('translations:complaint_file'),
-    );
+    const fileButton = screen.getByText(i18n.t('translations:complaint_file'));
     expect(fileButton).toBeTruthy();
   });
 
-  it('navigates to MainScreens.FileComplaint with deliveryId and deliveryLabel when tapped', () => {
+  it('navigates to MainScreens.FileComplaint with deliveryId and order-code deliveryLabel (no date) when tapped', () => {
     render(<EarningsDelivery {...defaultProps} />);
 
-    const fileButton = screen.getByText(
-      i18n.t('translations:complaint_file'),
-    );
+    const fileButton = screen.getByText(i18n.t('translations:complaint_file'));
     fireEvent.press(fileButton);
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       MainScreens.FileComplaint,
       {
         deliveryId: 'del-comp-1',
-        deliveryLabel: 'Taverna Volos, 20 Nov',
+        deliveryLabel: 'Taverna Volos · #comp-1',
       },
     );
   });
 
-  it('uses pickupName as deliveryLabel if delivery has no jobs in list', () => {
+  it('still uses "<pickupName> · #<orderCode>" as deliveryLabel with no date when delivery has no jobs in list', () => {
     (useEarningsDelivery as jest.Mock).mockReturnValue({
       data: {
         ...sampleDelivery,
@@ -122,16 +118,47 @@ describe('EarningsDelivery Complaint navigation (spec 0052, AC-2)', () => {
 
     render(<EarningsDelivery {...defaultProps} />);
 
-    const fileButton = screen.getByText(
-      i18n.t('translations:complaint_file'),
-    );
+    const fileButton = screen.getByText(i18n.t('translations:complaint_file'));
     fireEvent.press(fileButton);
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       MainScreens.FileComplaint,
       {
         deliveryId: 'del-comp-1',
-        deliveryLabel: 'Taverna Volos',
+        deliveryLabel: 'Taverna Volos · #comp-1',
+      },
+    );
+  });
+
+  it('uses the last 6 characters of a long delivery id in the complaint label (row 230)', () => {
+    const fullId = 'cmx6u22gz000mnpz3m7tz8n38';
+    (useEarningsDelivery as jest.Mock).mockReturnValue({
+      data: {
+        ...sampleDelivery,
+        deliveryId: fullId,
+        pickupName: 'R101 Kitchen',
+      },
+      isLoading: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    });
+
+    render(
+      <EarningsDelivery
+        {...defaultProps}
+        route={{ params: { deliveryId: fullId } }}
+      />,
+    );
+
+    const fileButton = screen.getByText(i18n.t('translations:complaint_file'));
+    fireEvent.press(fileButton);
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      MainScreens.FileComplaint,
+      {
+        deliveryId: fullId,
+        deliveryLabel: 'R101 Kitchen · #tz8n38',
       },
     );
   });

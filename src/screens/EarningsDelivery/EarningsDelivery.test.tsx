@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { AxiosError } from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
+import elTranslations from '@app/localization/el/translations';
 import { EarningsDelivery } from './EarningsDelivery';
 import { useEarningsDelivery } from '@app/hooks/useEarnings';
 import { MainScreens } from '@app/navigation/main/types';
@@ -256,7 +257,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       expect(screen.getAllByText('€5.80')).toHaveLength(2); // In total card and in breakdown
     });
 
-    it('shows pickup business, dropoff area ("—" if null), paid km, delivery id, and rider job holds', () => {
+    it('shows order code (never full delivery id), pickup business, dropoff area ("—" if null), paid km, and rider job holds', () => {
       (useEarningsDelivery as jest.Mock).mockReturnValue({
         data: sampleDelivery,
         isLoading: false,
@@ -267,10 +268,12 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
+      expect(screen.getByText('Order code')).toBeTruthy();
+      expect(screen.getByText('#el-123')).toBeTruthy();
+      expect(screen.queryByText('del-123')).toBeNull();
       expect(screen.getByText('Souvlaki Bar')).toBeTruthy();
       expect(screen.getByText('Dimitriadis')).toBeTruthy();
       expect(screen.getByText('2.5 km')).toBeTruthy();
-      expect(screen.getByText('del-123')).toBeTruthy();
 
       // Rider job line
       expect(
@@ -935,7 +938,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
   });
 
   describe('Review button navigation (AC-10)', () => {
-    it('navigates to RequestReview with deliveryId and pickupName label', () => {
+    it('navigates to RequestReview with deliveryId, order-code deliveryLabel, and payDay', () => {
       (useEarningsDelivery as jest.Mock).mockReturnValue({
         data: sampleDelivery,
         isLoading: false,
@@ -953,9 +956,175 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         MainScreens.RequestReview,
         {
           deliveryId: 'del-123',
-          deliveryLabel: 'Souvlaki Bar, 20 Nov',
+          deliveryLabel: 'Souvlaki Bar · #el-123',
+          payDay: '20 Nov',
         },
       );
+    });
+  });
+
+  describe('One job, one date and one code (row 230)', () => {
+    const fullDeliveryId = 'cmx6u22gz000mnpz3m7tz8n38';
+
+    // Mirrors F8: handed back first, delivered on a late-night UTC accept that is 4 Dec in Athens,
+    // and followed by another non-delivering hold so the delivering job is neither first nor last.
+    const multiJobDelivery: EarningsDeliveryDetail = {
+      ...sampleDelivery,
+      deliveryId: fullDeliveryId,
+      pickupName: 'R101 Kitchen',
+      jobs: [
+        {
+          acceptedAt: '2026-12-03T10:00:00.000Z',
+          endedAt: '2026-12-03T10:05:00.000Z',
+          endLabel: 'HANDED_BACK',
+          minutes: 5,
+          pickupWaitSeconds: null,
+        },
+        {
+          // 2026-12-03T22:30:00Z is 2026-12-04 00:30 in Athens (UTC+2), 3 Dec in UTC.
+          acceptedAt: '2026-12-03T22:30:00.000Z',
+          endedAt: '2026-12-03T22:55:00.000Z',
+          endLabel: null,
+          minutes: 25,
+          pickupWaitSeconds: 60,
+        },
+        {
+          acceptedAt: '2026-12-06T12:00:00.000Z',
+          endedAt: '2026-12-06T12:10:00.000Z',
+          endLabel: 'REMOVED',
+          minutes: 10,
+          pickupWaitSeconds: null,
+        },
+      ],
+    };
+
+    const renderDelivery = (data: EarningsDeliveryDetail) => {
+      (useEarningsDelivery as jest.Mock).mockReturnValue({
+        data,
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: jest.fn(),
+      });
+      return render(
+        <EarningsDelivery
+          navigation={mockNavigation}
+          route={{ params: { deliveryId: data.deliveryId } } as any}
+        />,
+      );
+    };
+
+    it('shows "Order code" with "#" plus the last 6 chars and never the full internal id', () => {
+      renderDelivery(multiJobDelivery);
+
+      expect(screen.getByText('Order code')).toBeTruthy();
+      expect(screen.getByText('#tz8n38')).toBeTruthy();
+      // The full internal id must never appear anywhere on the page.
+      expect(screen.queryByText(fullDeliveryId)).toBeNull();
+      expect(screen.queryByText(new RegExp(fullDeliveryId))).toBeNull();
+    });
+
+    it('shows the pay day and reason for the delivering job in co-op time', () => {
+      renderDelivery(multiJobDelivery);
+
+      const payDayLine = screen.getByTestId('earnings-pay-day');
+      expect(payDayLine.props.children).toBe(
+        'Pay counts on 4 Dec, the day you accepted it',
+      );
+    });
+
+    it('uses the last held job for the pay day when no job delivered the order', () => {
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [
+          {
+            acceptedAt: '2026-12-02T10:00:00.000Z',
+            endedAt: '2026-12-02T10:05:00.000Z',
+            endLabel: 'HANDED_BACK',
+            minutes: 5,
+            pickupWaitSeconds: null,
+          },
+          {
+            acceptedAt: '2026-12-05T10:00:00.000Z',
+            endedAt: '2026-12-05T10:15:00.000Z',
+            endLabel: 'CANCELLED_AFTER_PICKUP',
+            minutes: 15,
+            pickupWaitSeconds: 120,
+          },
+        ],
+      });
+
+      const payDayLine = screen.getByTestId('earnings-pay-day');
+      expect(payDayLine.props.children).toBe(
+        'Pay counts on 5 Dec, the day you accepted it',
+      );
+    });
+
+    it('hides the pay day line when the delivery has no jobs', () => {
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [],
+      });
+
+      expect(screen.queryByTestId('earnings-pay-day')).toBeNull();
+      expect(screen.queryByText(/Pay counts on/)).toBeNull();
+    });
+
+    it('passes "<pickupName> · #<last 6>" (no date) and payDay when navigating to RequestReview', () => {
+      renderDelivery(multiJobDelivery);
+
+      fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        MainScreens.RequestReview,
+        {
+          deliveryId: fullDeliveryId,
+          deliveryLabel: 'R101 Kitchen · #tz8n38',
+          payDay: '4 Dec',
+        },
+      );
+    });
+
+    it('still passes "<pickupName> · #<last 6>" and undefined payDay to RequestReview when there are no jobs', () => {
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [],
+      });
+
+      fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        MainScreens.RequestReview,
+        {
+          deliveryId: fullDeliveryId,
+          deliveryLabel: 'R101 Kitchen · #tz8n38',
+          payDay: undefined,
+        },
+      );
+    });
+
+    it('renders the Greek order code label and Greek pay day line with {{day}} interpolated', async () => {
+      // Pin the Greek translation template directly so a missing placeholder is caught.
+      expect(elTranslations.earnings_pay_day).toContain('{{day}}');
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      try {
+        const { unmount } = renderDelivery(multiJobDelivery);
+
+        expect(screen.getByText('Κωδικός παραγγελίας')).toBeTruthy();
+        expect(screen.getByText('#tz8n38')).toBeTruthy();
+        expect(screen.getByTestId('earnings-pay-day').props.children).toBe(
+          'Η αμοιβή μετρά στις 4 Dec, μέρα αποδοχής',
+        );
+
+        unmount();
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
     });
   });
 

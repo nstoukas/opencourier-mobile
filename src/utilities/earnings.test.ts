@@ -11,6 +11,7 @@ import {
   monthOf,
   monthsOfPeriod,
   noShiftJobOn,
+  payDayOf,
   periodDates,
   shiftsOnDay,
   waitMinutes,
@@ -1114,6 +1115,82 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
       const now = Date.parse('2026-11-20T08:00:00.000Z');
 
       expect(asOfLabel(savedAt, now)).toBe('19 Nov, 23:00');
+    });
+  });
+
+  describe('payDayOf (row 230: one job, one date and one code)', () => {
+    it('returns the accept day ("D MMM") of a single delivering job', () => {
+      expect(
+        payDayOf([{ acceptedAt: '2026-12-04T08:43:00.000Z', endLabel: null }]),
+      ).toBe('4 Dec');
+    });
+
+    it('picks the delivering job (endLabel null) even when it is neither first nor last', () => {
+      const jobs = [
+        {
+          acceptedAt: '2026-12-02T10:00:00.000Z',
+          endLabel: 'HANDED_BACK' as const,
+        },
+        { acceptedAt: '2026-12-04T10:43:00.000Z', endLabel: null },
+        {
+          acceptedAt: '2026-12-06T12:00:00.000Z',
+          endLabel: 'REMOVED' as const,
+        },
+      ];
+
+      expect(payDayOf(jobs)).toBe('4 Dec');
+    });
+
+    it('picks the delivering job when earlier holds were handed back on an earlier day', () => {
+      // Mirrors rider finding F8: handed back on 3 Dec and 4 Dec, then delivered from a 4 Dec accept.
+      const jobs = [
+        {
+          acceptedAt: '2026-12-03T21:51:00.000Z',
+          endLabel: 'HANDED_BACK' as const,
+        },
+        {
+          acceptedAt: '2026-12-04T08:23:00.000Z',
+          endLabel: 'HANDED_BACK' as const,
+        },
+        { acceptedAt: '2026-12-04T08:43:00.000Z', endLabel: null },
+      ];
+
+      expect(payDayOf(jobs)).toBe('4 Dec');
+    });
+
+    it('falls back to the last job held when no job delivered the order', () => {
+      const jobs = [
+        {
+          acceptedAt: '2026-12-02T10:00:00.000Z',
+          endLabel: 'HANDED_BACK' as const,
+        },
+        {
+          acceptedAt: '2026-12-03T10:00:00.000Z',
+          endLabel: 'REASSIGNED' as const,
+        },
+        {
+          acceptedAt: '2026-12-05T10:00:00.000Z',
+          endLabel: 'CANCELLED_AFTER_PICKUP' as const,
+        },
+      ];
+
+      expect(payDayOf(jobs)).toBe('5 Dec');
+    });
+
+    it('returns null when the delivery has no jobs', () => {
+      expect(payDayOf([])).toBeNull();
+    });
+
+    it('uses co-op time (Europe/Athens) rather than the machine timezone', () => {
+      // 2026-12-03T22:30:00Z is 2026-12-04 00:30 in Athens (UTC+2), but 3 Dec in UTC.
+      expect(
+        payDayOf([{ acceptedAt: '2026-12-03T22:30:00.000Z', endLabel: null }]),
+      ).toBe('4 Dec');
+
+      // 2026-12-03T21:30:00Z is 2026-12-03 23:30 in Athens (still 3 Dec).
+      expect(
+        payDayOf([{ acceptedAt: '2026-12-03T21:30:00.000Z', endLabel: null }]),
+      ).toBe('3 Dec');
     });
   });
 });

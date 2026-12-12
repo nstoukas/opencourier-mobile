@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import moment from 'moment';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
+import elTranslations from '@app/localization/el/translations';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
 import { RequestReview, REVIEW_NOTE_MAX_LENGTH } from './RequestReview';
 import { useSendReviewRequest } from '@app/hooks/useReviewRequests';
@@ -270,6 +271,104 @@ describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
       // When isPending is true, Button renders ActivityIndicator
       expect(screen.UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
       expect(mockMutate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Order code label and pay day line (row 230)', () => {
+    it('shows the order-code label in the intro and the pay day with reason when payDay is passed', () => {
+      const fullId = 'cmx6u22gz000mnpz3m7tz8n38';
+      render(
+        <RequestReview
+          navigation={mockNavigation}
+          route={
+            {
+              params: {
+                deliveryId: fullId,
+                deliveryLabel: 'R101 Kitchen · #tz8n38',
+                payDay: '4 Dec',
+              },
+            } as any
+          }
+        />,
+      );
+
+      expect(
+        screen.getByText(
+          'About R101 Kitchen · #tz8n38. Pick what you want looked at again and say why. A person answers in writing.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(new RegExp(fullId))).toBeNull();
+
+      const payDayLine = screen.getByTestId('review-pay-day');
+      expect(payDayLine.props.children).toBe(
+        'Pay counts on 4 Dec, the day you accepted it',
+      );
+    });
+
+    it('shows no pay day line on a general request without payDay', () => {
+      render(
+        <RequestReview
+          navigation={mockNavigation}
+          route={{ params: {} } as any}
+        />,
+      );
+
+      expect(screen.queryByTestId('review-pay-day')).toBeNull();
+      expect(screen.queryByText(/Pay counts on/)).toBeNull();
+    });
+
+    it('shows no pay day line on a delivery request when payDay is omitted', () => {
+      render(
+        <RequestReview
+          navigation={mockNavigation}
+          route={
+            {
+              params: {
+                deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
+                deliveryLabel: 'R101 Kitchen · #tz8n38',
+              },
+            } as any
+          }
+        />,
+      );
+
+      expect(screen.getByText(/R101 Kitchen · #tz8n38/)).toBeTruthy();
+      expect(screen.queryByTestId('review-pay-day')).toBeNull();
+      expect(screen.queryByText(/Pay counts on/)).toBeNull();
+    });
+
+    it('renders the Greek pay day line with {{day}} interpolated', async () => {
+      expect(elTranslations.earnings_pay_day).toContain('{{day}}');
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      try {
+        const { unmount } = render(
+          <RequestReview
+            navigation={mockNavigation}
+            route={
+              {
+                params: {
+                  deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
+                  deliveryLabel: 'R101 Kitchen · #tz8n38',
+                  payDay: '4 Dec',
+                },
+              } as any
+            }
+          />,
+        );
+
+        expect(screen.getByTestId('review-pay-day').props.children).toBe(
+          'Η αμοιβή μετρά στις 4 Dec, μέρα αποδοχής',
+        );
+
+        unmount();
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
     });
   });
 });
