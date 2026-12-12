@@ -28,6 +28,10 @@ import {
   waitMinutes,
 } from '@app/utilities/earnings';
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
+import {
+  useOpenReview,
+  useWithdrawReviewRequest,
+} from '@app/hooks/useReviewRequests';
 
 type Props = MainScreenProp<MainScreens.EarningsDelivery>;
 
@@ -110,10 +114,16 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
     refetch,
     dataUpdatedAt,
   } = useEarningsDelivery(deliveryId);
+  // Row 229: the rider's open review request about this delivery, if any, and its Withdraw.
+  const openReview = useOpenReview(deliveryId);
+  const { confirmWithdraw, isPending: withdrawing } =
+    useWithdrawReviewRequest();
   // Only the rider's own pull shows the spinner; background refetches and retries do not.
   const [pulling, setPulling] = useState(false);
   const onRefresh = () => {
     setPulling(true);
+    // The pull reads the open review again too, but the spinner follows the job itself.
+    openReview.refetch();
     refetch().finally(() => setPulling(false));
   };
 
@@ -151,6 +161,8 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
     const deliveryLabel = firstJob
       ? `${data.pickupName}, ${day(firstJob.acceptedAt)}`
       : data.pickupName;
+    // Row 229: null when the rider has no open request about this delivery (or it is still loading).
+    const open = openReview.data ?? null;
 
     return (
       <>
@@ -309,23 +321,61 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
           })}
         </View>
 
-        {/* Spec 0038 (AC-1), kept by spec 0042 (AC-10): ask a person to look again at this delivery. */}
-        <View style={styles.card}>
-          <Text style={styles.rowLabel}>
-            {t('translations:review_from_delivery_hint')}
-          </Text>
-          <View style={styles.reviewButton}>
-            <Button
-              type={ButtonType.gray}
-              title={t('translations:review_ask')}
-              onPress={() =>
-                navigation.navigate(MainScreens.RequestReview, {
-                  deliveryId: data.deliveryId,
-                  deliveryLabel,
-                })
-              }
-            />
-          </View>
+        {/* Spec 0038 (AC-1), kept by spec 0042 (AC-10): ask a person to look again at this delivery.
+            Row 229: an open request about it shows here instead, with its due date and Withdraw, so the
+            page never offers a second one. */}
+        <View style={styles.card} testID="earnings-review">
+          {open ? (
+            <>
+              <Text style={styles.cardTitle} accessibilityRole="header">
+                {t('translations:review_open_title')}
+              </Text>
+              {open.overdue ? (
+                <Text style={styles.reviewOverdue}>
+                  {t('translations:review_overdue')}
+                </Text>
+              ) : (
+                <Text style={styles.rowLabel}>
+                  {t('translations:review_due', {
+                    when: `${day(open.dueAt)}, ${clock(open.dueAt)}`,
+                  })}
+                </Text>
+              )}
+              <View style={styles.reviewButton}>
+                <Button
+                  type={ButtonType.gray}
+                  title={t('translations:review_withdraw')}
+                  disabled={withdrawing}
+                  onPress={() => confirmWithdraw(open.id)}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.rowLabel}>
+                {t('translations:review_from_delivery_hint')}
+              </Text>
+              <View style={styles.reviewButton}>
+                {/* Until the rider's requests have been read once, the button waits, so it never
+                    flashes up and then turns into the open request. If they cannot be read (no
+                    signal), the button shows as before and the server still refuses a second. */}
+                {openReview.isLoading ? (
+                  <ActivityIndicator testID="earnings-review-loading" />
+                ) : (
+                  <Button
+                    type={ButtonType.gray}
+                    title={t('translations:review_ask')}
+                    onPress={() =>
+                      navigation.navigate(MainScreens.RequestReview, {
+                        deliveryId: data.deliveryId,
+                        deliveryLabel,
+                      })
+                    }
+                  />
+                )}
+              </View>
+            </>
+          )}
         </View>
 
         {/* Spec 0052 (AC-2): complain about this job's restaurant or customer. Only the co-op reads it. */}

@@ -17,7 +17,10 @@ export type SendReviewInput = {
 
 export interface ReviewService {
   sendReviewRequest: (input: SendReviewInput) => Promise<ReviewRequest>;
-  getReviewRequests: (page: number) => Promise<PagedList<ReviewRequest>>;
+  getReviewRequests: (
+    page: number,
+    perPage?: number,
+  ) => Promise<PagedList<ReviewRequest>>;
   withdrawReviewRequest: (id: string) => Promise<ReviewRequest>;
   getHowItWorks: (language?: AppLanguage) => Promise<HowItWorks>;
   getSettingChanges: (
@@ -27,6 +30,8 @@ export interface ReviewService {
 }
 
 export const REVIEW_PAGE_SIZE = 20;
+// The most the server sends on one page (its `perPage` limit). Row 229's job page asks for this many.
+export const REVIEW_MAX_PAGE_SIZE = 100;
 
 // Spec 0038: review requests, the explanation page and what changed. Every response is wrapped by
 // the backend as { error, result }. The rider's note goes only to this route, never to a log.
@@ -38,11 +43,13 @@ const reviewService = (client: UClient): ReviewService => {
     return data.result;
   };
 
+  // `perPage` defaults to the list's own page size; the job page asks for bigger pages (row 229).
   const getReviewRequests = async (
     page: number,
+    perPage: number = REVIEW_PAGE_SIZE,
   ): Promise<PagedList<ReviewRequest>> => {
     const { data } = await client.get('review-requests', {
-      params: { page, perPage: REVIEW_PAGE_SIZE },
+      params: { page, perPage },
     });
     return data.result;
   };

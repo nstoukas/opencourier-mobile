@@ -975,6 +975,8 @@ export default {
   review_correction: '{{amount}} added to your pay',
   review_answered_on: 'Answered {{when}}',
   review_withdrawn: 'You withdrew this request.',
+  // Row 229: the job page's heading for an open review request about this job.
+  review_open_title: 'Review request open',
   review_withdraw: 'Withdraw',
   review_withdraw_title: 'Withdraw this request?',
   review_withdraw_body:
