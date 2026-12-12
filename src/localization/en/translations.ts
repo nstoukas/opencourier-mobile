@@ -100,7 +100,8 @@ export default {
   waitingNewOrders: 'WaitingNewOrders',
   // Row 233: the side menu's switch is the permission, not live tracking (value 5).
   location_permission: 'Location permission',
-  location_permission_hint: 'Used only to dispatch and deliver',
+  // Row 233 review: the SOS shares the position too, so the line names it.
+  location_permission_hint: 'For dispatch, delivery and SOS',
   auto_accept_orders: 'Auto accept orders',
   orders: 'Orders',
   earnings: 'Earnings',

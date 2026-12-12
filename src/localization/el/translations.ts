@@ -112,7 +112,7 @@ const translations: typeof en = {
     'Δεν ήταν δυνατή η επικοινωνία με τον συνεταιρισμό. Δοκιμάστε ξανά όταν έχετε σήμα.',
   waitingNewOrders: 'Αναμονή νέων παραγγελιών',
   location_permission: 'Άδεια τοποθεσίας',
-  location_permission_hint: 'Μόνο για ανάθεση και παράδοση',
+  location_permission_hint: 'Για προτάσεις, παράδοση και SOS',
   auto_accept_orders: 'Αυτόματη αποδοχή παραγγελιών',
   orders: 'Παραγγελίες',
   earnings: 'Αποδοχές',
