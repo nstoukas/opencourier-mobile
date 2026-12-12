@@ -53,6 +53,11 @@ export const EmergencyContact = ({ navigation }: Props) => {
         setName(contact.name ?? '');
         setPhone(contact.phone ?? '');
         setStoredPhone(contact.phone ?? null);
+        // Row 227 review: a number stored before the rule (an old "123") is flagged as soon as it loads,
+        // not only when the rider presses Save.
+        if (normalizeEmergencyContactPhone(contact.phone ?? '') === null) {
+          setPhoneError(renderServerText(`server.error.${NOT_INTERNATIONAL}`));
+        }
         setLoaded('ok');
       })
       .catch(() => setLoaded('failed'));
@@ -138,6 +143,8 @@ export const EmergencyContact = ({ navigation }: Props) => {
               <Text
                 style={styles.error}
                 accessibilityRole="alert"
+                // Row 227 review: Android's TalkBack reads a line out when it appears only if it is a live region.
+                accessibilityLiveRegion="polite"
                 testID="emergency-contact-phone-error">
                 {phoneError}
               </Text>
