@@ -28,6 +28,41 @@ export const LEAVE_AT_DOOR = 'LEAVE_AT_DOOR';
 
 const clean = (text: string | null | undefined): string => text?.trim() ?? '';
 
+// Row 235: the line the restaurant app puts first in `dropoffNotes` for admin,
+// "Floor: 3 · Doorbell: Papadopoulou" (request-web's `composeAdminNote`),
+// made again from this order's own floor and doorbell. '' when both are empty.
+const adminFloorLine = (order: Order): string => {
+  const floor = clean(order.dropoffFloor);
+  const doorbell = clean(order.dropoffDoorbell);
+  return [
+    floor ? `Floor: ${floor}` : '',
+    doorbell ? `Doorbell: ${doorbell}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+};
+
+// Row 235: the customer's own words in `dropoffNotes`, or ''. The restaurant
+// app stores its note there too, behind that English floor and doorbell line,
+// while the rider already reads floor and doorbell in the address and the
+// restaurant's note as the restaurant's (`dropoffSellerNotes`). So the line
+// comes off, and what is left is dropped when it is the restaurant's note
+// again, whole or cut short to fit behind the line. A note sent some other
+// way (an ordering platform's customer note) stays as it is.
+export const customerNoteOf = (order: Order): string => {
+  const stored = clean(order.dropoffNotes);
+  const line = adminFloorLine(order);
+  const restaurantNote = clean(order.dropoffSellerNotes);
+  if (line && stored === line) {
+    return '';
+  }
+  if (line && stored.startsWith(`${line}\n`)) {
+    const rest = stored.slice(line.length + 1).trim();
+    return restaurantNote.startsWith(rest) ? '' : rest;
+  }
+  return stored === restaurantNote ? '' : stored;
+};
+
 // Every note for the stop the card shows, in the order the one line picks its
 // first: leave at door, then the customer's own, then the restaurant's, then
 // other riders' notes on that place (AC-14). Empty texts are left out.
@@ -59,7 +94,8 @@ export const notesFor = (order: Order, stage: ArrivalStage): JobNote[] => {
     // 'door' with no text would be dropped, so it carries a marker.
     notes.push({ author: 'door', text: LEAVE_AT_DOOR });
   }
-  add('customer', order.dropoffNotes);
+  // Row 235: said once, and never with admin's English floor line.
+  add('customer', customerNoteOf(order));
   (order.customerNotes ?? []).forEach(text => add('customer', text));
   add('restaurant', order.dropoffSellerNotes);
   (order.dropOffLocationNotes ?? []).forEach(note =>
