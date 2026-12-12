@@ -11,6 +11,8 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
+import enTranslations from '@app/localization/en/translations';
+import elTranslations from '@app/localization/el/translations';
 import { setAppLocale } from '@app/utilities/locale';
 import { EarningsDelivery } from './EarningsDelivery';
 import { useEarningsDelivery } from '@app/hooks/useEarnings';
@@ -475,6 +477,91 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       expect(reviewCard.getByText('Review request open')).toBeTruthy();
       expect(reviewCard.queryByText('Ask for a review')).toBeNull();
     });
+
+    it('keeps Withdraw disabled after withdraw is accepted until the reread resolves, preventing a second withdraw, then shows Ask', async () => {
+      const openReq = makeReview({ id: 'rev-hold-reread' });
+      let resolveReread!: (value: any) => void;
+      const rereadPromise = new Promise(resolve => {
+        resolveReread = resolve;
+      });
+
+      clientGetSpy
+        // Initial read: this delivery has an open request.
+        .mockResolvedValueOnce(makePageResponse([openReq]))
+        // Reread after withdraw invalidation: held open until we resolve it below.
+        .mockReturnValueOnce(rereadPromise);
+
+      clientPostSpy.mockResolvedValueOnce({
+        data: {
+          result: {
+            ...openReq,
+            status: 'WITHDRAWN',
+            withdrawnAt: '2026-12-11T12:05:00.000Z',
+          },
+        },
+      });
+
+      renderScreen();
+      await settle();
+
+      const reviewCard = within(screen.getByTestId('earnings-review'));
+      const withdrawButton = reviewCard.getByRole('button', {
+        name: 'Withdraw',
+      });
+      expect(withdrawButton.props.accessibilityState?.disabled).toBeFalsy();
+
+      // Tap Withdraw and confirm in the dialog.
+      fireEvent.press(withdrawButton);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const buttons = alertSpy.mock.calls[0][2];
+      act(() => {
+        buttons[1].onPress();
+      });
+      // Let the withdraw POST resolve and trigger the reread, while the reread stays pending.
+      await settle();
+
+      expect(clientPostSpy).toHaveBeenCalledTimes(1);
+      expect(clientGetSpy).toHaveBeenCalledTimes(2);
+
+      // Withdraw must stay disabled until the reread settles; tapping (and confirming, if an alert
+      // opened) must not send a second withdraw call.
+      const pendingCard = within(screen.getByTestId('earnings-review'));
+      const pendingWithdrawButton = pendingCard.getByRole('button', {
+        name: 'Withdraw',
+      });
+      expect(pendingWithdrawButton.props.accessibilityState?.disabled).toBe(
+        true,
+      );
+
+      fireEvent.press(pendingWithdrawButton);
+      if (alertSpy.mock.calls.length > 1) {
+        const secondButtons = alertSpy.mock.calls[1][2];
+        act(() => {
+          secondButtons[1].onPress();
+        });
+        await settle();
+      }
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(clientPostSpy).toHaveBeenCalledTimes(1);
+
+      // Now let the reread resolve with no open request: Ask for a review returns.
+      resolveReread(
+        makePageResponse([
+          {
+            ...openReq,
+            status: 'WITHDRAWN',
+            withdrawnAt: '2026-12-11T12:05:00.000Z',
+          },
+        ]),
+      );
+      await settle();
+
+      const updatedCard = within(screen.getByTestId('earnings-review'));
+      expect(updatedCard.queryByText('Review request open')).toBeNull();
+      expect(updatedCard.queryByText('Withdraw')).toBeNull();
+      expect(updatedCard.getByText('Ask for a review')).toBeTruthy();
+      expect(clientPostSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('never offering a second request (clause 3)', () => {
@@ -526,16 +613,96 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
     });
 
-    it('shows Ask for a review when GET review-requests fails (cannot be read)', async () => {
-      clientGetSpy.mockRejectedValueOnce(new Error('No connection'));
+    it('gives the loading spinner the review_open_loading accessibility label in en and el', async () => {
+      // Both translation files must define the screen-reader label for the loading spinner.
+      expect(enTranslations.review_open_loading).toBe(
+        'Checking for a review request',
+      );
+      expect(elTranslations.review_open_loading).toBe(
+        'Έλεγχος για αίτημα επανεξέτασης',
+      );
+
+      // Keep the first read pending so the spinner stays visible.
+      clientGetSpy.mockReturnValueOnce(new Promise(() => {}));
 
       renderScreen();
-      await settle();
+
+      const enCard = within(screen.getByTestId('earnings-review'));
+      const enSpinner = enCard.getByTestId('earnings-review-loading');
+      expect(enSpinner.props.accessibilityLabel).toBe(
+        'Checking for a review request',
+      );
+      expect(enCard.getByLabelText('Checking for a review request')).toBe(
+        enSpinner,
+      );
+
+      // Unmount and check the Greek label as well.
+      cleanup();
+      queryClient.clear();
+      await useLanguage('el');
+      clientGetSpy.mockReturnValueOnce(new Promise(() => {}));
+
+      renderScreen();
+
+      const elCard = within(screen.getByTestId('earnings-review'));
+      const elSpinner = elCard.getByTestId('earnings-review-loading');
+      expect(elSpinner.props.accessibilityLabel).toBe(
+        'Έλεγχος για αίτημα επανεξέτασης',
+      );
+      expect(elCard.getByLabelText('Έλεγχος για αίτημα επανεξέτασης')).toBe(
+        elSpinner,
+      );
+    });
+
+    it('shows Ask for a review when GET review-requests fails (cannot be read)', async () => {
+      clientGetSpy.mockRejectedValue(new Error('No connection'));
+
+      renderScreen();
+      // Advance past useOpenReview's single 1 s retry delay so the failed read settles.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1500);
+      });
 
       const reviewCard = within(screen.getByTestId('earnings-review'));
       expect(reviewCard.queryByTestId('earnings-review-loading')).toBeNull();
       expect(reviewCard.queryByText('Review request open')).toBeNull();
       expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
+    });
+
+    it('retries a failed first read exactly once (2 calls, not 4), then hides the spinner and shows Ask', async () => {
+      // Do not set `retry` on the QueryClient defaults: useOpenReview's own `retry: 1` must decide
+      // the retry count. `retryDelay: 0` keeps the retry immediate under Jest.
+      const defaultRetryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retryDelay: 0, gcTime: Infinity },
+          mutations: { retry: false, gcTime: Infinity },
+        },
+      });
+      clientGetSpy.mockRejectedValue(new Error('No connection'));
+
+      render(
+        <QueryClientProvider client={defaultRetryClient}>
+          <EarningsDelivery {...defaultProps} />
+        </QueryClientProvider>,
+      );
+      await settle();
+
+      // One initial try plus one retry for page 1, not React Query's default of four calls.
+      expect(clientGetSpy).toHaveBeenCalledTimes(2);
+      expect(clientGetSpy).toHaveBeenNthCalledWith(1, 'review-requests', {
+        params: { page: 1, perPage: 100 },
+      });
+      expect(clientGetSpy).toHaveBeenNthCalledWith(2, 'review-requests', {
+        params: { page: 1, perPage: 100 },
+      });
+
+      const reviewCard = within(screen.getByTestId('earnings-review'));
+      expect(reviewCard.queryByTestId('earnings-review-loading')).toBeNull();
+      expect(reviewCard.queryByText('Review request open')).toBeNull();
+      expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
+
+      cleanup();
+      defaultRetryClient.clear();
     });
 
     it('refetches the open review request on pull-to-refresh', async () => {
