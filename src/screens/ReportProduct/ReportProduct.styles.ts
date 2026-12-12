@@ -53,6 +53,13 @@ export const styles = StyleSheet.create({
   chipTextSelected: {
     color: Colors.white,
   },
+  // Row 234: the choice, repeated above the note while the keyboard may cover the chips.
+  chosenLine: {
+    fontSize: typeScale['body-sm'].fontSize,
+    lineHeight: typeScale['body-sm'].lineHeight,
+    fontWeight: '600',
+    color: Colors.black,
+  },
   noteInput: {
     minHeight: 96,
     borderWidth: 1,

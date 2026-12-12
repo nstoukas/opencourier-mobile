@@ -47,6 +47,9 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
   const sending = useRemovalBusy(order.id);
   const [selected, setSelected] = useState<RemovalReason | null>(null);
   const [note, setNote] = useState<string>('');
+  // True while the rider writes the note (row 234): the keyboard is up and shrinks the reason
+  // list, which can hide the chosen reason, so the note box repeats it.
+  const [writing, setWriting] = useState(false);
 
   const trimmed = note.trim();
   const canSend = !!selected && (!selected.needsNote || !!trimmed) && !sending;
@@ -163,6 +166,16 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
 
           {selected && (
             <View style={[styles.noteBox, noteBoxInset]}>
+              {/* Row 234: the chosen reason and whether it pays stay in sight above the note. */}
+              {writing && (
+                <Text style={styles.chosenLine} numberOfLines={1}>
+                  {`${removalReasonLabel(selected, currentLanguage())} · ${t(
+                    selected.paid
+                      ? 'translations:removal_paid'
+                      : 'translations:removal_not_paid',
+                  )}`}
+                </Text>
+              )}
               {/* `key` makes React draw a fresh box for each reason, so `autoFocus`
                   raises the keyboard when a note is needed. The text is kept in state. */}
               <TextInput
@@ -170,6 +183,8 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
                 style={styles.noteInput}
                 value={note}
                 onChangeText={setNote}
+                onFocus={() => setWriting(true)}
+                onBlur={() => setWriting(false)}
                 placeholder={t(
                   selected.needsNote
                     ? 'translations:removal_note_required'

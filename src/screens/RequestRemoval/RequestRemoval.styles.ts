@@ -73,6 +73,14 @@ export const styles = StyleSheet.create({
   noteBox: {
     marginTop: 16,
   },
+  // Row 234: the chosen reason, repeated above the note while the keyboard may hide the list.
+  chosenLine: {
+    fontSize: typeScale['body-sm'].fontSize,
+    lineHeight: typeScale['body-sm'].lineHeight,
+    fontWeight: '600',
+    color: color.foreground,
+    marginBottom: 8,
+  },
   noteInput: {
     backgroundColor: Colors.gray1,
     minHeight: 80,
