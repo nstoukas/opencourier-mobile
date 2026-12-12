@@ -408,6 +408,8 @@ export const serverEn = {
       LEAVE_NOT_WAITING:
         'You can only leave while you are waiting at the restaurant.',
       ROUTE_UNAVAILABLE: "The route can't be drawn right now.",
+      ADDRESS_SEARCH_UNAVAILABLE:
+        "Search isn't answering. Type the address and place the pin.",
       ROAD_DISTANCES_UNAVAILABLE:
         'Road distances are not available right now, so this cannot be priced. Try again in a minute.',
       REMOVAL_ORDER_CHANGED:
