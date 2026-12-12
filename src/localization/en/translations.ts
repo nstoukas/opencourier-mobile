@@ -526,13 +526,15 @@ export default {
   get_closer_to_restaurant: 'Get Closer To Restaurant To Proceed',
   item_may_be_bagged: 'Some Items May Be Bagged',
   report_issue: 'Report Issue',
-  wrong_address: 'Wrong Address',
-  no_signal: 'No Internet / No GPS / No Signal ',
-  order_handed: 'Order Handed To Customer',
-  food_not_ready: 'Marked Ready But Not Ready',
+  // Row 228: each Report issue row names a problem; a tap picks it, Send report sends it.
+  wrong_address: 'Wrong address',
+  no_signal: 'No signal or GPS',
+  order_handed: 'Handed to the customer elsewhere',
+  food_not_ready: 'Marked ready, but not ready',
   thanks_for_report: 'Thanks for reporting your issue',
-  errors_prevent_couriers:
-    'Some errors prevent couriers to deliver their assigned orders',
+  // Row 228: after a Report issue is sent, who sees it and what to do if it is urgent.
+  report_issue_sent_title: 'Report sent',
+  report_issue_sent_body: 'Dispatch sees it. For help now, call them.',
   report_and_finalize: 'Report Issue and Finalize Delivery',
   report_sent_back: 'Back to the delivery',
   report_product: 'Report a product',

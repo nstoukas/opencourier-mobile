@@ -23,7 +23,8 @@ import { Colors } from '@app/styles/colors';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { touchRow } from '@app/utilities/touch';
 import { Icon } from '@app/components/Icon/Icon';
-import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+import { RadioButtonIcon } from 'phosphor-react-native/src/icons/RadioButton';
+import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 import { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
 import { services } from '@app/services/service';
 import { DeliveryIssueReason } from '@app/types/enums';
@@ -37,11 +38,14 @@ export const ReportIssue = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
   const { order } = route.params;
-  const [didSelectIssue, setDidSelectIssue] = useState<boolean>(false);
+  const [reportSent, setReportSent] = useState<boolean>(false);
   // True while a report is on its way, so a second tap cannot send it twice.
   const [sending, setSending] = useState<boolean>(false);
-  // Other opens a note field instead of sending at once (decision 66.16).
-  const [writingNote, setWritingNote] = useState<boolean>(false);
+  // The reason the rider picked; nothing is sent until they press Send report
+  // (row 228), so a mis-tap on a moped only changes the pick. Null: none yet.
+  const [chosen, setChosen] = useState<DeliveryIssueReason | null>(null);
+  // Other needs a note before it can go (decision 66.16).
+  const writingNote = chosen === DeliveryIssueReason.Other;
   const [note, setNote] = useState<string>('');
 
   const items = [
@@ -85,7 +89,7 @@ export const ReportIssue = ({ navigation, route }: Props) => {
         reason,
         note: withNote,
       });
-      setDidSelectIssue(true);
+      setReportSent(true);
     } catch (error) {
       // The message only: the whole error would print the rider's token in the log.
       console.log('Could not send the report', (error as Error)?.message);
@@ -111,18 +115,27 @@ export const ReportIssue = ({ navigation, route }: Props) => {
     // bare reason and throw the note away (decision 66.17).
     const waitsForNote =
       item.reason !== DeliveryIssueReason.Other && note.trim() !== '';
+    const selected = item.reason === chosen;
+    // A tap only picks the reason (row 228); Send report below sends it.
     return (
       <TouchableOpacity
         style={[touchRow, waitsForNote && styles.rowWaiting]}
         disabled={sending || waitsForNote}
-        onPress={() =>
-          item.reason === DeliveryIssueReason.Other
-            ? setWritingNote(true)
-            : sendReport(item.reason)
-        }>
+        accessibilityRole="radio"
+        accessibilityState={{
+          checked: selected,
+          disabled: sending || waitsForNote,
+        }}
+        onPress={() => setChosen(item.reason)}>
         <View style={styles.cellHorizonal}>
           <Text style={styles.cellText}>{item.label}</Text>
-          <Icon icon={CaretRightIcon} size={14} />
+          {/* The same filled dot as the app's other one-of-a-list choices (SettingsCell). */}
+          <Icon
+            icon={selected ? RadioButtonIcon : CircleIcon}
+            weight={selected ? 'fill' : 'bold'}
+            size={20}
+            tone={selected ? 'success' : 'foreground'}
+          />
         </View>
         <View style={styles.separator} />
       </TouchableOpacity>
@@ -136,7 +149,7 @@ export const ReportIssue = ({ navigation, route }: Props) => {
         colors={Colors.onlineGradientArray}
       />
       <ScreenSafeArea style={styles.safe}>
-        {!didSelectIssue && (
+        {!reportSent && (
           <>
             <View style={styles.navHeader}>
               <Text
@@ -159,11 +172,15 @@ export const ReportIssue = ({ navigation, route }: Props) => {
               <FlatList
                 keyExtractor={item => item.reason}
                 data={items}
+                // extraData is FlatList's documented way to redraw its rows when
+                // something outside data changes: here, the picked reason's dot.
+                extraData={chosen}
                 renderItem={renderItem}
               />
 
-              {/* A bare "Other" tells the admin nothing, so Send waits for a note. */}
-              {writingNote && (
+              {/* Send report shows once a reason is picked: that press is the
+                  one confirm before anything leaves the phone (row 228). */}
+              {chosen !== null && (
                 // ScreenSafeArea pads the bottom only on iOS, so Android adds
                 // the inset itself to keep Send report clear of the gesture bar.
                 <View
@@ -171,25 +188,32 @@ export const ReportIssue = ({ navigation, route }: Props) => {
                     styles.noteBox,
                     { paddingBottom: Platform.OS === 'android' ? bottom : 0 },
                   ]}>
-                  <TextInput
-                    style={styles.noteInput}
-                    value={note}
-                    onChangeText={setNote}
-                    placeholder={t('translations:report_note_placeholder')}
-                    multiline
-                    autoFocus
-                    maxLength={NOTE_MAX_LENGTH}
-                  />
-                  <Text style={styles.noteCount}>
-                    {`${note.length}/${NOTE_MAX_LENGTH}`}
-                  </Text>
+                  {/* A bare "Other" tells the admin nothing, so Send waits for a note. */}
+                  {writingNote && (
+                    <>
+                      <TextInput
+                        style={styles.noteInput}
+                        value={note}
+                        onChangeText={setNote}
+                        placeholder={t('translations:report_note_placeholder')}
+                        multiline
+                        autoFocus
+                        maxLength={NOTE_MAX_LENGTH}
+                      />
+                      <Text style={styles.noteCount}>
+                        {`${note.length}/${NOTE_MAX_LENGTH}`}
+                      </Text>
+                    </>
+                  )}
                   <Button
                     type={ButtonType.redBGRedText}
                     title={t('translations:report_send')}
-                    disabled={sending || !note.trim()}
+                    disabled={sending || (writingNote && !note.trim())}
                     isLoading={sending}
                     onPress={() =>
-                      sendReport(DeliveryIssueReason.Other, note.trim())
+                      writingNote
+                        ? sendReport(DeliveryIssueReason.Other, note.trim())
+                        : sendReport(chosen)
                     }
                   />
                 </View>
@@ -198,14 +222,15 @@ export const ReportIssue = ({ navigation, route }: Props) => {
           </>
         )}
 
-        {didSelectIssue && (
+        {reportSent && (
           <View style={styles.contentReported}>
             <Image source={Images.Cone} />
             <Text style={styles.textThanks}>
-              {t('translations:thanks_for_report')}
+              {t('translations:report_issue_sent_title')}
             </Text>
+            {/* Says who reads it, and to call for anything urgent (row 228). */}
             <Text style={styles.textErrors}>
-              {t('translations:errors_prevent_couriers')}
+              {t('translations:report_issue_sent_body')}
             </Text>
             <Button
               type={ButtonType.yellow}
