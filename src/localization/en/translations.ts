@@ -10,8 +10,6 @@ export default {
   // Spec 0013: the co-op issues and resets every rider's login.
   forgot_password: 'Forgot password?',
   accessibility: 'Accessibility',
-  earning_method: 'Earning Method',
-  select_earning_method: 'Select your preference for earning method',
   enable_enhcanced_accessibility:
     'Enable enhanced accessibility options for an improved app experience, tailored to your needs',
   emergency_contact: 'Emergency Contact',
@@ -496,10 +494,6 @@ export default {
   middle_eastern: 'Middle Eastern',
   african: 'African',
   caribbean: 'Caribbean',
-  per_delivery_rate: 'Per Delivery Rate',
-  distance_based_rate: 'Distance-Based Rate',
-  surge_pricing: 'Surge Pricing Preference',
-  min_earnings_guarantee: 'Minimum Earnings Guarantee',
   cuisine_type: 'Cuisine Type',
   restaurant_type: 'Restaurant Type',
   earnings_method: 'Earnings Method',

@@ -1,6 +1,5 @@
 import {
   CuisineType,
-  EarningMethod,
   MapLinkingOptions,
   OrderPreference,
   RestauranType,
@@ -163,25 +162,6 @@ export const SUPPORTED_CUISINES: CuisineType[] = [
   {
     id: '14',
     name: 'caribbean',
-  },
-];
-
-export const SUPPORTED_EARNING_METHODS: EarningMethod[] = [
-  {
-    id: '1',
-    name: 'per_delivery_rate',
-  },
-  {
-    id: '2',
-    name: 'distance_based_rate',
-  },
-  {
-    id: '3',
-    name: 'surge_pricing',
-  },
-  {
-    id: '4',
-    name: 'min_earnings_guarantee',
   },
 ];
 

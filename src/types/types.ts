@@ -483,11 +483,6 @@ export type CuisineType = {
   name: string;
 };
 
-export type EarningMethod = {
-  id: string;
-  name: string;
-};
-
 export type OrderPreference = {
   id: string;
   name: string;

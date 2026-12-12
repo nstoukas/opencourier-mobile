@@ -20,8 +20,6 @@ const translations: typeof en = {
   // Spec 0013: the co-op issues and resets every rider's login.
   forgot_password: 'Ξεχάσατε τον κωδικό πρόσβασης;',
   accessibility: 'Προσβασιμότητα',
-  earning_method: 'Τρόπος αμοιβής',
-  select_earning_method: 'Επιλέξτε πώς προτιμάτε να αμείβεστε',
   enable_enhcanced_accessibility:
     'Ενεργοποιήστε επιπλέον επιλογές προσβασιμότητας, προσαρμοσμένες στις ανάγκες σας, για πιο άνετη χρήση της εφαρμογής',
   emergency_contact: 'Επαφή έκτακτης ανάγκης',
@@ -521,10 +519,6 @@ const translations: typeof en = {
   middle_eastern: 'Μεσανατολική',
   african: 'Αφρικανική',
   caribbean: 'Καραϊβική',
-  per_delivery_rate: 'Αμοιβή ανά παράδοση',
-  distance_based_rate: 'Αμοιβή ανάλογα με την απόσταση',
-  surge_pricing: 'Προτίμηση για δυναμική τιμολόγηση',
-  min_earnings_guarantee: 'Εγγυημένες ελάχιστες αποδοχές',
   cuisine_type: 'Είδος κουζίνας',
   restaurant_type: 'Είδος καταστήματος',
   earnings_method: 'Τρόπος αμοιβής',
