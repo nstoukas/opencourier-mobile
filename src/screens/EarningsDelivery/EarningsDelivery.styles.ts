@@ -79,15 +79,6 @@ export const styles = StyleSheet.create({
   rowValueStrong: {
     fontWeight: '700',
   },
-  // The delivery id is long and only useful verbatim, so give it its own line.
-  idValue: {
-    fontSize: typeScale.caption.fontSize,
-    color: Colors.black1,
-    marginTop: 4,
-  },
-  idRow: {
-    paddingVertical: 10,
-  },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',

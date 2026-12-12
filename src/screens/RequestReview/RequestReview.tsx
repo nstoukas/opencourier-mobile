@@ -46,6 +46,7 @@ export const RequestReview = ({ navigation, route }: Props) => {
   const { top, bottom } = useSafeAreaInsets();
   const deliveryId = route.params?.deliveryId;
   const deliveryLabel = route.params?.deliveryLabel;
+  const payDay = route.params?.payDay;
   const send = useSendReviewRequest();
   const [topic, setTopic] = useState<ReviewTopic | null>(
     deliveryId ? 'PAY' : null,
@@ -113,6 +114,12 @@ export const RequestReview = ({ navigation, route }: Props) => {
                   })
                 : t('translations:review_intro_general')}
             </Text>
+            {/* Row 230: the day this job's pay counts on, as the job page says it. */}
+            {payDay && (
+              <Text style={styles.intro} testID="review-pay-day">
+                {t('translations:earnings_pay_day', { day: payDay })}
+              </Text>
+            )}
             {TOPICS.map(item => {
               const isSelected = topic === item.topic;
               return (

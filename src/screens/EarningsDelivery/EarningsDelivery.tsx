@@ -25,8 +25,10 @@ import {
   END_LABEL_KEYS,
   asOfLabel,
   formatKm,
+  payDayOf,
   waitMinutes,
 } from '@app/utilities/earnings';
+import { orderCodeOf } from '@app/utilities/jobCard';
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
 import {
   useOpenReview,
@@ -157,10 +159,12 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
       formatCurrencyFromCents(cents, data.currencyCode);
     const { breakdown } = data;
     const firstJob = data.jobs[0];
-    // A short label for this job ("R101 Kitchen, 3 Nov"), for the review request and the complaint.
-    const deliveryLabel = firstJob
-      ? `${data.pickupName}, ${day(firstJob.acceptedAt)}`
-      : data.pickupName;
+    // Row 230: a short label for this job ("R101 Kitchen · #tz8n38"), for the review request and the
+    // complaint: the order code the job card showed, not a date (the pay day has its own line).
+    const orderCode = `#${orderCodeOf(data.deliveryId)}`;
+    const deliveryLabel = `${data.pickupName} · ${orderCode}`;
+    // Row 230: "4 Dec", the accept day this pay counts on in Earnings; null with no job.
+    const payDay = payDayOf(data.jobs);
     // Row 229: null when the rider has no open request about this delivery (or it is still loading).
     const open = openReview.data ?? null;
 
@@ -183,6 +187,12 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
           <Text style={styles.totalLabel}>
             {t('translations:total_earned')}
           </Text>
+          {/* Row 230: which day this pay counts on in Earnings, and why (the day it was accepted). */}
+          {payDay && (
+            <Text style={styles.totalLabel} testID="earnings-pay-day">
+              {t('translations:earnings_pay_day', { day: payDay })}
+            </Text>
+          )}
         </View>
 
         <View style={styles.card} testID="earnings-breakdown">
@@ -256,10 +266,15 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
         />
 
         <View style={styles.card}>
+          {/* Row 230: the job named by the code its card showed (`orderCodeOf`), never the long id. */}
+          <DetailRow
+            label={t('translations:delivery_id')}
+            value={orderCode}
+            first
+          />
           <DetailRow
             label={t('translations:picked_up_from')}
             value={data.pickupName}
-            first
           />
           <DetailRow
             label={t('translations:earnings_dropoff_area')}
@@ -291,14 +306,6 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                 .join(' · ')}
             />
           ))}
-          <View style={styles.rowSeparator} />
-          <View style={styles.idRow}>
-            <Text style={styles.rowLabel}>{t('translations:delivery_id')}</Text>
-            {/* selectable lets a rider copy the id when raising it with the co-op. */}
-            <Text style={styles.idValue} selectable>
-              {data.deliveryId}
-            </Text>
-          </View>
         </View>
 
         <View style={styles.card} testID="earnings-timeline">
@@ -372,6 +379,7 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                       navigation.navigate(MainScreens.RequestReview, {
                         deliveryId: data.deliveryId,
                         deliveryLabel,
+                        payDay: payDay ?? undefined,
                       })
                     }
                   />

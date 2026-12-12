@@ -75,12 +75,13 @@ export type MainStackParamList = {
     deliveryId: string;
   };
   HowItWorks: undefined;
-  // From a delivery's pay breakdown: its id and a short label ("R101 Kitchen, 3 Nov 2026"). From the
-  // explanation page: neither, for a general request.
+  // From a delivery's pay breakdown: its id, a short label ("R101 Kitchen · #tz8n38") and the day its
+  // pay counts on ("4 Dec", row 230). From the explanation page: none, for a general request.
   RequestReview:
     | {
         deliveryId?: string;
         deliveryLabel?: string;
+        payDay?: string;
       }
     | undefined;
   // From a delivery's pay breakdown: its id and the same short label as RequestReview.

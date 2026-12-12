@@ -351,7 +351,7 @@ export default {
   picked_up_from: 'Picked up from',
   delivered_to: 'Delivered to',
   delivered_on: 'Delivered on',
-  delivery_id: 'Delivery ID',
+  delivery_id: 'Order code',
   address_unknown: 'Address not recorded',
   delivery_not_found: 'Delivery not found',
   delivery_not_found_subtitle:
@@ -1230,6 +1230,8 @@ export default {
   earnings_dropoff_area: 'Drop off area',
   earnings_paid_km: 'Paid km',
   earnings_your_job: 'Your job, {{day}} {{time}}',
+  // Row 230: the day a job's pay counts on in Earnings, and why.
+  earnings_pay_day: 'Pay counts on {{day}}, the day you accepted it',
   earnings_job_wait: 'pickup wait {{minutes}} min',
   earnings_timeline: 'What happened',
   earnings_event_by: '{{what}} · {{who}}',

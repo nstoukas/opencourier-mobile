@@ -116,6 +116,18 @@ export const mergeMonths = (months: EarningsMonth[]): MergedMonths => {
 export const jobDate = (job: { acceptedAt: string }): string =>
   coopDate(Date.parse(job.acceptedAt));
 
+// Row 230: the day a delivery's pay counts on, as "4 Dec" in the co-op's zone. The server puts a
+// delivery's pay on the accept day of the job that delivered it (backend `worked-shifts.ts`, "money on
+// its job's accept day"), so that job when there is one, else the last job held. Null with no job.
+export const payDayOf = (
+  jobs: { acceptedAt: string; endLabel: JobEndLabel | null }[],
+): string | null => {
+  // A null endLabel means this job delivered it (spec 0042, AC-8).
+  const job =
+    jobs.find(held => held.endLabel === null) ?? jobs[jobs.length - 1];
+  return job ? moment(jobDate(job), 'YYYY-MM-DD').format('D MMM') : null;
+};
+
 // A job's money: its delivery money plus every payment linked to it (spec 0040 AC-6).
 export const jobMoneyCents = (job: EarningsJob): number =>
   job.compensations.reduce(

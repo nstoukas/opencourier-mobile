@@ -1298,6 +1298,8 @@ const translations: typeof en = {
   earnings_dropoff_area: 'Περιοχή παράδοσης',
   earnings_paid_km: 'Αμειβόμενα km',
   earnings_your_job: 'Η παραγγελία σας, {{day}} {{time}}',
+  // Row 230: the day a job's pay counts on in Earnings, and why.
+  earnings_pay_day: 'Η αμοιβή μετρά στις {{day}}, μέρα αποδοχής',
   earnings_job_wait: 'αναμονή παραλαβής {{minutes}} λ.',
   earnings_timeline: 'Τι έγινε',
   earnings_event_by: '{{what}} · {{who}}',
