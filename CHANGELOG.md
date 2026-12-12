@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 225 (the rider is told when a job is taken away, and what they are paid; spec 0070) was built on the branch `feat/taken-away-notice` and merged 12 December. A job reassigned away or returned by a dispatch stop now shows a full screen card like a cancelled job's: "Given to another rider" or "Dispatch stop", the restaurant and the order code, the pay (or "ask dispatch" when nothing was paid), and for food already picked up "Keep the food. Call dispatch." with Call and Chat. OK closes it for good (kept on the phone for a day); Later sets it aside as a banner on Home. The card waits while a cancelled card covers the screen, or may, so a cold start never shows two. A Reassign rings the cancelled jobs alert once; a stop rings nothing. The list refreshes on the socket's status message and the push, and is kept offline. Build `c0854d3`, review fixes `6be9c7f`, the order code on the card `d6c3974` (found on the emulator), tests by agy `a88875e` (4014 pass). Reviewed by Fable (changes requested, fixed). Checked on the emulator.
+
 Scope row 220 (a stuck offer is visible and can be cleared; spec 0069) copied the new server codes `RIDER_HAS_JOB` and `STUCK_OFFER`, `STUCK_OFFER_PAIR`, `STUCK_OFFER_ADD_ON` word for word. Merged 12 December.
 
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word; Earnings labels a stop payout "Παύση διανομών" (no longer "Δόθηκε σε άλλον διανομέα") and shows a payout settled into the delivery at 0 with "· μετρήθηκε στη διανομή" (`a764665`); tests by agy `7dc0b66`. Merged 12 December.
