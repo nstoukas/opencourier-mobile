@@ -21,7 +21,10 @@ const listSourceFiles = (dir: string): string[] => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       out.push(...listSourceFiles(full));
-    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+    } else if (
+      /\.tsx?$/.test(entry.name) &&
+      !/\.test\.tsx?$/.test(entry.name)
+    ) {
       out.push(full);
     }
   }
@@ -68,7 +71,9 @@ describe('channelNames (row 237, item 1)', () => {
           /createChannel\(\s*\{([\s\S]*?)\}\s*\)/g,
         )) {
           const body = call[1];
-          const idMatch = /\bid:\s*(?:['"]([^'"]+)['"]|([A-Z0-9_]+))/.exec(body);
+          const idMatch = /\bid:\s*(?:['"]([^'"]+)['"]|([A-Z0-9_]+))/.exec(
+            body,
+          );
           const keyMatch =
             /\bname:\s*i18next\.t\(\s*['"]translations:([^'"]+)['"]\s*\)/.exec(
               body,

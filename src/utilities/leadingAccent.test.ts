@@ -33,11 +33,14 @@ describe('withRoomForAccent (row 237, item 2)', () => {
     'Ready',
     '',
     'Το Έτοιμο στη μέση',
-  ])('returns text unchanged when it does not start with Έ, Ή, Ί or Ύ (%p)', text => {
-    const out = withRoomForAccent(text);
-    expect(out).toBe(text);
-    expect(out.charCodeAt(0)).not.toBe(0x200a);
-  });
+  ])(
+    'returns text unchanged when it does not start with Έ, Ή, Ί or Ύ (%p)',
+    text => {
+      const out = withRoomForAccent(text);
+      expect(out).toBe(text);
+      expect(out.charCodeAt(0)).not.toBe(0x200a);
+    },
+  );
 
   it('writes the hair space as the \\u200A escape in source so it cannot be swapped unseen', () => {
     const source = fs.readFileSync(

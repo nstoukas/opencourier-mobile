@@ -1421,7 +1421,12 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     });
 
     it('hides home-card-waiting when a dispatch stop is active, and shows it otherwise (item 14)', () => {
-      mockUser = { ...mockUser, status: UserStatus.Online };
+      mockUser = {
+        id: 'courier-1',
+        status: UserStatus.Online,
+        deliverySetting: OrderSetting.manual,
+        createdAt: new Date().toISOString(),
+      } as User;
       mockDispatchState = {
         current: {
           reason: 'HEAT',
@@ -1443,7 +1448,12 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     });
 
     it('opens UserStatusModal with plain-data params only (no functions) and runs updateStatus via modalCallbacks (item 11)', () => {
-      mockUser = { ...mockUser, status: UserStatus.Online };
+      mockUser = {
+        id: 'courier-1',
+        status: UserStatus.Online,
+        deliverySetting: OrderSetting.manual,
+        createdAt: new Date().toISOString(),
+      } as User;
       const { getByText, unmount } = renderHome();
 
       fireEvent.press(getByText(i18n.t('translations:go_offline')));

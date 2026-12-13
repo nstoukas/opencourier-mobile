@@ -247,7 +247,9 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
       'You go Offline and this phone gets no offers until you log in again.',
     );
     const alertButtons = alertSpy.mock.calls[0][2];
-    const logoutButton = alertButtons.find((btn: any) => btn.text === 'Log out');
+    const logoutButton = alertButtons.find(
+      (btn: any) => btn.text === 'Log out',
+    );
     expect(logoutButton).toBeDefined();
     expect(alertButtons.find((btn: any) => btn.text === 'Yes')).toBeUndefined();
 
@@ -312,7 +314,9 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
     });
 
     const alertButtons = alertSpy.mock.calls[0][2];
-    const logoutButton = alertButtons.find((btn: any) => btn.text === 'Log out');
+    const logoutButton = alertButtons.find(
+      (btn: any) => btn.text === 'Log out',
+    );
     expect(logoutButton).toBeDefined();
 
     // Confirm logout despite error
@@ -394,7 +398,7 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
   it('in Greek, logout confirm says «Αποσύνδεση;», explains going offline, and labels the button «Αποσύνδεση» instead of «Ναι» (row 237)', async () => {
     jest.spyOn(jobStepOutbox, 'waitingCount').mockResolvedValue(0);
     // The SOS test above spied on loadSosRecord with a shared SOS; no SOS is active here.
-    jest.spyOn(sosStore, 'loadSosRecord').mockResolvedValue(null);
+    jest.spyOn(sosStore, 'loadSosRecord').mockResolvedValue(undefined);
     await act(async () => {
       await i18n.changeLanguage('el');
     });

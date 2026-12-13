@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, cleanup, render, screen, fireEvent } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+} from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import {

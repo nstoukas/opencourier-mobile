@@ -418,7 +418,11 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
 
     it('passes U+200A before the Greek flag dialog body in Alert.alert, and none in English', async () => {
       const notes: JobNote[] = [
-        { author: 'riders', text: colleagueNote.note, addressNote: colleagueNote },
+        {
+          author: 'riders',
+          text: colleagueNote.note,
+          addressNote: colleagueNote,
+        },
       ];
 
       // English: no hair space.
@@ -426,7 +430,9 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
         <JobNotesLine notes={notes} addressNotes={mockActions} />,
       );
       fireEvent.press(enView.getByTestId('job-notes-line'));
-      fireEvent.press(enView.getByTestId(`address-note-flag-${colleagueNote.id}`));
+      fireEvent.press(
+        enView.getByTestId(`address-note-flag-${colleagueNote.id}`),
+      );
       expect(alertSpy).toHaveBeenCalledTimes(1);
       const enBody: string = alertSpy.mock.calls[0][1];
       expect(enBody.charCodeAt(0)).not.toBe(0x200a);
@@ -441,7 +447,9 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
         <JobNotesLine notes={notes} addressNotes={mockActions} />,
       );
       fireEvent.press(elView.getByTestId('job-notes-line'));
-      fireEvent.press(elView.getByTestId(`address-note-flag-${colleagueNote.id}`));
+      fireEvent.press(
+        elView.getByTestId(`address-note-flag-${colleagueNote.id}`),
+      );
       expect(alertSpy).toHaveBeenCalledTimes(1);
       const elBody: string = alertSpy.mock.calls[0][1];
       expect(elBody.charCodeAt(0)).toBe(0x200a);

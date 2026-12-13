@@ -247,11 +247,12 @@ describe('SideMenu Shifts item (spec 0027, AC-1, AC-10)', () => {
         logoutItem!.props.onPress(SideMenuItem.Logout);
       });
       await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
-      const yes = (alertSpy.mock.calls[0][2] as any[]).find(
-        button => button.text === 'Yes',
+      const logoutButton = (alertSpy.mock.calls[0][2] as any[]).find(
+        button => button.text === 'Log out',
       );
+      expect(logoutButton).toBeDefined();
       await act(async () => {
-        await yes.onPress();
+        await logoutButton.onPress();
       });
       alertSpy.mockRestore();
       return order;
@@ -295,11 +296,12 @@ describe('SideMenu Shifts item (spec 0027, AC-1, AC-10)', () => {
           .props.onPress(SideMenuItem.Logout);
       });
       await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
-      const yes = (alertSpy.mock.calls[0][2] as any[]).find(
-        button => button.text === 'Yes',
+      const logoutButton = (alertSpy.mock.calls[0][2] as any[]).find(
+        button => button.text === 'Log out',
       );
+      expect(logoutButton).toBeDefined();
       await act(async () => {
-        await yes.onPress();
+        await logoutButton.onPress();
       });
       expect(services.logout).toHaveBeenCalledTimes(1);
     });

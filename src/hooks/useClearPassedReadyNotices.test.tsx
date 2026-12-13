@@ -1,15 +1,17 @@
 import React from 'react';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import notifee from '@notifee/react-native';
 import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { services } from '@app/services/service';
-import {
-  addJobSteps,
-  resetOutboxForTests,
-} from '@app/services/jobStepOutbox';
+import { addJobSteps, resetOutboxForTests } from '@app/services/jobStepOutbox';
 import {
   passedPickupIds,
   useClearPassedReadyNotices,
@@ -27,7 +29,7 @@ const makeOrder = (id: string, status: OrderStatus): Order =>
   ({
     id,
     status,
-  }) as unknown as Order;
+  } as unknown as Order);
 
 // Row 237 (item 13): a food ready notice leaves the tray once its job is shown past the restaurant
 // (including while the pickup waits in the outbox) or once a previously held job is gone. A job never
@@ -88,7 +90,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
 
   describe('hook behaviour', () => {
     it('does NOT clear any ready notice for a job still before the restaurant or never seen', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue([
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([
         makeOrder('job-1', OrderStatus.dispatched),
         makeOrder('job-2', OrderStatus.courier_arrived_at_pickup_location),
       ]);
@@ -101,9 +105,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
     });
 
     it('clears ready-<id> once when the job moves past the restaurant on the server, never touching edited-<id>', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue([
-        makeOrder('job-1', OrderStatus.dispatched),
-      ]);
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([makeOrder('job-1', OrderStatus.dispatched)]);
 
       const wrapper = createWrapper();
       renderHook(() => useClearPassedReadyNotices('courier-1'), { wrapper });
@@ -129,9 +133,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
     });
 
     it('clears ready-<id> while the pickup waits in the outbox (server still DISPATCHED)', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue([
-        makeOrder('job-outbox', OrderStatus.dispatched),
-      ]);
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([makeOrder('job-outbox', OrderStatus.dispatched)]);
 
       const wrapper = createWrapper();
       renderHook(() => useClearPassedReadyNotices('courier-1'), { wrapper });
@@ -163,7 +167,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
     });
 
     it('clears ready-<id> when a job held before is gone from the list (delivered / cancelled / taken away)', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue([
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([
         makeOrder('job-gone', OrderStatus.courier_arrived_at_pickup_location),
       ]);
 
@@ -190,9 +196,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
     });
 
     it('does NOT clear any notice when the initial list is empty (a job never seen held)', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue(
-        [],
-      );
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([]);
 
       const wrapper = createWrapper();
       renderHook(() => useClearPassedReadyNotices('courier-1'), { wrapper });
@@ -202,9 +208,9 @@ describe('useClearPassedReadyNotices (row 237, item 13)', () => {
     });
 
     it('a job handed back and taken again before the restaurant can be cleared again on the next pickup', async () => {
-      (services.orderService.getInProgressOrders as jest.Mock).mockResolvedValue([
-        makeOrder('job-retry', OrderStatus.dispatched),
-      ]);
+      (
+        services.orderService.getInProgressOrders as jest.Mock
+      ).mockResolvedValue([makeOrder('job-retry', OrderStatus.dispatched)]);
 
       const wrapper = createWrapper();
       renderHook(() => useClearPassedReadyNotices('courier-1'), { wrapper });

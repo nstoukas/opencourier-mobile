@@ -15,6 +15,7 @@ jest.mock('@app/hooks/useTimeWorked', () => ({
 // Mock hooks needed for Home rendering check
 jest.mock('@app/hooks/useDispatchState', () => ({
   useDispatchState: jest.fn(() => ({ data: { current: null, next: null } })),
+  useIsDispatchStopped: jest.fn(() => false),
 }));
 jest.mock('@app/hooks/useJobContact', () => ({
   useJobContact: jest.fn(() => ({ data: { dispatchPhoneNumber: '+30111' } })),

@@ -199,9 +199,7 @@ describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () =>
         ),
       ).toBeTruthy();
       expect(
-        queryByText(
-          'Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.',
-        ),
+        queryByText('Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.'),
       ).toBeNull();
     });
   });

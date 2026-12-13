@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
@@ -330,9 +336,7 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
 
       renderScreen();
 
-      expect(
-        await screen.findByText('20 Νοεμβρίου 2026, 20:30'),
-      ).toBeTruthy();
+      expect(await screen.findByText('20 Νοεμβρίου 2026, 20:30')).toBeTruthy();
       expect(screen.getByText(/Οκτώβριος 2026 PDF/)).toBeTruthy();
       expect(screen.queryByText(/2026-11-20/)).toBeNull();
       expect(screen.queryByText(/2026-10/)).toBeNull();

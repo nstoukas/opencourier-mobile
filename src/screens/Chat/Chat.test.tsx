@@ -1,5 +1,11 @@
 import React from 'react';
-import { render, fireEvent, act, waitFor, within } from '@testing-library/react-native';
+import {
+  render,
+  fireEvent,
+  act,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import {
   FlatList,
   AppState,

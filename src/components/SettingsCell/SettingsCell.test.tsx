@@ -82,7 +82,9 @@ describe('SettingsCell leading accent and Greek Offer sound title (row 237)', ()
     expect(titleNode.props.children).toBe('\u200AΉχος προτάσεων');
     expect(titleNode.props.children.charCodeAt(0)).toBe(0x200a);
 
-    const expectedSubtitle = `\u200A${i18n.t('translations:ring_check_checking')}`;
+    const expectedSubtitle = `\u200A${i18n.t(
+      'translations:ring_check_checking',
+    )}`;
     const subtitleNode = getByText(expectedSubtitle, { normalizer: s => s });
     expect(subtitleNode.props.children.charCodeAt(0)).toBe(0x200a);
   });
@@ -103,7 +105,9 @@ describe('SettingsCell leading accent and Greek Offer sound title (row 237)', ()
 
     const titleNode = getByText('\u200AΉχος προτάσεων', { normalizer: s => s });
     expect(titleNode.props.children.charCodeAt(0)).toBe(0x200a);
-    const expectedSubtitle = `\u200A${i18n.t('translations:ring_check_checking')}`;
+    const expectedSubtitle = `\u200A${i18n.t(
+      'translations:ring_check_checking',
+    )}`;
     const subtitleNode = getByText(expectedSubtitle, { normalizer: s => s });
     expect(subtitleNode.props.children.charCodeAt(0)).toBe(0x200a);
   });
