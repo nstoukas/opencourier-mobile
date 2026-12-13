@@ -229,14 +229,19 @@ const JobRow = ({
 };
 
 // One day's jobs: under each shift that touched the day, then those in no recorded shift (AC-6).
+// Row 231: in the week list (`weekFrom`, the earliest day shown), a shift that spans days is drawn
+// whole once, on the earliest shown day it touches; the later days say only where it began, then
+// their own jobs, so one shift never reads as several overlapping ones.
 const DayJobs = ({
   date,
   merged,
   onOpenJob,
+  weekFrom,
 }: {
   date: string;
   merged: MergedMonths;
   onOpenJob: (job: EarningsJob) => void;
+  weekFrom?: string;
 }) => {
   const { t } = useTranslation();
   const shifts: EarningsShift[] = shiftsOnDay(merged.shifts, date, Date.now());
@@ -262,13 +267,24 @@ const DayJobs = ({
     <>
       {shifts.map(shift => {
         const startDay = coopDate(Date.parse(shift.startedAt));
+        const wholeOn =
+          weekFrom !== undefined && weekFrom > startDay ? weekFrom : startDay;
+        const drawnWhole = weekFrom === undefined || date <= wholeOn;
         return (
           <View key={shift.startedAt} style={styles.group}>
-            <ShiftRow
-              shift={shift}
-              continuesFrom={startDay < date ? startDay : undefined}
-              style={styles.shiftInGroup}
-            />
+            {drawnWhole ? (
+              <ShiftRow
+                shift={shift}
+                continuesFrom={startDay < date ? startDay : undefined}
+                style={styles.shiftInGroup}
+              />
+            ) : (
+              <Text style={styles.groupTitle} testID="earnings-shift-continues">
+                {t('translations:earnings_continues_from', {
+                  day: moment(startDay, 'YYYY-MM-DD').format('ddd D MMM'),
+                })}
+              </Text>
+            )}
             {shift.jobs.map(row)}
           </View>
         );
@@ -503,7 +519,14 @@ export const Earnings = ({ navigation }: Props) => {
             {mode === 'week' && (
               <Text style={styles.dayTitle}>{dayLabel(day)}</Text>
             )}
-            <DayJobs date={day} merged={merged} onOpenJob={openJob} />
+            <DayJobs
+              date={day}
+              merged={merged}
+              onOpenJob={openJob}
+              weekFrom={
+                mode === 'week' ? shownDays[shownDays.length - 1] : undefined
+              }
+            />
           </View>
         ))}
         {recordedFromDay && first < recordedFromDay && (

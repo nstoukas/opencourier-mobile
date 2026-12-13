@@ -132,7 +132,12 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
         centsPerHour: null,
         breaks: [],
       };
+      // Row 231: an open shift seen on a later day names its start day, so "now" is its own day here.
+      const now = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse(openShift.startedAt) + 60 * 60 * 1000);
       render(<ShiftRow shift={openShift} />);
+      now.mockRestore();
 
       expect(
         screen.getByText(

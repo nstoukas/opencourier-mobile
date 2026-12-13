@@ -116,6 +116,16 @@ export const coopClock = (ms: number): string => {
   return moment(ms).format('HH:mm');
 };
 
+// Row 231: a moment of a shift that may span days. The clock time alone when it falls on `sameDayAs`
+// (a co-op YYYY-MM-DD day), else the short day in front ("Tue 2 Dec 02:10"), so lines from different
+// days never read as one day out of order. `null` always gives the day.
+export const coopWhen = (ms: number, sameDayAs: string | null): string => {
+  const day = coopDate(ms);
+  return day === sameDayAs
+    ? coopClock(ms)
+    : `${moment(day, 'YYYY-MM-DD').format('ddd D MMM')} ${coopClock(ms)}`;
+};
+
 // A YYYY-MM-DD day moved by whole days, with no timezone involved.
 export const addDays = (date: string, days: number): string =>
   moment.utc(date, 'YYYY-MM-DD').add(days, 'day').format('YYYY-MM-DD');

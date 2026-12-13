@@ -14,7 +14,8 @@ import { Icon } from '@app/components/Icon/Icon';
 import { CoopTotals, CoopWeek, WorkedShift } from '@app/types/timeWorked';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import {
-  coopClock,
+  coopDate,
+  coopWhen,
   formatShare,
   formatWorkDuration,
 } from '@app/utilities/timeWorked';
@@ -38,7 +39,12 @@ export const REASON_KEYS: Record<string, string> = {
 
 // Clock times and days are the co-op's (Europe/Athens), like the server's day rows and the admin's
 // screens, whatever zone the phone is set to (review 2026-11-20, decision 36.48).
-const clock = (iso: string) => coopClock(Date.parse(iso));
+// Row 231: the clock time, with the day in front when it is not `sameDayAs` (a shift over midnight).
+const when = (iso: string, sameDayAs: string | null) =>
+  coopWhen(Date.parse(iso), sameDayAs);
+// The co-op day (YYYY-MM-DD) a shift began on.
+const startDayOf = (shift: WorkedShift) =>
+  coopDate(Date.parse(shift.startedAt));
 
 // A break shorter than a minute would read "Break 01:35 to 01:35", so it gets its own words. It is
 // never hidden: the rider still sees that the pause was recorded (row 120, decision 75.43).
@@ -84,6 +90,8 @@ export const CoopWeekLine = ({
 // Earnings screen itself (spec 0042), so they are not repeated here.
 export const ShiftDetails = ({ shift }: { shift: WorkedShift }) => {
   const { t } = useTranslation();
+  // Row 231: a change on a later day than the shift's start carries its day.
+  const startDay = startDayOf(shift);
   return (
     <View style={styles.details} testID="time-worked-shift-details">
       <Text style={styles.detailsTitle}>
@@ -92,7 +100,7 @@ export const ShiftDetails = ({ shift }: { shift: WorkedShift }) => {
       {shift.statusChanges.map(change => (
         <Text key={`${change.at}-${change.toStatus}`} style={styles.muted}>
           {t('translations:time_worked_status_line', {
-            time: clock(change.at),
+            time: when(change.at, startDay),
             from: t(`translations:time_worked_status_${change.fromStatus}`),
             to: t(`translations:time_worked_status_${change.toStatus}`),
             cause: t(
@@ -122,6 +130,16 @@ export const ShiftRow = ({
   const [open, setOpen] = useState(false);
   const money = (cents: number) =>
     formatCurrencyFromCents(cents, shift.currencyCode);
+  // Row 231: a shift that runs past midnight (or is still open on a later day) says both days, so it
+  // reads as one shift; a shift within one day keeps its plain clock times.
+  const startDay = startDayOf(shift);
+  const endDay = coopDate(
+    shift.endedAt ? Date.parse(shift.endedAt) : Date.now(),
+  );
+  const startLabel = when(
+    shift.startedAt,
+    endDay === startDay ? startDay : null,
+  );
   return (
     <View style={[styles.shift, style]}>
       <TouchableOpacity
@@ -148,11 +166,11 @@ export const ShiftRow = ({
             {withRoomForAccent(
               shift.endedAt
                 ? t('translations:time_worked_shift', {
-                    start: clock(shift.startedAt),
-                    end: clock(shift.endedAt),
+                    start: startLabel,
+                    end: when(shift.endedAt, startDay),
                   })
                 : t('translations:time_worked_shift_open', {
-                    start: clock(shift.startedAt),
+                    start: startLabel,
                   }),
             )}
             {' · '}
@@ -183,11 +201,11 @@ export const ShiftRow = ({
             <Text key={b.startedAt} style={styles.breakLine}>
               {isUnderAMinute(b)
                 ? t('translations:time_worked_break_under_a_minute', {
-                    start: clock(b.startedAt),
+                    start: when(b.startedAt, startDay),
                   })
                 : t('translations:time_worked_break', {
-                    start: clock(b.startedAt),
-                    end: clock(b.endedAt),
+                    start: when(b.startedAt, startDay),
+                    end: when(b.endedAt, startDay),
                   })}
             </Text>
           ))}
