@@ -30,9 +30,17 @@ function getSourceFiles(dir: string): string[] {
   return files;
 }
 
-// Blanks out // and /* */ comments but keeps string literals, so a note
-// explaining that surge pricing was removed never trips the guard.
-function stripComments(source: string): string {
+// Blanks out comments while keeping newlines so line numbers stay accurate.
+// XML files (such as Android strings.xml) only have <!-- --> comments, so a URL
+// like https://example.com/surge is never mistaken for a // line comment.
+// JS/TS files blank out // and /* */ comments while keeping string literals, so
+// a note explaining that surge pricing was removed never trips the guard.
+function stripComments(filePath: string, source: string): string {
+  if (/\.xml$/i.test(filePath)) {
+    return source.replace(/<!--[\s\S]*?-->/g, match =>
+      match.replace(/[^\n]/g, ' '),
+    );
+  }
   return source.replace(
     /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
     (match, quoted) => (quoted ? match : match.replace(/[^\n]/g, ' ')),
@@ -82,11 +90,39 @@ const SURGE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'δυναμική τιμολόγηση', regex: /δυναμικ\S*[\s_-]+τιμολ/gi },
 ];
 
-// The one hit AC-5 keeps: the PayRate field name, in types.ts only.
-const ALLOWED = { file: 'src/types/types.ts', text: 'surgePricingPreference' };
+// The one hit AC-5 keeps: the single PayRate.surgePricingPreference field in types.ts.
+const ALLOWED = {
+  file: 'src/types/types.ts',
+  text: 'surgePricingPreference',
+  maxCount: 1,
+};
+
+// Finds the character range of `export type PayRate = { ... }` in comment-stripped
+// code so the single allowed field cannot be reused by another type in types.ts.
+function payRateBodySpan(code: string): { start: number; end: number } | null {
+  const header = /\bexport\s+type\s+PayRate\s*=\s*\{/.exec(code);
+  if (!header) {
+    return null;
+  }
+  const start = header.index + header[0].length - 1;
+  let depth = 0;
+  for (let i = start; i < code.length; i += 1) {
+    if (code[i] === '{') {
+      depth += 1;
+    } else if (code[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return { start, end: i };
+      }
+    }
+  }
+  return null;
+}
 
 function surgeHits(relative: string, source: string): string[] {
-  const code = stripComments(source);
+  const code = stripComments(relative, source);
+  const payRateSpan = relative === ALLOWED.file ? payRateBodySpan(code) : null;
+  let allowedUsed = 0;
   const hits: string[] = [];
   for (const { label, regex } of SURGE_PATTERNS) {
     for (const match of code.matchAll(regex)) {
@@ -94,7 +130,17 @@ function surgeHits(relative: string, source: string): string[] {
       const word =
         /[\w]*$/.exec(code.slice(0, index))![0] +
         /^[\w]*/.exec(code.slice(index))![0];
-      if (relative === ALLOWED.file && word === ALLOWED.text) {
+      const inPayRate =
+        payRateSpan !== null &&
+        index > payRateSpan.start &&
+        index < payRateSpan.end;
+      if (
+        relative === ALLOWED.file &&
+        word === ALLOWED.text &&
+        inPayRate &&
+        allowedUsed < ALLOWED.maxCount
+      ) {
+        allowedUsed += 1;
         continue;
       }
       const line = code.slice(0, index).split('\n').length;
@@ -137,7 +183,7 @@ describe('Row 259: the dead earning methods list is gone (spec 0074 AC-5)', () =
   it('no source file declares or reads the EarningMethod type or the list', () => {
     const offenders: string[] = [];
     for (const file of scannedFiles) {
-      const code = stripComments(fs.readFileSync(file, 'utf-8'));
+      const code = stripComments(file, fs.readFileSync(file, 'utf-8'));
       if (/\bEarningMethod\b|\bSUPPORTED_EARNING_METHODS\b/.test(code)) {
         offenders.push(path.relative(rootDir, file));
       }
@@ -174,7 +220,9 @@ describe('Row 259: the dead earning methods list is gone (spec 0074 AC-5)', () =
       .filter(
         file => !/localization[\\/](en|el)[\\/]translations\.ts$/.test(file),
       )
-      .filter(file => reads.test(stripComments(fs.readFileSync(file, 'utf-8'))))
+      .filter(file =>
+        reads.test(stripComments(file, fs.readFileSync(file, 'utf-8'))),
+      )
       .map(file => path.relative(rootDir, file));
     expect(offenders).toEqual([]);
   });
@@ -250,6 +298,65 @@ describe('Row 259, value 5: nothing surge remains in the rider app', () => {
       expect(surgeHits(ALLOWED.file, types)).toEqual([
         'src/types/types.ts:3 surge (surgeMultiplier)',
       ]);
+    });
+
+    it('flags a second surgePricingPreference added anywhere else in types.ts', () => {
+      const types = `export type PayRate = {
+  surgePricingPreference: number;
+};
+export type ExtraRate = {
+  surgePricingPreference: number;
+};`;
+      expect(surgeHits(ALLOWED.file, types)).toEqual([
+        'src/types/types.ts:5 surge (surgePricingPreference)',
+      ]);
+    });
+
+    it('flags a duplicate surgePricingPreference inside PayRate in types.ts', () => {
+      const types = `export type PayRate = {
+  surgePricingPreference: number;
+  surgePricingPreference: number;
+};`;
+      expect(surgeHits(ALLOWED.file, types)).toEqual([
+        'src/types/types.ts:3 surge (surgePricingPreference)',
+      ]);
+    });
+
+    it('flags surgePricingPreference in types.ts when it is outside PayRate', () => {
+      const types = `export type OtherRate = {
+  surgePricingPreference: number;
+};
+export type PayRate = {
+  surgePricingPreference: number;
+};`;
+      expect(surgeHits(ALLOWED.file, types)).toEqual([
+        'src/types/types.ts:2 surge (surgePricingPreference)',
+      ]);
+    });
+
+    it('flags a surge word after a URL in strings.xml, while ignoring <!-- --> comments', () => {
+      const xml = `<resources>
+  <!-- Row 259: surge pricing (δυναμική τιμολόγηση) was removed -->
+  <string name="help_url">https://example.com/surge</string>
+</resources>`;
+      expect(
+        surgeHits('android/app/src/main/res/values/strings.xml', xml),
+      ).toEqual([
+        'android/app/src/main/res/values/strings.xml:3 surge (surge)',
+      ]);
+    });
+
+    it('ignores multi-line <!-- --> comments in strings.xml', () => {
+      const xml = `<resources>
+  <!--
+    Row 259: surge pricing was removed.
+    https://example.com/surge
+  -->
+  <string name="app_name">OpenCourier</string>
+</resources>`;
+      expect(
+        surgeHits('android/app/src/main/res/values/strings.xml', xml),
+      ).toEqual([]);
     });
 
     it('lets a comment about the removal through', () => {
