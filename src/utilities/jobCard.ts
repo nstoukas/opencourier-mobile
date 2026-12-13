@@ -31,6 +31,10 @@ const clean = (text: string | null | undefined): string => text?.trim() ?? '';
 // Row 235: the line the restaurant app puts first in `dropoffNotes` for admin,
 // "Floor: 3 · Doorbell: Papadopoulou" (request-web's `composeAdminNote`),
 // made again from this order's own floor and doorbell. '' when both are empty.
+// ⚠ A hand copy of `composeAdminNote` in opencourier-request-web
+// (src/modules/manual-request/utils/orderForm.ts): a change to the wording,
+// the " · " or the order there must be made here too, in the same row, or
+// the English line comes back as the customer's note.
 const adminFloorLine = (order: Order): string => {
   const floor = clean(order.dropoffFloor);
   const doorbell = clean(order.dropoffDoorbell);
