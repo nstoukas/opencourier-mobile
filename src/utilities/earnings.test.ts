@@ -231,6 +231,454 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
       expect(merged.shifts).toEqual([]);
       expect(merged.jobsInNoShift).toEqual([]);
     });
+
+    describe('open shifts across a month boundary (row 226)', () => {
+      // Partial<T> lets each test pass only the fields it cares about and fill the rest with defaults.
+      const makeJob = (
+        overrides: Partial<EarningsJob> &
+          Pick<EarningsJob, 'deliveryId' | 'acceptedAt'>,
+      ): EarningsJob => ({
+        ...jobA,
+        endedAt: overrides.acceptedAt,
+        ...overrides,
+      });
+
+      const makeShift = (
+        overrides: Partial<EarningsShift> & Pick<EarningsShift, 'startedAt'>,
+      ): EarningsShift => ({
+        ...shiftCrossing,
+        endedAt: null,
+        jobs: [],
+        ...overrides,
+      });
+
+      const makeMonth = (
+        overrides: Partial<EarningsMonth> &
+          Pick<EarningsMonth, 'month' | 'from' | 'to'>,
+      ): EarningsMonth => ({
+        reachFrom: '2026-09-20',
+        recordedFrom: '2026-09-01T00:00:00.000Z',
+        currencyCode: 'EUR',
+        days: [],
+        weeks: [],
+        shifts: [],
+        jobsInNoShift: [],
+        ...overrides,
+      });
+
+      // Review example: rider went Online on 20 Nov 10:00 Athens (08:00 UTC) and stayed Online into
+      // December's first week (Mon 30 Nov to Sun 6 Dec). November reports the full 12-day shift;
+      // December cuts it at its read start (Sun 29 Nov 00:00 Athens = 28 Nov 22:00 UTC), which is the
+      // same window Home's hours chip uses.
+      const buildOpenShiftCrossingMonths = () => {
+        const novEarlyJob = makeJob({
+          deliveryId: 'del-nov-20',
+          acceptedAt: '2026-11-20T10:00:00.000Z',
+          endedAt: '2026-11-20T10:30:00.000Z',
+        });
+        const nov30Job = makeJob({
+          deliveryId: 'del-nov-30',
+          acceptedAt: '2026-11-30T10:00:00.000Z',
+          endedAt: '2026-11-30T10:30:00.000Z',
+        });
+        const dec1AthensJob = makeJob({
+          deliveryId: 'del-dec-01-athens',
+          // 22:30 UTC on 30 Nov is 00:30 on 1 Dec in Europe/Athens (UTC+2).
+          acceptedAt: '2026-11-30T22:30:00.000Z',
+          endedAt: '2026-11-30T23:00:00.000Z',
+        });
+        const dec2Job = makeJob({
+          deliveryId: 'del-dec-02',
+          acceptedAt: '2026-12-02T09:00:00.000Z',
+          endedAt: '2026-12-02T09:30:00.000Z',
+        });
+
+        const nov = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          days: [makeDay('2026-11-30')],
+          weeks: [makeWeek('2026-11-30')],
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-20T08:00:00.000Z',
+              startedBeforeRange: false,
+              endedAt: null,
+              workSeconds: 1036800, // 12 days
+              jobSeconds: 7200,
+              unpaidSeconds: 1029600,
+              moneyCents: 18500,
+              jobs: [novEarlyJob, nov30Job],
+            }),
+          ],
+        });
+
+        const dec = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-02',
+          days: [makeDay('2026-12-01'), makeDay('2026-12-02')],
+          weeks: [makeWeek('2026-11-30')],
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-28T22:00:00.000Z', // Sun 29 Nov 00:00 Athens
+              startedBeforeRange: true,
+              endedAt: null,
+              workSeconds: 259200, // 3 days, matching the Home chip
+              jobSeconds: 1800,
+              unpaidSeconds: 257400,
+              moneyCents: 4200,
+              jobs: [dec1AthensJob, dec2Job],
+            }),
+          ],
+        });
+
+        return { nov, dec };
+      };
+
+      it('lists a shift open over 24 h across the month read edge once with December figures and both jobs', () => {
+        const { nov, dec } = buildOpenShiftCrossingMonths();
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(1);
+        const [only] = merged.shifts;
+        expect(only.startedAt).toBe('2026-11-28T22:00:00.000Z');
+        expect(only.startedBeforeRange).toBe(true);
+        expect(only.endedAt).toBeNull();
+        expect(only.workSeconds).toBe(259200);
+        expect(only.jobSeconds).toBe(1800);
+        expect(only.moneyCents).toBe(4200);
+        expect(only.jobs.map(j => j.deliveryId)).toEqual([
+          'del-nov-20',
+          'del-nov-30',
+          'del-dec-01-athens',
+          'del-dec-02',
+        ]);
+      });
+
+      it('returns the same single shift with December figures when months arrive newer first, without mutating input', () => {
+        const { nov, dec } = buildOpenShiftCrossingMonths();
+        const input = [dec, nov];
+
+        const merged = mergeMonths(input);
+
+        // Input order must stay untouched (React Query caches may share the array).
+        expect(input).toEqual([dec, nov]);
+        expect(merged.shifts).toHaveLength(1);
+        const [only] = merged.shifts;
+        expect(only.startedAt).toBe('2026-11-28T22:00:00.000Z');
+        expect(only.startedBeforeRange).toBe(true);
+        expect(only.workSeconds).toBe(259200);
+        expect(only.moneyCents).toBe(4200);
+        expect(only.jobs.map(j => j.deliveryId)).toEqual([
+          'del-nov-20',
+          'del-nov-30',
+          'del-dec-01-athens',
+          'del-dec-02',
+        ]);
+        expect(merged).toEqual(mergeMonths([nov, dec]));
+      });
+
+      it('keeps the newer month figures when both months share the same startedAt', () => {
+        const nov = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-30T20:00:00.000Z',
+              startedBeforeRange: false,
+              endedAt: null,
+              workSeconds: 7200,
+              moneyCents: 500,
+              jobs: [jobA],
+            }),
+          ],
+        });
+
+        const dec = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-31',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-30T20:00:00.000Z',
+              startedBeforeRange: false,
+              endedAt: '2026-12-01T02:00:00.000Z',
+              workSeconds: 21600,
+              moneyCents: 1100,
+              jobs: [jobB],
+            }),
+          ],
+        });
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(1);
+        expect(merged.shifts[0].startedAt).toBe('2026-11-30T20:00:00.000Z');
+        expect(merged.shifts[0].endedAt).toBe('2026-12-01T02:00:00.000Z');
+        expect(merged.shifts[0].workSeconds).toBe(21600);
+        expect(merged.shifts[0].moneyCents).toBe(1100);
+        expect(merged.shifts[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-A',
+          'del-B',
+        ]);
+      });
+
+      it('dedupes a job that appears in both months copies of the same shift', () => {
+        const sharedJob = makeJob({
+          deliveryId: 'del-shared',
+          acceptedAt: '2026-11-30T21:00:00.000Z',
+          endedAt: '2026-11-30T21:30:00.000Z',
+        });
+
+        const nov = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-20T08:00:00.000Z',
+              endedAt: null,
+              workSeconds: 900000,
+              moneyCents: 12000,
+              jobs: [sharedJob],
+            }),
+          ],
+        });
+
+        const dec = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-02',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-28T22:00:00.000Z',
+              startedBeforeRange: true,
+              endedAt: null,
+              workSeconds: 200000,
+              moneyCents: 3000,
+              jobs: [sharedJob, jobB],
+            }),
+          ],
+        });
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(1);
+        expect(merged.shifts[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-shared',
+          'del-B',
+        ]);
+      });
+
+      it('keeps both December shifts when a stale November answer still shows the first shift open', () => {
+        const novStaleJob = makeJob({
+          deliveryId: 'del-nov-stale',
+          acceptedAt: '2026-11-30T10:00:00.000Z',
+          endedAt: '2026-11-30T10:30:00.000Z',
+        });
+        const decShift1Job = makeJob({
+          deliveryId: 'del-dec-shift-1',
+          acceptedAt: '2026-12-01T08:00:00.000Z',
+          endedAt: '2026-12-01T08:30:00.000Z',
+        });
+        const decShift2Job = makeJob({
+          deliveryId: 'del-dec-shift-2',
+          acceptedAt: '2026-12-01T17:00:00.000Z',
+          endedAt: '2026-12-01T17:30:00.000Z',
+        });
+
+        // Stale cached November answer: shift 1 is still open (endedAt: null), so its span reaches
+        // Infinity and would overlap December's second shift too if matched a second time.
+        const novStale = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-20T08:00:00.000Z',
+              startedBeforeRange: false,
+              endedAt: null,
+              workSeconds: 950000,
+              moneyCents: 15000,
+              jobs: [novStaleJob],
+            }),
+          ],
+        });
+
+        const decFresh = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-02',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-28T22:00:00.000Z',
+              startedBeforeRange: true,
+              endedAt: '2026-12-01T10:00:00.000Z',
+              workSeconds: 216000,
+              moneyCents: 3600,
+              jobs: [decShift1Job],
+            }),
+            makeShift({
+              startedAt: '2026-12-01T16:00:00.000Z',
+              startedBeforeRange: false,
+              endedAt: null,
+              workSeconds: 7200,
+              moneyCents: 900,
+              jobs: [decShift2Job],
+            }),
+          ],
+        });
+
+        const merged = mergeMonths([novStale, decFresh]);
+
+        expect(merged.shifts).toHaveLength(2);
+        expect(merged.shifts[0].startedAt).toBe('2026-11-28T22:00:00.000Z');
+        expect(merged.shifts[0].endedAt).toBe('2026-12-01T10:00:00.000Z');
+        expect(merged.shifts[0].workSeconds).toBe(216000);
+        expect(merged.shifts[0].moneyCents).toBe(3600);
+        expect(merged.shifts[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-nov-stale',
+          'del-dec-shift-1',
+        ]);
+
+        expect(merged.shifts[1].startedAt).toBe('2026-12-01T16:00:00.000Z');
+        expect(merged.shifts[1].endedAt).toBeNull();
+        expect(merged.shifts[1].workSeconds).toBe(7200);
+        expect(merged.shifts[1].moneyCents).toBe(900);
+        expect(merged.shifts[1].jobs.map(j => j.deliveryId)).toEqual([
+          'del-dec-shift-2',
+        ]);
+      });
+
+      it('keeps two non-overlapping shifts, one per month, as two separate shifts', () => {
+        const novShift = makeShift({
+          startedAt: '2026-11-30T08:00:00.000Z',
+          endedAt: '2026-11-30T12:00:00.000Z',
+          workSeconds: 14400,
+          moneyCents: 2000,
+          jobs: [jobA],
+        });
+        const decShift = makeShift({
+          startedAt: '2026-12-01T08:00:00.000Z',
+          endedAt: '2026-12-01T12:00:00.000Z',
+          workSeconds: 14400,
+          moneyCents: 2500,
+          jobs: [jobB],
+        });
+
+        const nov = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          shifts: [novShift],
+        });
+        const dec = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-31',
+          shifts: [decShift],
+        });
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(2);
+        expect(merged.shifts[0].startedAt).toBe('2026-11-30T08:00:00.000Z');
+        expect(merged.shifts[0].moneyCents).toBe(2000);
+        expect(merged.shifts[0].jobs.map(j => j.deliveryId)).toEqual(['del-A']);
+        expect(merged.shifts[1].startedAt).toBe('2026-12-01T08:00:00.000Z');
+        expect(merged.shifts[1].moneyCents).toBe(2500);
+        expect(merged.shifts[1].jobs.map(j => j.deliveryId)).toEqual(['del-B']);
+      });
+
+      it('keeps back-to-back shifts touching at the exact same timestamp as two separate shifts', () => {
+        const nov = makeMonth({
+          month: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-30T18:00:00.000Z',
+              endedAt: '2026-11-30T22:00:00.000Z',
+              workSeconds: 14400,
+              moneyCents: 1800,
+              jobs: [jobA],
+            }),
+          ],
+        });
+        const dec = makeMonth({
+          month: '2026-12',
+          from: '2026-12-01',
+          to: '2026-12-31',
+          shifts: [
+            makeShift({
+              startedAt: '2026-11-30T22:00:00.000Z',
+              endedAt: '2026-12-01T02:00:00.000Z',
+              workSeconds: 14400,
+              moneyCents: 2200,
+              jobs: [jobB],
+            }),
+          ],
+        });
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(2);
+        expect(merged.shifts[0].startedAt).toBe('2026-11-30T18:00:00.000Z');
+        expect(merged.shifts[1].startedAt).toBe('2026-11-30T22:00:00.000Z');
+      });
+
+      it('keeps an earlier November shift intact when replacing a later crossing open shift', () => {
+        const earlierShift = makeShift({
+          startedAt: '2026-11-10T08:00:00.000Z',
+          endedAt: '2026-11-10T12:00:00.000Z',
+          workSeconds: 14400,
+          moneyCents: 1600,
+          jobs: [],
+        });
+        const { nov, dec } = buildOpenShiftCrossingMonths();
+        nov.shifts = [earlierShift, ...nov.shifts];
+
+        const merged = mergeMonths([nov, dec]);
+
+        expect(merged.shifts).toHaveLength(2);
+        expect(merged.shifts[0].startedAt).toBe('2026-11-10T08:00:00.000Z');
+        expect(merged.shifts[1].startedAt).toBe('2026-11-28T22:00:00.000Z');
+        expect(merged.shifts[1].moneyCents).toBe(4200);
+      });
+
+      it('shiftsOnDay over the merged result lists the open crossing shift once on each day in the crossing week', () => {
+        const { nov, dec } = buildOpenShiftCrossingMonths();
+        const merged = mergeMonths([nov, dec]);
+        // Wednesday 2 Dec 2026 14:00 Athens (12:00 UTC)
+        const nowMs = Date.parse('2026-12-02T12:00:00.000Z');
+
+        const onWedDec2 = shiftsOnDay(merged.shifts, '2026-12-02', nowMs);
+        expect(onWedDec2).toHaveLength(1);
+        expect(onWedDec2[0].startedAt).toBe('2026-11-28T22:00:00.000Z');
+        expect(onWedDec2[0].workSeconds).toBe(259200);
+        expect(onWedDec2[0].moneyCents).toBe(4200);
+        expect(onWedDec2[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-dec-02',
+        ]);
+
+        // 22:30 UTC on 30 Nov belongs to 1 Dec on the Europe/Athens clock.
+        const onTueDec1 = shiftsOnDay(merged.shifts, '2026-12-01', nowMs);
+        expect(onTueDec1).toHaveLength(1);
+        expect(onTueDec1[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-dec-01-athens',
+        ]);
+
+        // Monday 30 Nov is inside the crossing week too and keeps only its own Athens day's job.
+        const onMonNov30 = shiftsOnDay(merged.shifts, '2026-11-30', nowMs);
+        expect(onMonNov30).toHaveLength(1);
+        expect(onMonNov30[0].jobs.map(j => j.deliveryId)).toEqual([
+          'del-nov-30',
+        ]);
+      });
+    });
   });
 
   describe('jobDate (AC-2: Europe/Athens timezone)', () => {
