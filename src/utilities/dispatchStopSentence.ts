@@ -27,5 +27,8 @@ export const dispatchStopSentence = (stop: {
     stop.messageParams ?? undefined,
   );
   const reasonText = stopReasonText(stop.messageParams);
-  return reasonText ? `${sentence} ${reasonText}` : sentence;
+  // Row 263 ruling: joined with a colon, the sentence's closing full stop dropped, as the backend's English does.
+  return reasonText
+    ? `${sentence.replace(/\.\s*$/, '')}: ${reasonText}`
+    : sentence;
 };

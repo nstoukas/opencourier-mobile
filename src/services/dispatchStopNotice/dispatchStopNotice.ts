@@ -124,13 +124,13 @@ export const dispatchStopNoticeText = (
   if (notice.kind === 'RESTARTED') {
     return { title: t('translations:dispatch_restarted_title') };
   }
-  // Row 263: the admin's written reason after the short body, "Until 23:00 (other reasons). Road closed at the
+  // Row 263: the admin's written reason after the short body, "Until 23:00 (other reasons): Road closed at the
   // port". The whole sentence (the fallback) already ends with it.
   const short = shortStopBody(notice, t);
   const reasonText = stopReasonText(notice.messageParams);
   const body =
     short && reasonText
-      ? `${short}. ${reasonText}`
+      ? `${short.replace(/\.\s*$/, '')}: ${reasonText}`
       : short ?? dispatchStopSentence(notice);
   return {
     title: t('translations:dispatch_stopped_title'),
