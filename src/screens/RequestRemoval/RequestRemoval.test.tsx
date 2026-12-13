@@ -1,10 +1,20 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Keyboard,
   KeyboardAvoidingView,
+  KeyboardEvent,
+  KeyboardEventListener,
   Platform,
 } from 'react-native';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  cleanup,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestRemoval } from './RequestRemoval';
 import { Button } from '@app/components/Button/Button';
@@ -88,6 +98,7 @@ describe('RequestRemoval screen (spec 0035, AC-3)', () => {
     act(() => {
       jest.runOnlyPendingTimers();
     });
+    cleanup();
     jest.useRealTimers();
   });
 
@@ -270,8 +281,9 @@ describe('RequestRemoval screen (spec 0035, AC-3)', () => {
 
       const reasonRow = screen.getByTestId('removal-reason-reason-1');
       expect(reasonRow.props.accessibilityState).toEqual(
-        expect.objectContaining({ disabled: true }),
+        expect.objectContaining({ disabled: true, checked: false }),
       );
+      expect(reasonRow.props.accessibilityState.selected).toBeUndefined();
     });
 
     it('shows error message and retry button when reasons fail to load', () => {
@@ -400,6 +412,177 @@ describe('RequestRemoval screen (spec 0035, AC-3)', () => {
       expect(getReasonsSpy).toHaveBeenCalledTimes(2);
 
       queryClient.clear();
+    });
+  });
+
+  describe('Nothing chosen at start, radio semantics, and chosen line while typing (row 234)', () => {
+    it('starts with nothing chosen: no reason is checked, and note and Send are hidden', () => {
+      render(<RequestRemoval {...defaultProps} />);
+
+      const radios = screen.getAllByRole('radio');
+      expect(radios).toHaveLength(sampleReasons.length);
+      radios.forEach(radio => {
+        expect(radio.props.accessibilityState).toEqual(
+          expect.objectContaining({ checked: false }),
+        );
+        expect(radio.props.accessibilityState.selected).toBeUndefined();
+      });
+
+      expect(screen.queryByTestId('removal-note')).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:removal_send')),
+      ).toBeNull();
+    });
+
+    it('renders the reasons list as a radiogroup with checked state following the chosen radio', () => {
+      render(<RequestRemoval {...defaultProps} />);
+
+      // The FlatList is the radiogroup and lets taps pass through the keyboard.
+      const list = screen.UNSAFE_getByType(FlatList);
+      expect(list.props.accessibilityRole).toBe('radiogroup');
+      expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+
+      const reason1 = screen.getByTestId('removal-reason-reason-1');
+      const reason2 = screen.getByTestId('removal-reason-reason-2');
+      const reason3 = screen.getByTestId('removal-reason-reason-3');
+
+      expect(reason1.props.accessibilityRole).toBe('radio');
+      expect(reason2.props.accessibilityRole).toBe('radio');
+      expect(reason3.props.accessibilityRole).toBe('radio');
+
+      // Pick reason-1 -> only reason-1 is checked (never selected).
+      fireEvent.press(reason1);
+      expect(reason1.props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: true }),
+      );
+      expect(reason1.props.accessibilityState.selected).toBeUndefined();
+      expect(reason2.props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: false }),
+      );
+      expect(reason3.props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: false }),
+      );
+
+      // Switch to reason-2 -> checked moves to reason-2.
+      fireEvent.press(reason2);
+      expect(reason1.props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: false }),
+      );
+      expect(reason2.props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: true }),
+      );
+      expect(reason2.props.accessibilityState.selected).toBeUndefined();
+    });
+
+    it('shows "<reason> · Paid" and "<reason> · Not paid" above the note only while focused and hides it on blur', () => {
+      render(<RequestRemoval {...defaultProps} />);
+
+      const paidWord = i18n.t('translations:removal_paid');
+      const notPaidWord = i18n.t('translations:removal_not_paid');
+      const paidLine = `Moped breakdown · ${paidWord}`;
+      const notPaidLine = `Personal emergency · ${notPaidWord}`;
+
+      // Choose a paid reason: line is NOT shown before note focus.
+      fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
+      expect(screen.queryByText(paidLine)).toBeNull();
+
+      // Focusing the note shows "<reason> · Paid".
+      const noteInput1 = screen.getByTestId('removal-note');
+      act(() => {
+        fireEvent(noteInput1, 'focus');
+      });
+      expect(screen.getByText(paidLine)).toBeTruthy();
+
+      // Blurring hides the chosen line.
+      act(() => {
+        fireEvent(noteInput1, 'blur');
+      });
+      expect(screen.queryByText(paidLine)).toBeNull();
+
+      // Switch to an unpaid reason: still hidden until focused.
+      fireEvent.press(screen.getByTestId('removal-reason-reason-2'));
+      expect(screen.queryByText(notPaidLine)).toBeNull();
+
+      // Focusing the note shows "<reason> · Not paid".
+      const noteInput2 = screen.getByTestId('removal-note');
+      act(() => {
+        fireEvent(noteInput2, 'focus');
+      });
+      expect(screen.getByText(notPaidLine)).toBeTruthy();
+
+      // Blurring hides it again.
+      act(() => {
+        fireEvent(noteInput2, 'blur');
+      });
+      expect(screen.queryByText(notPaidLine)).toBeNull();
+    });
+
+    it('allows up to two lines on the chosen line so a long reason does not cut off Paid / Not paid (row 234 review)', () => {
+      const longLabel =
+        'The restaurant told me the kitchen is backed up for more than forty minutes';
+      const longReasons: RemovalReason[] = [
+        {
+          id: 'reason-long',
+          label: longLabel,
+          paid: false,
+          needsNote: false,
+        },
+      ];
+      (useRemovalReasons as jest.Mock).mockReturnValue({
+        data: longReasons,
+        isLoading: false,
+        isError: false,
+        refetch: jest.fn(),
+      });
+
+      render(<RequestRemoval {...defaultProps} />);
+
+      fireEvent.press(screen.getByTestId('removal-reason-reason-long'));
+      const noteInput = screen.getByTestId('removal-note');
+      act(() => {
+        fireEvent(noteInput, 'focus');
+      });
+
+      const notPaidWord = i18n.t('translations:removal_not_paid');
+      const chosenLineText = screen.getByText(`${longLabel} · ${notPaidWord}`);
+      expect(chosenLineText).toBeTruthy();
+      expect(chosenLineText.props.numberOfLines).toBe(2);
+    });
+
+    it('hides the chosen line when keyboardDidHide fires even without blur (row 234 review)', () => {
+      let hideHandler: KeyboardEventListener | undefined;
+      const keyboardSpy = jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((eventName, handler) => {
+          if (eventName === 'keyboardDidHide') {
+            hideHandler = handler;
+          }
+          return { remove: jest.fn() } as any;
+        });
+
+      try {
+        render(<RequestRemoval {...defaultProps} />);
+
+        const paidLine = `Moped breakdown · ${i18n.t(
+          'translations:removal_paid',
+        )}`;
+        fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
+
+        const noteInput = screen.getByTestId('removal-note');
+        act(() => {
+          fireEvent(noteInput, 'focus');
+        });
+        expect(screen.getByText(paidLine)).toBeTruthy();
+
+        // Android back gesture closes the keyboard without blurring the input.
+        expect(hideHandler).toBeDefined();
+        act(() => {
+          hideHandler?.({} as KeyboardEvent);
+        });
+        expect(screen.queryByText(paidLine)).toBeNull();
+      } finally {
+        keyboardSpy.mockRestore();
+      }
     });
   });
 

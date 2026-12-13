@@ -1,7 +1,22 @@
 import React from 'react';
-import { Alert, KeyboardAvoidingView, Platform } from 'react-native';
-import axios, { AxiosError } from 'axios';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import {
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  KeyboardEvent,
+  KeyboardEventListener,
+  Platform,
+  ScrollView,
+} from 'react-native';
+import { AxiosError } from 'axios';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  cleanup,
+  within,
+} from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { ReportProduct } from './ReportProduct';
@@ -9,7 +24,7 @@ import { services } from '@app/services/service';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Order } from '@app/types/types';
 
-// Mock services so orderService.reportProduct can be controlled in tests
+// Mock services so orderService.reportProduct can be controlled in tests.
 jest.mock('@app/services/service', () => ({
   services: {
     orderService: {
@@ -28,7 +43,7 @@ function createDeferred<T = any>() {
   return { promise, resolve, reject };
 }
 
-describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
+describe('ReportProduct screen (spec 0032, row 234)', () => {
   let alertSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
 
@@ -60,13 +75,34 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       title: i18n.t('translations:report_send'),
     });
 
+  // Presses a chip by its visible label and flushes TouchableOpacity's press timer inside act().
+  const pressChip = async (label: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: label }));
+      jest.runOnlyPendingTimers();
+    });
+  };
+
+  // Picks a kind and item so tests for sending/errors start from a valid chosen state.
+  const pickKindAndItem = async (
+    kindLabel: string = i18n.t('translations:report_product_wrong'),
+    itemLabel: string = 'Pork Gyros Pita',
+  ) => {
+    await pressChip(kindLabel);
+    await pressChip(itemLabel);
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // Fake timers keep TouchableOpacity's press animations inside act().
+    jest.useFakeTimers();
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    cleanup();
+    jest.useRealTimers();
     alertSpy.mockRestore();
     consoleLogSpy.mockRestore();
   });
@@ -82,66 +118,80 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       const backButton = screen.UNSAFE_getByType(BackNavButton);
       expect(backButton).toBeTruthy();
 
-      fireEvent.press(backButton);
+      act(() => {
+        fireEvent.press(backButton);
+        jest.runOnlyPendingTimers();
+      });
       expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('Item listing and initial selections', () => {
-    it('lists order items plus Something else, selecting the first item and WRONG_ITEM by default', () => {
+  describe('Item listing, initial empty selection, and radio accessibility (row 234)', () => {
+    it('lists kind and item chips as radios inside two radiogroups with nothing checked and Send disabled', async () => {
       render(<ReportProduct {...buildProps()} />);
 
-      // Kind chips
-      const wrongChip = screen.getByText(
-        i18n.t('translations:report_product_wrong'),
-      );
-      const missingChip = screen.getByText(
-        i18n.t('translations:report_product_missing'),
-      );
-      expect(wrongChip).toBeTruthy();
-      expect(missingChip).toBeTruthy();
+      // Both chip rows are radiogroups (filter to host View nodes since UNSAFE_getAllByProps
+      // matches both the View wrapper and its underlying host element).
+      const radioGroups = screen
+        .UNSAFE_getAllByProps({ accessibilityRole: 'radiogroup' })
+        .filter(node => typeof node.type === 'string');
+      expect(radioGroups).toHaveLength(2);
+      expect(within(radioGroups[0]).getAllByRole('radio')).toHaveLength(2);
+      expect(within(radioGroups[1]).getAllByRole('radio')).toHaveLength(4);
 
-      // WRONG_ITEM should be selected by default
-      const wrongTouchable = screen.getByRole('button', {
+      // Kind chips are radios and neither is checked at open.
+      const wrongRadio = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_wrong'),
       });
-      const missingTouchable = screen.getByRole('button', {
+      const missingRadio = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_missing'),
       });
-      expect(wrongTouchable.props.accessibilityState).toEqual({
-        selected: true,
-      });
-      expect(missingTouchable.props.accessibilityState).toEqual({
-        selected: false,
-      });
+      expect(wrongRadio.props.accessibilityState).toEqual({ checked: false });
+      expect(missingRadio.props.accessibilityState).toEqual({ checked: false });
 
-      // Item chips
-      expect(screen.getByText('Pork Gyros Pita')).toBeTruthy();
-      expect(screen.getByText('Greek Salad')).toBeTruthy();
-      expect(screen.getByText('Coca Cola 330ml')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:report_product_something_else')),
-      ).toBeTruthy();
-
-      // First item is selected by default
-      const firstItemTouchable = screen.getByRole('button', {
+      // Item chips plus Something else are radios and none is checked at open.
+      const firstItemRadio = screen.getByRole('radio', {
         name: 'Pork Gyros Pita',
       });
-      const secondItemTouchable = screen.getByRole('button', {
+      const secondItemRadio = screen.getByRole('radio', {
         name: 'Greek Salad',
       });
-      expect(firstItemTouchable.props.accessibilityState).toEqual({
-        selected: true,
+      const thirdItemRadio = screen.getByRole('radio', {
+        name: 'Coca Cola 330ml',
       });
-      expect(secondItemTouchable.props.accessibilityState).toEqual({
-        selected: false,
+      const somethingElseRadio = screen.getByRole('radio', {
+        name: i18n.t('translations:report_product_something_else'),
+      });
+      expect(firstItemRadio.props.accessibilityState).toEqual({
+        checked: false,
+      });
+      expect(secondItemRadio.props.accessibilityState).toEqual({
+        checked: false,
+      });
+      expect(thirdItemRadio.props.accessibilityState).toEqual({
+        checked: false,
+      });
+      expect(somethingElseRadio.props.accessibilityState).toEqual({
+        checked: false,
       });
 
-      // Send button is enabled because an order item is selected
-      expect(getSendButton().props.disabled).toBe(false);
+      // Send button is disabled until both a kind and an item are picked.
+      expect(getSendButton().props.disabled).toBe(true);
+      await act(async () => {
+        fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
+      });
+      expect(services.orderService.reportProduct).not.toHaveBeenCalled();
     });
 
-    it('defaults to Something else and disables Send button when order has no items', () => {
+    it('keeps taps through the keyboard on the ScrollView (keyboardShouldPersistTaps="handled")', () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      const scrollView = screen.UNSAFE_getByType(ScrollView);
+      expect(scrollView.props.keyboardShouldPersistTaps).toBe('handled');
+    });
+
+    it('leaves Something else unchecked and Send disabled when order has no items', () => {
       const orderWithoutItems = {
         ...sampleOrder,
         orderItems: [],
@@ -149,18 +199,16 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       render(<ReportProduct {...buildProps(orderWithoutItems)} />);
 
-      const somethingElseTouchable = screen.getByRole('button', {
+      const somethingElseRadio = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_something_else'),
       });
-      expect(somethingElseTouchable.props.accessibilityState).toEqual({
-        selected: true,
+      expect(somethingElseRadio.props.accessibilityState).toEqual({
+        checked: false,
       });
-
-      // Without note, Send is disabled
       expect(getSendButton().props.disabled).toBe(true);
     });
 
-    it('handles orderItems being undefined gracefully', () => {
+    it('handles orderItems being undefined gracefully with nothing checked', () => {
       const orderUndefinedItems = {
         id: 'del-no-items',
         orderItems: undefined,
@@ -168,13 +216,16 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       render(<ReportProduct {...buildProps(orderUndefinedItems)} />);
 
-      expect(
-        screen.getByText(i18n.t('translations:report_product_something_else')),
-      ).toBeTruthy();
+      const somethingElseRadio = screen.getByRole('radio', {
+        name: i18n.t('translations:report_product_something_else'),
+      });
+      expect(somethingElseRadio.props.accessibilityState).toEqual({
+        checked: false,
+      });
       expect(getSendButton().props.disabled).toBe(true);
     });
 
-    it('opens with only the Something else choice and does not crash when orderItems is absent or null', () => {
+    it('opens with only Something else unchecked and does not crash when orderItems is absent or null', () => {
       // 1. orderItems completely absent from order object
       const orderWithoutItems = {
         id: 'del-absent-items',
@@ -184,11 +235,11 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
         <ReportProduct {...buildProps(orderWithoutItems)} />,
       );
 
-      const somethingElseChip = screen.getByRole('button', {
+      const somethingElseChip = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_something_else'),
       });
       expect(somethingElseChip.props.accessibilityState).toEqual({
-        selected: true,
+        checked: false,
       });
       expect(screen.queryByText('Pork Gyros Pita')).toBeNull();
       expect(getSendButton().props.disabled).toBe(true);
@@ -203,11 +254,11 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       render(<ReportProduct {...buildProps(orderWithNullItems)} />);
 
-      const somethingElseChipNull = screen.getByRole('button', {
+      const somethingElseChipNull = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_something_else'),
       });
       expect(somethingElseChipNull.props.accessibilityState).toEqual({
-        selected: true,
+        checked: false,
       });
       expect(screen.queryByText('Pork Gyros Pita')).toBeNull();
       expect(getSendButton().props.disabled).toBe(true);
@@ -223,18 +274,18 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       render(<ReportProduct {...buildProps(orderWithObjectItems)} />);
 
-      const somethingElseChip = screen.getByRole('button', {
+      const somethingElseChip = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_something_else'),
       });
       expect(somethingElseChip.props.accessibilityState).toEqual({
-        selected: true,
+        checked: false,
       });
       expect(getSendButton().props.disabled).toBe(true);
       expect(screen.queryByText(/NaN/)).toBeNull();
       expect(screen.queryByText(/02/)).toBeNull();
     });
 
-    it('draws without crashing with a mixed list of orderItems (no crash, no NaN, no 02) (row 159)', () => {
+    it('draws without crashing with a mixed list of orderItems and starts with nothing checked (row 159, row 234)', () => {
       const mixedItems = [
         null,
         123,
@@ -255,113 +306,131 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       render(<ReportProduct {...buildProps(orderWithMixedItems)} />);
 
-      // Only items with valid names should appear as chips
-      expect(screen.getByText('Pork Gyros')).toBeTruthy();
-      expect(screen.getByText('Cola Zero')).toBeTruthy();
-      expect(screen.getByText('French Fries')).toBeTruthy();
-      expect(screen.getByText('Salad')).toBeTruthy();
-
-      // First valid item is selected by default
-      const firstItemChip = screen.getByRole('button', { name: 'Pork Gyros' });
+      // Only items with valid names appear as radio chips, and none start checked.
+      const firstItemChip = screen.getByRole('radio', { name: 'Pork Gyros' });
       expect(firstItemChip.props.accessibilityState).toEqual({
-        selected: true,
+        checked: false,
       });
+      expect(screen.getByRole('radio', { name: 'Cola Zero' })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: 'French Fries' })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: 'Salad' })).toBeTruthy();
 
-      // Invalid entries did not create chips
+      // Invalid entries did not create chips.
       expect(screen.queryByText('junk-string')).toBeNull();
-      expect(screen.queryByRole('button', { name: '' })).toBeNull();
+      expect(screen.queryByRole('radio', { name: '' })).toBeNull();
 
-      // No NaN and no 02
+      // No NaN and no 02.
       expect(screen.queryByText(/NaN/)).toBeNull();
       expect(screen.queryByText(/02/)).toBeNull();
     });
   });
 
   describe('Kind and item switching', () => {
-    it('allows toggling between Wrong item and Missing item', async () => {
+    it('allows toggling between Wrong item and Missing item with checked state following the pick', async () => {
       render(<ReportProduct {...buildProps()} />);
 
-      const wrongTouchable = screen.getByRole('button', {
+      const wrongRadio = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_wrong'),
       });
-      const missingTouchable = screen.getByRole('button', {
+      const missingRadio = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_missing'),
       });
 
-      await act(async () => {
-        fireEvent.press(missingTouchable);
-      });
+      await pressChip(i18n.t('translations:report_product_missing'));
+      expect(missingRadio.props.accessibilityState).toEqual({ checked: true });
+      expect(wrongRadio.props.accessibilityState).toEqual({ checked: false });
 
-      expect(missingTouchable.props.accessibilityState).toEqual({
-        selected: true,
-      });
-      expect(wrongTouchable.props.accessibilityState).toEqual({
-        selected: false,
-      });
-
-      await act(async () => {
-        fireEvent.press(wrongTouchable);
-      });
-
-      expect(wrongTouchable.props.accessibilityState).toEqual({
-        selected: true,
-      });
-      expect(missingTouchable.props.accessibilityState).toEqual({
-        selected: false,
-      });
+      await pressChip(i18n.t('translations:report_product_wrong'));
+      expect(wrongRadio.props.accessibilityState).toEqual({ checked: true });
+      expect(missingRadio.props.accessibilityState).toEqual({ checked: false });
     });
 
-    it('allows selecting another item or Something else', async () => {
+    it('allows selecting an item and switching to another item or Something else', async () => {
       render(<ReportProduct {...buildProps()} />);
 
-      const firstItem = screen.getByRole('button', { name: 'Pork Gyros Pita' });
-      const secondItem = screen.getByRole('button', { name: 'Greek Salad' });
-      const somethingElse = screen.getByRole('button', {
+      const firstItem = screen.getByRole('radio', { name: 'Pork Gyros Pita' });
+      const secondItem = screen.getByRole('radio', { name: 'Greek Salad' });
+      const somethingElse = screen.getByRole('radio', {
         name: i18n.t('translations:report_product_something_else'),
       });
 
-      // Switch to Greek Salad
-      await act(async () => {
-        fireEvent.press(secondItem);
-      });
-      expect(secondItem.props.accessibilityState).toEqual({ selected: true });
-      expect(firstItem.props.accessibilityState).toEqual({ selected: false });
+      // Pick Greek Salad.
+      await pressChip('Greek Salad');
+      expect(secondItem.props.accessibilityState).toEqual({ checked: true });
+      expect(firstItem.props.accessibilityState).toEqual({ checked: false });
 
-      // Switch to Something else
-      await act(async () => {
-        fireEvent.press(somethingElse);
-      });
-      expect(somethingElse.props.accessibilityState).toEqual({
-        selected: true,
-      });
-      expect(secondItem.props.accessibilityState).toEqual({ selected: false });
+      // Switch to Something else.
+      await pressChip(i18n.t('translations:report_product_something_else'));
+      expect(somethingElse.props.accessibilityState).toEqual({ checked: true });
+      expect(secondItem.props.accessibilityState).toEqual({ checked: false });
     });
   });
 
-  describe('Validation and Send button state', () => {
-    it('requires a non-empty note when Something else is selected', async () => {
+  describe('Validation and Send button state (row 234)', () => {
+    it('keeps Send disabled when only a kind is chosen, and enables it once an item is also chosen', async () => {
       render(<ReportProduct {...buildProps()} />);
 
-      const somethingElse = screen.getByRole('button', {
-        name: i18n.t('translations:report_product_something_else'),
+      // Pick kind only -> Send stays disabled.
+      await pressChip(i18n.t('translations:report_product_missing'));
+      expect(getSendButton().props.disabled).toBe(true);
+
+      await act(async () => {
+        fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
       });
+      expect(services.orderService.reportProduct).not.toHaveBeenCalled();
+
+      // Now pick an item -> Send becomes enabled.
+      await pressChip('Greek Salad');
+      expect(getSendButton().props.disabled).toBe(false);
+    });
+
+    it('keeps Send disabled when only an item is chosen, and enables it once a kind is also chosen', async () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      // Pick item only -> Send stays disabled.
+      await pressChip('Greek Salad');
+      expect(getSendButton().props.disabled).toBe(true);
+
+      await act(async () => {
+        fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
+      });
+      expect(services.orderService.reportProduct).not.toHaveBeenCalled();
+
+      // Now pick a kind -> Send becomes enabled.
+      await pressChip(i18n.t('translations:report_product_wrong'));
+      expect(getSendButton().props.disabled).toBe(false);
+    });
+
+    it('requires a kind and a non-empty note when Something else is selected', async () => {
+      render(<ReportProduct {...buildProps()} />);
+
       const noteInput = screen.getByPlaceholderText(
         i18n.t('translations:report_note_placeholder'),
       );
 
-      // Select Something else: Send becomes disabled because note is empty
+      // Select Something else and type a note, without picking a kind yet -> still disabled.
+      await pressChip(i18n.t('translations:report_product_something_else'));
       await act(async () => {
-        fireEvent.press(somethingElse);
+        fireEvent.changeText(
+          noteInput,
+          'Customer received wrong brand of drink',
+        );
       });
       expect(getSendButton().props.disabled).toBe(true);
 
-      // Whitespace only: still disabled
+      // Pick a kind -> now enabled because note has real text.
+      await pressChip(i18n.t('translations:report_product_wrong'));
+      expect(getSendButton().props.disabled).toBe(false);
+
+      // Whitespace only -> disabled.
       await act(async () => {
         fireEvent.changeText(noteInput, '     ');
       });
       expect(getSendButton().props.disabled).toBe(true);
 
-      // Real text: enabled
+      // Real text -> enabled.
       await act(async () => {
         fireEvent.changeText(
           noteInput,
@@ -370,24 +439,26 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       });
       expect(getSendButton().props.disabled).toBe(false);
 
-      // Clearing note back: disabled
+      // Clearing note back -> disabled.
       await act(async () => {
         fireEvent.changeText(noteInput, '');
       });
       expect(getSendButton().props.disabled).toBe(true);
     });
 
-    it('keeps Send button enabled when a named item is selected, even with no note', async () => {
+    it('keeps Send button enabled when a kind and a named item are selected, even with no note', async () => {
       render(<ReportProduct {...buildProps()} />);
+
+      await pickKindAndItem();
 
       const noteInput = screen.getByPlaceholderText(
         i18n.t('translations:report_note_placeholder'),
       );
 
-      // Initial state: first item selected, note empty -> enabled
+      // Kind and named item picked, note empty -> enabled.
       expect(getSendButton().props.disabled).toBe(false);
 
-      // Typing whitespace into note while an item is selected keeps it enabled
+      // Typing whitespace into note keeps it enabled.
       await act(async () => {
         fireEvent.changeText(noteInput, '   ');
       });
@@ -395,16 +466,111 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
     });
   });
 
+  describe('Chosen line visibility while typing (row 234)', () => {
+    it('shows "<kind> · <item>" above the note only while focused, shows only the picked half when partial, and hides it on blur', async () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      const noteInput = screen.getByPlaceholderText(
+        i18n.t('translations:report_note_placeholder'),
+      );
+      const wrongLabel = i18n.t('translations:report_product_wrong');
+      const somethingElseLabel = i18n.t(
+        'translations:report_product_something_else',
+      );
+
+      // Focused with nothing picked yet: no chosen line, no stray dot.
+      act(() => {
+        fireEvent(noteInput, 'focus');
+      });
+      expect(screen.queryByText(/·/)).toBeNull();
+
+      // Pick kind only while focused: shows only the kind (two matches: chip + chosen line), no dot.
+      await pressChip(wrongLabel);
+      expect(screen.getAllByText(wrongLabel)).toHaveLength(2);
+      expect(screen.queryByText(/·/)).toBeNull();
+
+      // Pick an item while focused: shows "<kind> · <item>".
+      await pressChip('Greek Salad');
+      expect(screen.getByText(`${wrongLabel} · Greek Salad`)).toBeTruthy();
+
+      // Switch to Something else while focused: updates live to "<kind> · Something else".
+      await pressChip(somethingElseLabel);
+      expect(
+        screen.getByText(`${wrongLabel} · ${somethingElseLabel}`),
+      ).toBeTruthy();
+      expect(screen.queryByText(`${wrongLabel} · Greek Salad`)).toBeNull();
+
+      // Blur hides the chosen line.
+      act(() => {
+        fireEvent(noteInput, 'blur');
+      });
+      expect(
+        screen.queryByText(`${wrongLabel} · ${somethingElseLabel}`),
+      ).toBeNull();
+    });
+
+    it('does not show the chosen line before the note receives focus', async () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      const missingLabel = i18n.t('translations:report_product_missing');
+      await pickKindAndItem(missingLabel, 'Greek Salad');
+
+      expect(screen.queryByText(`${missingLabel} · Greek Salad`)).toBeNull();
+    });
+
+    it('hides the chosen line when keyboardDidHide fires even without blur (row 234 review)', async () => {
+      let hideHandler: KeyboardEventListener | undefined;
+      const keyboardSpy = jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((eventName, handler) => {
+          if (eventName === 'keyboardDidHide') {
+            hideHandler = handler;
+          }
+          return { remove: jest.fn() } as any;
+        });
+
+      try {
+        render(<ReportProduct {...buildProps()} />);
+
+        const wrongLabel = i18n.t('translations:report_product_wrong');
+        await pickKindAndItem(wrongLabel, 'Greek Salad');
+
+        const noteInput = screen.getByPlaceholderText(
+          i18n.t('translations:report_note_placeholder'),
+        );
+        act(() => {
+          fireEvent(noteInput, 'focus');
+        });
+        expect(screen.getByText(`${wrongLabel} · Greek Salad`)).toBeTruthy();
+
+        // Android back gesture closes the keyboard without blurring the input.
+        expect(hideHandler).toBeDefined();
+        act(() => {
+          hideHandler?.({} as KeyboardEvent);
+        });
+        expect(screen.queryByText(`${wrongLabel} · Greek Salad`)).toBeNull();
+      } finally {
+        keyboardSpy.mockRestore();
+      }
+    });
+  });
+
   describe('Sending product report (Happy path)', () => {
-    it('sends default WRONG_ITEM with selected item and undefined note when note is empty', async () => {
+    it('sends the exact tapped kind and item (WRONG_ITEM + first item) with undefined note when note is empty', async () => {
       (services.orderService.reportProduct as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportProduct {...buildProps()} />);
 
+      await pickKindAndItem(
+        i18n.t('translations:report_product_wrong'),
+        'Pork Gyros Pita',
+      );
+
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(services.orderService.reportProduct).toHaveBeenCalledTimes(1);
@@ -415,7 +581,7 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
         note: undefined,
       });
 
-      // Shows thank you alert with OK button
+      // Shows thank you alert with OK button.
       expect(alertSpy).toHaveBeenCalledWith(
         i18n.t('translations:thanks_for_report'),
         '',
@@ -427,7 +593,7 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
         ],
       );
 
-      // Pressing OK navigates back
+      // Pressing OK navigates back.
       const okAction = alertSpy.mock.calls[0][2][0];
       act(() => {
         okAction.onPress();
@@ -435,26 +601,19 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     });
 
-    it('sends MISSING_ITEM with chosen item and trimmed note', async () => {
+    it('sends MISSING_ITEM with the second item and trimmed note (no default WRONG_ITEM or first item)', async () => {
       (services.orderService.reportProduct as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportProduct {...buildProps()} />);
 
-      // Select MISSING_ITEM
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:report_product_missing')),
-        );
-      });
+      await pickKindAndItem(
+        i18n.t('translations:report_product_missing'),
+        'Greek Salad',
+      );
 
-      // Select Greek Salad
-      await act(async () => {
-        fireEvent.press(screen.getByText('Greek Salad'));
-      });
-
-      // Type note with leading/trailing spaces
+      // Type note with leading/trailing spaces.
       const noteInput = screen.getByPlaceholderText(
         i18n.t('translations:report_note_placeholder'),
       );
@@ -464,6 +623,7 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(services.orderService.reportProduct).toHaveBeenCalledWith({
@@ -479,23 +639,18 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       );
     });
 
-    it('sends report with undefined itemName when Something else is selected with note', async () => {
+    it('sends report with undefined itemName when Something else is selected with kind and note', async () => {
       (services.orderService.reportProduct as jest.Mock).mockResolvedValue({
         data: {},
       });
 
       render(<ReportProduct {...buildProps()} />);
 
-      // Select Something else
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(
-            i18n.t('translations:report_product_something_else'),
-          ),
-        );
-      });
+      await pickKindAndItem(
+        i18n.t('translations:report_product_wrong'),
+        i18n.t('translations:report_product_something_else'),
+      );
 
-      // Type note
       const noteInput = screen.getByPlaceholderText(
         i18n.t('translations:report_note_placeholder'),
       );
@@ -505,6 +660,7 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(services.orderService.reportProduct).toHaveBeenCalledWith({
@@ -529,23 +685,26 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       );
 
       render(<ReportProduct {...buildProps()} />);
+      await pickKindAndItem();
 
-      // First tap
+      // First tap.
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(services.orderService.reportProduct).toHaveBeenCalledTimes(1);
       expect(getSendButton().props.disabled).toBe(true);
       expect(getSendButton().props.isLoading).toBe(true);
 
-      // Attempt second tap while in-flight
+      // Attempt second tap while in-flight.
       await act(async () => {
         fireEvent.press(getSendButton());
+        jest.runOnlyPendingTimers();
       });
       expect(services.orderService.reportProduct).toHaveBeenCalledTimes(1);
 
-      // Resolve the promise
+      // Resolve the promise.
       await act(async () => {
         deferred.resolve({ data: {} });
       });
@@ -570,33 +729,37 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       );
 
       render(<ReportProduct {...buildProps()} />);
+      await pickKindAndItem();
 
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
         i18n.t('translations:report_failed_title'),
         i18n.t('translations:report_product_refused_body'),
       );
-      // Rider stays on the screen so they know what happened
+      // Rider stays on the screen so they know what happened.
       expect(mockNavigation.goBack).not.toHaveBeenCalled();
-      // Button re-enabled after failure
+      // Button re-enabled after failure.
       expect(getSendButton().props.disabled).toBe(false);
     });
 
     it('shows network failure alert body when network fails without response', async () => {
       const networkError = new AxiosError('Network error');
-      // No response property simulates no network / timeout
+      // No response property simulates no network / timeout.
 
       (services.orderService.reportProduct as jest.Mock).mockRejectedValue(
         networkError,
       );
 
       render(<ReportProduct {...buildProps()} />);
+      await pickKindAndItem();
 
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
@@ -613,9 +776,11 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
       );
 
       render(<ReportProduct {...buildProps()} />);
+      await pickKindAndItem();
 
       await act(async () => {
         fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        jest.runOnlyPendingTimers();
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
@@ -636,14 +801,14 @@ describe('ReportProduct screen (spec 0032, AC-1, AC-2, AC-9)', () => {
 
     it('uses behavior "padding" on KeyboardAvoidingView on Android as well as iOS', () => {
       try {
-        // Test Android behavior
+        // Test Android behavior.
         Platform.OS = 'android';
         const androidRender = render(<ReportProduct {...buildProps()} />);
         const androidKav = androidRender.UNSAFE_getByType(KeyboardAvoidingView);
         expect(androidKav.props.behavior).toBe('padding');
         androidRender.unmount();
 
-        // Test iOS behavior
+        // Test iOS behavior.
         Platform.OS = 'ios';
         const iosRender = render(<ReportProduct {...buildProps()} />);
         const iosKav = iosRender.UNSAFE_getByType(KeyboardAvoidingView);
