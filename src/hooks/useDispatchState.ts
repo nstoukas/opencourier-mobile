@@ -26,6 +26,14 @@ export type DispatchState = {
 
 const EVERY_MINUTE = 60_000;
 
+// The one way to ask the server for the stop. Shared by the banner's query and the reader below, so the
+// cached query always carries a fetch function (row 270: a useQuery with none logs an error in dev builds).
+const fetchDispatchState = async (): Promise<DispatchState> => {
+  const { data } = await client.get('dispatch-state');
+  // Every response is wrapped by the backend as { error, result }.
+  return data.result;
+};
+
 // Read when Home opens, every 60 s while Home is in front and the app is in the foreground, and when
 // the app comes back to the foreground (AC-7). Since row 207 a stop's start and end also arrive live and
 // by push (`dispatchStopNotice.ts`), which reads this query again at once; the polling stays for a phone
@@ -37,11 +45,7 @@ export const useDispatchState = (inFront: boolean = true) => {
   );
   const query = useQuery({
     queryKey: [QueryKeys.dispatchState],
-    queryFn: async (): Promise<DispatchState> => {
-      const { data } = await client.get('dispatch-state');
-      // Every response is wrapped by the backend as { error, result }.
-      return data.result;
-    },
+    queryFn: fetchDispatchState,
     // false stops the timer; it starts again when both come back.
     refetchInterval: inFront && appActive ? EVERY_MINUTE : false,
   });
@@ -61,10 +65,12 @@ export const useDispatchState = (inFront: boolean = true) => {
 };
 
 // Row 237 (test round F12): whether a dispatch stop is on now, read from the same cache the banner keeps
-// fresh. `enabled: false` makes this a reader only: it never asks the server and adds no second timer.
+// fresh. `enabled: false` makes this a reader only: it never asks the server and adds no second timer. It
+// still names the fetch function (row 270): never called from here, it keeps React Query's dev check quiet.
 export const useIsDispatchStopped = (): boolean => {
   const { data } = useQuery<DispatchState>({
     queryKey: [QueryKeys.dispatchState],
+    queryFn: fetchDispatchState,
     enabled: false,
   });
   return Boolean(data?.current);
