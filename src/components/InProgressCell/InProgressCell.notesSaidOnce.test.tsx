@@ -128,5 +128,56 @@ describe('InProgressCell notes said once (row 235)', () => {
       expect(sheet.getAllByText('Ring twice')).toHaveLength(1);
       expect(allTexts(screen).join('\n')).not.toMatch(/Floor:|Doorbell:/);
     });
+
+    // Row 266: after a restaurant's edit the backend leaves the text as sent
+    // in `dropoffNotes` and the note behind admin's line in
+    // `dropoffSellerNotes` (the rider's copy).
+    it('row 266: after the restaurant edits its note, the edited note shows once, as the restaurant’s, and the old one nowhere', () => {
+      const screen = render(
+        <InProgressCell
+          {...props}
+          order={order({
+            dropoffNotes: 'Floor: 3 · Doorbell: Papadopoulou\nRing once',
+            dropoffSellerNotes: 'Ring once',
+          })}
+        />,
+      );
+
+      const line = screen.getByTestId('job-notes-line');
+      expect(within(line).getByText('Ring once')).toBeTruthy();
+      expect(within(line).queryByText(/^\+\d/)).toBeNull();
+
+      const sheet = openNotes(screen);
+      expect(sheet.getByText(restaurantLabel)).toBeTruthy();
+      expect(sheet.queryByText(customerLabel)).toBeNull();
+      expect(sheet.getAllByText('Ring once')).toHaveLength(1);
+      const texts = allTexts(screen).join('\n');
+      expect(texts).not.toContain('Ring twice');
+      expect(texts).not.toMatch(/Floor:|Doorbell:/);
+    });
+
+    it('row 266: a floor the restaurant corrected by hand reaches the rider once, under the restaurant’s label', () => {
+      const corrected = 'Floor: 4 · Doorbell: Papadopoulou\nRing twice';
+      const screen = render(
+        <InProgressCell
+          {...props}
+          order={order({
+            dropoffNotes: corrected,
+            dropoffSellerNotes: corrected,
+          })}
+        />,
+      );
+
+      const line = screen.getByTestId('job-notes-line');
+      expect(within(line).getByText(corrected)).toBeTruthy();
+      expect(within(line).queryByText(/^\+\d/)).toBeNull();
+
+      const sheet = openNotes(screen);
+      expect(sheet.getByText(restaurantLabel)).toBeTruthy();
+      expect(sheet.queryByText(customerLabel)).toBeNull();
+      expect(sheet.getAllByText(corrected)).toHaveLength(1);
+      // Its note is not said a second time on its own, as the customer's.
+      expect(sheet.queryAllByText(/^Ring twice$/)).toHaveLength(0);
+    });
   });
 });

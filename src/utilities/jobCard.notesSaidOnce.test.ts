@@ -275,3 +275,183 @@ describe('notes said once (row 235)', () => {
     });
   });
 });
+
+// Row 266 (mobile half): after a restaurant edits its drop off note, the
+// rider's job card shows the edited note, and admin's floor and doorbell line
+// stays apart from it. The backend's edit writes the note behind that line to
+// `dropoffSellerNotes` (the rider's copy) and the text as sent to
+// `dropoffNotes` (`sellerNoteAfterEdit`, src/domains/delivery/dropoff-notes.ts).
+// Review ruling: only this order's own exact line comes off; a line that
+// differs (a floor corrected by hand) is the restaurant's words and reaches
+// the rider as written.
+const EDITED_NOTE = 'Ring once';
+
+// The shared strings with the note behind the line swapped for `note`.
+const lineOf = (shared: string): string => shared.split('\n')[0];
+const editedBehind = (shared: string, note: string): string =>
+  `${lineOf(shared)}\n${note}`;
+
+// Each shared string with the order fields that make its line.
+const SHARED_SHAPES: Array<[string, string, Partial<Order>]> = [
+  [
+    'floor and doorbell',
+    SHAPE_2_LINE_AND_NOTE,
+    { dropoffFloor: '3', dropoffDoorbell: 'Papadopoulou' },
+  ],
+  ['floor only', FLOOR_ONLY, { dropoffFloor: '3', dropoffDoorbell: null }],
+  [
+    'doorbell only',
+    DOORBELL_ONLY,
+    { dropoffFloor: null, dropoffDoorbell: 'Papadopoulou' },
+  ],
+];
+
+// The words shown at the drop off, one string.
+const shownAtDropoff = (order: Order): string =>
+  notesFor(order, 'dropoff')
+    .map(note => note.text)
+    .join('\n');
+
+// How many times `part` appears in `text`.
+const timesIn = (text: string, part: string): number =>
+  text.split(part).length - 1;
+
+describe('an edited note reaches the rider (row 266)', () => {
+  describe('1. after the restaurant edits its note, the card shows the edited note once, as the restaurant’s', () => {
+    it.each(SHARED_SHAPES)(
+      '%s: the edited note, never the old one, and no English line',
+      (_name, shared, fields) => {
+        // As the backend leaves the order after the edit.
+        const order = orderWith({
+          ...fields,
+          dropoffNotes: editedBehind(shared, EDITED_NOTE),
+          dropoffSellerNotes: EDITED_NOTE,
+        });
+        expect(customerNoteOf(order)).toBe('');
+        expect(notesFor(order, 'dropoff')).toEqual([
+          { author: 'restaurant', text: EDITED_NOTE },
+        ]);
+        expect(shownAtDropoff(order)).not.toContain(RESTAURANT_NOTE);
+        expect(shownAtDropoff(order)).not.toMatch(/Floor:|Doorbell:/);
+      },
+    );
+
+    it('the restaurant deletes the line and types a plain note: shown once, as the restaurant’s', () => {
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: EDITED_NOTE,
+        dropoffSellerNotes: EDITED_NOTE,
+      });
+      expect(notesFor(order, 'dropoff')).toEqual([
+        { author: 'restaurant', text: EDITED_NOTE },
+      ]);
+    });
+
+    it('the restaurant clears its note, keeping the line: nothing is shown', () => {
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: SHAPE_1_LINE_ONLY,
+        dropoffSellerNotes: '',
+      });
+      expect(notesFor(order, 'dropoff')).toEqual([]);
+    });
+
+    it('a restaurant system that keeps its note apart: the edited note still reaches the rider, as the customer’s', () => {
+      // The backend leaves the rider's copy alone here (the two notes
+      // differed before the edit), so the edit reaches the card only
+      // through `dropoffNotes`.
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: editedBehind(SHAPE_1_LINE_ONLY, 'Call me on arrival'),
+        dropoffSellerNotes: 'Leave at desk',
+      });
+      expect(notesFor(order, 'dropoff')).toEqual([
+        { author: 'customer', text: 'Call me on arrival' },
+        { author: 'restaurant', text: 'Leave at desk' },
+      ]);
+    });
+  });
+
+  describe('2. only the order’s own exact line comes off; a line that differs reaches the rider as written (review ruling)', () => {
+    it('a floor the restaurant corrected by hand shows once, as the restaurant’s, with its note', () => {
+      const corrected = 'Floor: 4 · Doorbell: Papadopoulou\nRing twice';
+      // The backend copies the whole corrected text to the rider's copy.
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: corrected,
+        dropoffSellerNotes: corrected,
+      });
+      expect(customerNoteOf(order)).toBe('');
+      expect(notesFor(order, 'dropoff')).toEqual([
+        { author: 'restaurant', text: corrected },
+      ]);
+      expect(timesIn(shownAtDropoff(order), 'Floor: 4')).toBe(1);
+      expect(timesIn(shownAtDropoff(order), 'Ring twice')).toBe(1);
+    });
+
+    it('a doorbell the restaurant added by hand to a floor only order shows once, as the restaurant’s', () => {
+      const corrected = 'Floor: 3 · Doorbell: Nikolaou\nRing twice';
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: '',
+        dropoffNotes: corrected,
+        dropoffSellerNotes: corrected,
+      });
+      expect(notesFor(order, 'dropoff')).toEqual([
+        { author: 'restaurant', text: corrected },
+      ]);
+    });
+
+    it('a corrected line in a note kept apart from the rider’s copy shows whole, as the customer’s', () => {
+      const corrected = 'Floor: 4 · Doorbell: Papadopoulou\nCall me on arrival';
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: corrected,
+        dropoffSellerNotes: 'Leave at desk',
+      });
+      expect(customerNoteOf(order)).toBe(corrected);
+      expect(notesFor(order, 'dropoff')).toEqual([
+        { author: 'customer', text: corrected },
+        { author: 'restaurant', text: 'Leave at desk' },
+      ]);
+    });
+
+    it('a note that merely starts with "Doorbell: " is kept whole on an order with a floor and doorbell', () => {
+      const order = orderWith({
+        dropoffFloor: '3',
+        dropoffDoorbell: 'Papadopoulou',
+        dropoffNotes: 'Doorbell: broken, please knock',
+        dropoffSellerNotes: '',
+      });
+      expect(customerNoteOf(order)).toBe('Doorbell: broken, please knock');
+    });
+
+    it('an order with no floor or doorbell keeps a "Floor: 2" text whole, once', () => {
+      const text = 'Floor: 2\nRing';
+      const apart = orderWith({
+        dropoffFloor: null,
+        dropoffDoorbell: null,
+        dropoffNotes: text,
+        dropoffSellerNotes: '',
+      });
+      expect(notesFor(apart, 'dropoff')).toEqual([
+        { author: 'customer', text },
+      ]);
+      // After an edit the backend copies it whole: once, as the restaurant’s.
+      const copied = orderWith({
+        dropoffFloor: null,
+        dropoffDoorbell: null,
+        dropoffNotes: text,
+        dropoffSellerNotes: text,
+      });
+      expect(notesFor(copied, 'dropoff')).toEqual([
+        { author: 'restaurant', text },
+      ]);
+    });
+  });
+});
