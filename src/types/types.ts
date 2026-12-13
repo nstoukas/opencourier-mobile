@@ -606,6 +606,9 @@ export type ComplaintCategory =
   | 'FOOD_DAMAGED'
   | 'OTHER';
 
+// Spec 0075 (row 267): a decision's coded finding, worded by the app in the rider's language.
+export type ComplaintFinding = 'NO_FAULT' | 'UPHELD' | 'UNCLEAR';
+
 // One complaint as the backend's ComplaintCourierDto sends it. The filer is only a kind: an admin's name
 // never reaches the phone (AC-4).
 export type Complaint = {
@@ -625,6 +628,9 @@ export type Complaint = {
   repliedAt: string | null;
   // True when the co-op typed the reply from a phone call (the rider's account was deactivated).
   replyEnteredForRider: boolean;
+  // Spec 0075: null on a decision made before it (its text is in outcome), and before a decision.
+  finding: ComplaintFinding | null;
+  // The co-op's note on the decision (always there when upheld), or an old decision's whole text.
   outcome: string | null;
   decidedAt: string | null;
   withdrawnReason: string | null;

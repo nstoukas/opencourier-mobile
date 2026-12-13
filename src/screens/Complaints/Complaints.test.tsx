@@ -53,6 +53,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
     riderReply: null,
     repliedAt: null,
     replyEnteredForRider: false,
+    finding: null,
     outcome: null,
     decidedAt: null,
     withdrawnReason: null,
@@ -77,6 +78,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
     riderReply: null,
     repliedAt: null,
     replyEnteredForRider: false,
+    finding: null,
     outcome: null,
     decidedAt: null,
     withdrawnReason: null,
@@ -477,6 +479,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       const decidedComplaint: Complaint = {
         ...sampleComplaintAboutYou,
         status: 'DECIDED',
+        finding: null,
         outcome: 'Co-op concluded the delay was due to roadworks; no fault.',
         decidedAt: '2026-11-21T16:00:00.000Z',
       };

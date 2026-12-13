@@ -1062,6 +1062,10 @@ export default {
   complaint_open_about_you: 'Your reply is with the co-op. A person decides.',
   complaint_open_yours: 'With the co-op. A person decides.',
   complaint_outcome: 'Outcome',
+  // A decision's finding (spec 0075), shown in place of "Outcome".
+  complaint_finding_NO_FAULT: 'No fault',
+  complaint_finding_UPHELD: 'Upheld',
+  complaint_finding_UNCLEAR: 'Unclear',
   complaint_decided_on: 'On {{when}}',
   complaint_withdrawn: 'Withdrawn by the co-op',
   complaint_withdrawn_about_you: 'Withdrawn. No finding against you.',

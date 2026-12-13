@@ -25,6 +25,7 @@ import { Complaint } from '@app/types/types';
 import {
   COMPLAINT_TEXT_MAX_LENGTH,
   complaintCategoryKey,
+  complaintFindingKey,
 } from '@app/utilities/complaints';
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
 import { styles } from './Complaints.styles';
@@ -98,8 +99,8 @@ const ReplyBox = ({ complaint }: { complaint: Complaint }) => {
   );
 };
 
-// One complaint: who and what, the job, the full words (AC-4), then the reply, the outcome or the
-// withdrawal (AC-7). Nothing on it counts or ranks anything (value 5).
+// One complaint: who and what, the job, the full words (AC-4), then the reply, the finding and its note
+// (spec 0075) or the withdrawal (AC-7). Nothing on it counts or ranks anything (value 5).
 const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
   const { t } = useTranslation();
   const aboutYou = complaint.role === 'ABOUT_YOU';
@@ -165,8 +166,14 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
 
       {complaint.status === 'DECIDED' ? (
         <View style={styles.block}>
+          {/* Spec 0075: the finding's word in place of "Outcome", with the note under it when there is
+              one. A decision made before findings keeps the "Outcome" heading over its text. */}
           <Text style={styles.blockTitle}>
-            {t('translations:complaint_outcome')}
+            {complaint.finding
+              ? t(complaintFindingKey(complaint.finding), {
+                  defaultValue: t('translations:complaint_outcome'),
+                })
+              : t('translations:complaint_outcome')}
           </Text>
           {complaint.outcome ? (
             <Text style={styles.line}>{complaint.outcome}</Text>

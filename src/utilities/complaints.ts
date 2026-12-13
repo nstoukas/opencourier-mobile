@@ -18,10 +18,15 @@ export const COMPLAINT_CATEGORIES: Record<
   RIDER: ['LATE', 'RUDE', 'FOOD_DAMAGED', 'OTHER'],
 };
 
-// The backend keeps a complaint, a reply and an outcome to 1000 characters each.
+// The backend keeps a complaint, a reply and a decision's note to 1000 characters each.
 export const COMPLAINT_TEXT_MAX_LENGTH = 1000;
 
 // The translation key of a category's words. A code the app does not know (a newer server) reads
 // "Other" rather than showing the raw code.
 export const complaintCategoryKey = (category: string): string =>
   `translations:complaint_category_${category}`;
+
+// Spec 0075 (row 267): the translation key of a decision's finding (No fault, Upheld, Unclear). The
+// screen falls back to "Outcome" for a code the app does not know (a newer server).
+export const complaintFindingKey = (finding: string): string =>
+  `translations:complaint_finding_${finding}`;
