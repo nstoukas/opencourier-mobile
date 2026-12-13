@@ -1,7 +1,9 @@
 import React from 'react';
 import { Alert } from 'react-native';
+import { AxiosError } from 'axios';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -53,8 +55,13 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // Unmount before resetting i18n so a mounted useTranslation hook does not update outside act().
+    cleanup();
     alertSpy.mockRestore();
+    if (i18n.language !== 'en') {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('loads the name and phone stored on the server into the two boxes', async () => {
@@ -285,6 +292,264 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       expect(saveButton().props.disabled).toBe(true);
       pressSave();
       expect(mockSave).not.toHaveBeenCalled();
+    });
+  });
+
+  // Row 227: the emergency contact must be a callable international number; invalid numbers are
+  // refused in the rider's language on the phone and from the server, and clearing says so plainly.
+  describe('callable international phone (row 227)', () => {
+    const EN_REFUSAL =
+      'Write the number with + and the country code, for example +30 691 234 5678.';
+    const EL_REFUSAL =
+      'Γράψτε τον αριθμό με + και τον κωδικό χώρας, για παράδειγμα +30 691 234 5678.';
+    const EN_REMOVED = 'Removed. The co-op has no number to call.';
+    const EL_REMOVED = 'Αφαιρέθηκε. Ο συνεταιρισμός δεν έχει αριθμό για κλήση.';
+    const EN_SAVED = 'Saved. The co-op can see it.';
+
+    // Builds an AxiosError with the backend's ResponseFormatMiddleware shape ({ error, result }).
+    const serverRefusal = (
+      status: number,
+      item: { code?: string; message?: string },
+    ) => {
+      const error = new AxiosError('Request failed');
+      error.response = {
+        status,
+        statusText: String(status),
+        headers: {},
+        config: {} as any,
+        data: { error: true, result: [{ ...item, statusCode: status }] },
+      };
+      return error;
+    };
+
+    const phoneErrorLine = () =>
+      screen.getByTestId('emergency-contact-phone-error');
+
+    it('refuses "123" on the phone without sending and shows the English sentence', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '123');
+      fireEvent(saveButton(), 'press');
+
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+    });
+
+    it('shows the phone refusal in Greek when the rider uses Greek', async () => {
+      await i18n.changeLanguage('el');
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '123');
+      fireEvent(saveButton(), 'press');
+
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(phoneErrorLine().props.children).toBe(EL_REFUSAL);
+    });
+
+    it('sends a valid number typed with spaces as typed and trimmed (not compact) and says Saved', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '  +30 691 234 5678  ');
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      expect(mockSave).toHaveBeenCalledWith({
+        name: 'Maria Rider',
+        phone: '+30 691 234 5678',
+      });
+      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      expect(alertSpy).toHaveBeenCalledWith(EN_SAVED);
+    });
+
+    it('emptying a stored phone says it was removed and the co-op has no number to call', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '');
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      expect(mockSave).toHaveBeenCalledWith({
+        name: 'Maria Rider',
+        phone: null,
+      });
+      expect(alertSpy).toHaveBeenCalledWith(EN_REMOVED);
+    });
+
+    it('emptying a stored phone says it was removed in Greek when the rider uses Greek', async () => {
+      await i18n.changeLanguage('el');
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '');
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      expect(alertSpy).toHaveBeenCalledWith(EL_REMOVED);
+    });
+
+    it.each([
+      ['only spaces', '   ', null],
+      ['only dashes', ' - - ', '- -'],
+    ])(
+      'replacing a stored phone with %s also says it was removed',
+      async (_label, typed, expectedSent) => {
+        renderScreen();
+        await loaded('Maria Rider', '+306922222222');
+
+        fireEvent.changeText(phoneBox(), typed);
+        fireEvent(saveButton(), 'press');
+
+        await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+        expect(mockSave).toHaveBeenCalledWith({
+          name: 'Maria Rider',
+          phone: expectedSent,
+        });
+        expect(alertSpy).toHaveBeenCalledWith(EN_REMOVED);
+      },
+    );
+
+    it('a rider with no stored phone who saves empty sees Saved, not Removed', async () => {
+      mockFetch.mockResolvedValue({ name: 'Maria Rider', phone: null });
+      renderScreen();
+      await loaded('Maria Rider', '');
+
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      expect(mockSave).toHaveBeenCalledWith({
+        name: 'Maria Rider',
+        phone: null,
+      });
+      expect(alertSpy).toHaveBeenCalledWith(EN_SAVED);
+    });
+
+    it('a server 400 with EMERGENCY_PHONE_NOT_INTERNATIONAL puts the refusal on the line with no pop up', async () => {
+      mockSave.mockRejectedValueOnce(
+        serverRefusal(400, {
+          code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL',
+          message: 'Server fallback text',
+        }),
+      );
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() =>
+        expect(phoneErrorLine().props.children).toBe(EN_REFUSAL),
+      );
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('a server 400 with EMERGENCY_PHONE_NOT_INTERNATIONAL renders in Greek under el', async () => {
+      await i18n.changeLanguage('el');
+      mockSave.mockRejectedValueOnce(
+        serverRefusal(400, {
+          code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL',
+          message: 'Server English fallback',
+        }),
+      );
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() =>
+        expect(phoneErrorLine().props.children).toBe(EL_REFUSAL),
+      );
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('a server 400 with another code shows its message in a pop up, not on the phone line', async () => {
+      mockSave.mockRejectedValueOnce(
+        serverRefusal(400, {
+          code: 'OTHER_REFUSAL_CODE',
+          message: 'Contact updates are paused right now.',
+        }),
+      );
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          'Contact updates are paused right now.',
+        ),
+      );
+      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('a server 500 with the same refusal body shape shows Could not save instead of the phone line', async () => {
+      mockSave.mockRejectedValueOnce(
+        serverRefusal(500, {
+          code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL',
+          message: 'Unexpected server failure',
+        }),
+      );
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent(saveButton(), 'press');
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith('Could not save. Try again.'),
+      );
+      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('typing in the phone box clears the error line, while typing in the name box does not', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '123');
+      fireEvent(saveButton(), 'press');
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+
+      fireEvent.changeText(nameBox(), 'Eleni Rider');
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+
+      fireEvent.changeText(phoneBox(), '+306912345678');
+      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+    });
+
+    // Review ruling (c2131af): an old uncallable number stored before row 227 is flagged on load.
+    it('loading an already uncallable stored number ("123") shows the error line at once, and Save sends nothing', async () => {
+      mockFetch.mockResolvedValue({ name: 'Maria Rider', phone: '123' });
+      renderScreen();
+
+      await loaded('Maria Rider', '123');
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+
+      fireEvent(saveButton(), 'press');
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+    });
+
+    // Review ruling (c2131af): Android TalkBack needs accessibilityLiveRegion="polite" alongside role="alert".
+    it('marks the phone error line as a polite live alert for screen readers', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.changeText(phoneBox(), '123');
+      fireEvent(saveButton(), 'press');
+
+      const line = phoneErrorLine();
+      expect(line.props.accessibilityRole).toBe('alert');
+      expect(line.props.accessibilityLiveRegion).toBe('polite');
     });
   });
 });
