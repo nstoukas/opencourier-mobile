@@ -1,7 +1,8 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import {
   AccountChange,
   fetchAccountChanges,
@@ -138,8 +139,8 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
       ).toBe('vehiclePlate changed by the co-op: A → B');
     });
 
-    // Spec 0050 (cross check 14): an admin downloaded the rider's monthly statement.
-    it('a statement download by the co-op names the month and the format', () => {
+    // Spec 0050 (cross check 14), row 237: an admin downloaded the rider's monthly statement, month in words.
+    it('a statement download by the co-op names the month in words and the format', () => {
       expect(
         accountChangeLine(
           change({
@@ -149,7 +150,7 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
           }),
           t,
         ),
-      ).toBe('The co-op downloaded your statement for 2026-10 PDF');
+      ).toBe('The co-op downloaded your statement for October 2026 PDF');
     });
 
     it('a statement download never reads as an edited field ("statement changed by ...")', () => {
@@ -162,7 +163,8 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
         t,
       );
 
-      expect(line).toContain('2026-09 CSV');
+      expect(line).toContain('September 2026 CSV');
+      expect(line).not.toContain('2026-09');
       expect(line).not.toContain('changed by');
       expect(line).not.toContain('→');
       expect(line).not.toContain('empty');
@@ -223,8 +225,15 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
       });
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      cleanup();
       queryClient.clear();
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+      setAppLocale('en');
     });
 
     it('is titled "Changes by the co-op"', async () => {
@@ -278,11 +287,12 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
       expect(screen.getByText('Your password was changed by you')).toBeTruthy();
       expect(screen.getByText('Reason: Came back')).toBeTruthy();
       expect(screen.getByText('Reason: Left the co-op')).toBeTruthy();
-      // The co-op's clock (Athens): 18:30 UTC on 20 November is 20:30 there.
-      expect(screen.getByText(/2026-11-20\s+20:30/)).toBeTruthy();
+      // The co-op's clock (Athens), row 237 in words: 18:30 UTC on 20 November is 20:30 there.
+      expect(screen.getByText('20 November 2026, 20:30')).toBeTruthy();
+      expect(screen.queryByText(/2026-11-20/)).toBeNull();
     });
 
-    it('spec 0050: a statement download by the co-op is listed like any other change', async () => {
+    it('spec 0050: a statement download by the co-op is listed like any other change, with the month in words', async () => {
       mockFetch.mockResolvedValue([
         change({
           id: 's1',
@@ -296,10 +306,36 @@ describe('AccountChanges (spec 0051, AC-7)', () => {
 
       expect(
         await screen.findByText(
-          'The co-op downloaded your statement for 2026-10 PDF',
+          'The co-op downloaded your statement for October 2026 PDF',
         ),
       ).toBeTruthy();
+      expect(screen.queryByText(/2026-10/)).toBeNull();
       expect(screen.queryByText(/Reason:/)).toBeNull();
+    });
+
+    it('in Greek, shows the day, clock and statement month in Greek words on the co-op clock, never ISO (row 237)', async () => {
+      setAppLocale('el');
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      mockFetch.mockResolvedValue([
+        change({
+          id: 'g1',
+          kind: 'STATEMENT_DOWNLOADED',
+          field: 'statement',
+          newValue: '2026-10 PDF',
+          createdAt: '2026-11-20T18:30:00.000Z',
+        }),
+      ]);
+
+      renderScreen();
+
+      expect(
+        await screen.findByText('20 Νοεμβρίου 2026, 20:30'),
+      ).toBeTruthy();
+      expect(screen.getByText(/Οκτώβριος 2026 PDF/)).toBeTruthy();
+      expect(screen.queryByText(/2026-11-20/)).toBeNull();
+      expect(screen.queryByText(/2026-10/)).toBeNull();
     });
 
     it('a change with no reason shows no "Reason:" line', async () => {

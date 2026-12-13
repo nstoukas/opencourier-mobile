@@ -48,6 +48,33 @@ describe('HomeCard (spec 0018, AC-8)', () => {
       expect(defaultProps.onGoOffline).toHaveBeenCalledTimes(1);
     });
 
+    // Row 237 (item 14): under a dispatch stop banner, "Waiting for offers" is hidden.
+    it('hides home-card-waiting in Online mode when dispatchStopped is true, and shows it when false (row 237, item 14)', () => {
+      const { queryByTestId, queryByText, getByText, rerender } = render(
+        <HomeCard
+          {...defaultProps}
+          mode={HomeCardMode.Online}
+          dispatchStopped={true}
+        />,
+      );
+
+      expect(queryByTestId('home-card-waiting')).toBeNull();
+      expect(queryByText(i18n.t('translations:waiting_for_offers'))).toBeNull();
+      // The action buttons still stay available.
+      expect(getByText(i18n.t('translations:last_call_button'))).toBeTruthy();
+      expect(getByText(i18n.t('translations:go_offline'))).toBeTruthy();
+
+      rerender(
+        <HomeCard
+          {...defaultProps}
+          mode={HomeCardMode.Online}
+          dispatchStopped={false}
+        />,
+      );
+      expect(queryByTestId('home-card-waiting')).toBeTruthy();
+      expect(getByText(i18n.t('translations:waiting_for_offers'))).toBeTruthy();
+    });
+
     it('renders LastCall mode with explanation sentence, Stay online button, and Go offline button', () => {
       const { getByTestId, getByText } = render(
         <HomeCard {...defaultProps} mode={HomeCardMode.LastCall} />,

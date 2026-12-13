@@ -267,4 +267,27 @@ describe('AC-5, AC-6, AC-7: Button component', () => {
       expect(view.getByLabelText('Moving the pin')).toBeTruthy();
     });
   });
+
+  // Row 237 (item 2): Greek labels starting with Έ, Ή, Ί or Ύ get a leading hair space (U+200A)
+  // so Android does not clip their accent; English labels get none.
+  describe('leading accent room (row 237, item 2)', () => {
+    it('prepends U+200A before a Greek label starting with Έ, Ή, Ί or Ύ', () => {
+      const { getByText } = render(
+        <Button title="Έφτασα" onPress={() => {}} />,
+      );
+      // normalizer: s => s stops RNTL from trimming the leading hair space.
+      const node = getByText('\u200AΈφτασα', { normalizer: s => s });
+      expect(node.props.children).toBe('\u200AΈφτασα');
+      expect(node.props.children.charCodeAt(0)).toBe(0x200a);
+    });
+
+    it('adds no hair space before an English label', () => {
+      const { getByText } = render(
+        <Button title="Arrived" onPress={() => {}} />,
+      );
+      const node = getByText('Arrived', { normalizer: s => s });
+      expect(node.props.children).toBe('Arrived');
+      expect(node.props.children.charCodeAt(0)).not.toBe(0x200a);
+    });
+  });
 });

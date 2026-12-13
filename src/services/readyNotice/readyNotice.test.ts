@@ -9,6 +9,7 @@ import {
   parseJobReadyUpdate,
 } from '@app/utilities/readySignals';
 import {
+  cancelReadyNotice,
   READY_CHANNEL_ID,
   resetReadyNoticeForTests,
   showReadyNotice,
@@ -280,6 +281,37 @@ describe('showReadyNotice (spec 0023, AC-6)', () => {
       resetReadyNoticeForTests();
       await showReadyNotice(delay, NOW);
       expect(posted()).toBe(2);
+    });
+  });
+
+  // Row 237 (item 13): cancelReadyNotice removes ready-<id> from the tray, forgets its mark,
+  // never touches edited-<id>, and never throws.
+  describe('cancelReadyNotice (row 237, item 13)', () => {
+    it('cancels ready-<id>, never touches edited-<id>, and forgets the shown mark', async () => {
+      await showReadyNotice(delay, NOW);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      await cancelReadyNotice('del-1');
+
+      expect(notifee.cancelNotification).toHaveBeenCalledTimes(1);
+      expect(notifee.cancelNotification).toHaveBeenCalledWith('ready-del-1');
+      expect(notifee.cancelNotification).not.toHaveBeenCalledWith(
+        'edited-del-1',
+      );
+
+      // Because the mark was forgotten, a later notice for the same update posts again.
+      await showReadyNotice(delay, NOW);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it('never throws if notifee.cancelNotification rejects', async () => {
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+      (notifee.cancelNotification as jest.Mock).mockRejectedValueOnce(
+        new Error('tray error'),
+      );
+
+      await expect(cancelReadyNotice('del-1')).resolves.toBeUndefined();
+      logSpy.mockRestore();
     });
   });
 });

@@ -36,6 +36,11 @@ import { useJobContact } from '@app/hooks/useJobContact';
 import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
 import { DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
+import { RootScreen } from '@app/navigation/types';
+import {
+  resetModalCallbacksForTests,
+  runStatusConfirm,
+} from '@app/navigation/modalCallbacks';
 import { RouteLeg, RouteLegKind, StackRoute } from '@app/types/route';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { services } from '@app/services/service';
@@ -74,6 +79,7 @@ jest.mock('@app/hooks/useDispatchState', () => ({
     isLoading: false,
     refetch: jest.fn(),
   })),
+  useIsDispatchStopped: jest.fn(() => Boolean(mockDispatchState?.current)),
 }));
 
 let mockJobContact: any = {
@@ -1397,6 +1403,64 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(180);
       expect(mockFitToCoordinates).toHaveBeenCalledTimes(callsBeforeLayout + 1);
 
+      unmount();
+    });
+  });
+
+  describe('Row 237: dispatch stop hides Waiting for offers and confirms pass plain-data params', () => {
+    beforeEach(() => {
+      mockHomeOrders = {
+        ...mockHomeOrders,
+        dataSourceNew: [],
+        dataSourceInProgress: [],
+      };
+    });
+
+    afterEach(() => {
+      resetModalCallbacksForTests();
+    });
+
+    it('hides home-card-waiting when a dispatch stop is active, and shows it otherwise (item 14)', () => {
+      mockUser = { ...mockUser, status: UserStatus.Online };
+      mockDispatchState = {
+        current: {
+          reason: 'HEAT',
+          startsAt: '2026-11-01T10:00:00Z',
+          endsAt: '2026-11-01T15:00:00Z',
+          message: 'Dispatch is stopped.',
+        },
+        next: null,
+      };
+
+      const stoppedView = renderHome();
+      expect(stoppedView.queryByTestId('home-card-waiting')).toBeNull();
+      stoppedView.unmount();
+
+      mockDispatchState = { current: null, next: null };
+      const openView = renderHome();
+      expect(openView.queryByTestId('home-card-waiting')).toBeTruthy();
+      openView.unmount();
+    });
+
+    it('opens UserStatusModal with plain-data params only (no functions) and runs updateStatus via modalCallbacks (item 11)', () => {
+      mockUser = { ...mockUser, status: UserStatus.Online };
+      const { getByText, unmount } = renderHome();
+
+      fireEvent.press(getByText(i18n.t('translations:go_offline')));
+
+      expect(mockNav.navigate).toHaveBeenCalledWith(
+        RootScreen.UserStatusModal,
+        { status: UserStatus.Offline },
+      );
+      const modalCall = mockNav.navigate.mock.calls.find(
+        (call: any[]) => call[0] === RootScreen.UserStatusModal,
+      );
+      expect(
+        Object.values(modalCall[1]).some(value => typeof value === 'function'),
+      ).toBe(false);
+
+      runStatusConfirm(UserStatus.Offline);
+      expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Offline);
       unmount();
     });
   });

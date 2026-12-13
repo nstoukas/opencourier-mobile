@@ -28,6 +28,7 @@ jest.mock('@app/hooks/useDispatchState', () => ({
     isLoading: false,
     refetch: jest.fn(),
   }),
+  useIsDispatchStopped: () => false,
 }));
 
 jest.mock('@app/hooks/useJobContact', () => ({

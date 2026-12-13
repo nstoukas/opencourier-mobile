@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import {
   fetchStatementMonths,
   openStatement,
@@ -66,6 +67,7 @@ describe('StatementsSection (spec 0050, AC-8)', () => {
     if (i18n.language !== 'en') {
       await i18n.changeLanguage('en');
     }
+    setAppLocale('en');
   });
 
   it('is titled "Statements" and says what a statement holds and that it is not an invoice', async () => {
@@ -86,8 +88,11 @@ describe('StatementsSection (spec 0050, AC-8)', () => {
       'statement-2026-10',
       'statement-2026-09',
     ]);
-    expect(screen.getByText('2026-10')).toBeTruthy();
-    expect(screen.getByText('2026-09')).toBeTruthy();
+    // Row 237: months in words, never raw "2026-10".
+    expect(screen.getByText('October 2026')).toBeTruthy();
+    expect(screen.getByText('September 2026')).toBeTruthy();
+    expect(screen.queryByText('2026-10')).toBeNull();
+    expect(screen.queryByText('2026-09')).toBeNull();
     for (const month of ['2026-10', '2026-09']) {
       expect(screen.getByTestId(`statement-${month}-pdf`)).toBeTruthy();
       expect(screen.getByTestId(`statement-${month}-csv`)).toBeTruthy();
@@ -100,8 +105,26 @@ describe('StatementsSection (spec 0050, AC-8)', () => {
     renderSection();
 
     await screen.findByTestId('statement-2026-10');
-    expect(screen.getByLabelText('PDF statement for 2026-10')).toBeTruthy();
-    expect(screen.getByLabelText('CSV statement for 2026-09')).toBeTruthy();
+    expect(
+      screen.getByLabelText('PDF statement for October 2026'),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('CSV statement for September 2026'),
+    ).toBeTruthy();
+  });
+
+  it('shows Greek month names when the app is in Greek, never raw "2026-10" (row 237)', async () => {
+    setAppLocale('el');
+    await act(async () => {
+      await i18n.changeLanguage('el');
+    });
+    renderSection();
+
+    await screen.findByTestId('statement-2026-10');
+    expect(screen.getByText('Οκτώβριος 2026')).toBeTruthy();
+    expect(screen.getByText('Σεπτέμβριος 2026')).toBeTruthy();
+    expect(screen.queryByText('2026-10')).toBeNull();
+    expect(screen.queryByText('2026-09')).toBeNull();
   });
 
   it('offers only what the server sent: the app works out no month itself', async () => {

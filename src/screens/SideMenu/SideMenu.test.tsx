@@ -7,6 +7,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from 'react-native-geolocation-service';
 import { SideMenuItem, UserStatus } from '@app/types/types';
 import { RootScreen } from '@app/navigation/types';
+import {
+  resetModalCallbacksForTests,
+  runStatusConfirm,
+} from '@app/navigation/modalCallbacks';
 import * as locationForOnline from '@app/services/locationForOnline';
 import { DrawerScreens } from '@app/navigation/drawer/types';
 import { LOGOUT_OFFLINE_TIMEOUT_MS } from '@app/utilities/constants';
@@ -234,17 +238,22 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
       logoutItem!.props.onPress(SideMenuItem.Logout);
     });
 
-    // Confirmation Alert shown
+    // Confirmation Alert shown (row 237: title, body and button say what logging out does, not "Yes").
     await waitFor(() => {
       expect(alertSpy).toHaveBeenCalledTimes(1);
     });
+    expect(alertSpy.mock.calls[0][0]).toBe('Log out?');
+    expect(alertSpy.mock.calls[0][1]).toBe(
+      'You go Offline and this phone gets no offers until you log in again.',
+    );
     const alertButtons = alertSpy.mock.calls[0][2];
-    const yesButton = alertButtons.find((btn: any) => btn.text === 'Yes');
-    expect(yesButton).toBeDefined();
+    const logoutButton = alertButtons.find((btn: any) => btn.text === 'Log out');
+    expect(logoutButton).toBeDefined();
+    expect(alertButtons.find((btn: any) => btn.text === 'Yes')).toBeUndefined();
 
     // Confirm logout
     await act(async () => {
-      await yesButton.onPress();
+      await logoutButton.onPress();
     });
 
     // 1. Unregisters phone first with 3s timeout (AC-1)
@@ -303,11 +312,12 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
     });
 
     const alertButtons = alertSpy.mock.calls[0][2];
-    const yesButton = alertButtons.find((btn: any) => btn.text === 'Yes');
+    const logoutButton = alertButtons.find((btn: any) => btn.text === 'Log out');
+    expect(logoutButton).toBeDefined();
 
     // Confirm logout despite error
     await act(async () => {
-      await yesButton.onPress();
+      await logoutButton.onPress();
     });
 
     expect(mockSetUserStatus).toHaveBeenCalledWith(UserStatus.Offline, {
@@ -379,6 +389,43 @@ describe('SideMenu logout (spec 0002, AC-6; spec 0009, AC-8, AC-11)', () => {
     expect(stopSosSpy).toHaveBeenCalledWith('courier-1');
     expect(mockLogout).toHaveBeenCalledTimes(1);
     expect(executionOrder).toEqual(['stopSosForLogout:courier-1', 'logout']);
+  });
+
+  it('in Greek, logout confirm says «Αποσύνδεση;», explains going offline, and labels the button «Αποσύνδεση» instead of «Ναι» (row 237)', async () => {
+    jest.spyOn(jobStepOutbox, 'waitingCount').mockResolvedValue(0);
+    // The SOS test above spied on loadSosRecord with a shared SOS; no SOS is active here.
+    jest.spyOn(sosStore, 'loadSosRecord').mockResolvedValue(null);
+    await act(async () => {
+      await i18n.changeLanguage('el');
+    });
+
+    try {
+      const component = renderSideMenu();
+      const plainItems = component.root.findAllByType(SideMenuItemPlain);
+      const logoutItem = plainItems.find(
+        item => item.props.item === SideMenuItem.Logout,
+      );
+
+      act(() => {
+        logoutItem!.props.onPress(SideMenuItem.Logout);
+      });
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+      });
+
+      expect(alertSpy.mock.calls[0][0]).toBe('Αποσύνδεση;');
+      expect(alertSpy.mock.calls[0][1]).toBe(
+        'Περνάτε εκτός σύνδεσης και το κινητό δεν λαμβάνει προτάσεις μέχρι να συνδεθείτε ξανά.',
+      );
+      const buttons = alertSpy.mock.calls[0][2];
+      expect(buttons.find((b: any) => b.text === 'Αποσύνδεση')).toBeDefined();
+      expect(buttons.find((b: any) => b.text === 'Ναι')).toBeUndefined();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 });
 
@@ -501,6 +548,7 @@ describe('Going Online from SideMenu status select (spec 0039, AC-16)', () => {
   });
 
   afterEach(async () => {
+    resetModalCallbacksForTests();
     act(() => {
       while (onlineGateComponents.length) {
         onlineGateComponents.pop()?.unmount();
@@ -537,19 +585,19 @@ describe('Going Online from SideMenu status select (spec 0039, AC-16)', () => {
       statusSelect.props.onPress(UserStatus.Online);
     });
 
-    expect(mockNav.navigate).toHaveBeenCalledWith(
-      RootScreen.UserStatusModal,
-      expect.objectContaining({
-        status: UserStatus.Online,
-        onAccept: expect.any(Function),
-      }),
-    );
-
+    // Row 237: navigation params carry plain data only; no functions (modalCallbacks holds the action).
+    expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.UserStatusModal, {
+      status: UserStatus.Online,
+    });
     const modalCall = mockNav.navigate.mock.calls.find(
       (call: any[]) => call[0] === RootScreen.UserStatusModal,
     );
+    expect(
+      Object.values(modalCall[1]).some(value => typeof value === 'function'),
+    ).toBe(false);
+
     await act(async () => {
-      await modalCall[1].onAccept();
+      runStatusConfirm(UserStatus.Online);
     });
 
     expect(mockUpdateStatus).not.toHaveBeenCalled();
@@ -568,11 +616,11 @@ describe('Going Online from SideMenu status select (spec 0039, AC-16)', () => {
       statusSelect.props.onPress(UserStatus.Online);
     });
 
-    const modalCall = mockNav.navigate.mock.calls.find(
-      (call: any[]) => call[0] === RootScreen.UserStatusModal,
-    );
+    expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.UserStatusModal, {
+      status: UserStatus.Online,
+    });
     await act(async () => {
-      await modalCall[1].onAccept();
+      runStatusConfirm(UserStatus.Online);
     });
 
     expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Online);

@@ -2,10 +2,15 @@ import { spawnSync } from 'child_process';
 import { readFileSync } from 'fs';
 import path from 'path';
 import ts from 'typescript';
+import { setAppLocale } from './locale';
 import { dayLabel } from './shiftDays';
 
-// Spec 0027: an Athens date as "Sat 7 Nov", which the phone's own time zone must never move.
-describe('dayLabel (spec 0027)', () => {
+// Spec 0027, row 237: an Athens date as "Sat 7 Nov" (en) or "Σαβ 7 Νοε" (el), which the phone's own
+// time zone must never move.
+describe('dayLabel (spec 0027, row 237)', () => {
+  afterEach(() => {
+    setAppLocale('en');
+  });
   it.each([
     ['2026-11-07', 'Sat 7 Nov'],
     ['2026-11-08', 'Sun 8 Nov'],
@@ -16,6 +21,17 @@ describe('dayLabel (spec 0027)', () => {
     ['2027-03-28', 'Sun 28 Mar'],
     ['2028-02-29', 'Tue 29 Feb'],
   ])('%s is %s', (date, label) => {
+    expect(dayLabel(date)).toBe(label);
+  });
+
+  it.each([
+    ['2026-11-07', 'Σαβ 7 Νοε'],
+    ['2026-11-08', 'Κυρ 8 Νοε'],
+    ['2026-11-02', 'Δευ 2 Νοε'],
+    ['2026-12-31', 'Πεμ 31 Δεκ'],
+    ['2027-01-01', 'Παρ 1 Ιαν'],
+  ])('in Greek (el), %s is %s (row 237)', (date, label) => {
+    setAppLocale('el');
     expect(dayLabel(date)).toBe(label);
   });
 
@@ -35,6 +51,7 @@ describe('dayLabel (spec 0027)', () => {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2019,
+        esModuleInterop: true,
       },
     }).outputText;
     const dates = [

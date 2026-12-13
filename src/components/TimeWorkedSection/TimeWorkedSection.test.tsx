@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, cleanup, render, screen, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import {
@@ -460,6 +460,45 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       expect(
         screen.getByText(i18n.t('translations:time_worked_too_few')),
       ).toBeTruthy();
+    });
+  });
+
+  // Row 237 (item 2): open shift in Greek («Έναρξη …, ακόμη ανοιχτή») starts with Έ and gets U+200A.
+  describe('leading accent room on open shift (row 237, item 2)', () => {
+    afterEach(async () => {
+      cleanup();
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it('prepends U+200A to an open shift line in Greek and adds none in English', async () => {
+      const openShift: WorkedShift = { ...sampleShift, endedAt: null };
+
+      const enView = render(<ShiftRow shift={openShift} />);
+      const enTextNode = enView.getByText(/From 12:00, still open/, {
+        normalizer: s => s,
+      });
+      const enFirstPart = Array.isArray(enTextNode.props.children)
+        ? String(enTextNode.props.children[0])
+        : String(enTextNode.props.children);
+      expect(enFirstPart.charCodeAt(0)).not.toBe(0x200a);
+      enView.unmount();
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      const elView = render(<ShiftRow shift={openShift} />);
+      const elTextNode = elView.getByText(/\u200AΈναρξη 12:00, ακόμη ανοιχτή/, {
+        normalizer: s => s,
+      });
+      const elFirstPart = Array.isArray(elTextNode.props.children)
+        ? String(elTextNode.props.children[0])
+        : String(elTextNode.props.children);
+      expect(elFirstPart.charCodeAt(0)).toBe(0x200a);
+      expect(elFirstPart).toBe('\u200AΈναρξη 12:00, ακόμη ανοιχτή');
     });
   });
 });

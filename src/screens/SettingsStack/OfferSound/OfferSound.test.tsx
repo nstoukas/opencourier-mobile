@@ -1,13 +1,16 @@
 import React from 'react';
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import notifee from '@notifee/react-native';
 import i18n from 'i18next';
+import { typeScale } from '@app/styles/theme';
 import { OfferSound } from './OfferSound';
 import * as phone from '@app/services/offerPush/phone';
 import * as offerAlert from '@app/services/offerPush/offerAlert';
@@ -25,8 +28,14 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
     (Platform as any).OS = 'android';
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    cleanup();
     (Platform as any).OS = originalPlatform;
+    if (i18n.language !== 'en') {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 
   it('renders title, explanation, and action buttons on Android', () => {
@@ -161,5 +170,35 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
       expect(ensureSpy).toHaveBeenCalledTimes(1);
       expect(notifee.openNotificationSettings).toHaveBeenCalledTimes(1);
     });
+  });
+
+  // Row 237 (item 7, item 2, Offer sound title ruling): h1 title size, Greek title «Ήχος προτάσεων»
+  // with leading U+200A, English title unchanged with no hair space.
+  it('uses h1 size on the title, shows «Ήχος προτάσεων» with U+200A in Greek, and keeps English unchanged (row 237)', async () => {
+    const enView = render(
+      <OfferSound navigation={mockNavigation} route={{} as any} />,
+    );
+    const enTitle = enView.getByText('Offer sound and volume', {
+      normalizer: s => s,
+    });
+    expect(StyleSheet.flatten(enTitle.props.style).fontSize).toBe(
+      typeScale.h1.fontSize,
+    );
+    expect(enTitle.props.children).toBe('Offer sound and volume');
+    expect(enTitle.props.children.charCodeAt(0)).not.toBe(0x200a);
+    enView.unmount();
+
+    await act(async () => {
+      await i18n.changeLanguage('el');
+    });
+    const elView = render(
+      <OfferSound navigation={mockNavigation} route={{} as any} />,
+    );
+    const elTitle = elView.getByText('\u200AΉχος προτάσεων', {
+      normalizer: s => s,
+    });
+    expect(elTitle.props.children).toBe('\u200AΉχος προτάσεων');
+    expect(elTitle.props.children.charCodeAt(0)).toBe(0x200a);
+    expect(elView.queryByText(/Ήχος και ένταση προτάσεων/)).toBeNull();
   });
 });

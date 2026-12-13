@@ -59,14 +59,14 @@ describe('JobFooter removal notices (spec 0035, AC-3, AC-5, AC-7, decision 24.26
   });
 
   describe('an open request (AC-3, AC-5)', () => {
-    it('shows the waiting line on one line, and the swipe stays usable', () => {
+    it('shows the waiting line on two lines so nothing is cut off, and the swipe stays usable (row 237)', () => {
       const { getByTestId, queryByTestId, UNSAFE_getByType } = render(
         <JobFooter order={withRequest('OPEN')} />,
       );
 
       expect(getByTestId('job-removal-waiting')).toBeTruthy();
       const line = screen.getByText(i18n.t('translations:removal_waiting'));
-      expect(line.props.numberOfLines).toBe(1);
+      expect(line.props.numberOfLines).toBe(2);
       expect(queryByTestId('job-removal-declined')).toBeNull();
 
       // The request changes nothing about the job: the swipe is there and enabled.
@@ -117,7 +117,7 @@ describe('JobFooter removal notices (spec 0035, AC-3, AC-5, AC-7, decision 24.26
       expect(getByTestId('job-removal-waiting')).toBeTruthy();
     });
 
-    it('a refusal with no sentence says so on one line, keeps the swipe, and a tap opens nothing', () => {
+    it('a refusal with no sentence says so on two lines, keeps the swipe, and a tap opens nothing (row 237)', () => {
       const { getByTestId } = render(
         <JobFooter order={withRequest('DECLINED', null)} />,
       );
@@ -126,7 +126,7 @@ describe('JobFooter removal notices (spec 0035, AC-3, AC-5, AC-7, decision 24.26
       const refusalText = screen.getByText(
         i18n.t('translations:removal_declined'),
       );
-      expect(refusalText.props.numberOfLines).toBe(1);
+      expect(refusalText.props.numberOfLines).toBe(2);
 
       expect(
         screen.getByText(i18n.t('translations:swipe_picked_up')),

@@ -163,7 +163,7 @@ describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () =>
       expect(queryByText("You won't get new offers.")).toBeNull();
     });
 
-    it('shows the Last Call copy for UserStatus.LastCall and not the Offline sentence', () => {
+    it('shows the Last Call copy for UserStatus.LastCall in English and not the old or Offline sentence (row 237)', () => {
       const { getByText, queryByText } = render(
         <StatusPopup
           type={UserStatus.LastCall}
@@ -173,8 +173,36 @@ describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () =>
       );
 
       expect(getByText('Setting to Last Call?')).toBeTruthy();
-      expect(getByText('Ensure you complete pending orders.')).toBeTruthy();
+      expect(
+        getByText('You go Offline once you accept your next order.'),
+      ).toBeTruthy();
+      expect(queryByText('Ensure you complete pending orders.')).toBeNull();
       expect(queryByText("You won't get new offers.")).toBeNull();
+    });
+
+    it('shows the Last Call copy in Greek (row 237)', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+
+      const { getByText, queryByText } = render(
+        <StatusPopup
+          type={UserStatus.LastCall}
+          onAccept={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+
+      expect(
+        getByText(
+          'Περνάτε εκτός σύνδεσης μόλις αποδεχτείτε την επόμενη παραγγελία.',
+        ),
+      ).toBeTruthy();
+      expect(
+        queryByText(
+          'Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.',
+        ),
+      ).toBeNull();
     });
   });
 });

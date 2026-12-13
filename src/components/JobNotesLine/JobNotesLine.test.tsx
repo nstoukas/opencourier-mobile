@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, cleanup } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { JobNote, LEAVE_AT_DOOR } from '@app/utilities/jobCard';
@@ -393,6 +393,61 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
 
       fireEvent.press(upvoteButton);
       expect(idleActions.onUpvote).toHaveBeenCalledWith(colleagueNote);
+    });
+  });
+
+  // Row 237 (item 2): the Greek flag-note dialog body starts with «Ένας διαχειριστής…» and gets U+200A.
+  describe('flag dialog leading accent (row 237, item 2)', () => {
+    const colleagueNote: Note = {
+      id: 'note-accent-1',
+      note: 'Side entrance',
+      upvotes: 1,
+      upvotedByMe: false,
+      flaggedByMe: false,
+      mine: false,
+    };
+
+    afterEach(async () => {
+      cleanup();
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it('passes U+200A before the Greek flag dialog body in Alert.alert, and none in English', async () => {
+      const notes: JobNote[] = [
+        { author: 'riders', text: colleagueNote.note, addressNote: colleagueNote },
+      ];
+
+      // English: no hair space.
+      const enView = render(
+        <JobNotesLine notes={notes} addressNotes={mockActions} />,
+      );
+      fireEvent.press(enView.getByTestId('job-notes-line'));
+      fireEvent.press(enView.getByTestId(`address-note-flag-${colleagueNote.id}`));
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const enBody: string = alertSpy.mock.calls[0][1];
+      expect(enBody.charCodeAt(0)).not.toBe(0x200a);
+      enView.unmount();
+
+      // Greek: hair space in front of «Ένας διαχειριστής…».
+      alertSpy.mockClear();
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      const elView = render(
+        <JobNotesLine notes={notes} addressNotes={mockActions} />,
+      );
+      fireEvent.press(elView.getByTestId('job-notes-line'));
+      fireEvent.press(elView.getByTestId(`address-note-flag-${colleagueNote.id}`));
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const elBody: string = alertSpy.mock.calls[0][1];
+      expect(elBody.charCodeAt(0)).toBe(0x200a);
+      expect(elBody).toBe(
+        `\u200A${i18n.t('translations:address_note_flag_body')}`,
+      );
     });
   });
 });

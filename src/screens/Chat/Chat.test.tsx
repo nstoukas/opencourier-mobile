@@ -1,13 +1,15 @@
 import React from 'react';
-import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor, within } from '@testing-library/react-native';
 import {
   FlatList,
   AppState,
   KeyboardAvoidingView,
   Platform,
+  StyleSheet,
 } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
+import { typeScale } from '@app/styles/theme';
 import { Chat } from './Chat';
 import { MainScreens } from '@app/navigation/main/types';
 import { services } from '@app/services/service';
@@ -866,6 +868,60 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       } finally {
         Platform.OS = originalOS;
       }
+    });
+  });
+
+  // Row 237 (items 7 and 12): h1 title size, and dispatch messages always use the app's
+  // translated chat_dispatch («Συντονισμός» in Greek), ignoring the server's English senderName.
+  describe('title size and localized dispatch label (row 237, items 7 and 12)', () => {
+    afterEach(async () => {
+      while (activeRenders.length > 0) {
+        activeRenders.pop()?.unmount();
+      }
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it('uses the h1 type size on the Chat screen title (item 7)', async () => {
+      const { getByText } = renderChat();
+      const title = getByText(i18n.t('translations:chat_dispatch'));
+      expect(StyleSheet.flatten(title.props.style).fontSize).toBe(
+        typeScale.h1.fontSize,
+      );
+    });
+
+    it('in Greek, labels a DISPATCH message with «Συντονισμός» (chat_dispatch) even when senderName is "Dispatch" (item 12)', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      const messages: ChatMessage[] = [
+        {
+          id: 'dispatch-el-1',
+          senderKind: 'DISPATCH',
+          senderName: 'Dispatch',
+          body: 'Μήνυμα από τον συντονισμό',
+          deliveryId: null,
+          orderReference: null,
+          createdAt: '2026-11-17T12:00:00Z',
+        },
+      ];
+      (services.chatService.getMessages as jest.Mock).mockResolvedValue(
+        messages,
+      );
+
+      const { getByTestId, queryByText } = renderChat();
+
+      await waitFor(() => {
+        expect(getByTestId('chat-message-dispatch-el-1')).toBeTruthy();
+      });
+
+      const card = within(getByTestId('chat-message-dispatch-el-1'));
+      expect(card.getByText(/Συντονισμός/)).toBeTruthy();
+      expect(card.queryByText(/Dispatch/)).toBeNull();
+      expect(queryByText(/Dispatch/)).toBeNull();
     });
   });
 });

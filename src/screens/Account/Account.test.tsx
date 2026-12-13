@@ -1,6 +1,8 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import i18n from 'i18next';
+import { typeScale } from '@app/styles/theme';
 import { Account } from './Account';
 import { MainScreens } from '@app/navigation/main/types';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
@@ -58,5 +60,14 @@ describe('Account screen (row 84, decision 84.7)', () => {
 
     fireEvent.press(screen.getByText(i18n.t('translations:licenses')));
     expect(mockNavigation.navigate).toHaveBeenCalledWith(MainScreens.Licences);
+  });
+
+  // Row 237 (item 7): Account title matches the other screens at h1 size.
+  it('uses the h1 type size on its screen title (row 237, item 7)', () => {
+    render(<Account navigation={mockNavigation} route={{} as any} />);
+    const title = screen.getByText(i18n.t('translations:account'));
+    expect(StyleSheet.flatten(title.props.style).fontSize).toBe(
+      typeScale.h1.fontSize,
+    );
   });
 });

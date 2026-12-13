@@ -9,6 +9,7 @@ const mockUseLocationPermission = jest.fn(() => ({
 }));
 const mockUseLocationTracking = jest.fn();
 const mockUseArrivalDetection = jest.fn();
+const mockUseClearPassedReadyNotices = jest.fn();
 const mockUseOfferPushRegistration = jest.fn();
 const mockUseSos = jest.fn((_courierId?: string) => false);
 const mockUseUser = jest.fn(() => ({
@@ -30,6 +31,11 @@ jest.mock('@app/hooks/useSos', () => ({
 
 jest.mock('@app/hooks/useArrivalDetection', () => ({
   useArrivalDetection: (...args: any[]) => mockUseArrivalDetection(...args),
+}));
+
+jest.mock('@app/hooks/useClearPassedReadyNotices', () => ({
+  useClearPassedReadyNotices: (...args: any[]) =>
+    mockUseClearPassedReadyNotices(...args),
 }));
 
 jest.mock('@app/services/offerPush/registration', () => ({
@@ -115,6 +121,7 @@ describe('Router (Row 67, Ruling: one permission reader)', () => {
 
     expect(mockUseGrantedLocationPermission).toHaveBeenCalledTimes(1);
     expect(mockUseArrivalDetection).toHaveBeenCalledWith('courier-1');
+    expect(mockUseClearPassedReadyNotices).toHaveBeenCalledWith('courier-1');
   });
 
   it('runs arrival detection via ArrivalDetector with undefined when no user is logged in (spec 0021, review nit)', () => {
@@ -127,6 +134,7 @@ describe('Router (Row 67, Ruling: one permission reader)', () => {
     );
 
     expect(mockUseArrivalDetection).toHaveBeenCalledWith(undefined);
+    expect(mockUseClearPassedReadyNotices).toHaveBeenCalledWith(undefined);
   });
 
   it('wires useSos and passes sosSharing to useLocationTracking (spec 0022, AC-5)', () => {

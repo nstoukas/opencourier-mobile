@@ -4,7 +4,11 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { client } from '@app/services/Client';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { useDispatchState, DispatchState } from './useDispatchState';
+import {
+  useDispatchState,
+  useIsDispatchStopped,
+  DispatchState,
+} from './useDispatchState';
 
 jest.mock('@app/services/Client', () => ({
   client: {
@@ -228,6 +232,40 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       await waitFor(() => {
         expect(observer?.options?.refetchInterval).toBe(60_000);
       });
+      unmount();
+    });
+  });
+
+  // Row 237 (item 14): useIsDispatchStopped reads the cached dispatchState without fetching.
+  describe('useIsDispatchStopped (row 237, item 14)', () => {
+    it('returns true only when an active stop (current) is in cache, false when null/empty/next-only, and never fetches', async () => {
+      const wrapper = createWrapper();
+      // Empty cache -> false, no network call.
+      const { result, unmount } = renderHook(() => useIsDispatchStopped(), {
+        wrapper,
+      });
+      expect(result.current).toBe(false);
+      expect(client.get).not.toHaveBeenCalled();
+
+      // Upcoming stop only (next set, current null) -> still false.
+      act(() => {
+        activeQueryClient!.setQueryData<DispatchState>(
+          [QueryKeys.dispatchState],
+          { current: null, next: mockDispatchState.current },
+        );
+      });
+      await waitFor(() => expect(result.current).toBe(false));
+
+      // Active stop (current set) -> true.
+      act(() => {
+        activeQueryClient!.setQueryData<DispatchState>(
+          [QueryKeys.dispatchState],
+          mockDispatchState,
+        );
+      });
+      await waitFor(() => expect(result.current).toBe(true));
+      expect(client.get).not.toHaveBeenCalled();
+
       unmount();
     });
   });

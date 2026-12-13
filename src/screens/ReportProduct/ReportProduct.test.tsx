@@ -581,24 +581,66 @@ describe('ReportProduct screen (spec 0032, row 234)', () => {
         note: undefined,
       });
 
-      // Shows thank you alert with OK button.
+      // Row 237: says the report was sent and who sees it, with the translated back button (no hard coded OK).
       expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:thanks_for_report'),
-        '',
+        i18n.t('translations:report_issue_sent_title'),
+        i18n.t('translations:report_issue_sent_body'),
         [
           expect.objectContaining({
-            text: 'OK',
+            text: i18n.t('translations:report_sent_back'),
             onPress: expect.any(Function),
           }),
         ],
       );
+      expect(alertSpy.mock.calls[0][0]).toBe('Report sent');
+      expect(alertSpy.mock.calls[0][1]).toBe('Dispatch sees it.');
+      expect(alertSpy.mock.calls[0][2][0].text).toBe('Back to the delivery');
+      expect(alertSpy.mock.calls[0][2][0].text).not.toBe('OK');
 
-      // Pressing OK navigates back.
+      // Pressing Back to the delivery navigates back
       const okAction = alertSpy.mock.calls[0][2][0];
       act(() => {
         okAction.onPress();
       });
       expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the Greek sent alert with who sees it and the Greek back button (row 237)', async () => {
+      (services.orderService.reportProduct as jest.Mock).mockResolvedValue({
+        data: {},
+      });
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+
+      try {
+        render(<ReportProduct {...buildProps()} />);
+
+        // Row 234: Send stays disabled until a kind and an item are chosen.
+        await pickKindAndItem(
+          i18n.t('translations:report_product_wrong'),
+          'Pork Gyros Pita',
+        );
+
+        await act(async () => {
+          fireEvent.press(screen.getByText(i18n.t('translations:report_send')));
+        });
+
+        expect(alertSpy).toHaveBeenCalledWith(
+          'Η αναφορά στάλθηκε',
+          'Τη βλέπει ο συντονισμός.',
+          [
+            expect.objectContaining({
+              text: 'Πίσω στην παράδοση',
+              onPress: expect.any(Function),
+            }),
+          ],
+        );
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
     });
 
     it('sends MISSING_ITEM with the second item and trimmed note (no default WRONG_ITEM or first item)', async () => {
@@ -633,8 +675,8 @@ describe('ReportProduct screen (spec 0032, row 234)', () => {
         note: 'The salad was missing from bag',
       });
       expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:thanks_for_report'),
-        '',
+        i18n.t('translations:report_issue_sent_title'),
+        i18n.t('translations:report_issue_sent_body'),
         expect.any(Array),
       );
     });
@@ -670,8 +712,8 @@ describe('ReportProduct screen (spec 0032, row 234)', () => {
         note: 'Extra tzatziki sauce was omitted',
       });
       expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:thanks_for_report'),
-        '',
+        i18n.t('translations:report_issue_sent_title'),
+        i18n.t('translations:report_issue_sent_body'),
         expect.any(Array),
       );
     });
