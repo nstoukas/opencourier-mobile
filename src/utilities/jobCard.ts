@@ -33,7 +33,8 @@ const clean = (text: string | null | undefined): string => text?.trim() ?? '';
 // made again from this order's own floor and doorbell. '' when both are empty.
 // ⚠ A hand copy of `composeAdminNote` in opencourier-request-web
 // (src/modules/manual-request/utils/orderForm.ts): a change to the wording,
-// the " · " or the order there must be made here too, in the same row, or
+// the " · " or the order there must be made here too, in the same row, and
+// in the backend's `floorLineOf` (src/domains/delivery/dropoff-notes.ts), or
 // the English line comes back as the customer's note.
 const adminFloorLine = (order: Order): string => {
   const floor = clean(order.dropoffFloor);
@@ -46,12 +47,6 @@ const adminFloorLine = (order: Order): string => {
     .join(' · ');
 };
 
-// Row 266: "Floor: 3", "Doorbell: Papadopoulou" or both joined by " · ", as
-// a whole line: the shape of the line above whatever floor it names. The
-// backend tells the same shape apart when a restaurant edits its note
-// (`FLOOR_LINE_SHAPE` in src/domains/delivery/dropoff-notes.ts); change both.
-const FLOOR_LINE_SHAPE = /^(?:Floor: .+?(?: · Doorbell: .+)?|Doorbell: .+)$/;
-
 // Row 235: the customer's own words in `dropoffNotes`, or ''. The restaurant
 // app stores its note there too, behind that English floor and doorbell line,
 // while the rider already reads floor and doorbell in the address and the
@@ -63,16 +58,17 @@ export const customerNoteOf = (order: Order): string => {
   const stored = clean(order.dropoffNotes);
   const line = adminFloorLine(order);
   const restaurantNote = clean(order.dropoffSellerNotes);
-  // Row 266: the first line comes off when it is this order's own line, or
-  // when it has that line's shape: an admin may have changed the floor since,
-  // or the line was edited by hand, and the English line must still never
-  // read as the customer's note. Only for an order with a floor or doorbell
-  // of its own (`line`), which the rider reads in the address; without them
-  // that line is the only place the floor is said, so it stays.
+  // Row 266: the first line comes off only when it is exactly this order's
+  // own line, which the rider reads in the address. A line that differs (the
+  // restaurant corrected the floor by hand) is the restaurant's words: the
+  // backend copies it into `dropoffSellerNotes`, so the rider reads it there,
+  // and it is not said twice here. Without a floor or doorbell (`line` is '')
+  // the text stays whole, as that line is then the only place the floor is
+  // said. The backend uses the same rule (src/domains/delivery/dropoff-notes.ts).
   if (line) {
     const breakAt = stored.indexOf('\n');
     const firstLine = breakAt === -1 ? stored : stored.slice(0, breakAt);
-    if (firstLine === line || FLOOR_LINE_SHAPE.test(firstLine.trim())) {
+    if (firstLine === line) {
       const rest = breakAt === -1 ? '' : stored.slice(breakAt + 1).trim();
       return restaurantNote.startsWith(rest) ? '' : rest;
     }
