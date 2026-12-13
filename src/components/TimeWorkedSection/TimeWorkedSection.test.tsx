@@ -477,6 +477,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
   // Row 237 (item 2): open shift in Greek («Έναρξη …, ακόμη ανοιχτή») starts with Έ and gets U+200A.
   describe('leading accent room on open shift (row 237, item 2)', () => {
     afterEach(async () => {
+      jest.restoreAllMocks();
       cleanup();
       if (i18n.language !== 'en') {
         await act(async () => {
@@ -486,6 +487,11 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
     });
 
     it('prepends U+200A to an open shift line in Greek and adds none in English', async () => {
+      // Still open on its start day, so the line keeps its plain clock time (row 231 adds the day only when
+      // an open shift has run into a later day).
+      jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-11-20T14:00:00.000Z'));
       const openShift: WorkedShift = { ...sampleShift, endedAt: null };
 
       const enView = render(<ShiftRow shift={openShift} />);
