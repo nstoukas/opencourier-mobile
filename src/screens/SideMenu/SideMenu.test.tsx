@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { waitFor } from '@testing-library/react-native';
-import { Alert, Linking, Text } from 'react-native';
+import { Alert, Linking, Text, TouchableOpacity } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from 'react-native-geolocation-service';
@@ -62,9 +62,10 @@ jest.mock('@app/hooks/useUser', () => () => ({
 }));
 
 const mockRequestLocationPermission = jest.fn();
+let mockLocationPermission = false;
 jest.mock('@app/hooks/useLocationPermission', () => ({
   useLocationPermission: () => ({
-    locationPermission: false,
+    locationPermission: mockLocationPermission,
     requestLocationPermission: () => mockRequestLocationPermission(),
   }),
 }));
@@ -702,5 +703,133 @@ describe('SideMenu greeting (row 116)', () => {
     expect(findGreeting()?.props.children).toBe(
       `${i18n.t('translations:hi')}!`,
     );
+  });
+});
+
+describe('SideMenu location switch wording (row 233)', () => {
+  let queryClient: QueryClient;
+  let openSettingsSpy: jest.SpyInstance;
+  let wordingRenderedComponents: renderer.ReactTestRenderer[] = [];
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockUserData = mockDefaultUserData;
+    mockLocationPermission = false;
+    await i18n.changeLanguage('en');
+    // Row 158: gcTime Infinity keeps React Query timers from holding the Jest worker open.
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+      },
+    });
+    openSettingsSpy = jest
+      .spyOn(Linking, 'openSettings')
+      .mockImplementation(() => Promise.resolve() as any);
+  });
+
+  afterEach(async () => {
+    openSettingsSpy.mockRestore();
+    mockLocationPermission = false;
+    act(() => {
+      while (wordingRenderedComponents.length) {
+        wordingRenderedComponents.pop()?.unmount();
+      }
+    });
+    await act(async () => {});
+    queryClient.clear();
+    await i18n.changeLanguage('en');
+  });
+
+  const renderSideMenu = async () => {
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      closeDrawer: jest.fn(),
+    };
+    let tree: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <SideMenu {...({ navigation: mockNavigation } as any)} />
+        </QueryClientProvider>,
+      );
+    });
+    wordingRenderedComponents.push(tree!);
+    return tree!;
+  };
+
+  // Collect every rendered Text string in a tree so we can check all visible menu copy.
+  const allTextStrings = (root: renderer.ReactTestInstance): string[] =>
+    root.findAllByType(Text).map(node => {
+      const children = node.props.children;
+      return Array.isArray(children) ? children.join('') : String(children);
+    });
+
+  it('shows "Location permission" with the SOS-inclusive hint and no "real time" wording anywhere in English', async () => {
+    const component = await renderSideMenu();
+    const texts = allTextStrings(component.root);
+
+    expect(texts).toContain('Location permission');
+    expect(texts).toContain('For dispatch, delivery and SOS');
+    expect(texts).not.toContain('Used only to dispatch and deliver');
+    for (const line of texts) {
+      expect(line).not.toMatch(/real[- ]?time/i);
+    }
+
+    // The old translation key must be gone from the English bundle too.
+    expect(i18n.exists('translations:real_time_location', { lng: 'en' })).toBe(
+      false,
+    );
+  });
+
+  it('shows "Άδεια τοποθεσίας" with the Greek hint and no "πραγματικό χρόνο" wording anywhere in Greek', async () => {
+    await i18n.changeLanguage('el');
+    const component = await renderSideMenu();
+    const texts = allTextStrings(component.root);
+
+    expect(texts).toContain('Άδεια τοποθεσίας');
+    expect(texts).toContain('Για προτάσεις, παράδοση και SOS');
+    expect(texts).not.toContain('Μόνο για ανάθεση και παράδοση');
+    for (const line of texts) {
+      expect(line).not.toMatch(/πραγματικό χρόνο/i);
+      expect(line).not.toMatch(/real[- ]?time/i);
+    }
+
+    expect(i18n.exists('translations:real_time_location', { lng: 'el' })).toBe(
+      false,
+    );
+  });
+
+  it('only the location switch row carries the hint, and pressing the row flips the switch', async () => {
+    mockLocationPermission = false;
+    const offTree = await renderSideMenu();
+    const switchesOff = offTree.root.findAllByType(SideMenuItemSwitch);
+    const locationSwitchOff = switchesOff.find(
+      s => s.props.item === SideMenuItem.Location,
+    );
+    expect(locationSwitchOff).toBeDefined();
+    expect(allTextStrings(locationSwitchOff!)).toEqual([
+      'Location permission',
+      'For dispatch, delivery and SOS',
+    ]);
+
+    // Pressing the whole TouchableOpacity row flips off -> on (requests permission).
+    const rowOff = locationSwitchOff!.findByType(TouchableOpacity);
+    act(() => {
+      rowOff.props.onPress();
+    });
+    expect(mockRequestLocationPermission).toHaveBeenCalledTimes(1);
+    expect(openSettingsSpy).not.toHaveBeenCalled();
+
+    // Pressing the row when already on flips on -> off (opens phone settings).
+    mockLocationPermission = true;
+    const onTree = await renderSideMenu();
+    const locationSwitchOn = onTree.root
+      .findAllByType(SideMenuItemSwitch)
+      .find(s => s.props.item === SideMenuItem.Location);
+    const rowOn = locationSwitchOn!.findByType(TouchableOpacity);
+    act(() => {
+      rowOn.props.onPress();
+    });
+    expect(openSettingsSpy).toHaveBeenCalledTimes(1);
   });
 });
