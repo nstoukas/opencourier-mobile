@@ -8,7 +8,10 @@ import i18next from 'i18next';
 import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { notificationText } from '@app/utilities/notificationText';
-import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
+import {
+  dispatchStopSentence,
+  stopReasonText,
+} from '@app/utilities/dispatchStopSentence';
 import { renderServerText, whenText } from '@app/localization/serverText';
 import { toAppLanguage } from '@app/localization/appLanguage';
 
@@ -121,7 +124,14 @@ export const dispatchStopNoticeText = (
   if (notice.kind === 'RESTARTED') {
     return { title: t('translations:dispatch_restarted_title') };
   }
-  const body = shortStopBody(notice, t) ?? dispatchStopSentence(notice);
+  // Row 263: the admin's written reason after the short body, "Until 23:00 (other reasons). Road closed at the
+  // port". The whole sentence (the fallback) already ends with it.
+  const short = shortStopBody(notice, t);
+  const reasonText = stopReasonText(notice.messageParams);
+  const body =
+    short && reasonText
+      ? `${short}. ${reasonText}`
+      : short ?? dispatchStopSentence(notice);
   return {
     title: t('translations:dispatch_stopped_title'),
     body: body || undefined,

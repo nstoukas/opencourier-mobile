@@ -8,6 +8,9 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 // starts within 12 hours, each with the sentence to show (built on the server, in Athens time).
 export type DispatchStopView = {
   reason: 'HEAT' | 'STORM' | 'OTHER';
+  // Row 263: the admin's own words for the stop, or null (an older server leaves it out). Also in
+  // `messageParams.reasonText`, which is what the banner reads (`dispatchStopSentence`).
+  reasonText?: string | null;
   startsAt: string;
   endsAt: string | null;
   message: string;
