@@ -4,11 +4,13 @@ import {
   counterView,
   coopClock,
   coopDate,
+  coopWhen,
   addDays,
   formatShare,
 } from './timeWorked';
 import { CurrentTimeWorked } from '@app/types/timeWorked';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 
 describe('timeWorked utilities (spec 0040, AC-10, AC-7, AC-6)', () => {
   describe('formatWorkDuration (AC-10)', () => {
@@ -278,6 +280,51 @@ describe('timeWorked utilities (spec 0040, AC-10, AC-7, AC-6)', () => {
 
       // Summer: Athens is UTC+3 (EEST). 2026-07-15T21:30:00Z -> 2026-07-16 00:30 in Athens
       expect(coopClock(Date.parse('2026-07-15T21:30:00Z'))).toBe('00:30');
+    });
+  });
+
+  // Row 231: a moment of a shift that may span days carries its day only when it differs.
+  describe('coopWhen (row 231)', () => {
+    // 2026-12-02 22:10 UTC is Thu 3 Dec 00:10 in Athens (UTC+2 in winter).
+    const afterMidnight = Date.parse('2026-12-02T22:10:00Z');
+
+    afterEach(async () => {
+      // jest.setup.js pins English; hand it back after the Greek cases.
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('gives the plain co-op clock time when the moment falls on sameDayAs', () => {
+      expect(coopWhen(afterMidnight, '2026-12-03')).toBe('00:10');
+      expect(coopWhen(Date.parse('2026-12-02T10:00:00Z'), '2026-12-02')).toBe(
+        '12:00',
+      );
+    });
+
+    it('puts the short day in front when the moment falls on another day', () => {
+      expect(coopWhen(afterMidnight, '2026-12-02')).toBe('Thu 3 Dec 00:10');
+    });
+
+    it('always gives the day when sameDayAs is null', () => {
+      expect(coopWhen(afterMidnight, null)).toBe('Thu 3 Dec 00:10');
+      expect(coopWhen(Date.parse('2026-12-02T10:00:00Z'), null)).toBe(
+        'Wed 2 Dec 12:00',
+      );
+    });
+
+    it("uses the co-op's day (Europe/Athens), not UTC's: 22:30 UTC in winter is the next day", () => {
+      const lateUtc = Date.parse('2026-01-15T22:30:00Z'); // Fri 16 Jan 00:30 in Athens
+      // Same co-op day as the 16th: no day shown, though UTC still says the 15th.
+      expect(coopWhen(lateUtc, '2026-01-16')).toBe('00:30');
+      // Against the UTC day it is another day, and the day named is the co-op's.
+      expect(coopWhen(lateUtc, '2026-01-15')).toBe('Fri 16 Jan 00:30');
+    });
+
+    it('names the day in Greek when the app speaks Greek', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      expect(coopWhen(afterMidnight, '2026-12-02')).toBe('Πεμ 3 Δεκ 00:10');
+      expect(coopWhen(afterMidnight, '2026-12-03')).toBe('00:10');
     });
   });
 
