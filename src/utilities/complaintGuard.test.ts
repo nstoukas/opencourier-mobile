@@ -68,4 +68,38 @@ describe('Value 5 complaint guard (spec 0052, AC-8)', () => {
     expect(complaintPageBlock).toBeTruthy();
     expect(complaintPageBlock).not.toMatch(/total/i);
   });
+
+  // Row 267 (spec 0075, AC-8, value 5): a decision's finding is shown to the rider on that one complaint
+  // and never counted, tallied or scored anywhere in the app.
+  it('no source file counts, tallies or scores findings (row 267)', () => {
+    const forbidden = [
+      /\bfindings?(Count|Counts|Total|Tally|Score|Rate|Rank)\b/i,
+      /\b(upheld|noFault|unclear)(Count|Counts|Total|Tally|Score|Rate|Rank)\b/i,
+      /\b(count|tally|score|rank)(Findings?|Upheld|NoFault|Unclear)\b/i,
+      /finding\b[^\n]*\.length\b/,
+    ];
+    const violations: string[] = [];
+    for (const file of getSourceFiles(srcDir)) {
+      const lines = fs.readFileSync(file, 'utf-8').split('\n');
+      lines.forEach((line, index) => {
+        if (forbidden.some(pattern => pattern.test(line))) {
+          violations.push(
+            `src/${path.relative(srcDir, file)}:${index + 1}: ${line.trim()}`,
+          );
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("only the Complaints screen reads a complaint's finding (row 267)", () => {
+    // The finding is worded on the card of the complaint it belongs to, nowhere else: no other screen,
+    // hook, push handler or service reads it.
+    const readers = getSourceFiles(srcDir)
+      .filter(file => /\.finding\b/.test(fs.readFileSync(file, 'utf-8')))
+      .map(file => path.relative(srcDir, file));
+    expect(readers).toEqual([
+      path.join('screens', 'Complaints', 'Complaints.tsx'),
+    ]);
+  });
 });
