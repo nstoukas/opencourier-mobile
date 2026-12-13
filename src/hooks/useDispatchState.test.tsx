@@ -1,6 +1,11 @@
 import React from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { renderHook, act, waitFor } from '@testing-library/react-native';
+import {
+  renderHook,
+  act,
+  waitFor,
+  cleanup,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { client } from '@app/services/Client';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -41,7 +46,9 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       },
     });
     return ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={activeQueryClient!}>{children}</QueryClientProvider>
+      <QueryClientProvider client={activeQueryClient!}>
+        {children}
+      </QueryClientProvider>
     );
   };
 
@@ -265,6 +272,253 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       });
       await waitFor(() => expect(result.current).toBe(true));
       expect(client.get).not.toHaveBeenCalled();
+
+      unmount();
+    });
+  });
+
+  // Row 270: useIsDispatchStopped shares fetchDispatchState with useDispatchState so React Query's
+  // dev check never logs "No queryFn was passed", while keeping enabled: false so it stays a pure reader.
+  describe('row 270: shared queryFn and pure reader invariants', () => {
+    const noStopState: DispatchState = { current: null, next: null };
+    let errorSpy: jest.SpyInstance;
+    let queryClient: QueryClient;
+
+    // Drain queued promises and React Query's setTimeout(cb, 0) notification batch
+    // without advancing the fake clock (0 ms elapsed, so the 60 s poll timer never fires).
+    const flushMicrotasks = async () => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    };
+
+    const makeWrapper = () => {
+      // gcTime: Infinity prevents React Query's garbage-collection timer from keeping Jest open.
+      queryClient = new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            gcTime: Infinity,
+          },
+        },
+      });
+      return ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      );
+    };
+
+    beforeEach(() => {
+      // Clear any unconsumed mockResolvedValueOnce values from a prior test.
+      (client.get as jest.Mock).mockReset();
+      jest.useFakeTimers();
+      errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      // Unmount mounted hooks before clearing the QueryClient cache and restoring timers.
+      cleanup();
+      queryClient?.clear();
+      errorSpy.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it('mounted alone: logs no queryFn error, makes no server call, and starts no timer of its own', async () => {
+      (client.get as jest.Mock).mockResolvedValue({
+        data: { error: null, result: mockDispatchState },
+      });
+      const wrapper = makeWrapper();
+
+      const { result, rerender, unmount } = renderHook(
+        () => useIsDispatchStopped(),
+        { wrapper },
+      );
+
+      await flushMicrotasks();
+      expect(result.current).toBe(false);
+      expect(client.get).not.toHaveBeenCalled();
+
+      // Re-rendering the reader must not log React Query's dev warning either.
+      rerender({});
+      await flushMicrotasks();
+
+      // Advancing 5 minutes proves the reader does not start a 60 s poll timer of its own.
+      await act(async () => {
+        jest.advanceTimersByTime(5 * 60_000);
+      });
+      await flushMicrotasks();
+      expect(client.get).not.toHaveBeenCalled();
+
+      // Invalidating the key while only the disabled reader is mounted must still make no network call.
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: [QueryKeys.dispatchState],
+        });
+      });
+      await flushMicrotasks();
+      expect(client.get).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      unmount();
+    });
+
+    it.each([
+      ['banner first, reader second', 'banner-first'],
+      ['reader first, banner second', 'reader-first'],
+    ] as const)(
+      'mounted alongside useDispatchState (%s): logs no queryFn error, makes only the banner server calls, and flips on invalidation without waiting 60 s',
+      async (_label, order) => {
+        (client.get as jest.Mock)
+          .mockResolvedValueOnce({ data: { error: null, result: noStopState } })
+          .mockResolvedValueOnce({
+            data: { error: null, result: mockDispatchState },
+          })
+          .mockResolvedValueOnce({ data: { error: null, result: noStopState } })
+          .mockResolvedValueOnce({
+            data: { error: null, result: noStopState },
+          });
+
+        const wrapper = makeWrapper();
+
+        // Call the two hooks in the chosen render order inside one component tree.
+        const { result, unmount } = renderHook(
+          () => {
+            if (order === 'reader-first') {
+              const isStopped = useIsDispatchStopped();
+              const banner = useDispatchState(true);
+              return { banner, isStopped };
+            }
+            const banner = useDispatchState(true);
+            const isStopped = useIsDispatchStopped();
+            return { banner, isStopped };
+          },
+          { wrapper },
+        );
+
+        await flushMicrotasks();
+        expect(client.get).toHaveBeenCalledTimes(1);
+        expect(client.get).toHaveBeenCalledWith('dispatch-state');
+        expect(result.current.banner.data).toEqual(noStopState);
+        expect(result.current.isStopped).toBe(false);
+        expect(errorSpy).not.toHaveBeenCalled();
+
+        // Simulate the same invalidateQueries([QueryKeys.dispatchState]) that dispatchStopNotice sends on stop start.
+        // Do NOT advance the 60 s timer: the refetch must happen immediately.
+        await act(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: [QueryKeys.dispatchState],
+          });
+        });
+        await flushMicrotasks();
+        expect(client.get).toHaveBeenCalledTimes(2);
+        expect(result.current.banner.data).toEqual(mockDispatchState);
+        expect(result.current.isStopped).toBe(true);
+        expect(errorSpy).not.toHaveBeenCalled();
+
+        // Simulate stop end via the same invalidation, still without advancing the 60 s timer.
+        await act(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: [QueryKeys.dispatchState],
+          });
+        });
+        await flushMicrotasks();
+        expect(client.get).toHaveBeenCalledTimes(3);
+        expect(result.current.banner.data).toEqual(noStopState);
+        expect(result.current.isStopped).toBe(false);
+        expect(errorSpy).not.toHaveBeenCalled();
+
+        // Advancing one 60 s interval fires only the banner's single poll (not a second one from the reader).
+        await act(async () => {
+          jest.advanceTimersByTime(60_000);
+        });
+        await flushMicrotasks();
+        expect(client.get).toHaveBeenCalledTimes(4);
+        expect(errorSpy).not.toHaveBeenCalled();
+
+        unmount();
+      },
+    );
+
+    it('mounting the reader after useDispatchState has settled reads the cache with no extra fetch and no queryFn error', async () => {
+      (client.get as jest.Mock).mockResolvedValue({
+        data: { error: null, result: mockDispatchState },
+      });
+      const wrapper = makeWrapper();
+
+      // Read `data` during render (as a component does) so React Query's tracked-props subscribes to it.
+      const banner = renderHook(
+        () => {
+          const { data } = useDispatchState(false);
+          return { data };
+        },
+        { wrapper },
+      );
+      await flushMicrotasks();
+      expect(client.get).toHaveBeenCalledTimes(1);
+      expect(banner.result.current.data).toEqual(mockDispatchState);
+
+      // Now mount the reader after the initial fetch is done (staleTime is 0, so an enabled query would refetch here).
+      const reader = renderHook(() => useIsDispatchStopped(), { wrapper });
+      await flushMicrotasks();
+
+      expect(reader.result.current).toBe(true);
+      expect(client.get).toHaveBeenCalledTimes(1);
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      reader.unmount();
+      banner.unmount();
+    });
+
+    it('handles server errors on initial load and on invalidation refetch without logging a queryFn error', async () => {
+      (client.get as jest.Mock)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({
+          data: { error: null, result: mockDispatchState },
+        })
+        .mockRejectedValueOnce(new Error('timeout'));
+
+      const wrapper = makeWrapper();
+
+      const { result, unmount } = renderHook(
+        () => {
+          const isStopped = useIsDispatchStopped();
+          // Destructure `data` and `isError` during render so React Query tracks both properties.
+          const { data, isError } = useDispatchState(true);
+          return { data, isError, isStopped };
+        },
+        { wrapper },
+      );
+
+      // Failure on initial fetch: reader safely returns false and no queryFn error is logged.
+      await flushMicrotasks();
+      expect(client.get).toHaveBeenCalledTimes(1);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.isStopped).toBe(false);
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      // Recovery on invalidation: stop becomes active.
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: [QueryKeys.dispatchState],
+        });
+      });
+      await flushMicrotasks();
+      expect(client.get).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toEqual(mockDispatchState);
+      expect(result.current.isStopped).toBe(true);
+
+      // Failure on a later invalidation refetch: React Query keeps the cached stop, reader stays true, no queryFn error.
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: [QueryKeys.dispatchState],
+        });
+      });
+      await flushMicrotasks();
+      expect(client.get).toHaveBeenCalledTimes(3);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.isStopped).toBe(true);
+      expect(errorSpy).not.toHaveBeenCalled();
 
       unmount();
     });

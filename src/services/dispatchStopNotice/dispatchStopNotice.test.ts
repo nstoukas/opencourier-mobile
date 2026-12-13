@@ -3,7 +3,7 @@ import notifee, {
   AndroidImportance,
   AndroidVisibility,
 } from '@notifee/react-native';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import enTranslations from '@app/localization/en/translations';
 import elTranslations from '@app/localization/el/translations';
@@ -1168,6 +1168,185 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       expect(lastPosted().body).toBe(
         'Until 17:00 (other reasons): <b>Port</b> & bridge',
       );
+    });
+  });
+
+  // Row 270: run against the real QueryClient.invalidateQueries (without stubbing it) so a missing
+  // invalidation call fails here even when the notice itself posts.
+  describe('immediate cache refetch through real QueryClient (row 270)', () => {
+    let realQueryClient: QueryClient;
+    let unsubscribers: Array<() => void>;
+
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    beforeEach(() => {
+      unsubscribers = [];
+      // gcTime: Infinity prevents a stray React Query timer from keeping Jest open.
+      realQueryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: Infinity },
+        },
+      });
+    });
+
+    afterEach(() => {
+      unsubscribers.forEach(unsubscribe => unsubscribe());
+      realQueryClient.clear();
+    });
+
+    const mountObserver = <T>(
+      queryKey: readonly unknown[],
+      queryFn: () => Promise<T>,
+      enabled: boolean = true,
+    ) => {
+      // QueryObserver is React Query's non-React subscriber, equivalent to a mounted useQuery.
+      const observer = new QueryObserver<T>(realQueryClient, {
+        queryKey,
+        queryFn,
+        enabled,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+      unsubscribers.push(unsubscribe);
+      return observer;
+    };
+
+    it('live STOPPED and RESTARTED immediately refetch an active dispatchState query without touching other queries', async () => {
+      const dispatchFetch = jest
+        .fn()
+        .mockResolvedValueOnce({ current: null, next: null })
+        .mockResolvedValueOnce({ current: { reason: 'HEAT' }, next: null })
+        .mockResolvedValueOnce({ current: null, next: null });
+      const otherFetch = jest.fn().mockResolvedValue({ id: 'courier-1' });
+
+      const dispatchObserver = mountObserver(
+        [QueryKeys.dispatchState],
+        dispatchFetch,
+      );
+      mountObserver([QueryKeys.user], otherFetch);
+      await flush();
+
+      expect(dispatchFetch).toHaveBeenCalledTimes(1);
+      expect(otherFetch).toHaveBeenCalledTimes(1);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: null,
+        next: null,
+      });
+
+      await receiveDispatchStopNotice(liveStopped, realQueryClient);
+      await flush();
+
+      expect(dispatchFetch).toHaveBeenCalledTimes(2);
+      expect(otherFetch).toHaveBeenCalledTimes(1);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: { reason: 'HEAT' },
+        next: null,
+      });
+
+      await receiveDispatchStopNotice(liveRestarted, realQueryClient);
+      await flush();
+
+      expect(dispatchFetch).toHaveBeenCalledTimes(3);
+      expect(otherFetch).toHaveBeenCalledTimes(1);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: null,
+        next: null,
+      });
+    });
+
+    it('push STOPPED and RESTARTED immediately refetch an active dispatchState query', async () => {
+      const dispatchFetch = jest
+        .fn()
+        .mockResolvedValueOnce({ current: null, next: null })
+        .mockResolvedValueOnce({ current: { reason: 'HEAT' }, next: null })
+        .mockResolvedValueOnce({ current: null, next: null });
+
+      const dispatchObserver = mountObserver(
+        [QueryKeys.dispatchState],
+        dispatchFetch,
+      );
+      await flush();
+      expect(dispatchFetch).toHaveBeenCalledTimes(1);
+
+      await receiveDispatchStopNotice(pushStopped, realQueryClient);
+      await flush();
+      expect(dispatchFetch).toHaveBeenCalledTimes(2);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: { reason: 'HEAT' },
+        next: null,
+      });
+
+      await receiveDispatchStopNotice(pushRestarted, realQueryClient);
+      await flush();
+      expect(dispatchFetch).toHaveBeenCalledTimes(3);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: null,
+        next: null,
+      });
+    });
+
+    it('still refetches dispatchState immediately when posting the notification fails', async () => {
+      const dispatchFetch = jest
+        .fn()
+        .mockResolvedValueOnce({ current: null, next: null })
+        .mockResolvedValueOnce({ current: { reason: 'STORM' }, next: null });
+
+      const dispatchObserver = mountObserver(
+        [QueryKeys.dispatchState],
+        dispatchFetch,
+      );
+      await flush();
+
+      (notifee.displayNotification as jest.Mock).mockRejectedValueOnce(
+        new Error('notifee down'),
+      );
+
+      await expect(
+        receiveDispatchStopNotice(liveStopped, realQueryClient),
+      ).rejects.toThrow('notifee down');
+      await flush();
+
+      expect(dispatchFetch).toHaveBeenCalledTimes(2);
+      expect(dispatchObserver.getCurrentResult().data).toEqual({
+        current: { reason: 'STORM' },
+        next: null,
+      });
+    });
+
+    it('does not fetch when only a disabled reader observer (enabled: false) is mounted', async () => {
+      const readerFetch = jest
+        .fn()
+        .mockResolvedValue({ current: { reason: 'HEAT' }, next: null });
+
+      mountObserver([QueryKeys.dispatchState], readerFetch, false);
+      await flush();
+
+      await receiveDispatchStopNotice(liveStopped, realQueryClient);
+      await flush();
+
+      expect(readerFetch).not.toHaveBeenCalled();
+    });
+
+    it('does not trigger a real refetch for an unreadable payload', async () => {
+      const dispatchFetch = jest
+        .fn()
+        .mockResolvedValue({ current: null, next: null });
+
+      mountObserver([QueryKeys.dispatchState], dispatchFetch);
+      await flush();
+      expect(dispatchFetch).toHaveBeenCalledTimes(1);
+
+      await receiveDispatchStopNotice(null, realQueryClient);
+      await receiveDispatchStopNotice(
+        { kind: 'UNKNOWN', stopId: 'stop-1' },
+        realQueryClient,
+      );
+      await flush();
+
+      expect(dispatchFetch).toHaveBeenCalledTimes(1);
     });
   });
 });
