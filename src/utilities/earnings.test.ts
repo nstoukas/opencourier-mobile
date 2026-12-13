@@ -1,3 +1,4 @@
+import { setAppLocale } from './locale';
 import {
   addMonths,
   asOfLabel,
@@ -1191,6 +1192,20 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
       expect(
         payDayOf([{ acceptedAt: '2026-12-03T21:30:00.000Z', endLabel: null }]),
       ).toBe('3 Dec');
+    });
+
+    it('formats the 1st of a month with the Greek month name under Greek locale', () => {
+      // 2026-11-30T22:30:00Z is 2026-12-01 00:30 in Europe/Athens (1st of December), 30 Nov in UTC.
+      setAppLocale('el');
+      try {
+        expect(
+          payDayOf([
+            { acceptedAt: '2026-11-30T22:30:00.000Z', endLabel: null },
+          ]),
+        ).toBe('1 Δεκ');
+      } finally {
+        setAppLocale('en');
+      }
     });
   });
 });

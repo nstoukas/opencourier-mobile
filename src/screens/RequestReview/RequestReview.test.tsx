@@ -5,6 +5,7 @@ import moment from 'moment';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import elTranslations from '@app/localization/el/translations';
+import { setAppLocale } from '@app/utilities/locale';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
 import { RequestReview, REVIEW_NOTE_MAX_LENGTH } from './RequestReview';
 import { useSendReviewRequest } from '@app/hooks/useReviewRequests';
@@ -301,7 +302,7 @@ describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
 
       const payDayLine = screen.getByTestId('review-pay-day');
       expect(payDayLine.props.children).toBe(
-        'Pay counts on 4 Dec, the day you accepted it',
+        'Pay counts on the day you accepted it: 4 Dec',
       );
     });
 
@@ -342,6 +343,7 @@ describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
 
       await act(async () => {
         await i18n.changeLanguage('el');
+        setAppLocale('el');
       });
       try {
         const { unmount } = render(
@@ -352,7 +354,7 @@ describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
                 params: {
                   deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
                   deliveryLabel: 'R101 Kitchen · #tz8n38',
-                  payDay: '4 Dec',
+                  payDay: '4 Δεκ',
                 },
               } as any
             }
@@ -360,13 +362,51 @@ describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
         );
 
         expect(screen.getByTestId('review-pay-day').props.children).toBe(
-          'Η αμοιβή μετρά στις 4 Dec, μέρα αποδοχής',
+          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 4 Δεκ',
         );
 
         unmount();
       } finally {
         await act(async () => {
           await i18n.changeLanguage('en');
+          setAppLocale('en');
+        });
+      }
+    });
+
+    it('renders the Greek pay day line on the 1st of a month without "στις 1"', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+        setAppLocale('el');
+      });
+      try {
+        const { unmount } = render(
+          <RequestReview
+            navigation={mockNavigation}
+            route={
+              {
+                params: {
+                  deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
+                  deliveryLabel: 'R101 Kitchen · #tz8n38',
+                  payDay: '1 Δεκ',
+                },
+              } as any
+            }
+          />,
+        );
+
+        const payDayText: string =
+          screen.getByTestId('review-pay-day').props.children;
+        expect(payDayText).toBe(
+          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 1 Δεκ',
+        );
+        expect(payDayText).not.toContain('στις 1');
+
+        unmount();
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+          setAppLocale('en');
         });
       }
     });

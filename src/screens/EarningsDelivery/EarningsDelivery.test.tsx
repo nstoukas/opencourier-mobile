@@ -5,6 +5,7 @@ import { AxiosError } from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import elTranslations from '@app/localization/el/translations';
+import { setAppLocale } from '@app/utilities/locale';
 import { EarningsDelivery } from './EarningsDelivery';
 import { useEarningsDelivery } from '@app/hooks/useEarnings';
 import { MainScreens } from '@app/navigation/main/types';
@@ -1029,7 +1030,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       const payDayLine = screen.getByTestId('earnings-pay-day');
       expect(payDayLine.props.children).toBe(
-        'Pay counts on 4 Dec, the day you accepted it',
+        'Pay counts on the day you accepted it: 4 Dec',
       );
     });
 
@@ -1056,7 +1057,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       const payDayLine = screen.getByTestId('earnings-pay-day');
       expect(payDayLine.props.children).toBe(
-        'Pay counts on 5 Dec, the day you accepted it',
+        'Pay counts on the day you accepted it: 5 Dec',
       );
     });
 
@@ -1068,6 +1069,109 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       expect(screen.queryByTestId('earnings-pay-day')).toBeNull();
       expect(screen.queryByText(/Pay counts on/)).toBeNull();
+    });
+
+    it('hides the pay day line and passes undefined payDay to RequestReview when breakdown total is 0', () => {
+      // Ended job (not IN_PROGRESS) with zero earned total: only totalCents === 0 should hide the line.
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [
+          {
+            acceptedAt: '2026-12-03T10:00:00.000Z',
+            endedAt: '2026-12-03T10:05:00.000Z',
+            endLabel: 'HANDED_BACK',
+            minutes: 5,
+            pickupWaitSeconds: null,
+          },
+        ],
+        breakdown: {
+          baseFeeCents: 0,
+          distanceFeeCents: 0,
+          deliveryPayCents: 0,
+          tipsCents: 0,
+          compensations: [],
+          totalCents: 0,
+        },
+      });
+
+      expect(screen.queryByTestId('earnings-pay-day')).toBeNull();
+      expect(screen.queryByText(/Pay counts on/)).toBeNull();
+
+      fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        MainScreens.RequestReview,
+        {
+          deliveryId: fullDeliveryId,
+          deliveryLabel: 'R101 Kitchen · #tz8n38',
+          payDay: undefined,
+        },
+      );
+    });
+
+    it('hides the pay day line and passes undefined payDay to RequestReview when a job is still in progress', () => {
+      // Positive total with an earlier ended hold and a current IN_PROGRESS hold: only stillHeld hides the line.
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [
+          {
+            acceptedAt: '2026-12-03T10:00:00.000Z',
+            endedAt: '2026-12-03T10:05:00.000Z',
+            endLabel: 'HANDED_BACK',
+            minutes: 5,
+            pickupWaitSeconds: null,
+          },
+          {
+            acceptedAt: '2026-12-04T10:00:00.000Z',
+            endedAt: null,
+            endLabel: 'IN_PROGRESS',
+            minutes: 10,
+            pickupWaitSeconds: null,
+          },
+        ],
+      });
+
+      expect(screen.queryByTestId('earnings-pay-day')).toBeNull();
+      expect(screen.queryByText(/Pay counts on/)).toBeNull();
+
+      fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        MainScreens.RequestReview,
+        {
+          deliveryId: fullDeliveryId,
+          deliveryLabel: 'R101 Kitchen · #tz8n38',
+          payDay: undefined,
+        },
+      );
+    });
+
+    it('shows the pay day line and passes payDay for a delivered job with total above 0', () => {
+      // Confirms hiding on zero total / IN_PROGRESS is conditional, not unconditional.
+      renderDelivery({
+        ...multiJobDelivery,
+        jobs: [
+          {
+            acceptedAt: '2026-12-04T10:00:00.000Z',
+            endedAt: '2026-12-04T10:20:00.000Z',
+            endLabel: null,
+            minutes: 20,
+            pickupWaitSeconds: 60,
+          },
+        ],
+      });
+
+      expect(screen.getByTestId('earnings-pay-day').props.children).toBe(
+        'Pay counts on the day you accepted it: 4 Dec',
+      );
+
+      fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        MainScreens.RequestReview,
+        {
+          deliveryId: fullDeliveryId,
+          deliveryLabel: 'R101 Kitchen · #tz8n38',
+          payDay: '4 Dec',
+        },
+      );
     });
 
     it('passes "<pickupName> · #<last 6>" (no date) and payDay when navigating to RequestReview', () => {
@@ -1109,6 +1213,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       await act(async () => {
         await i18n.changeLanguage('el');
+        setAppLocale('el');
       });
       try {
         const { unmount } = renderDelivery(multiJobDelivery);
@@ -1116,13 +1221,62 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         expect(screen.getByText('Κωδικός παραγγελίας')).toBeTruthy();
         expect(screen.getByText('#tz8n38')).toBeTruthy();
         expect(screen.getByTestId('earnings-pay-day').props.children).toBe(
-          'Η αμοιβή μετρά στις 4 Dec, μέρα αποδοχής',
+          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 4 Δεκ',
         );
 
         unmount();
       } finally {
         await act(async () => {
           await i18n.changeLanguage('en');
+          setAppLocale('en');
+        });
+      }
+    });
+
+    it('renders the Greek pay day line on the 1st of a month with Greek month and no "στις 1"', async () => {
+      // 2026-11-30T22:30:00Z is 2026-12-01 00:30 in Europe/Athens (1st of the month), 30 Nov in UTC.
+      const firstOfMonthDelivery: EarningsDeliveryDetail = {
+        ...multiJobDelivery,
+        jobs: [
+          {
+            acceptedAt: '2026-11-30T22:30:00.000Z',
+            endedAt: '2026-11-30T22:55:00.000Z',
+            endLabel: null,
+            minutes: 25,
+            pickupWaitSeconds: 60,
+          },
+        ],
+      };
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+        setAppLocale('el');
+      });
+      try {
+        const { unmount } = renderDelivery(firstOfMonthDelivery);
+
+        const payDayText: string =
+          screen.getByTestId('earnings-pay-day').props.children;
+        expect(payDayText).toBe(
+          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 1 Δεκ',
+        );
+        expect(payDayText).not.toContain('στις 1');
+
+        fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          MainScreens.RequestReview,
+          {
+            deliveryId: fullDeliveryId,
+            deliveryLabel: 'R101 Kitchen · #tz8n38',
+            payDay: '1 Δεκ',
+          },
+        );
+
+        unmount();
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+          setAppLocale('en');
         });
       }
     });
