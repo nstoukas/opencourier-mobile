@@ -828,3 +828,51 @@ describe('Row 163: Every copied server sentence is checked against the backend',
     },
   );
 });
+
+// Row 263: the refusal for a stop's written reason that is too long is copied from the backend word for word, in
+// both languages (an admin only sentence; the copy keeps the app's server words equal to the backend's file).
+describe('Row 263: DISPATCH_STOP_REASON_TEXT_LENGTH is copied word for word', () => {
+  const ENGLISH = 'Write the reason in 140 characters or fewer.';
+  const GREEK = 'Γράψτε την αιτία με έως 140 χαρακτήρες.';
+
+  it('the app has the sentence in English and Greek', () => {
+    expect(
+      (serverEn.server.error as Record<string, string>)
+        .DISPATCH_STOP_REASON_TEXT_LENGTH,
+    ).toBe(ENGLISH);
+    expect(
+      (serverEl.server.error as Record<string, string>)
+        .DISPATCH_STOP_REASON_TEXT_LENGTH,
+    ).toBe(GREEK);
+  });
+
+  const backendPaths = getBackendPaths();
+  if (backendPaths.shouldSkip) {
+    warnBackendAbsentOnce(backendPaths.backendDir, 'row 263 copy check');
+  }
+  const itBackend = backendPaths.shouldSkip ? it.skip : it;
+
+  itBackend("equals the backend's English and Greek sentence", () => {
+    const backendEn = loadTypeScriptFile<{
+      en: { server: { error: Record<string, string> } };
+    }>(backendPaths.backendEnPath);
+    const backendEl = loadTypeScriptFile<{
+      el: { server: { error: Record<string, string> } };
+    }>(backendPaths.backendElPath);
+
+    expect(backendEn.en.server.error.DISPATCH_STOP_REASON_TEXT_LENGTH).toBe(
+      ENGLISH,
+    );
+    expect(backendEl.el.server.error.DISPATCH_STOP_REASON_TEXT_LENGTH).toBe(
+      GREEK,
+    );
+    expect(
+      (serverEn.server.error as Record<string, string>)
+        .DISPATCH_STOP_REASON_TEXT_LENGTH,
+    ).toBe(backendEn.en.server.error.DISPATCH_STOP_REASON_TEXT_LENGTH);
+    expect(
+      (serverEl.server.error as Record<string, string>)
+        .DISPATCH_STOP_REASON_TEXT_LENGTH,
+    ).toBe(backendEl.el.server.error.DISPATCH_STOP_REASON_TEXT_LENGTH);
+  });
+});

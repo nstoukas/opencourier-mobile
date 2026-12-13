@@ -990,4 +990,184 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
       logSpy.mockRestore();
     });
   });
+
+  // Row 263: an admin may add their own words to a stop. The backend sends them as `messageParams.reasonText`
+  // (an object live, JSON text in the push). The notice's short body keeps "Until 17:00 (heat)" and gains the
+  // words after a colon (review ruling), shown as written; with none it is exactly as before.
+  describe('a written reason (row 263)', () => {
+    const t = i18n.t.bind(i18n) as (
+      key: string,
+      options?: Record<string, unknown>,
+    ) => string;
+
+    const withReason = (
+      reasonText: unknown,
+      overrides: Partial<DispatchStopNotice> = {},
+    ): DispatchStopNotice =>
+      stoppedNotice({
+        message:
+          'Dispatch is stopped until 17:00 (other reasons): Road closed at the port',
+        messageParams: {
+          reason: 'OTHER',
+          until: '2026-07-15T14:00:00Z',
+          reasonText,
+        },
+        ...overrides,
+      });
+
+    it('adds the words after the short body with a colon, in English and in Greek', async () => {
+      const notice = withReason('Road closed at the port');
+
+      expect(dispatchStopNoticeText(notice, t)).toEqual({
+        title: 'Dispatch stopped',
+        body: 'Until 17:00 (other reasons): Road closed at the port',
+      });
+
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      expect(dispatchStopNoticeText(notice, t)).toEqual({
+        title: elTranslations.dispatch_stopped_title,
+        body: 'Έως 17:00 (άλλοι λόγοι): Road closed at the port',
+      });
+    });
+
+    it("adds the words to an open ended stop's short body too, in both languages", async () => {
+      const notice = stoppedNotice({
+        messageCode: 'DISPATCH_STOPPED_RIDER_OPEN',
+        message:
+          'Dispatch is stopped until the co-op restarts it (storm): Fallen trees',
+        messageParams: { reason: 'STORM', reasonText: 'Fallen trees' },
+      });
+
+      expect(dispatchStopNoticeText(notice, t).body).toBe(
+        'Until restarted (storm): Fallen trees',
+      );
+      await i18n.changeLanguage('el');
+      expect(dispatchStopNoticeText(notice, t).body).toBe(
+        'Έως την επανέναρξη (καταιγίδα): Fallen trees',
+      );
+    });
+
+    it.each([
+      ['left out', undefined],
+      ['null', null],
+      ['empty', ''],
+      ['spaces only', '   '],
+      ['not a string', 7],
+    ])(
+      'with no written reason (%s) the short body is exactly as before, in both languages',
+      async (_label, reasonText) => {
+        const notice = withReason(reasonText);
+
+        expect(dispatchStopNoticeText(notice, t).body).toBe(
+          'Until 17:00 (other reasons)',
+        );
+        await i18n.changeLanguage('el');
+        expect(dispatchStopNoticeText(notice, t).body).toBe(
+          'Έως 17:00 (άλλοι λόγοι)',
+        );
+      },
+    );
+
+    it('shows the words as written, trimmed only: never translated or read as a template', async () => {
+      const written =
+        'Δρόμος κλειστός: see {{until}} $t(server.enum.dispatchStopReason.HEAT)';
+      const notice = withReason(`  ${written} `);
+
+      expect(dispatchStopNoticeText(notice, t).body).toBe(
+        `Until 17:00 (other reasons): ${written}`,
+      );
+      await i18n.changeLanguage('el');
+      expect(dispatchStopNoticeText(notice, t).body).toBe(
+        `Έως 17:00 (άλλοι λόγοι): ${written}`,
+      );
+    });
+
+    it('with no short body (no reason code sent) the whole sentence shows the words once', async () => {
+      const notice = stoppedNotice({
+        message:
+          'Dispatch is stopped until 17:00 (other reasons): Road closed at the port',
+        messageParams: {
+          until: '2026-07-15T14:00:00Z',
+          reasonText: 'Road closed at the port',
+        },
+      });
+
+      const body = dispatchStopNoticeText(notice, t).body ?? '';
+      expect(body).toBe(dispatchStopSentence(notice));
+      expect(body.endsWith(': Road closed at the port')).toBe(true);
+      expect(body.match(/Road closed at the port/g)).toHaveLength(1);
+    });
+
+    it('with a code the app has no text for, shows the server English as sent, the words once, even in Greek', async () => {
+      await i18n.changeLanguage('el');
+      const notice = withReason('Road closed at the port', {
+        messageCode: 'DISPATCH_STOPPED_SOME_FUTURE_CODE',
+        message: 'Dispatch is stopped (a new code): Road closed at the port',
+      });
+
+      expect(dispatchStopNoticeText(notice, t).body).toBe(
+        'Dispatch is stopped (a new code): Road closed at the port',
+      );
+    });
+
+    it('a live message and a push both post the words in the notification (the paths the app uses)', async () => {
+      // Live connection: params as an object.
+      await receiveDispatchStopNotice(
+        {
+          ...liveStopped,
+          stopId: 'stop-live-reason',
+          messageParams: {
+            reason: 'OTHER',
+            until: '2026-07-15T14:00:00Z',
+            reasonText: 'Road closed at the port',
+          },
+        },
+        queryClient,
+      );
+      expect(lastPosted().body).toBe(
+        'Until 17:00 (other reasons): Road closed at the port',
+      );
+
+      // Push: every value a string, params as JSON text, as the backend's sendDispatchStopNotice sends it.
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      await receiveDispatchStopNotice(
+        {
+          ...pushStopped,
+          stopId: 'stop-push-reason',
+          messageParams: JSON.stringify({
+            reason: 'OTHER',
+            until: '2026-07-15T14:00:00Z',
+            reasonText: 'Δρόμος κλειστός στο λιμάνι',
+          }),
+        },
+        queryClient,
+      );
+      expect(lastPosted().body).toBe(
+        'Έως 17:00 (άλλοι λόγοι): Δρόμος κλειστός στο λιμάνι',
+      );
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [QueryKeys.dispatchState],
+      });
+    });
+
+    it('escapes the written words for Android (which reads the body as HTML) and leaves them plain on iOS', async () => {
+      Platform.OS = 'android';
+      await showDispatchStopNotice(
+        withReason('<b>Port</b> & bridge', { stopId: 'stop-reason-android' }),
+      );
+      expect(lastPosted().body).toBe(
+        'Until 17:00 (other reasons): &lt;b&gt;Port&lt;/b&gt; &amp; bridge',
+      );
+
+      Platform.OS = 'ios';
+      await showDispatchStopNotice(
+        withReason('<b>Port</b> & bridge', { stopId: 'stop-reason-ios' }),
+      );
+      expect(lastPosted().body).toBe(
+        'Until 17:00 (other reasons): <b>Port</b> & bridge',
+      );
+    });
+  });
 });
