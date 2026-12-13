@@ -30,6 +30,7 @@ export const serverEn = {
         'Box size changed by the restaurant from $t(server.enum.boxSize.{{fromSize}}) ({{fromUnits}} units) to $t(server.enum.boxSize.{{toSize}}) ({{toUnits}} units)',
       BOX_SIZE_CONFIRMED_BY_RESTAURANT:
         'Box size confirmed by the restaurant: $t(server.enum.boxSize.{{size}}) ({{units}} units)',
+      // Row 193: the size words, as the Greek line and every other box line show them, never the raw codes.
       BOX_SIZE_SET_BY_SPLIT:
         'Admin {{adminId}} set the size to $t(server.enum.boxSize.{{size}}) with the split (was $t(server.enum.boxSize.{{wasSize}}))',
       BOX_SIZE_CONFIRMED_BY_SPLIT:
@@ -51,6 +52,8 @@ export const serverEn = {
         'Admin {{admin}} withdrew the offer to courier {{courierId}}: {{note}}',
       NO_COURIER_AVAILABLE:
         'No rider free; the delivery waits and is matched again when one is',
+      NO_COURIER_AVAILABLE_SKIPPING:
+        'No other rider free; not offered again to {{skipped, list}}. It is matched again when a rider is free or that time passes',
       OFFER_EXPIRED_AFTER: 'Offer expired after {{seconds}} s',
       OFFER_EXPIRED_AFTER_STACK:
         'Offer expired after {{seconds}} s (one of two orders offered together)',
@@ -108,11 +111,13 @@ export const serverEn = {
         'Courier {{courierId}} paid {{amount}} {{currency}} (cents): {{note}}; wait {{waitOf}}',
 
       CANCELED_BY_PARTNER:
-        'Delivery {{deliveryId}} was canceled by partner {{partnerId}} (cancelled by: {{cancelledBy}})',
+        'Delivery {{deliveryId}} was canceled by partner {{partnerId}} (cancelled by: $t(server.enum.cancelledBy.{{cancelledBy}}))',
       CANCELED_BY_ADMIN:
-        'order canceled by admin (cancelled by: {{cancelledBy}})',
+        'order canceled by admin (cancelled by: $t(server.enum.cancelledBy.{{cancelledBy}}))',
+      CANCELED_BY_ADMIN_WITH_NOTE:
+        'order canceled by admin (cancelled by: $t(server.enum.cancelledBy.{{cancelledBy}})): {{note}}',
       CANCELLATION_PAY:
-        'Courier {{courierId}} paid {{amount}} {{currency}} (cents) under {{policy}} for cancellation by {{cancelledBy}}',
+        'Courier {{courierId}} paid {{amount}} {{currency}} (cents) under {{policy}} for cancellation by $t(server.enum.cancelledBy.{{cancelledBy}})',
       FOOD_RETURNED: 'Food returned to the restaurant',
 
       ADMIN_NOTE: '{{note}}',
@@ -219,6 +224,7 @@ export const serverEn = {
       STOP_PICKUP: 'pickup {{shortId}}',
       STOP_DROPOFF: 'drop off {{shortId}}',
       BOX: '$t(server.enum.boxSize.{{size}})',
+      SKIPPED_UNTIL: 'courier {{courierId}} until {{until, clock}}',
     },
 
     // Enum values as words, for the templates above (and for the apps).
@@ -326,17 +332,47 @@ export const serverEn = {
         'Write the number with + and the country code, for example +30 691 234 5678.',
       RIDER_DEACTIVATED: "This rider's account is deactivated.",
       RIDER_OFFLINE: 'This rider is Offline, so they cannot be given a job.',
-      RIDER_HAS_JOB: 'This rider has a job in progress, so they are not set Offline.',
-      QUOTE_OUTSIDE_AREA: 'Pickup or dropoff location is beyond the geo area this instance serves.',
-      QUOTE_NO_COURIER: 'No couriers are currently available to fulfill this delivery quote.',
+      RIDER_HAS_JOB:
+        'This rider has a job in progress, so they are not set Offline.',
+      QUOTE_OUTSIDE_AREA:
+        'Pickup or dropoff location is beyond the geo area this instance serves.',
+      QUOTE_NO_COURIER:
+        'No couriers are currently available to fulfill this delivery quote.',
       SETTING_NOT_NUMBER: '{{setting}} must be a number',
       SETTING_NEGATIVE: '{{setting}} cannot be negative',
       SETTING_WHOLE_CENTS: '{{setting}} must be a whole number of cents',
       SETTING_WHOLE_NUMBER: '{{setting}} must be a whole number',
       SETTING_ZERO_REFUSED: '{{setting}} cannot be 0',
       SETTING_MIN: '{{setting}} must be {{min}} or more',
-      SETTING_MIN_OR_OFF: '{{setting}} must be {{min}} or more, or 0 to switch it off',
+      SETTING_MIN_OR_OFF:
+        '{{setting}} must be {{min}} or more, or 0 to switch it off',
       SETTING_MAX: '{{setting}} must be {{max}} or less',
+      // Row 252: the settings save's other refusals, coded like the number ones above.
+      SETTING_NOT_BOOLEAN: '{{setting}} must be true or false',
+      SETTING_NOT_A_CHOICE: '{{setting}} must be one of: {{choices}}',
+      SETTING_FEE_ABOVE_CEILING:
+        "{{setting}} can be at most {{ceiling}}, the co-op's fee ceiling. Raise the ceiling first if the co-op decided a higher fee.",
+      SETTING_CEILING_BELOW_FEE:
+        '{{setting}} cannot be below the fee % in effect ({{fee}}). Lower the fee first, or in the same save.',
+      SETTING_BOX_ORDER:
+        '$t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} units) cannot take more room than $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} units).',
+      SETTING_FAIRNESS_ALL_ZERO:
+        'The three core fairness weights (road time, earnings, waiting) cannot all be 0: the fairness matcher would have nothing to weigh.',
+      SETTING_POLICY_VALUES:
+        '{{setting}}: each payout policy must be a number from 0 to 100',
+      SETTING_POLICY_NOT_IN_MENU:
+        "{{setting}} '{{policy}}' is not in the payout policy menu. Allowed: {{allowed}}",
+      SETTING_MENU_DROPS_POLICY:
+        "The new payout policy menu leaves out '{{policy}}', the {{setting}} in force. Allowed: {{allowed}}. Send {{setting}} in the same save.",
+      SETTING_PRESETS_NOT_LIST: '{{setting}} must be a list of presets',
+      SETTING_PRESETS_TOO_MANY: '{{setting}} can have at most {{max}} presets',
+      SETTING_PRESET_SHAPE:
+        '{{setting}} must be a list of presets, each a text or { el, en }',
+      SETTING_PRESET_EMPTY: '{{setting}} cannot have an empty preset',
+      SETTING_PRESET_TOO_LONG:
+        '{{setting}}: each preset can be at most {{max}} characters',
+      SETTING_DISPATCH_PHONE:
+        'dispatchPhoneNumber must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
       OFFLINE_POSITION_REFUSED: 'You are Offline, so no position is stored',
       ADD_ON_NOT_AUTOMATIC:
         'One more order on the way is never accepted automatically. Open it and choose.',
@@ -373,11 +409,23 @@ export const serverEn = {
         'The finish could not be saved. Check the delivery before trying again.',
       ADMIN_REJECTED_REFUSED:
         "Declining is the rider's answer to an offer. To move it, hand it to another rider.",
+      ADMIN_REASON_ONLY_ON_CANCEL:
+        'A written reason can only be sent with a cancel.',
+      ADMIN_STEP_NEEDS_RIDER:
+        'This step needs a rider on the delivery. Give it to a rider first.',
       THIRD_DELIVERY_REFUSED:
         'This rider already holds two orders. A third is never allowed; move one of theirs first.',
       PERSONAL_DATA_WARNING:
         'Notes describe the place, never the person. This looks like it holds a name, phone or email.',
       INVALID_PHONE: 'This phone number does not look right',
+      CUSTOMER_NAME_LENGTH:
+        'Write the customer name in 100 characters or fewer.',
+      PICKUP_NAME_LENGTH:
+        'Write the pickup contact name in 100 characters or fewer.',
+      PICKUP_BUSINESS_NAME_LENGTH:
+        'Write the pickup business name in 100 characters or fewer.',
+      DROPOFF_BUSINESS_NAME_LENGTH:
+        "Write the customer's business name in 100 characters or fewer.",
       OUTSIDE_SERVICE_AREA: 'This address is outside the area the co-op serves',
       SOS_NOT_FOUND: 'This SOS was not found.',
       SOS_DELIVERY_NOT_YOURS: 'This delivery is not yours.',
@@ -414,6 +462,7 @@ export const serverEn = {
       ROUTE_UNAVAILABLE: "The route can't be drawn right now.",
       ADDRESS_SEARCH_UNAVAILABLE:
         "Search isn't answering. Type the address and place the pin.",
+      TOWN_NAME_TOO_LONG: 'The town name can be at most 60 characters.',
       ROAD_DISTANCES_UNAVAILABLE:
         'Road distances are not available right now, so this cannot be priced. Try again in a minute.',
       REMOVAL_ORDER_CHANGED:
@@ -477,6 +526,7 @@ export const serverEn = {
       DISPATCH_STOP_REASON_TEXT_LENGTH:
         'Write the reason in 140 characters or fewer.',
       ADMIN_DISPLAY_NAME_LENGTH: 'Write your name in 60 characters or fewer.',
+      ADMIN_DISPLAY_NAME_MISSING: 'Send a name, or an empty one to clear it.',
     },
 
     // Sentences that are not refusals, by code (spec 0054, AC-2, review of 2026-11-22). A dispatch stop's
@@ -517,9 +567,12 @@ export const serverEn = {
         'Offered to {{rider}} as one more order on the way with {{job}} (+{{extraKm, decimal}} km, +{{extraMinutes}} min), unanswered',
       OFFERED_ADD_ON_NO_FIGURES:
         'Offered to {{rider}} as one more order on the way with {{job}}, unanswered',
+      // Spec 0069 (AC-2): an offer with no deadline left unanswered past the co-op's offerStuckMinutes.
       STUCK_OFFER: 'Stuck offer: {{rider}} has not answered',
-      STUCK_OFFER_PAIR: 'Stuck offer: {{rider}} has not answered, together with {{otherOrder}}',
-      STUCK_OFFER_ADD_ON: 'Stuck offer: {{rider}} has not answered, one more order with {{job}}',
+      STUCK_OFFER_PAIR:
+        'Stuck offer: {{rider}} has not answered, together with {{otherOrder}}',
+      STUCK_OFFER_ADD_ON:
+        'Stuck offer: {{rider}} has not answered, one more order with {{job}}',
       RESTAURANT_LATE:
         '{{rider}} waiting at {{restaurant}}, food was due {{promisedAt, clock}}',
       RIDER_REPORT:
@@ -542,6 +595,9 @@ export const serverEn = {
       resetSubject: 'Password reset code for {{coop}}',
       resetBody:
         "Type this code in the app to set a new password. It works for 15 minutes. If you didn't ask for it, ignore this email.",
+      // Row 246: a restaurant's reset, typed on the website's sign in page.
+      resetBodyWebsite:
+        "Type this code on the sign in page to set a new password. It works for 15 minutes. If you didn't ask for it, ignore this email.",
       emailChangedSubject: 'Your login email for {{coop}} was changed',
       emailChangedBody:
         'Your login email for {{coop}} was changed to {{newEmail}}. If you did not expect this, contact the co-op.',
