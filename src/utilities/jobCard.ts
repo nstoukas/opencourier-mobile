@@ -46,6 +46,12 @@ const adminFloorLine = (order: Order): string => {
     .join(' · ');
 };
 
+// Row 266: "Floor: 3", "Doorbell: Papadopoulou" or both joined by " · ", as
+// a whole line: the shape of the line above whatever floor it names. The
+// backend tells the same shape apart when a restaurant edits its note
+// (`FLOOR_LINE_SHAPE` in src/domains/delivery/dropoff-notes.ts); change both.
+const FLOOR_LINE_SHAPE = /^(?:Floor: .+?(?: · Doorbell: .+)?|Doorbell: .+)$/;
+
 // Row 235: the customer's own words in `dropoffNotes`, or ''. The restaurant
 // app stores its note there too, behind that English floor and doorbell line,
 // while the rider already reads floor and doorbell in the address and the
@@ -57,12 +63,19 @@ export const customerNoteOf = (order: Order): string => {
   const stored = clean(order.dropoffNotes);
   const line = adminFloorLine(order);
   const restaurantNote = clean(order.dropoffSellerNotes);
-  if (line && stored === line) {
-    return '';
-  }
-  if (line && stored.startsWith(`${line}\n`)) {
-    const rest = stored.slice(line.length + 1).trim();
-    return restaurantNote.startsWith(rest) ? '' : rest;
+  // Row 266: the first line comes off when it is this order's own line, or
+  // when it has that line's shape: an admin may have changed the floor since,
+  // or the line was edited by hand, and the English line must still never
+  // read as the customer's note. Only for an order with a floor or doorbell
+  // of its own (`line`), which the rider reads in the address; without them
+  // that line is the only place the floor is said, so it stays.
+  if (line) {
+    const breakAt = stored.indexOf('\n');
+    const firstLine = breakAt === -1 ? stored : stored.slice(0, breakAt);
+    if (firstLine === line || FLOOR_LINE_SHAPE.test(firstLine.trim())) {
+      const rest = breakAt === -1 ? '' : stored.slice(breakAt + 1).trim();
+      return restaurantNote.startsWith(rest) ? '' : rest;
+    }
   }
   return stored === restaurantNote ? '' : stored;
 };
