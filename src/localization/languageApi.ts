@@ -5,7 +5,8 @@ import { currentLanguage, type AppLanguage } from './appLanguage';
 
 // What the server words in the rider's saved language: the drop off area (spec 0072) of an offer, a job, an
 // Earnings month and one delivery's detail. The app words the rest itself, gets both languages at once (chat
-// replies, removal reasons), or sends the language with the request (how it works, what changed).
+// replies, removal reasons), or sends the language with the request (how it works, what changed). The chat's
+// "Reported: ..." line is the server's too, but it is stored as it was written, so asking again would not change it.
 const WORDED_BY_THE_SERVER = [
   QueryKeys.newOrders,
   QueryKeys.inProgressOrders,
