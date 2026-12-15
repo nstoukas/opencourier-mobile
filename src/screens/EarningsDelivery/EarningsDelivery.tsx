@@ -20,7 +20,10 @@ import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { REASON_KEYS } from '@app/components/TimeWorkedSection/TimeWorkedSection';
 import { WhyYouSection } from '@app/components/WhyYouSection/WhyYouSection';
-import { EarningsTimelineLine } from '@app/types/earnings';
+import {
+  EarningsDeliveryDetail,
+  EarningsTimelineLine,
+} from '@app/types/earnings';
 import {
   END_LABEL_KEYS,
   asOfLabel,
@@ -65,6 +68,24 @@ const DetailRow = ({
     </View>
   </>
 );
+
+// The drop off area. Spec 0078 (AC-5): once the customer's details are erased, the area is all that is kept of them.
+const DropoffAreaRow = ({ detail }: { detail: EarningsDeliveryDetail }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <DetailRow
+        label={t('translations:earnings_dropoff_area')}
+        value={detail.dropoffArea ?? '—'}
+      />
+      {detail.customerErasedAt ? (
+        <Text style={styles.underRow} testID="earnings-customer-erased">
+          {t('translations:earnings_customer_erased')}
+        </Text>
+      ) : null}
+    </>
+  );
+};
 
 const clock = (iso: string) => coopClock(Date.parse(iso));
 const day = (iso: string) =>
@@ -282,16 +303,7 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
             label={t('translations:picked_up_from')}
             value={data.pickupName}
           />
-          <DetailRow
-            label={t('translations:earnings_dropoff_area')}
-            value={data.dropoffArea ?? '—'}
-          />
-          {/* Spec 0078 (AC-5): the area above is all that is kept of the customer. */}
-          {data.customerErasedAt ? (
-            <Text style={styles.underRow} testID="earnings-customer-erased">
-              {t('translations:earnings_customer_erased')}
-            </Text>
-          ) : null}
+          <DropoffAreaRow detail={data} />
           <DetailRow
             label={t('translations:earnings_paid_km')}
             value={formatKm(data.paidKm)}
