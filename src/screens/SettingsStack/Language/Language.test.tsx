@@ -1,15 +1,23 @@
 import React from 'react';
+import { Text } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { LanguageScreen } from './Language';
 import * as appLanguage from '@app/localization/appLanguage';
 import * as languageApi from '@app/localization/languageApi';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { useEarningsDelivery, useEarningsMonth } from '@app/hooks/useEarnings';
+import { client } from '@app/services/Client';
+import { queryClient } from '@app/services/queryClient';
+import { services } from '@app/services/service';
+import { QueryKeys } from '@app/utilities/queryKeys';
 
 describe('LanguageScreen (spec 0054 AC-1, decisions 47.34, 47.35, row 84)', () => {
   const mockNavigation: any = {
@@ -102,6 +110,127 @@ describe('LanguageScreen (spec 0054 AC-1, decisions 47.34, 47.35, row 84)', () =
       expect(putSpy).toHaveBeenCalledTimes(2);
       expect(
         screen.queryByText(i18n.t('translations:language_not_sent')),
+      ).toBeNull();
+    });
+  });
+
+  // Row 284: the server words the drop off area in the language saved on the rider's account. This stand in server
+  // does the same, so the test reads what the rider reads.
+  describe('the area the server worded follows the language (row 284)', () => {
+    const AREA = { el: 'Άγιος Νικόλαος', en: 'Agios Nikolaos' };
+    let savedOnServer: 'el' | 'en';
+    let putSpy: jest.SpyInstance;
+
+    // Stands for the screens under Settings: an offer, a job, an Earnings month and one delivery's detail, each
+    // read the way its screen reads it.
+    const WhatTheRiderHolds = () => {
+      const offer = useQuery({
+        queryKey: [QueryKeys.newOrders],
+        queryFn: () => services.orderService.getNewOrders(),
+      });
+      const job = useQuery({
+        queryKey: [QueryKeys.inProgressOrders],
+        queryFn: () => services.orderService.getInProgressOrders(),
+      });
+      const month = useEarningsMonth('2026-12');
+      const delivery = useEarningsDelivery('delivery-1');
+      return (
+        <>
+          {[offer, job, month, delivery].map((query, index) => (
+            <Text key={index}>{`area: ${query.data as unknown}`}</Text>
+          ))}
+        </>
+      );
+    };
+
+    const renderBoth = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <WhatTheRiderHolds />
+          <LanguageScreen navigation={mockNavigation} route={{} as any} />
+        </QueryClientProvider>,
+      );
+
+    beforeEach(() => {
+      jest.restoreAllMocks();
+      savedOnServer = 'en';
+      const worded = async () => AREA[savedOnServer] as any;
+      jest
+        .spyOn(services.orderService, 'getNewOrders')
+        .mockImplementation(worded);
+      jest
+        .spyOn(services.orderService, 'getInProgressOrders')
+        .mockImplementation(worded);
+      jest
+        .spyOn(services.earningsService, 'getMonth')
+        .mockImplementation(worded);
+      jest
+        .spyOn(services.earningsService, 'getDelivery')
+        .mockImplementation(worded);
+      putSpy = jest
+        .spyOn(client, 'put')
+        .mockImplementation(async (_path, body: any) => {
+          savedOnServer = body.language;
+          return {} as any;
+        });
+    });
+
+    afterEach(() => {
+      // Off the screen first, then the cache: a cleared cache under a live screen would ask again.
+      screen.unmount();
+      queryClient.clear();
+      jest.restoreAllMocks();
+    });
+
+    it('shows the new language at once in all four, in both directions', async () => {
+      renderBoth();
+      expect(await screen.findAllByText(`area: ${AREA.en}`)).toHaveLength(4);
+
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:language_name_el')),
+      );
+      expect(await screen.findAllByText(`area: ${AREA.el}`)).toHaveLength(4);
+
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:language_name_en')),
+      );
+      expect(await screen.findAllByText(`area: ${AREA.en}`)).toHaveLength(4);
+    });
+
+    it('a failed send asks for nothing, says so, and a second tap sends and refreshes', async () => {
+      putSpy.mockRejectedValueOnce(new Error('Server offline'));
+      jest.spyOn(console, 'log').mockImplementation(() => {});
+      renderBoth();
+      expect(await screen.findAllByText(`area: ${AREA.en}`)).toHaveLength(4);
+
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:language_name_el')),
+      );
+      // The app is in Greek by now, so its sentence is too.
+      await waitFor(() =>
+        expect(
+          screen.getByText(
+            i18n.t('translations:language_not_sent', { lng: 'el' }),
+          ),
+        ).toBeTruthy(),
+      );
+      await act(async () => {});
+      expect(services.orderService.getNewOrders).toHaveBeenCalledTimes(1);
+      expect(services.orderService.getInProgressOrders).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(services.earningsService.getMonth).toHaveBeenCalledTimes(1);
+      expect(services.earningsService.getDelivery).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:language_name_el')),
+      );
+      expect(await screen.findAllByText(`area: ${AREA.el}`)).toHaveLength(4);
+      expect(putSpy).toHaveBeenCalledTimes(2);
+      expect(
+        screen.queryByText(
+          i18n.t('translations:language_not_sent', { lng: 'el' }),
+        ),
       ).toBeNull();
     });
   });
