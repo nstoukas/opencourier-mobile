@@ -1230,6 +1230,8 @@ export default {
   earnings_added_later: '{{what}}, added later on {{day}}',
   earnings_total: 'Total',
   earnings_dropoff_area: 'Drop off area',
+  // Spec 0078 (AC-5): the same words as in the portal and admin.
+  earnings_customer_erased: 'Customer details erased',
   earnings_paid_km: 'Paid km',
   earnings_your_job: 'Your job, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why.

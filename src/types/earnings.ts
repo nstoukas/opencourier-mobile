@@ -51,6 +51,9 @@ export type JobEndLabel =
 export interface EarningsJob extends WorkedJob {
   paidKm: number | null;
   dropoffArea: string | null;
+  // Spec 0078 (AC-5): set once the customer's details were erased; only the area above is kept. Absent from an older
+  // server, and from an answer saved on the phone before this field existed.
+  customerErasedAt?: string | null;
   pickupWaitSeconds: number | null;
   cancelledAfterPickup: boolean;
   endLabel: JobEndLabel | null;
@@ -119,6 +122,8 @@ export interface EarningsDeliveryDetail {
   currencyCode: string;
   pickupName: string;
   dropoffArea: string | null;
+  // Spec 0078 (AC-5): as on EarningsJob above.
+  customerErasedAt?: string | null;
   paidKm: number;
   jobs: {
     acceptedAt: string;

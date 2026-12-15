@@ -202,6 +202,10 @@ const JobRow = ({
     ...(job.endLabel
       ? [t(`translations:${END_LABEL_KEYS[job.endLabel]}`)]
       : []),
+    // Spec 0078 (AC-5): the area above is all that is kept of the customer.
+    ...(job.customerErasedAt
+      ? [t('translations:earnings_customer_erased')]
+      : []),
   ].join(' · ');
   return (
     <TouchableOpacity

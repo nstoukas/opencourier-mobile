@@ -286,6 +286,12 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
             label={t('translations:earnings_dropoff_area')}
             value={data.dropoffArea ?? '—'}
           />
+          {/* Spec 0078 (AC-5): the area above is all that is kept of the customer. */}
+          {data.customerErasedAt ? (
+            <Text style={styles.underRow} testID="earnings-customer-erased">
+              {t('translations:earnings_customer_erased')}
+            </Text>
+          ) : null}
           <DetailRow
             label={t('translations:earnings_paid_km')}
             value={formatKm(data.paidKm)}

@@ -61,6 +61,14 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     color: color.destructive,
   },
+  // Spec 0078: a small line that belongs to the row above it.
+  underRow: {
+    fontSize: typeScale.caption.fontSize,
+    color: color['muted-foreground'],
+    textAlign: 'right',
+    marginTop: -6,
+    paddingBottom: 10,
+  },
   rowSeparator: {
     height: 1,
     backgroundColor: Colors.gray1,

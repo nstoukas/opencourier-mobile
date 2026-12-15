@@ -1296,6 +1296,8 @@ const translations: typeof en = {
   earnings_added_later: '{{what}}, προστέθηκε αργότερα ({{day}})',
   earnings_total: 'Σύνολο',
   earnings_dropoff_area: 'Περιοχή παράδοσης',
+  // Spec 0078 (AC-5): the same words as in the portal and admin.
+  earnings_customer_erased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
   earnings_paid_km: 'Αμειβόμενα km',
   earnings_your_job: 'Η παραγγελία σας, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why. The date follows a colon, so no
