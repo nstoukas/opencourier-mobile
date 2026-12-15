@@ -1,0 +1,12 @@
+{
+  // Fallow reads a file or package as unused when nothing imports it. The ones below are used by
+  // name or by hand. Anything else it reports is a real lead: do not add it here to silence it.
+  "supportEntry": [
+    "scripts/copyGivenNames.js", // run by hand after the backend's given names list changes
+    "scripts/eslint-rules/**/*.js" // scripts/i18n-lint-ratchet.js loads the folder with --rulesdir
+  ],
+  "ignoreDependencies": [
+    "@env", // not a package: react-native-dotenv makes this module from .env (babel.config.js)
+    "reactotron-react-native" // a debugging tool; App.tsx loads ReactotronConfig.js in dev builds only
+  ]
+}
