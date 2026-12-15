@@ -11,12 +11,6 @@
         "licenseUrl": "https://github.com/react-native-async-storage/async-storage/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "@react-native-clipboard/clipboard@1.16.3": {
-        "licenses": "MIT",
-        "repository": "https://github.com/react-native-clipboard/clipboard",
-        "licenseUrl": "https://github.com/react-native-clipboard/clipboard/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
     "@react-native-firebase/app@18.9.0": {
         "licenses": "Apache-2.0",
         "repository": "https://github.com/invertase/react-native-firebase/tree/main/packages/app",
@@ -77,18 +71,6 @@
         "licenseUrl": "https://github.com/axios/axios/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "fast-xml-parser@5.7.3": {
-        "licenses": "MIT",
-        "repository": "https://github.com/NaturalIntelligence/fast-xml-parser",
-        "licenseUrl": "https://github.com/NaturalIntelligence/fast-xml-parser/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "form-data@4.0.5": {
-        "licenses": "MIT",
-        "repository": "https://github.com/form-data/form-data",
-        "licenseUrl": "https://github.com/form-data/form-data/raw/master/License",
-        "parents": "opencourier"
-    },
     "geojson@0.5.0": {
         "licenses": "MIT",
         "repository": "http://github.com/caseycesari/geojson.js",
@@ -101,22 +83,10 @@
         "licenseUrl": "https://github.com/i18next/i18next/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "minimatch@3.1.5": {
-        "licenses": "ISC",
-        "repository": "https://github.com/isaacs/minimatch",
-        "licenseUrl": "https://github.com/isaacs/minimatch/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
     "moment@2.30.1": {
         "licenses": "MIT",
         "repository": "https://github.com/moment/moment",
         "licenseUrl": "https://github.com/moment/moment/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "node-forge@1.4.0": {
-        "licenses": "(BSD-3-Clause OR GPL-2.0)",
-        "repository": "https://github.com/digitalbazaar/forge",
-        "licenseUrl": "https://github.com/digitalbazaar/forge/raw/master/LICENSE",
         "parents": "opencourier"
     },
     "patch-package@8.0.1": {
@@ -129,12 +99,6 @@
         "licenses": "MIT",
         "repository": "https://github.com/duongdev/phosphor-react-native",
         "licenseUrl": "https://github.com/duongdev/phosphor-react-native/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "postinstall-postinstall@2.1.0": {
-        "licenses": "MIT",
-        "repository": "https://github.com/ds300/postinstall-postinstall",
-        "licenseUrl": "https://github.com/ds300/postinstall-postinstall/raw/master/LICENSE",
         "parents": "opencourier"
     },
     "react-i18next@13.5.0": {
@@ -153,12 +117,6 @@
         "licenses": "MIT",
         "repository": "https://github.com/RonRadtke/react-native-blob-util",
         "licenseUrl": "https://github.com/RonRadtke/react-native-blob-util/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "react-native-dashed-line@1.1.0": {
-        "licenses": "MIT",
-        "repository": "https://github.com/RBrNx/react-native-dashed-line",
-        "licenseUrl": "https://github.com/RBrNx/react-native-dashed-line/raw/master/LICENSE",
         "parents": "opencourier"
     },
     "react-native-date-picker@4.4.2": {
@@ -203,30 +161,6 @@
         "licenseUrl": "https://github.com/react-native-maps/react-native-maps/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "react-native-markdown-display@7.0.2": {
-        "licenses": "MIT",
-        "repository": "https://github.com/iamacup/react-native-markdown-display",
-        "licenseUrl": "https://github.com/iamacup/react-native-markdown-display/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "react-native-page-indicator@2.4.3": {
-        "licenses": "MIT",
-        "repository": "git+https://kolking@github.com/kolking/react-native-page-indicator",
-        "licenseUrl": "git+https://kolking@github.com/kolking/react-native-page-indicator/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "react-native-pager-view@6.9.1": {
-        "licenses": "MIT",
-        "repository": "https://github.com/callstack/react-native-pager-view",
-        "licenseUrl": "https://github.com/callstack/react-native-pager-view/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "react-native-permissions@3.10.1": {
-        "licenses": "MIT",
-        "repository": "https://github.com/zoontek/react-native-permissions",
-        "licenseUrl": "https://github.com/zoontek/react-native-permissions/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
     "react-native-reanimated@3.10.0": {
         "licenses": "MIT",
         "repository": "https://github.com/software-mansion/react-native-reanimated",
@@ -261,12 +195,6 @@
         "licenses": "MIT",
         "repository": "https://github.com/facebook/react",
         "licenseUrl": "https://github.com/facebook/react/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
-    "semver@5.7.2": {
-        "licenses": "ISC",
-        "repository": "https://github.com/npm/node-semver",
-        "licenseUrl": "https://github.com/npm/node-semver/raw/master/LICENSE",
         "parents": "opencourier"
     },
     "socket.io-client@4.8.3": {

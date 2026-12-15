@@ -36,17 +36,9 @@ jest.mock('@notifee/react-native', () =>
   require('@notifee/react-native/jest-mock'),
 );
 
-jest.mock('react-native-permissions', () =>
-  require('react-native-permissions/mock'),
-);
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('@react-native-clipboard/clipboard', () =>
-  require('@react-native-clipboard/clipboard/jest/clipboard-mock'),
 );
 
 /* ---------- Hand mocks (the library ships none) ---------- */

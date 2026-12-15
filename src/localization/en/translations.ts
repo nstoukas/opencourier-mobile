@@ -336,8 +336,6 @@ export default {
   no_payout_activity: 'No Payout Activity',
   no_payout_activity_more:
     'You don’t have any recent payouts.\nMake a delivery to start getting paid.',
-  order_delivered_thanks: 'Order delivered. Thanks!',
-  waiting_for_new_orders: 'Waiting for new orders',
   licenses: 'Licenses',
   version: 'Version',
   license: 'License',

@@ -1,4 +1,4 @@
-import { DeliveryType, User, UserResponse } from '@app/types/types';
+import { User, UserResponse } from '@app/types/types';
 import { UClient } from './Client';
 import {
   LoginParams,

@@ -20,13 +20,7 @@ def node_require(script)
     )", __dir__]).strip
 end
 
-# Use it to require both react-native's and this package's scripts:
 node_require('react-native/scripts/react_native_pods.rb')
-node_require('react-native-permissions/scripts/setup.rb')
-
-# No permission handlers: the app asks for none through react-native-permissions
-# (the camera handler went with the photos, row 18).
-setup_permissions([])
 
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil

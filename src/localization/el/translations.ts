@@ -360,8 +360,6 @@ const translations: typeof en = {
   no_payout_activity: 'Καμία πληρωμή',
   no_payout_activity_more:
     'Δεν έχετε πρόσφατες πληρωμές.\nΚάντε μια διανομή για να αρχίσετε να πληρώνεστε.',
-  order_delivered_thanks: 'Η παραγγελία παραδόθηκε. Ευχαριστούμε!',
-  waiting_for_new_orders: 'Αναμονή για νέες παραγγελίες',
   licenses: 'Άδειες χρήσης',
   version: 'Έκδοση',
   license: 'Άδεια χρήσης',
