@@ -349,7 +349,9 @@ const styles = StyleSheet.create({
     gap: space['3'],
     paddingTop: space['1'],
   },
+  // Row 287: both shrink, so a long label at a large font wraps inside the sheet instead of being cut.
   link: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space['1'],
@@ -358,9 +360,11 @@ const styles = StyleSheet.create({
   linkText: {
     ...typeScale['body-sm'],
     color: color.primary,
+    flexShrink: 1,
   },
   howText: {
     ...typeScale['body-sm'],
     color: color['muted-foreground'],
+    flexShrink: 1,
   },
 });

@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { color, radius, typeScale } from '@app/styles/theme';
@@ -26,7 +26,10 @@ export const SessionEndedNotice = () => {
       visible
       animationType="fade"
       onRequestClose={() => setSessionEndNotice(null)}>
-      <View style={styles.screen} testID="session-ended-notice">
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        testID="session-ended-notice">
         <View style={styles.banner} accessibilityRole="alert">
           <Text style={styles.title}>
             {deactivated
@@ -44,16 +47,19 @@ export const SessionEndedNotice = () => {
           title={t('translations:session_notice_ok')}
           onPress={() => setSessionEndNotice(null)}
         />
-      </View>
+      </ScrollView>
     </Modal>
   );
 };
 
-// The cancelled job card's full screen look (CancelledJobCard.styles.ts).
+// The cancelled job card's full screen look (CancelledJobCard.styles.ts), scrolling the same way (row 287).
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: color.background,
+  },
+  content: {
+    flexGrow: 1,
     padding: 20,
     justifyContent: 'center',
   },

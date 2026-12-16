@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Linking,
+  Modal,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
@@ -92,7 +99,10 @@ export const TakenAwayJobCard = ({
   return (
     // The Android back button sets the card aside (AC-5).
     <Modal visible animationType="fade" onRequestClose={setAside}>
-      <View style={styles.screen} testID="taken-away-card">
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        testID="taken-away-card">
         <View style={styles.banner} accessibilityRole="alert">
           <Text style={styles.bannerTitle}>{takenAwayTitle(job)}</Text>
           <Text style={styles.bannerText}>{order}</Text>
@@ -142,7 +152,7 @@ export const TakenAwayJobCard = ({
           title={t('translations:cancelled_later')}
           onPress={setAside}
         />
-      </View>
+      </ScrollView>
     </Modal>
   );
 };

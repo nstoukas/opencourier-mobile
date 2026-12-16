@@ -4,7 +4,7 @@ import { radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 16,

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text } from 'react-native';
+import { ScrollView, View, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { styles } from './Language.styles';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -28,6 +29,7 @@ export const LanguageScreen = ({ navigation }: Props) => {
   const { t, i18n } = useTranslation();
   const current = toAppLanguage(i18n.language);
   const [notSent, setNotSent] = useState(false);
+  const { bottom } = useSafeAreaInsets();
 
   const choose = async (language: AppLanguage) => {
     // A tap on the language already on show does nothing, unless the last send failed: then it tries the
@@ -54,7 +56,9 @@ export const LanguageScreen = ({ navigation }: Props) => {
           <BackNavButton onPress={() => navigation.goBack()} />
           <Text style={styles.title}>{t('translations:language')}</Text>
         </View>
-        <View style={styles.list}>
+        {/* Row 287: scrolls, so English can be reached under large letters, clear of Android's bottom bar. */}
+        <ScrollView
+          contentContainerStyle={[styles.list, { paddingBottom: bottom }]}>
           <Text style={styles.explained}>
             {t('translations:language_explained')}
           </Text>
@@ -74,7 +78,7 @@ export const LanguageScreen = ({ navigation }: Props) => {
               {t('translations:language_not_sent')}
             </Text>
           ) : null}
-        </View>
+        </ScrollView>
       </ScreenSafeArea>
     </View>
   );

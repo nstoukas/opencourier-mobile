@@ -112,7 +112,9 @@ export const HoldButton = ({
         style={[styles.label, { color: color[foreground] }]}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.7}>
+        // Half: at Android's largest letters (2.0) that is the word's normal size, so "Απόρριψη" is
+        // still drawn whole in the narrow Decline (row 287).
+        minimumFontScale={0.5}>
         {label}
       </Text>
     </Pressable>

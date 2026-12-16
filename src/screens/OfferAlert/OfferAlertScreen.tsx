@@ -9,7 +9,13 @@
 // buttons, so an offer is answered at most once from this phone.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import notifee from '@notifee/react-native';
 import { useTranslation } from 'react-i18next';
@@ -152,8 +158,16 @@ export const OfferAlertScreen = () => {
       : Math.max(0, Math.ceil((offer.deadlineAt - now) / 1000));
 
   return (
-    <ScreenSafeArea style={styles.container}>
-      <View style={styles.card}>
+    // Every edge: at a large font the buttons reach the bottom, where Android's own bar is.
+    <ScreenSafeArea
+      style={styles.container}
+      edges={['top', 'right', 'bottom', 'left']}>
+      {/* Row 287: at a large font the offer's facts scroll inside their card, so Accept and Decline
+          stay on the screen without scrolling. */}
+      <ScrollView
+        style={styles.offerCard}
+        contentContainerStyle={styles.offerCardContent}
+        testID="offer-alert-card">
         <Text style={styles.pay}>{payText(offer)}</Text>
         {/* The card's lines in the card's order (row 100); unknown ones left out. */}
         {lines.map(line => (
@@ -168,7 +182,7 @@ export const OfferAlertScreen = () => {
                 seconds: secondsLeft,
               })}
         </Text>
-      </View>
+      </ScrollView>
       <TouchableOpacity
         style={[styles.button, styles.accept]}
         disabled={sending}
@@ -202,6 +216,18 @@ const styles = StyleSheet.create({
     borderRadius: radius['2xl'],
     padding: 24,
     marginBottom: 32,
+  },
+  // The same card, as tall as its words and no taller (`flexGrow: 0`), and it gives way to the
+  // buttons below when there is no room for both (`flexShrink: 1`).
+  offerCard: {
+    backgroundColor: Colors.white,
+    borderRadius: radius['2xl'],
+    marginBottom: 32,
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  offerCardContent: {
+    padding: 24,
   },
   pay: {
     fontSize: typeScale.amount.fontSize,
@@ -243,7 +269,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondary: {
-    height: 48,
+    // At least a thumb's height, and taller when large letters take two lines.
+    minHeight: 48,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -251,5 +278,6 @@ const styles = StyleSheet.create({
     color: Colors.white,
     fontSize: typeScale.h3.fontSize,
     textDecorationLine: 'underline',
+    textAlign: 'center',
   },
 });

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { ScrollView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typeScale } from '@app/styles/theme';
 import { hitSlopFor } from '@app/utilities/touch';
 import { Icon } from '@app/components/Icon/Icon';
@@ -47,6 +48,7 @@ export const AddNote = ({ navigation, route }: Props) => {
   const queryClient = useQueryClient();
   const { deliveryId, stop, noteToEdit } = route.params;
   const { data: contact } = useJobContact(false);
+  const { top, bottom } = useSafeAreaInsets();
   const [note, setNote] = useState<string>(noteToEdit?.note ?? '');
   const [saving, setSaving] = useState(false);
   // null while the phone is still reading whether the rules were seen.
@@ -149,7 +151,9 @@ export const AddNote = ({ navigation, route }: Props) => {
   const canSave = note.trim().length > 0 && !saving;
 
   return (
-    <View style={styles.container}>
+    // Row 287: a note taller than the phone stays clear of the clock and of Android's bottom bar.
+    <View
+      style={[styles.container, { paddingTop: top, paddingBottom: bottom }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Since SDK 35 Android draws edge to edge, so the keyboard needs padding there too. */}
         <KeyboardAvoidingView enabled behavior="padding">

@@ -2,9 +2,15 @@ import { StyleSheet } from 'react-native';
 import { color, radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
+  // Row 287: the card scrolls when large letters make it taller than the phone, so its last button
+  // can always be reached. `flexGrow`, not `flex`: the content fills the screen (and is centred) when
+  // it is short, and may grow past it when it is long.
   screen: {
     flex: 1,
     backgroundColor: color.background,
+  },
+  content: {
+    flexGrow: 1,
     padding: 20,
     justifyContent: 'center',
   },

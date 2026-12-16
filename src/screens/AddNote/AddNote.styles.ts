@@ -11,24 +11,27 @@ export const styles = StyleSheet.create({
   },
   scrollContent: {
     justifyContent: 'center',
-    flex: 1,
+    // Row 287: `flexGrow`, not `flex`, which held the content to the screen's height: at a large font
+    // the notes rules were cut at both ends and nothing scrolled, with OK and the close button outside.
+    flexGrow: 1,
   },
   content: {
     borderRadius: radius.lg,
     backgroundColor: Colors.white,
     padding: 8,
   },
+  // `row-reverse` draws the title, first in the code for a screen reader, to the right of the close
+  // arrow. It takes the width that is left and wraps there, so large letters never cover the arrow.
   header: {
-    justifyContent: 'center',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
     marginBottom: 8,
   },
   title: {
     fontSize: typeScale.h3.fontSize,
     fontWeight: '600',
     color: Colors.black1,
-    position: 'absolute',
-    left: 0,
-    right: 0,
+    flex: 1,
     textAlign: 'center',
   },
   separator: {

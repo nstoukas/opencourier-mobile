@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Linking,
   Modal,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -154,7 +155,13 @@ export const CancelledJobCard = ({
   return (
     // The Android back button sets the card aside, never records anything.
     <Modal visible animationType="fade" onRequestClose={setAside}>
-      <View style={styles.screen} testID="cancelled-job-card">
+      {/* "handled": with the keyboard open, the first tap on Send presses it rather than only closing
+          the keyboard. */}
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        testID="cancelled-job-card">
         <View style={styles.banner} accessibilityRole="alert">
           <Text style={styles.bannerTitle}>
             {t('translations:cancelled_title')}
@@ -271,7 +278,7 @@ export const CancelledJobCard = ({
             {errorText}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
     </Modal>
   );
 };

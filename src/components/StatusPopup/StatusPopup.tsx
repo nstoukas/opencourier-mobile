@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleProp, Text, View, ViewStyle } from 'react-native';
+import { ScrollView, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { styles } from './StatusPopup.styles';
 import { UserStatus } from '@app/types/types';
 import { Button, ButtonType } from '../Button/Button';
@@ -75,7 +75,8 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
   }, [type]);
 
   return (
-    <View style={styles.content}>
+    // Row 287: scrolls when large letters make the popup taller than the phone.
+    <ScrollView contentContainerStyle={styles.content}>
       {/* The icon above, then the words and buttons centred under it, each
           as wide as the card. Before, the icon sat in a column of its own and
           the words beside it ran past the card's right edge in Greek. */}
@@ -97,6 +98,6 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
           textStyle={{ fontSize: typeScale['body-sm'].fontSize }}
         />
       </View>
-    </View>
+    </ScrollView>
   );
 };
