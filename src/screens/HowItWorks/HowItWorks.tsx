@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { CaseText } from '@app/components/CaseText/CaseText';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { Colors } from '@app/styles/colors';
 import {
@@ -26,6 +27,7 @@ import {
 import { markReviewsSeen, useReviewSeen } from '@app/services/reviewSeen';
 import { clearReviewNotice } from '@app/services/reviewNotice';
 import { ReviewRequest } from '@app/types/types';
+import { caseWords } from '@app/utilities/caseWords';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
@@ -127,9 +129,12 @@ export const HowItWorks = ({ navigation }: Props) => {
             when: dayAndTime(request.createdAt),
           })}
         </Text>
-        <Text style={styles.line} numberOfLines={3}>
-          {request.note}
-        </Text>
+        {/* Spec 0078 (AC-7): an old request's words can be erased; its outcome and dates stay. */}
+        <CaseText
+          style={styles.line}
+          numberOfLines={3}
+          words={caseWords(request.note, request.textErasedAt)}
+        />
         {request.status === 'OPEN' ? (
           <>
             {request.overdue ? (
@@ -164,9 +169,10 @@ export const HowItWorks = ({ navigation }: Props) => {
                   : 'translations:review_outcome_stands',
               )}
             </Text>
-            {request.answer ? (
-              <Text style={styles.line}>{request.answer}</Text>
-            ) : null}
+            <CaseText
+              style={styles.line}
+              words={caseWords(request.answer, request.textErasedAt)}
+            />
             {request.correctionCents != null ? (
               <Text style={styles.answerTitle}>
                 {t('translations:review_correction', {

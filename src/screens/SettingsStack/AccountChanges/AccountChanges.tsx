@@ -40,12 +40,18 @@ export const accountChangeLine = (
       });
     default: {
       const empty = t('translations:account_change_empty');
+      const field = change.field
+        ? t(`translations:account_field_${change.field}`, {
+            defaultValue: change.field,
+          })
+        : '';
+      // Spec 0078 (AC-11): the emergency contacts in here are erased when a rider leaves, and a rider who comes back
+      // still has the list. A real change always has a value on one side.
+      if (change.oldValue === null && change.newValue === null) {
+        return t('translations:account_change_field_erased', { field, by });
+      }
       return t('translations:account_change_field', {
-        field: change.field
-          ? t(`translations:account_field_${change.field}`, {
-              defaultValue: change.field,
-            })
-          : '',
+        field,
         by,
         from: change.oldValue ?? empty,
         to: change.newValue ?? empty,

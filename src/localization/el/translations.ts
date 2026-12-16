@@ -225,11 +225,11 @@ const translations: typeof en = {
   online_service_channel: 'Κατάσταση σύνδεσης',
   online_sign_hidden_title: 'Οι ειδοποιήσεις είναι απενεργοποιημένες',
   online_sign_hidden_body:
-    'Όσο εργάζεστε, ο συντονισμός βλέπει πού βρίσκεστε, μόνο για να μοιράζει παραγγελίες, και δεν κρατιέται ιστορικό. Το Android δεν θα δείχνει την ένδειξη «Το OpenCourier είναι σε σύνδεση» όσο οι ειδοποιήσεις είναι απενεργοποιημένες για αυτή την εφαρμογή.',
+    'Όσο εργάζεστε, ο συντονισμός βλέπει πού βρίσκεστε, μόνο για να μοιράζει παραγγελίες, και δεν κρατιέται ιστορικό, εκτός από SOS. Το Android δεν θα δείχνει την ένδειξη «Το OpenCourier είναι σε σύνδεση» όσο οι ειδοποιήσεις είναι απενεργοποιημένες για αυτή την εφαρμογή.',
   online_sign_hidden_turn_on: 'Ενεργοποίηση ειδοποιήσεων',
   online_service_title_waiting: 'Το OpenCourier είναι σε σύνδεση',
   online_service_body_waiting:
-    'Ο συντονισμός βλέπει πού βρίσκεστε όσο εργάζεστε, μόνο για να μοιράζει παραγγελίες. Δεν κρατιέται ιστορικό. Περάστε εκτός σύνδεσης για να σταματήσει.',
+    'Ο συντονισμός βλέπει πού βρίσκεστε όσο εργάζεστε, μόνο για να μοιράζει παραγγελίες. Δεν κρατιέται ιστορικό, εκτός από SOS. Περάστε εκτός σύνδεσης για να σταματήσει.',
   online_service_title_job: 'OpenCourier: διανομή σε εξέλιξη',
   online_service_body_job:
     'Η τοποθεσία σας κοινοποιείται μέχρι να τελειώσει αυτή η διανομή.',
@@ -332,6 +332,7 @@ const translations: typeof en = {
     'Ο λογαριασμός σας ενεργοποιήθηκε ξανά από {{by}}',
   account_change_password: 'Ο κωδικός πρόσβασής σας άλλαξε από {{by}}',
   account_change_field: 'Αλλαγή «{{field}}» από {{by}}: {{from}} → {{to}}',
+  account_change_field_erased: 'Αλλαγή «{{field}}» από {{by}} (διαγράφηκε)',
   account_change_reason: 'Αιτία: {{reason}}',
   account_change_by_coop: 'τον συνεταιρισμό',
   account_change_by_you: 'εσάς',
@@ -1165,7 +1166,7 @@ const translations: typeof en = {
     'Δύο πράγματα που χρειάζεται η εφαρμογή για να δουλέψει για εσάς. Μπορείτε να τα αλλάξετε αργότερα στις ρυθμίσεις του τηλεφώνου σας.',
   permission_location_title: 'Τοποθεσία',
   permission_location_why:
-    'Ο συντονισμός σας προτείνει παραγγελίες κοντά στο σημείο όπου βρίσκεστε. Η θέση σας χρησιμοποιείται μόνο όσο είστε σε σύνδεση ή σε παραγγελία, ποτέ για να σας παρακολουθεί.',
+    'Ο συντονισμός σας προτείνει παραγγελίες κοντά στο σημείο όπου βρίσκεστε. Η θέση σας χρησιμοποιείται μόνο όσο είστε σε σύνδεση, σε παραγγελία ή σε SOS, ποτέ για να σας παρακολουθεί.',
   permission_notifications_title: 'Ειδοποιήσεις',
   permission_notifications_why:
     'Οι νέες προτάσεις χτυπούν και εμφανίζονται στην οθόνη σας, ακόμη και όταν η εφαρμογή είναι κλειστή.',
@@ -1298,6 +1299,8 @@ const translations: typeof en = {
   earnings_dropoff_area: 'Περιοχή παράδοσης',
   // Spec 0078 (AC-5): the same words as in the portal and admin.
   earnings_customer_erased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
+  // Spec 0078 (AC-7): where someone's words were in an old complaint or request.
+  text_erased: '(το κείμενο διαγράφηκε)',
   earnings_paid_km: 'Αμειβόμενα km',
   earnings_your_job: 'Η παραγγελία σας, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why. The date follows a colon, so no

@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { CaseText } from '@app/components/CaseText/CaseText';
 import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
 import { Colors } from '@app/styles/colors';
 import { useComplaints, useReplyToComplaint } from '@app/hooks/useComplaints';
@@ -26,6 +27,7 @@ import {
   COMPLAINT_TEXT_MAX_LENGTH,
   complaintCategoryKey,
   complaintFindingKey,
+  complaintWords,
 } from '@app/utilities/complaints';
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
 import { styles } from './Complaints.styles';
@@ -104,6 +106,8 @@ const ReplyBox = ({ complaint }: { complaint: Complaint }) => {
 const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
   const { t } = useTranslation();
   const aboutYou = complaint.role === 'ABOUT_YOU';
+  // Spec 0078 (AC-7): once the co-op erased its words, the card says so in their place and keeps the rest.
+  const words = complaintWords(complaint);
   return (
     <View style={styles.card} testID={`complaint-${complaint.id}`}>
       <Text style={styles.cardKicker}>{t(kickerKey(complaint))}</Text>
@@ -123,20 +127,20 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
           when: dayAndTime(complaint.createdAt),
         })}
       </Text>
-      <Text style={styles.line}>{complaint.text}</Text>
+      <CaseText style={styles.line} words={words.text} />
       {/* Slice 2: the photo stays with the co-op; the card only says it went with the complaint. */}
-      {complaint.hasPhoto ? (
+      {words.hasPhoto ? (
         <Text style={styles.muted}>
           {t('translations:complaint_photo_attached')}
         </Text>
       ) : null}
 
-      {complaint.riderReply !== null ? (
+      {words.reply ? (
         <View style={styles.block}>
           <Text style={styles.blockTitle}>
             {t('translations:complaint_your_reply')}
           </Text>
-          <Text style={styles.line}>{complaint.riderReply}</Text>
+          <CaseText style={styles.line} words={words.reply} />
           {complaint.replyEnteredForRider ? (
             <Text style={styles.muted}>
               {t('translations:complaint_reply_entered_for_you')}
@@ -145,7 +149,7 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
         </View>
       ) : null}
 
-      {complaint.status === 'AWAITING_REPLY' && aboutYou ? (
+      {words.waitsForReply ? (
         <>
           <Text style={styles.needsReply}>
             {t('translations:complaint_needs_reply')}
@@ -175,9 +179,7 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
                 })
               : t('translations:complaint_outcome')}
           </Text>
-          {complaint.outcome ? (
-            <Text style={styles.line}>{complaint.outcome}</Text>
-          ) : null}
+          <CaseText style={styles.line} words={words.outcome} />
           {complaint.decidedAt ? (
             <Text style={styles.muted}>
               {t('translations:complaint_decided_on', {
@@ -197,9 +199,7 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
                 : 'translations:complaint_withdrawn',
             )}
           </Text>
-          {complaint.withdrawnReason ? (
-            <Text style={styles.line}>{complaint.withdrawnReason}</Text>
-          ) : null}
+          <CaseText style={styles.line} words={words.withdrawnReason} />
           {complaint.withdrawnAt ? (
             <Text style={styles.muted}>
               {t('translations:complaint_decided_on', {

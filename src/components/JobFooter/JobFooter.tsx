@@ -13,6 +13,7 @@ import { useWaitClock } from '@app/hooks/useLeaveWait';
 import { isSplitOpen } from '@app/utilities/splitRequest';
 import { isWaitingAtPickup, waitClockText } from '@app/utilities/waitClock';
 import { isJobOver } from '@app/utilities/jobContact';
+import { noteOnJob } from '@app/utilities/caseWords';
 import { cardStageOf } from '@app/utilities/jobCard';
 import { color, space, typeScale } from '@app/styles/theme';
 import moment from 'moment';
@@ -45,7 +46,12 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
   const removalRequest = order.removalRequest;
   const removalOpen = removalRequest?.status === 'OPEN';
   const removalDeclined = removalRequest?.status === 'DECLINED';
-  const refusalNote = removalRequest?.decisionNote?.trim();
+  // Spec 0078 (AC-7): an erased sentence says so in its place, and there is nothing to open.
+  const { note: refusalNote, opens: refusalOpens } = noteOnJob(
+    removalRequest?.decisionNote,
+    removalRequest?.textErasedAt,
+    t,
+  );
 
   // Spec 0047: the rider's split request. While open, the card says so with a
   // counter, the swipe waits for the answer, and Leave appears after the limit.
@@ -56,7 +62,11 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
     order.status === OrderStatus.courier_arrived_at_pickup_location;
   const splitRefused = atPickup && splitRequest?.status === 'REFUSED';
   const splitConfirmed = atPickup && splitRequest?.status === 'CONFIRMED';
-  const splitNote = splitRequest?.adminNote?.trim();
+  const { note: splitNote, opens: splitNoteOpens } = noteOnJob(
+    splitRequest?.adminNote,
+    splitRequest?.textErasedAt,
+    t,
+  );
   const keptSize = splitRequest?.finalLegs?.[0]?.boxSize;
   const splitSeconds = useWaitClock(order.splitCreatedAtOnPhone, splitOpen);
 
@@ -101,7 +111,7 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
         // One line, as every note on the job (spec 0021); a tap reads the whole sentence.
         <TouchableOpacity
           style={styles.waiting}
-          disabled={!refusalNote}
+          disabled={!refusalOpens}
           onPress={() =>
             Alert.alert(
               t('translations:removal_declined_full_title'),
@@ -147,7 +157,7 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
         // One line, as every note on the job (spec 0021); a tap reads the whole sentence.
         <TouchableOpacity
           style={styles.waiting}
-          disabled={!splitNote}
+          disabled={!splitNoteOpens}
           onPress={() =>
             Alert.alert(t('translations:split_refused_title'), splitNote)
           }

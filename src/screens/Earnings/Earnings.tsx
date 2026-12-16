@@ -31,6 +31,8 @@ import {
   useEarningsMonths,
 } from '@app/hooks/useEarnings';
 import { useCoopTotals } from '@app/hooks/useTimeWorked';
+import { serverCode } from '@app/hooks/useMoveDropoffPin';
+import { renderServerText } from '@app/localization/serverText';
 import { useReviewRequests } from '@app/hooks/useReviewRequests';
 import { queryClient } from '@app/services/queryClient';
 import { useReviewSeen } from '@app/services/reviewSeen';
@@ -79,6 +81,12 @@ type Props = DrawerScreenProp<DrawerScreens.Earnings>;
 
 const dayLabel = (date: string) =>
   moment(date, 'YYYY-MM-DD').format('ddd D MMM');
+
+// Spec 0078 (AC-9): days so old that the co-op no longer keeps their hours say so, in the server's words.
+const couldNotLoadText = (error: unknown, t: (key: string) => string) =>
+  serverCode(error) === 'TIME_WORKED_NOT_KEPT'
+    ? renderServerText('server.error.TIME_WORKED_NOT_KEPT')
+    : t('translations:earnings_could_not_load_days');
 
 // One figure of the grid, "—" when there is nothing to divide by (AC-1).
 const Figure = ({
@@ -462,7 +470,7 @@ export const Earnings = ({ navigation }: Props) => {
         failedEmpty && detailFailureOf(failedEmpty.error) !== 'noConnection';
       return answered ? (
         <Text style={styles.notice} testID="earnings-could-not-load">
-          {t('translations:earnings_could_not_load_days')}
+          {couldNotLoadText(failedEmpty.error, t)}
         </Text>
       ) : (
         <Text style={styles.notice} testID="earnings-needs-connection">

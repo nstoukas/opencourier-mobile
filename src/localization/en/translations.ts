@@ -211,11 +211,11 @@ export default {
   online_service_channel: 'Online status',
   online_sign_hidden_title: 'Notifications are off',
   online_sign_hidden_body:
-    'While you are working, dispatch can see where you are, only to give out jobs, and no history is kept. Android will not show the "OpenCourier is online" sign while notifications are off for this app.',
+    'While you are working, dispatch can see where you are, only to give out jobs, and no history is kept, except for an SOS. Android will not show the "OpenCourier is online" sign while notifications are off for this app.',
   online_sign_hidden_turn_on: 'Turn on notifications',
   online_service_title_waiting: 'OpenCourier is online',
   online_service_body_waiting:
-    'Dispatch can see where you are while you work, only to give out jobs. No history is kept. Go offline to stop.',
+    'Dispatch can see where you are while you work, only to give out jobs. No history is kept, except for an SOS. Go offline to stop.',
   online_service_title_job: 'OpenCourier: delivery in progress',
   online_service_body_job: 'Your location is shared until this delivery ends.',
   // SOS (spec 0022).
@@ -309,6 +309,7 @@ export default {
   account_change_reactivated: 'Your account was reactivated by {{by}}',
   account_change_password: 'Your password was changed by {{by}}',
   account_change_field: '{{field}} changed by {{by}}: {{from}} → {{to}}',
+  account_change_field_erased: '{{field}} changed by {{by}} (erased)',
   account_change_reason: 'Reason: {{reason}}',
   account_change_by_coop: 'the co-op',
   account_change_by_you: 'you',
@@ -1111,7 +1112,7 @@ export default {
     "Two things the app needs to work for you. You can change them later in your phone's settings.",
   permission_location_title: 'Location',
   permission_location_why:
-    'Dispatch offers you jobs near where you are. Your position is used only while you are Online or on a job, never to watch you.',
+    'Dispatch offers you jobs near where you are. Your position is used only while you are Online, on a job or in an SOS, never to watch you.',
   permission_notifications_title: 'Notifications',
   permission_notifications_why:
     'New offers ring and show on your screen, even when the app is closed.',
@@ -1232,6 +1233,8 @@ export default {
   earnings_dropoff_area: 'Drop off area',
   // Spec 0078 (AC-5): the same words as in the portal and admin.
   earnings_customer_erased: 'Customer details erased',
+  // Spec 0078 (AC-7): where someone's words were in an old complaint or request.
+  text_erased: '(text erased)',
   earnings_paid_km: 'Paid km',
   earnings_your_job: 'Your job, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why.

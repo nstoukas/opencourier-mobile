@@ -37,8 +37,13 @@ export const openStatement = async (
   month: string,
   format: StatementFormat,
   lang: 'el' | 'en',
-): Promise<void> => {
-  await fetchStatementMonths();
+): Promise<'opened' | 'notKept'> => {
+  // Spec 0078 (AC-9): a month leaves the list when the co-op no longer keeps its hours. The rider may be looking
+  // at a list from before that.
+  const months = await fetchStatementMonths();
+  if (!months.includes(month)) {
+    return 'notKept';
+  }
   const token = await AsyncStorage.getItem('token');
   const path = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/statement-${month}.${format}`;
   const response = await ReactNativeBlobUtil.config({ path }).fetch(
@@ -61,6 +66,7 @@ export const openStatement = async (
   } else {
     await Share.share({ url: `file://${response.path()}` });
   }
+  return 'opened';
 };
 
 // Review fix (row 76): a rider's statements leave the phone at logout and at a session end, like the rest

@@ -322,6 +322,10 @@ export const serverEn = {
       ACCOUNT_ALREADY_DEACTIVATED:
         "This rider's account is already deactivated.",
       ACCOUNT_NOT_DEACTIVATED: "This rider's account is not deactivated.",
+      ACCOUNT_ERASED:
+        "This rider's details were erased, so the account can't be reactivated. Create a new one.",
+      TIME_WORKED_NOT_KEPT:
+        'The hours of these days are no longer kept. Choose later days.',
       ACCOUNT_JUST_OFFERED:
         'This rider was just offered a job. Try again in a moment.',
       ACCOUNT_WRONG_CURRENT_PASSWORD: 'Your current password is not right.',

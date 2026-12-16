@@ -43,7 +43,7 @@ describe('statementsApi (spec 0050)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockGet.mockResolvedValue({
-      data: { error: null, result: { months: [] } },
+      data: { error: null, result: { months: ['2026-10', '2026-09'] } },
     });
     mockFetch.mockResolvedValue(answer(200));
     (blob.config as jest.Mock).mockReturnValue({ fetch: mockFetch });

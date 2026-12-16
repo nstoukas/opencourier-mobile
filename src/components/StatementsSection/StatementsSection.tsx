@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Colors } from '@app/styles/colors';
 import { color, radius, typeScale } from '@app/styles/theme';
+import { renderServerText } from '@app/localization/serverText';
 import { monthLabel } from '@app/utilities/dateLabels';
 import {
   StatementFormat,
@@ -22,17 +23,21 @@ export const StatementsSection = () => {
     gcTime: 0,
   });
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'failed' | 'notKept' | null>(null);
   const lang = i18n.language?.startsWith('el') ? 'el' : 'en';
   const months = query.data ?? [];
 
   const open = async (month: string, format: StatementFormat) => {
     setBusy(`${month}:${format}`);
-    setFailed(false);
+    setFailed(null);
     try {
-      await openStatement(month, format, lang);
+      if ((await openStatement(month, format, lang)) === 'notKept') {
+        setFailed('notKept');
+        // The list without that month.
+        query.refetch();
+      }
     } catch {
-      setFailed(true);
+      setFailed('failed');
     } finally {
       setBusy(null);
     }
@@ -46,7 +51,9 @@ export const StatementsSection = () => {
       <Text style={styles.note}>{t('translations:statements_note')}</Text>
       {failed ? (
         <Text style={styles.error} accessibilityRole="alert">
-          {t('translations:statements_failed')}
+          {failed === 'notKept'
+            ? renderServerText('server.error.TIME_WORKED_NOT_KEPT')
+            : t('translations:statements_failed')}
         </Text>
       ) : null}
       {query.isError ? (

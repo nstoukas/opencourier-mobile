@@ -337,6 +337,8 @@ export type SplitRequest = {
   leaveFrom: string;
   // Dispatch's sentence with a refusal; null when they wrote none.
   adminNote: string | null;
+  // Spec 0078 (AC-7): when dispatch's sentence was erased. Missing from an older server.
+  textErasedAt?: string | null;
 };
 
 // A reason a rider can give for asking to come off an order (`GET removal-reasons`, spec 0035).
@@ -359,6 +361,8 @@ export type RemovalRequest = {
   // Dispatch's sentence on a refusal; null when they wrote none.
   decisionNote: string | null;
   createdAt: string;
+  // Spec 0078 (AC-7): when the words of this request were erased. Missing from an older server.
+  textErasedAt?: string | null;
 };
 
 // An offer's times in milliseconds on the phone's own clock (like Date.now()).
@@ -568,6 +572,8 @@ export type ReviewRequest = {
   answer: string | null;
   answeredAt: string | null;
   withdrawnAt: string | null;
+  // Spec 0078 (AC-7): when the note and the answer were erased; both are empty then. Missing from an older server.
+  textErasedAt?: string | null;
   // The pay correction the answer added, in cents, or null.
   correctionCents: number | null;
   // The correction's currency (the delivery's), or null with no correction.
@@ -627,6 +633,9 @@ export type Complaint = {
   decidedAt: string | null;
   withdrawnReason: string | null;
   withdrawnAt: string | null;
+  // Spec 0078 (AC-7): when the words and the photo were erased; the texts are empty then. Missing from an older
+  // server.
+  textErasedAt?: string | null;
 };
 
 /** One page of a list the backend pages. `nextPage` is null on the last page. */
