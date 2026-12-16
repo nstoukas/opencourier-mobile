@@ -1,6 +1,7 @@
 package com.opendeli
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -45,5 +46,11 @@ class OfferAlertActivity : ReactActivity() {
           WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
               WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     }
+  }
+
+  /** Row 286: the rider changed the font size with the alert up; keep it up, with bigger text. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    redrawTextAtPhoneFontSize()
   }
 }
