@@ -21,7 +21,8 @@ import com.facebook.react.views.text.ReactTextShadowNode
  */
 fun ReactActivity.redrawTextAtPhoneFontSize() {
   val root = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? ReactRootView ?: return
-  // Nothing to do while JavaScript is still starting: the first draw already uses the new size.
+  // Nothing to do while JavaScript is still starting, or when no screen of the app is up: Android
+  // updates the metrics React Native reads in place, so the first draw already uses the new size.
   val reactContext = root.currentReactContext ?: return
   DisplayMetricsHolder.initDisplayMetrics(applicationContext)
   reactContext.runOnNativeModulesQueueThread {

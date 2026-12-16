@@ -37,7 +37,8 @@ class OfferAlertActivity : ReactActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+    // Row 286: no saved state, for the same reason as in MainActivity.
+    super.onCreate(null)
     // The manifest sets showWhenLocked and turnScreenOn, which Android reads from
     // version 8.1 (API 27). Older phones need the same as window flags.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {

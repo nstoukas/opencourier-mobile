@@ -9,6 +9,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
+  aboveKeyboard: {
+    flex: 1,
+  },
   scrollContent: {
     justifyContent: 'center',
     // Row 287: `flexGrow`, not `flex`, which held the content to the screen's height: at a large font
@@ -20,8 +23,8 @@ export const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     padding: 8,
   },
-  // `row-reverse` draws the title, first in the code for a screen reader, to the right of the close
-  // arrow. It takes the width that is left and wraps there, so large letters never cover the arrow.
+  // `row-reverse` draws the title to the right of the close arrow. The title takes the width that is
+  // left and wraps there, so large letters never cover the arrow.
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

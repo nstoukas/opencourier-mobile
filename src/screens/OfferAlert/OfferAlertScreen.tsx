@@ -163,9 +163,11 @@ export const OfferAlertScreen = () => {
       style={styles.container}
       edges={['top', 'right', 'bottom', 'left']}>
       {/* Row 287: at a large font the offer's facts scroll inside their card, so Accept and Decline
-          stay on the screen without scrolling. */}
+          stay on the screen without scrolling. The bar stays drawn while there is more to read:
+          Android otherwise hides it, and a cut card looks complete. */}
       <ScrollView
         style={styles.offerCard}
+        persistentScrollbar
         contentContainerStyle={styles.offerCardContent}
         testID="offer-alert-card">
         <Text style={styles.pay}>{payText(offer)}</Text>

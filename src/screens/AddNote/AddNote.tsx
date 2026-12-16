@@ -154,9 +154,16 @@ export const AddNote = ({ navigation, route }: Props) => {
     // Row 287: a note taller than the phone stays clear of the clock and of Android's bottom bar.
     <View
       style={[styles.container, { paddingTop: top, paddingBottom: bottom }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Since SDK 35 Android draws edge to edge, so the keyboard needs padding there too. */}
-        <KeyboardAvoidingView enabled behavior="padding">
+      {/* Since SDK 35 Android draws edge to edge, so the keyboard needs padding there too. Around the
+          ScrollView, so the card scrolls in the space above the keyboard and never out of sight. */}
+      <KeyboardAvoidingView
+        enabled
+        behavior="padding"
+        style={styles.aboveKeyboard}>
+        {/* "handled": the first tap on Save works while the keyboard is open, not only closes it. */}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled">
           <View style={styles.content}>
             <View style={styles.header}>
               <Text style={styles.title}>
@@ -237,8 +244,8 @@ export const AddNote = ({ navigation, route }: Props) => {
               </>
             ) : null}
           </View>
-        </KeyboardAvoidingView>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 };
