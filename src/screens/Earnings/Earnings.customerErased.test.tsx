@@ -30,8 +30,9 @@ jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
   StatementsSection: () => null,
 }));
 
-// Spec 0078 (AC-5): a past job whose customer was erased, in the list of jobs: its row says so and
-// keeps the neighbourhood, the pay, the km and the minutes.
+// Spec 0078 (AC-5): a past job whose customer was erased, in the list of jobs: its row keeps the
+// neighbourhood, the pay, the km and the minutes. Only the job's details say the customer was erased: the
+// list is kept short (decision 46.29).
 describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
   const navigation: any = {
     navigate: jest.fn(),
@@ -134,33 +135,27 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
     jest.useRealTimers();
   });
 
-  it.each(['in a shift', 'in no shift'] as const)(
-    'in English the row of a job %s keeps the neighbourhood and the pay, and says the customer is erased',
-    place => {
+  it.each([
+    ['in a shift', 'en', '2.5 km · 20 min', '€4.00'],
+    ['in no shift', 'en', '2.5 km · 20 min', '€4.00'],
+    ['in a shift', 'el', '2,5 km · 20 λ.', '4,00 €'],
+    ['in no shift', 'el', '2,5 km · 20 λ.', '4,00 €'],
+  ] as const)(
+    'the row of a job %s (%s) keeps the neighbourhood and the pay, and has no line about the customer',
+    async (place, language, distanceAndTime, pay) => {
+      await speak(language);
       showJobs([{ ...job, customerErasedAt: erasedAt }], place);
 
       expect(rowTexts()).toEqual([
         '10:00',
         'Souvlaki House → Νέα Ιωνία',
-        '2.5 km · 20 min · Customer details erased',
-        '€4.00',
+        distanceAndTime,
+        pay,
       ]);
     },
   );
 
-  it('in Greek too', async () => {
-    await speak('el');
-    showJobs([{ ...job, customerErasedAt: erasedAt }]);
-
-    expect(rowTexts()).toEqual([
-      '10:00',
-      'Souvlaki House → Νέα Ιωνία',
-      '2,5 km · 20 λ. · Τα στοιχεία του πελάτη διαγράφηκαν',
-      '4,00 €',
-    ]);
-  });
-
-  it('says how the job ended as well, when it was not delivered', () => {
+  it('still says how the job ended, when it was not delivered', () => {
     showJobs([
       {
         ...job,
@@ -172,7 +167,7 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
     expect(rowTexts()[2]).toBe(
       `2.5 km · 20 min · ${i18n.t(
         'translations:earnings_end_cancelled_after_pickup',
-      )} · Customer details erased`,
+      )}`,
     );
   });
 
@@ -182,7 +177,7 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
     ]);
 
     expect(rowTexts()[1]).toBe('Souvlaki House → —');
-    expect(rowTexts()[2]).toBe('— · 20 min · Customer details erased');
+    expect(rowTexts()[2]).toBe('— · 20 min');
   });
 
   it('the row still opens the delivery, whose pay and record are kept', () => {
@@ -208,21 +203,5 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
       '2.5 km · 20 min',
       '€4.00',
     ]);
-  });
-
-  it('only the erased job of a day says so', () => {
-    showJobs([
-      { ...job, customerErasedAt: erasedAt },
-      {
-        ...job,
-        deliveryId: 'del-2',
-        acceptedAt: '2026-11-20T09:00:00.000Z',
-        endedAt: '2026-11-20T09:20:00.000Z',
-        customerErasedAt: null,
-      },
-    ]);
-
-    expect(rowTexts(0)[2]).toContain('Customer details erased');
-    expect(rowTexts(1)[2]).not.toContain('Customer details erased');
   });
 });

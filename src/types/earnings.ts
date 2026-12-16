@@ -52,7 +52,8 @@ export interface EarningsJob extends WorkedJob {
   paidKm: number | null;
   dropoffArea: string | null;
   // Spec 0078 (AC-5): set once the customer's details were erased; only the area above is kept. Absent from an older
-  // server, and from an answer saved on the phone before this field existed.
+  // server, and from an answer saved on the phone before this field existed. The list says nothing about it, the job's
+  // details do (decision 46.29).
   customerErasedAt?: string | null;
   pickupWaitSeconds: number | null;
   cancelledAfterPickup: boolean;
