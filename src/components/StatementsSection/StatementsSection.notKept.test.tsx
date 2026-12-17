@@ -120,6 +120,30 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
     );
   });
 
+  // Review fix (ea9d76a): when the list asked for at the tap comes without months, that is a failure: the
+  // ordinary failure line, never "the hours are no longer kept", and nothing is downloaded.
+  it.each([
+    ['result: null', { error: null, result: null }],
+    ['result: {}', { error: null, result: {} }],
+  ])(
+    'an answer with no months (%s) shows the ordinary failure line, never "no longer kept"',
+    async (_label, data) => {
+      mockGet
+        .mockResolvedValueOnce({
+          data: { error: null, result: { months: ['2026-10', '2021-12'] } },
+        })
+        .mockResolvedValue({ data });
+      renderSection();
+
+      fireEvent.press(await screen.findByTestId('statement-2021-12-pdf'));
+
+      expect(await screen.findByText(FAILED)).toBeTruthy();
+      expect(screen.queryByText(NOT_KEPT.en)).toBeNull();
+      expect(blob.config).not.toHaveBeenCalled();
+      expect(mockFetch).not.toHaveBeenCalled();
+    },
+  );
+
   it('a month still kept downloads as before and shows no such line', async () => {
     listsThenDrops();
     renderSection();

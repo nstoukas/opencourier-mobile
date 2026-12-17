@@ -124,6 +124,46 @@ describe("JobFooter: dispatch's erased sentence (spec 0078, AC-7)", () => {
         'Mechanic is on the way',
       );
     });
+
+    // Review fix (ea9d76a): a line with nothing to open gets two lines for the whole sentence; one that opens stays one.
+    describe('how many lines it may take', () => {
+      it('an erased sentence cannot be opened, so the line allows two lines', () => {
+        render(
+          <JobFooter
+            order={removal({
+              decisionNote: 'Mechanic is on the way',
+              textErasedAt: ERASED_AT,
+            })}
+          />,
+        );
+
+        expect(
+          screen.getByText('Dispatch said no: (text erased)').props
+            .numberOfLines,
+        ).toBe(2);
+      });
+
+      it('with no sentence at all the line also allows two lines', () => {
+        render(<JobFooter order={removal({ decisionNote: null })} />);
+
+        expect(
+          screen.getByText(i18n.t('translations:removal_declined')).props
+            .numberOfLines,
+        ).toBe(2);
+      });
+
+      it('a kept sentence opens on a tap, so its line stays at one', () => {
+        render(
+          <JobFooter
+            order={removal({ decisionNote: 'Mechanic is on the way' })}
+          />,
+        );
+
+        expect(
+          screen.getByText(/Mechanic is on the way/).props.numberOfLines,
+        ).toBe(1);
+      });
+    });
   });
 
   describe('a refused split request', () => {
@@ -169,6 +209,48 @@ describe("JobFooter: dispatch's erased sentence (spec 0078, AC-7)", () => {
         i18n.t('translations:split_refused_title'),
         'Turn the platter sideways',
       );
+    });
+
+    // Review fix (ea9d76a): the split's line used to be one line whatever it held.
+    describe('how many lines it may take', () => {
+      it('an erased sentence cannot be opened, so the line allows two lines', () => {
+        render(
+          <JobFooter
+            order={split({
+              adminNote: 'Turn the platter sideways',
+              textErasedAt: ERASED_AT,
+            })}
+          />,
+        );
+
+        expect(
+          screen.getByText('Dispatch: (text erased)').props.numberOfLines,
+        ).toBe(2);
+      });
+
+      it('with no sentence at all the line also allows two lines', () => {
+        render(<JobFooter order={split({ adminNote: null })} />);
+
+        expect(
+          screen.getByText(i18n.t('translations:split_refused')).props
+            .numberOfLines,
+        ).toBe(2);
+      });
+
+      it('a kept sentence opens on a tap, so its line stays at one', () => {
+        render(
+          <JobFooter
+            order={split({
+              adminNote: 'Turn the platter sideways',
+              textErasedAt: null,
+            })}
+          />,
+        );
+
+        expect(
+          screen.getByText(/Turn the platter sideways/).props.numberOfLines,
+        ).toBe(1);
+      });
     });
   });
 });

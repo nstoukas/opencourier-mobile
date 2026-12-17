@@ -95,6 +95,33 @@ describe('AccountChanges: a change whose values were erased (spec 0078, AC-11, d
     );
   });
 
+  // Review fix (ea9d76a): only a change of a named field can have been erased. A kind this app does not know,
+  // with no field and no values, reads the ordinary line and never claims an erase that did not happen.
+  it('a kind the app does not know, with no field and both values null, never claims "(erased)"', () => {
+    const line = accountChangeLine(
+      change({ kind: 'SOMETHING_NEW', field: null }),
+      t,
+    );
+    expect(line).not.toMatch(/erased/);
+    expect(line).toBe(
+      t('translations:account_change_field', {
+        field: '',
+        by: 'the co-op',
+        from: 'empty',
+        to: 'empty',
+      }),
+    );
+  });
+
+  it('the same kind with a named field and both values null still reads "(erased)"', () => {
+    expect(
+      accountChangeLine(
+        change({ kind: 'SOMETHING_NEW', field: 'emergencyContactPhone' }),
+        t,
+      ),
+    ).toBe('Emergency contact phone changed by the co-op (erased)');
+  });
+
   it('the screen lists an erased change as "(erased)" beside an ordinary one', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },

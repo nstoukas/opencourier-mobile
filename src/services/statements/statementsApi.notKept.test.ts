@@ -67,13 +67,33 @@ describe('openStatement: a month no longer kept (spec 0078, AC-9, decision 46.62
   });
 
   it('an empty list (nothing kept) downloads nothing either', async () => {
-    mockGet.mockResolvedValue({ data: { error: null, result: null } });
+    serverLists([]);
 
     await expect(openStatement('2026-10', 'csv', 'en')).resolves.toBe(
       'notKept',
     );
     expect(mockFetch).not.toHaveBeenCalled();
   });
+
+  // Review fix (ea9d76a): an answer with no list of months is a failure, never "not kept", so a rider is
+  // never told their hours were deleted when the server only answered badly. Nothing is downloaded.
+  it.each([
+    ['result: null', { error: null, result: null }],
+    ['result: {}', { error: null, result: {} }],
+    ['months: null', { error: null, result: { months: null } }],
+    ['months not an array', { error: null, result: { months: '2026-10' } }],
+  ])(
+    'an answer with no months (%s) rejects and downloads nothing',
+    async (_label, data) => {
+      mockGet.mockResolvedValue({ data });
+
+      await expect(openStatement('2026-10', 'csv', 'en')).rejects.toThrow();
+      expect(blob.config).not.toHaveBeenCalled();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(blob.android.actionViewIntent).not.toHaveBeenCalled();
+      expect(share).not.toHaveBeenCalled();
+    },
+  );
 
   it('a month still listed is downloaded and opened as before, and says "opened"', async () => {
     serverLists(['2026-10', '2026-09']);
