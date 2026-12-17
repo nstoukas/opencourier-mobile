@@ -106,12 +106,15 @@ jest.mock('@app/screens/Sos/SosScreen', () => {
 });
 
 // Spec 0078 (AC-24): the one time notice is its own component; the router only has to mount it for a signed in rider.
-const mockPrivacyNoticeOnce = jest.fn((_props: { courierId: string }) => null);
+const mockPrivacyNoticeOnce = jest.fn(
+  (_props: { courierId: string; offline: boolean }) => null,
+);
 jest.mock('@app/components/PrivacyNoticeOnce/PrivacyNoticeOnce', () => ({
-  PrivacyNoticeOnce: (props: { courierId: string }) =>
+  PrivacyNoticeOnce: (props: { courierId: string; offline: boolean }) =>
     mockPrivacyNoticeOnce(props),
 }));
 
+import { UserStatus } from '@app/types/types';
 import { Router } from './router';
 
 describe('Router (Row 67, Ruling: one permission reader)', () => {
@@ -167,8 +170,10 @@ describe('Router (Row 67, Ruling: one permission reader)', () => {
         <Router />
       </NavigationContainer>,
     );
+    // The mocked rider has no status, so is not Offline: the notice is told so.
     expect(mockPrivacyNoticeOnce).toHaveBeenCalledWith({
       courierId: 'courier-1',
+      offline: false,
     });
 
     mockPrivacyNoticeOnce.mockClear();
@@ -180,4 +185,27 @@ describe('Router (Row 67, Ruling: one permission reader)', () => {
     );
     expect(mockPrivacyNoticeOnce).not.toHaveBeenCalled();
   });
+
+  // Operator's call (review of slice 4): the notice opens only while the rider is Offline.
+  it.each([
+    [UserStatus.Offline, true],
+    [UserStatus.Online, false],
+    [UserStatus.LastCall, false],
+  ])(
+    'tells the privacy notice offline for status %s: %s',
+    (status, offline) => {
+      mockUseUser.mockReturnValue({
+        user: { id: 'courier-1', name: 'Courier', status },
+      } as any);
+      render(
+        <NavigationContainer>
+          <Router />
+        </NavigationContainer>,
+      );
+      expect(mockPrivacyNoticeOnce).toHaveBeenCalledWith({
+        courierId: 'courier-1',
+        offline,
+      });
+    },
+  );
 });

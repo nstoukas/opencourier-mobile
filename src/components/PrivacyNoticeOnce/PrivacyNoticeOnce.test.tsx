@@ -1,8 +1,10 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react-native';
@@ -15,6 +17,7 @@ import * as phone from '@app/services/offerPush/phone';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { RootScreen } from '@app/navigation/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { useReportFullScreenCard } from '@app/services/fullScreenCards';
 import { PrivacyNoticeOnce } from './PrivacyNoticeOnce';
 
 // The SOS record the component reads; each test sets it. A record without `end` is a shared SOS.
@@ -51,11 +54,26 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
     }
   };
 
-  const mount = () =>
+  const mount = (offline = true) =>
     render(
       <QueryClientProvider client={queryClient}>
-        <PrivacyNoticeOnce courierId="courier-1" offline />
+        <PrivacyNoticeOnce courierId="courier-1" offline={offline} />
       </QueryClientProvider>,
+    );
+
+  // Re-renders the same tree with another status, as the router does when the rider goes Online or Offline.
+  const setOffline = (view: ReturnType<typeof mount>, offline: boolean) =>
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <PrivacyNoticeOnce courierId="courier-1" offline={offline} />
+      </QueryClientProvider>,
+    );
+
+  // A cancelled or taken away job's card, as the router's notice learns of it (through the shared store).
+  const mountCard = (showing: boolean) =>
+    renderHook(
+      ({ on }: { on: boolean }) => useReportFullScreenCard('cancelled', on),
+      { initialProps: { on: showing } },
     );
 
   const shown = () => screen.queryByTestId('privacy-notice-once');
@@ -296,6 +314,290 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
         </QueryClientProvider>,
       );
       await waitFor(() => expect(shown()).toBeNull());
+    });
+  });
+
+  // Review of slice 4, safety: the notice never covers Home while a cancelled or taken away job's card is up.
+  describe('never over a cancelled or taken away job card', () => {
+    const stayedClosed = async () => {
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(shown()).toBeNull();
+    };
+
+    it('waits while a full screen card covers Home, and opens once the card is closed', async () => {
+      setLists([], []);
+      const card = mountCard(true);
+      mount();
+      await stayedClosed();
+
+      act(() => card.rerender({ on: false }));
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+      card.unmount();
+    });
+
+    it('steps aside when a card appears while it is open, without marking it seen', async () => {
+      setLists([], []);
+      const view = mount();
+      await view.findByTestId('privacy-notice-once');
+
+      const card = mountCard(true);
+      await waitFor(() =>
+        expect(view.queryByTestId('privacy-notice-once')).toBeNull(),
+      );
+      expect(await AsyncStorage.getItem('oc_privacy_seen')).toBeNull();
+
+      act(() => card.unmount());
+      expect(await view.findByTestId('privacy-notice-once')).toBeTruthy();
+    });
+
+    it('a card that is set aside to its banner no longer holds it back', async () => {
+      setLists([], []);
+      const card = mountCard(true);
+      mount();
+      await stayedClosed();
+      // Later: the card reports false (only a banner is left).
+      act(() => card.rerender({ on: false }));
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+      card.unmount();
+    });
+  });
+
+  // Operator's call (review of slice 4): only while Offline, so it never sits over Home's SOS button while riding.
+  describe('only while the rider is Offline', () => {
+    it('does not open while the rider is not Offline, even when everything else is calm', async () => {
+      setLists([], []);
+      mount(false);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(shown()).toBeNull();
+    });
+
+    it('opens when the rider goes Offline', async () => {
+      setLists([], []);
+      const view = mount(false);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+      expect(shown()).toBeNull();
+
+      setOffline(view, true);
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+    });
+
+    it('steps aside when the rider goes Online while it is open', async () => {
+      setLists([], []);
+      const view = mount(true);
+      await screen.findByTestId('privacy-notice-once');
+
+      setOffline(view, false);
+      await waitFor(() => expect(shown()).toBeNull());
+      expect(await AsyncStorage.getItem('oc_privacy_seen')).toBeNull();
+    });
+  });
+
+  describe('waits while the offer list is being fetched', () => {
+    it('stays closed while a fetch of the offers is under way, and opens when it ends', async () => {
+      setLists([], []);
+      let finish!: (value: unknown[]) => void;
+      // A fetch of the key the notice watches: the same thing Home does when the live connection announces an offer.
+      const fetching = queryClient.fetchQuery({
+        queryKey: [QueryKeys.newOrders],
+        queryFn: () =>
+          new Promise<unknown[]>(resolve => {
+            finish = resolve;
+          }),
+        staleTime: 0,
+      });
+      mount();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(shown()).toBeNull();
+
+      await act(async () => {
+        finish([]);
+        await fetching;
+      });
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+    });
+
+    it('stays closed when the fetch ends with an offer', async () => {
+      setLists([], []);
+      let finish!: (value: unknown[]) => void;
+      const fetching = queryClient.fetchQuery({
+        queryKey: [QueryKeys.newOrders],
+        queryFn: () =>
+          new Promise<unknown[]>(resolve => {
+            finish = resolve;
+          }),
+        staleTime: 0,
+      });
+      mount();
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+      await act(async () => {
+        finish([{ id: 'offer' }]);
+        await fetching;
+      });
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      expect(shown()).toBeNull();
+    });
+  });
+
+  // Review of slice 4: a rider who keeps the app open for days still gets a newly approved notice.
+  describe('reads the notice again when the app returns to the front', () => {
+    const captureAppStateListener = () => {
+      const remove = jest.fn();
+      let listener: ((state: string) => void) | undefined;
+      jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((_type: any, handler: any) => {
+          listener = handler;
+          return { remove } as any;
+        });
+      return { remove, fire: (state: string) => listener?.(state) };
+    };
+
+    it('asks the server again on active, and not on background or inactive', async () => {
+      const app = captureAppStateListener();
+      setLists([], []);
+      mount();
+      await screen.findByTestId('privacy-notice-once');
+      const before = fetchSpy.mock.calls.length;
+
+      await act(async () => app.fire('background'));
+      await act(async () => app.fire('inactive'));
+      expect(fetchSpy.mock.calls.length).toBe(before);
+
+      await act(async () => app.fire('active'));
+      await waitFor(() => expect(fetchSpy.mock.calls.length).toBe(before + 1));
+    });
+
+    it('shows a notice approved while the app was in the background', async () => {
+      const app = captureAppStateListener();
+      await AsyncStorage.setItem('oc_privacy_seen', 'v1');
+      setLists([], []);
+      mount();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+      expect(shown()).toBeNull();
+
+      fetchSpy.mockResolvedValue(notice({ showVersion: 'v2' }) as any);
+      await act(async () => app.fire('active'));
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+    });
+
+    it('stops listening when it unmounts', async () => {
+      const app = captureAppStateListener();
+      setLists([], []);
+      const view = mount();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      view.unmount();
+      expect(app.remove).toHaveBeenCalled();
+    });
+
+    it('a failed read when the app returns does not crash it', async () => {
+      const app = captureAppStateListener();
+      setLists([], []);
+      mount();
+      await screen.findByTestId('privacy-notice-once');
+      fetchSpy.mockRejectedValue(new Error('offline'));
+      await act(async () => app.fire('active'));
+      expect(shown()).toBeTruthy();
+    });
+  });
+
+  // Review of slice 4: the 15 second look again runs only while owed, closed and not busy, and is cleared on unmount.
+  describe('the 15 second timer', () => {
+    let setIntervalSpy: jest.SpyInstance;
+    let clearIntervalSpy: jest.SpyInstance;
+    const recheckTimers = () =>
+      setIntervalSpy.mock.calls.filter(call => call[1] === 15_000);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      setIntervalSpy = jest.spyOn(global, 'setInterval');
+      clearIntervalSpy = jest.spyOn(global, 'clearInterval');
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const settleMount = async () => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
+      });
+    };
+
+    it('runs while the notice is owed but the alert screen is in front, and is cleared on unmount', async () => {
+      alertSpy.mockResolvedValue(true);
+      setLists([], []);
+      const view = mount();
+      await settleMount();
+      expect(recheckTimers().length).toBe(1);
+      const timerId =
+        setIntervalSpy.mock.results[
+          setIntervalSpy.mock.calls.findIndex(call => call[1] === 15_000)
+        ].value;
+
+      view.unmount();
+      expect(clearIntervalSpy).toHaveBeenCalledWith(timerId);
+    });
+
+    it('does not run while the rider is busy (an offer showing)', async () => {
+      setLists([], [{ id: 'offer' }]);
+      mount();
+      await settleMount();
+      expect(recheckTimers().length).toBe(0);
+    });
+
+    it('does not run while the rider is not Offline', async () => {
+      setLists([], []);
+      mount(false);
+      await settleMount();
+      expect(recheckTimers().length).toBe(0);
+    });
+
+    it('does not run when nothing is owed (the version was already shown)', async () => {
+      await AsyncStorage.setItem('oc_privacy_seen', 'v1');
+      setLists([], []);
+      mount();
+      await settleMount();
+      expect(recheckTimers().length).toBe(0);
+    });
+
+    it('is cleared once the notice is open', async () => {
+      setLists([], []);
+      mount();
+      await settleMount();
+      expect(shown()).toBeTruthy();
+      // It may have been set while the notice was still on its way to the screen; it must be gone now.
+      const index = setIntervalSpy.mock.calls.findIndex(
+        call => call[1] === 15_000,
+      );
+      if (index >= 0) {
+        expect(clearIntervalSpy).toHaveBeenCalledWith(
+          setIntervalSpy.mock.results[index].value,
+        );
+      }
+      // And nothing is left ticking: a quarter of an hour passes with no new timer.
+      const before = recheckTimers().length;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+      });
+      expect(recheckTimers().length).toBe(before);
     });
   });
 });

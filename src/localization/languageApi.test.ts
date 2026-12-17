@@ -81,6 +81,8 @@ describe('languageApi (spec 0054 AC-1, decision 47.34)', () => {
       [QueryKeys.earningsMonth, '2026-12'],
       [QueryKeys.earningsDelivery, 'delivery-1'],
       [QueryKeys.earningsDelivery, 'delivery-2'],
+      // The one time privacy notice is worded by the server in the rider's language (review of spec 0078 slice 4).
+      [QueryKeys.riderPrivacyNotice],
     ];
     let stopWatching: Array<() => void> = [];
     // How many times each answer was asked for, by its key.
@@ -114,7 +116,7 @@ describe('languageApi (spec 0054 AC-1, decision 47.34)', () => {
       jest.restoreAllMocks();
     });
 
-    it('asks again for offers, jobs and both earnings answers after the server accepts, and not before', async () => {
+    it('asks again for offers, jobs, the privacy notice and both earnings answers after the server accepts, and not before', async () => {
       let serverAccepts: (answer: any) => void = () => {};
       jest.spyOn(client, 'put').mockImplementationOnce(
         () =>

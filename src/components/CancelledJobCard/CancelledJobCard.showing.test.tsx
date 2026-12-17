@@ -5,6 +5,7 @@ import {
   fireEvent,
   waitFor,
   act,
+  renderHook,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
@@ -13,6 +14,7 @@ import {
   CancelledJob,
   loadAcknowledged,
 } from '@app/services/cancelledJobs/cancelledJobs';
+import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
 import { CancelledJobCard } from './CancelledJobCard';
 
 jest.mock('@app/hooks/useCancelledJobs');
@@ -129,5 +131,60 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
     await waitFor(() =>
       expect(onShowingChange).toHaveBeenLastCalledWith(false),
     );
+  });
+
+  // Review of spec 0078 slice 4: the router's privacy notice must never open over this card.
+  it('tells the full screen card store while its card covers the screen, and stops on Later, OK and unmount', async () => {
+    (loadAcknowledged as jest.Mock).mockResolvedValue(new Set());
+    (useCancelledJobs as jest.Mock).mockReturnValue({
+      data: [prePickupCancelled],
+    });
+    const reader = renderHook(() => useFullScreenCardShowing());
+    expect(reader.result.current).toBe(false);
+
+    const card = render(<CancelledJobCard />, { wrapper });
+    await waitFor(() => expect(reader.result.current).toBe(true));
+
+    // Later: only the banner is left, so the screen is free again.
+    fireEvent.press(screen.getByText('Later'));
+    await waitFor(() => expect(reader.result.current).toBe(false));
+
+    // The banner brings the card back.
+    fireEvent.press(screen.getByTestId('cancelled-job-banner'));
+    await waitFor(() => expect(reader.result.current).toBe(true));
+
+    // Unmounting while it shows stops it counting.
+    act(() => card.unmount());
+    expect(reader.result.current).toBe(false);
+  });
+
+  it('stops counting once OK closes the card for good', async () => {
+    (loadAcknowledged as jest.Mock).mockResolvedValue(new Set());
+    (useCancelledJobs as jest.Mock).mockReturnValue({
+      data: [prePickupCancelled],
+    });
+    const reader = renderHook(() => useFullScreenCardShowing());
+    render(<CancelledJobCard />, { wrapper });
+    await waitFor(() => expect(reader.result.current).toBe(true));
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('OK'));
+    });
+    await waitFor(() => expect(reader.result.current).toBe(false));
+  });
+
+  it('does not count while there is no cancelled job or storage has not answered', async () => {
+    (loadAcknowledged as jest.Mock).mockReturnValue(
+      new Promise<Set<string>>(() => {}),
+    );
+    (useCancelledJobs as jest.Mock).mockReturnValue({
+      data: [prePickupCancelled],
+    });
+    const reader = renderHook(() => useFullScreenCardShowing());
+    render(<CancelledJobCard />, { wrapper });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(reader.result.current).toBe(false);
   });
 });

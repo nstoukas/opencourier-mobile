@@ -4,6 +4,7 @@ import { client } from '@app/services/Client';
 import {
   fetchPublicRiderNotice,
   fetchRiderNotice,
+  clearPrivacySeen,
   getSeenPrivacyVersion,
   markPrivacyVersionSeen,
 } from './privacyNotice';
@@ -88,6 +89,13 @@ describe('Riders privacy notice service (spec 0078, AC-22, AC-24, AC-25)', () =>
       expect(put).not.toHaveBeenCalled();
       expect(patch).not.toHaveBeenCalled();
       expect(axiosPost).not.toHaveBeenCalled();
+    });
+
+    it('is cleared at sign out, so the next rider is shown the notice again', async () => {
+      await markPrivacyVersionSeen('v7');
+      await clearPrivacySeen();
+      expect(await AsyncStorage.getItem('oc_privacy_seen')).toBeNull();
+      expect(await getSeenPrivacyVersion()).toBeNull();
     });
 
     it('reads as null, without throwing, when storage fails', async () => {

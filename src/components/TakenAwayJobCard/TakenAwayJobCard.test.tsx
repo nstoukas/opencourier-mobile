@@ -9,6 +9,7 @@ import {
   act,
   cleanup,
   within,
+  renderHook,
 } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
@@ -16,6 +17,7 @@ import { orderCodeOf } from '@app/utilities/jobCard';
 import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { TakenAwayJob } from '@app/services/takenAwayJobs/takenAwayJobs';
+import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
 import { TakenAwayJobCard } from './TakenAwayJobCard';
 
 jest.mock('@app/hooks/useTakenAwayJobs');
@@ -326,6 +328,44 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       fireEvent.press(screen.getByTestId('taken-away-banner'));
       expect(screen.getByTestId('taken-away-card')).toBeTruthy();
       expect(screen.queryByTestId('taken-away-banner')).toBeNull();
+    });
+
+    // Review of spec 0078 slice 4: the router's privacy notice must never open over this card.
+    it('tells the full screen card store only while the full card covers the screen (not its banner), and stops on unmount', async () => {
+      (useTakenAwayJobs as jest.Mock).mockReturnValue({
+        data: [makeJob({ id: 'evt-report-1' })],
+      });
+      const reader = renderHook(() => useFullScreenCardShowing());
+      expect(reader.result.current).toBe(false);
+
+      const card = render(<TakenAwayJobCard />);
+      await waitFor(() =>
+        expect(screen.getByTestId('taken-away-card')).toBeTruthy(),
+      );
+      expect(reader.result.current).toBe(true);
+
+      fireEvent.press(screen.getByText('Later'));
+      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      expect(reader.result.current).toBe(false);
+
+      fireEvent.press(screen.getByTestId('taken-away-banner'));
+      expect(reader.result.current).toBe(true);
+
+      act(() => card.unmount());
+      expect(reader.result.current).toBe(false);
+    });
+
+    it('does not tell the store while it is covered by another card or still reading storage', async () => {
+      (useTakenAwayJobs as jest.Mock).mockReturnValue({
+        data: [makeJob({ id: 'evt-report-2' })],
+      });
+      const reader = renderHook(() => useFullScreenCardShowing());
+
+      render(<TakenAwayJobCard covered />);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      });
+      expect(reader.result.current).toBe(false);
     });
 
     it('Android back button (Modal onRequestClose) sets the card aside behind the banner without acknowledging', async () => {
