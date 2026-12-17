@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 import { render, fireEvent, act, cleanup } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -320,6 +320,27 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
         getByText(i18n.t('translations:address_note_rules_title')),
       ).toBeTruthy();
       expect(getByTestId('address-notes-rules')).toBeTruthy();
+    });
+
+    // Row 287: at a large font in Greek the two links under the riders' notes were cut. Each link and
+    // its words may shrink, so a long label wraps inside the sheet instead.
+    it('lets "Add a note" and "How notes work" wrap at a large font rather than be cut (row 287)', () => {
+      const { getByTestId } = render(
+        <JobNotesLine
+          notes={notesWithAddressNotes}
+          addressNotes={mockActions}
+        />,
+      );
+      fireEvent.press(getByTestId('job-notes-line'));
+
+      for (const testID of ['address-note-add', 'address-note-how']) {
+        const link = getByTestId(testID);
+        expect(StyleSheet.flatten(link.props.style).flexShrink).toBe(1);
+        const words = link.findAllByType(Text);
+        expect(words).toHaveLength(1);
+        expect(StyleSheet.flatten(words[0].props.style).flexShrink).toBe(1);
+        expect(words[0].props.numberOfLines).toBeUndefined();
+      }
     });
   });
 

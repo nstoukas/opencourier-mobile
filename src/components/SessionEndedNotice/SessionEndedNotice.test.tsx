@@ -1,5 +1,13 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { SessionEndedNotice } from './SessionEndedNotice';
 import {
@@ -103,5 +111,74 @@ describe('SessionEndedNotice (spec 0051, AC-9)', () => {
     expect(
       screen.UNSAFE_getByProps({ accessibilityRole: 'alert' }),
     ).toBeTruthy();
+  });
+
+  // Row 287 (clause b): at large font in Greek, the notice scrolls so OK is never cut off.
+  describe('Scrolling at large font (row 287)', () => {
+    beforeEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+    });
+
+    afterEach(async () => {
+      cleanup();
+      act(() => setSessionEndNotice(null));
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    it('renders the deactivated notice and OK button inside a ScrollView that can grow past the screen', () => {
+      setSessionEndNotice({ kind: 'deactivated', message: SERVER_SENTENCE });
+
+      const { UNSAFE_getByType } = render(<SessionEndedNotice />);
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      expect(scroll.props.testID).toBe('session-ended-notice');
+      const scrollStyle = StyleSheet.flatten(scroll.props.style);
+      const contentStyle = StyleSheet.flatten(
+        scroll.props.contentContainerStyle,
+      );
+      expect(scrollStyle.flex).toBe(1);
+      // flexGrow lets the content grow past the viewport when tall; flex: 1 would stop scrolling.
+      expect(contentStyle.flexGrow).toBe(1);
+      expect(contentStyle.flex).toBeUndefined();
+
+      const insideScroll = within(scroll);
+      expect(
+        insideScroll.getByText(
+          i18n.t('translations:session_deactivated_title'),
+        ),
+      ).toBeTruthy();
+      expect(insideScroll.getByText(SERVER_SENTENCE)).toBeTruthy();
+      const okButton = insideScroll.getByText(
+        i18n.t('translations:session_notice_ok'),
+      );
+      expect(okButton).toBeTruthy();
+
+      fireEvent.press(okButton);
+      expect(getSessionEndNotice()).toBeNull();
+    });
+
+    it('renders the changed-credentials notice and OK button inside the ScrollView in Greek', () => {
+      setSessionEndNotice({ kind: 'credentials', message: null });
+
+      const { UNSAFE_getByType } = render(<SessionEndedNotice />);
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      const insideScroll = within(scroll);
+      expect(
+        insideScroll.getByText(
+          i18n.t('translations:session_credentials_title'),
+        ),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:session_credentials_body')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:session_notice_ok')),
+      ).toBeTruthy();
+    });
   });
 });

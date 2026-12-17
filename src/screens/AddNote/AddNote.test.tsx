@@ -1,11 +1,15 @@
 import React from 'react';
-import { Alert, KeyboardAvoidingView } from 'react-native';
+import { Alert, KeyboardAvoidingView, StyleSheet } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import {
   render,
   fireEvent,
   act,
+  cleanup,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -616,6 +620,116 @@ describe('AddNote screen (spec 0053, AC-2, AC-4, AC-8)', () => {
 
       const kav = renderResult.UNSAFE_getByType(KeyboardAvoidingView);
       expect(kav.props.behavior).toBe('padding');
+    });
+  });
+
+  // Row 287 (clauses b and d): at font scale 2.0 in Greek on a 360 x 640 phone the note sheet and its
+  // rules are taller than the screen. They scroll, every button (close, OK, Save) is inside the part
+  // that scrolls, and the sheet stays above the keyboard: the keyboard's room is made AROUND the
+  // ScrollView (review finding 3), not inside it, where it pushed the card off the screen.
+  // Jest does not lay anything out, so these pin the structure that makes that true.
+  describe('large letters and the keyboard (row 287)', () => {
+    beforeEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+    });
+
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    const isInside = (node: any, container: any): boolean => {
+      for (let at = node.parent; at; at = at.parent) {
+        if (at === container) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    it('scrolls the rules sheet with its close arrow and OK inside, in Greek', async () => {
+      (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(false);
+      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('address-notes-rules')).toBeTruthy();
+      });
+      expect(i18n.language).toBe('el');
+
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      const inside = within(scroll);
+      expect(
+        inside.getByText(i18n.t('translations:address_note_rules_title')),
+      ).toBeTruthy();
+      expect(inside.getByTestId('address-notes-rules')).toBeTruthy();
+      expect(inside.getByLabelText(i18n.t('translations:close'))).toBeTruthy();
+      const ok = inside.getByText(i18n.t('translations:address_note_rules_ok'));
+      await act(async () => {
+        fireEvent.press(ok);
+      });
+      expect(markAddressNotesRulesSeen).toHaveBeenCalledTimes(1);
+
+      // The content may grow taller than the screen: `flex: 1` here held it to the screen's height,
+      // cut the rules at both ends and left nothing to scroll.
+      const content = StyleSheet.flatten(scroll.props.contentContainerStyle);
+      expect(content.flexGrow).toBe(1);
+      expect(content.flex).toBeUndefined();
+    });
+
+    it('scrolls the typing sheet with the box, close and Save inside, and lets the first tap on Save through while the keyboard is up', async () => {
+      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('address-note-input')).toBeTruthy();
+      });
+
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      const inside = within(scroll);
+      expect(inside.getByTestId('address-note-input')).toBeTruthy();
+      expect(inside.getByLabelText(i18n.t('translations:close'))).toBeTruthy();
+      expect(inside.getByText(i18n.t('translations:save'))).toBeTruthy();
+      // "handled": the first tap on Save presses it rather than only closing the keyboard.
+      expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    });
+
+    it('keeps the sheet above the keyboard: the KeyboardAvoidingView wraps the ScrollView and fills the screen (review finding 3)', async () => {
+      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('address-note-input')).toBeTruthy();
+      });
+
+      const kav = screen.UNSAFE_getByType(KeyboardAvoidingView);
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      // Around, not inside: the card scrolls in the room left above the keyboard.
+      expect(isInside(scroll, kav)).toBe(true);
+      expect(isInside(kav, scroll)).toBe(false);
+      // Padding on Android too (edge to edge since SDK 35), and it takes the whole screen, so the
+      // padding shrinks the room the ScrollView gets rather than adding to its content.
+      expect(kav.props.behavior).toBe('padding');
+      expect(kav.props.enabled).not.toBe(false);
+      expect(StyleSheet.flatten(kav.props.style).flex).toBe(1);
+    });
+
+    it("keeps the sheet clear of the clock and of Android's bottom bar", async () => {
+      const insets = { top: 24, bottom: 48, left: 0, right: 0 };
+      const Wrapper = createWrapper();
+      render(
+        <SafeAreaInsetsContext.Provider value={insets}>
+          <Wrapper>
+            <AddNote {...buildProps()} />
+          </Wrapper>
+        </SafeAreaInsetsContext.Provider>,
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('address-note-input')).toBeTruthy();
+      });
+
+      const kav = screen.UNSAFE_getByType(KeyboardAvoidingView);
+      const outer = StyleSheet.flatten(kav.parent!.props.style);
+      expect(outer.paddingTop).toBe(24);
+      expect(outer.paddingBottom).toBe(48);
     });
   });
 });

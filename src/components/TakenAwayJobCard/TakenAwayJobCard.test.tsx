@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   render,
@@ -8,6 +8,7 @@ import {
   waitFor,
   act,
   cleanup,
+  within,
 } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
@@ -412,5 +413,73 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
 
     expect(useTakenAwayJobs).toHaveBeenCalledWith(false);
     expect(useJobContact).toHaveBeenCalledWith(false);
+  });
+
+  // Row 287 (clause b): at large font in Greek, the taken away card scrolls so every button can be reached.
+  describe('Scrolling at large font (row 287)', () => {
+    it('renders the picked-up card and all Greek buttons inside a ScrollView that can grow past the screen', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      (useTakenAwayJobs as jest.Mock).mockReturnValue({
+        data: [makeJob({ kind: 'REASSIGNED', pickedUp: true, payAmount: 450 })],
+      });
+
+      const { UNSAFE_getByType } = render(
+        <TakenAwayJobCard onOpenChat={jest.fn()} />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('taken-away-card')).toBeTruthy();
+      });
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      expect(scroll.props.testID).toBe('taken-away-card');
+      const scrollStyle = StyleSheet.flatten(scroll.props.style);
+      const contentStyle = StyleSheet.flatten(
+        scroll.props.contentContainerStyle,
+      );
+      expect(scrollStyle.flex).toBe(1);
+      // flexGrow lets the content grow past the viewport when tall; flex: 1 would prevent scrolling.
+      expect(contentStyle.flexGrow).toBe(1);
+      expect(contentStyle.flex).toBeUndefined();
+
+      const insideScroll = within(scroll);
+      expect(insideScroll.getByText('Δόθηκε σε άλλον διανομέα')).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:call_dispatch')),
+      ).toBeTruthy();
+      expect(insideScroll.getByText(i18n.t('translations:chat'))).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_ok')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_later')),
+      ).toBeTruthy();
+    });
+
+    it('renders a pre-pickup dispatch-stop card with OK and Later inside the ScrollView in Greek', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      (useTakenAwayJobs as jest.Mock).mockReturnValue({
+        data: [
+          makeJob({ kind: 'DISPATCH_STOP', pickedUp: false, payAmount: null }),
+        ],
+      });
+
+      const { UNSAFE_getByType } = render(<TakenAwayJobCard />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('taken-away-card')).toBeTruthy();
+      });
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      const insideScroll = within(scroll);
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_ok')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_later')),
+      ).toBeTruthy();
+    });
   });
 });

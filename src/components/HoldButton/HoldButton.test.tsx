@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Vibration } from 'react-native';
+import { StyleSheet, Text, Vibration } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
@@ -395,6 +395,34 @@ describe('HoldButton (row 135, Clauses 2, 3, 4, 5)', () => {
       const button = getByTestId('hold-decline');
       const flatStyle = StyleSheet.flatten(button.props.style);
       expect(flatStyle.backgroundColor).toBe(color.destructive);
+    });
+  });
+
+  // Row 287: at Android's largest letters (2.0) "Απόρριψη" did not fit the narrow Decline and was cut
+  // to "Απόρρι". The label stays on one line and may shrink to half, which at 2.0 is its normal size.
+  describe('a long word at the largest letters (row 287)', () => {
+    it('keeps the label on one line and lets it shrink to half its size, so the whole word is drawn', () => {
+      const { UNSAFE_getAllByType } = render(
+        <HoldButton
+          holdMs={1000}
+          onHeld={jest.fn()}
+          icon={XIcon}
+          label="Απόρριψη"
+          tone="destructive"
+          accessibilityLabel="Απόρριψη"
+          accessibilityHint="Hold to decline"
+          testID="hold-decline"
+        />,
+      );
+      const label = UNSAFE_getAllByType(Text).find(
+        node => node.props.children === 'Απόρριψη',
+      )!;
+      expect(label).toBeTruthy();
+      expect(label.props.numberOfLines).toBe(1);
+      expect(label.props.adjustsFontSizeToFit).toBe(true);
+      // 0.7 (before) left the word cut at 2.0; half or less draws it whole.
+      expect(label.props.minimumFontScale).toBeGreaterThan(0);
+      expect(label.props.minimumFontScale).toBeLessThanOrEqual(0.5);
     });
   });
 });

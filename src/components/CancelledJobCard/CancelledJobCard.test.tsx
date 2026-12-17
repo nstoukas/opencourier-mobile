@@ -1,11 +1,13 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 import {
   render,
   screen,
   fireEvent,
   waitFor,
   act,
+  cleanup,
+  within,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CancelledJobCard } from './CancelledJobCard';
@@ -464,5 +466,141 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
 
     render(<CancelledJobCard inFront={false} />, { wrapper: createWrapper() });
     expect(useCancelledJobs).toHaveBeenCalledWith(false);
+  });
+
+  // Row 287 (clause a): at font scale 2.0 in Greek on a small screen (360 x 640), the card must
+  // scroll so every button (OK, Later, Call, Food returned, Couldn't return it, Send, Back) can be
+  // reached and Send works on the first tap while the keyboard is open.
+  describe('Scrolling at large font (row 287)', () => {
+    beforeEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+    });
+
+    afterEach(async () => {
+      // Unmount before resetting language so useTranslation hooks do not update outside act().
+      cleanup();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    it('renders the picked-up card and every Greek button inside a ScrollView that can grow past the screen', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [samplePickedUpJob],
+      });
+
+      const { UNSAFE_getByType } = render(<CancelledJobCard />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      expect(scroll.props.testID).toBe('cancelled-job-card');
+      // flexGrow lets short cards stay centred while long ones grow taller than the screen and scroll;
+      // flex: 1 on contentContainerStyle would cap height at the viewport and stop scrolling.
+      const scrollStyle = StyleSheet.flatten(scroll.props.style);
+      const contentStyle = StyleSheet.flatten(
+        scroll.props.contentContainerStyle,
+      );
+      expect(scrollStyle.flex).toBe(1);
+      expect(contentStyle.flexGrow).toBe(1);
+      expect(contentStyle.flex).toBeUndefined();
+      expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+
+      const insideScroll = within(scroll);
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_title')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:call_restaurant')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_food_returned')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(
+          i18n.t('translations:cancelled_food_not_returned'),
+        ),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_later')),
+      ).toBeTruthy();
+    });
+
+    it('keeps the not-returned note input, Send, Back, Later, and send-failure error inside the ScrollView', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [samplePickedUpJob],
+      });
+      (sendFoodOutcome as jest.Mock).mockRejectedValueOnce(
+        new Error('Network error'),
+      );
+
+      const { UNSAFE_getByType } = render(<CancelledJobCard />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:cancelled_food_not_returned')),
+      );
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      const insideScroll = within(scroll);
+      const noteInput = insideScroll.getByPlaceholderText(
+        i18n.t('translations:cancelled_note_placeholder'),
+      );
+      expect(noteInput).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_note_send')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_back')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_later')),
+      ).toBeTruthy();
+
+      // Failure path: if sending the note fails, the error message is also reachable inside the scroll.
+      fireEvent.changeText(noteInput, 'Κλειστό κατάστημα');
+      await act(async () => {
+        fireEvent.press(
+          insideScroll.getByText(i18n.t('translations:cancelled_note_send')),
+        );
+      });
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_send_failed')),
+      ).toBeTruthy();
+    });
+
+    it('renders the pre-pickup card with OK and Later inside the ScrollView in Greek', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [sampleNotPickedUpJob],
+      });
+
+      const { UNSAFE_getByType } = render(<CancelledJobCard />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      const scroll = UNSAFE_getByType(ScrollView);
+      const insideScroll = within(scroll);
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_ok')),
+      ).toBeTruthy();
+      expect(
+        insideScroll.getByText(i18n.t('translations:cancelled_later')),
+      ).toBeTruthy();
+    });
   });
 });

@@ -1,11 +1,14 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
@@ -232,6 +235,71 @@ describe('LanguageScreen (spec 0054 AC-1, decisions 47.34, 47.35, row 84)', () =
           i18n.t('translations:language_not_sent', { lng: 'el' }),
         ),
       ).toBeNull();
+    });
+  });
+
+  // Row 287 (clause b): at font scale 2.0 in Greek on a 360 x 640 phone, "English" fell below the edge
+  // and nothing scrolled. The page's list scrolls, and its end stays clear of Android's bottom bar.
+  describe('large letters: the list scrolls (row 287)', () => {
+    beforeEach(async () => {
+      jest.restoreAllMocks();
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+    });
+
+    afterEach(async () => {
+      cleanup();
+      jest.restoreAllMocks();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    it('puts the explanation, both languages and the not sent line in a ScrollView, and English can be chosen from it', async () => {
+      const chooseSpy = jest
+        .spyOn(appLanguage, 'chooseLanguage')
+        .mockResolvedValue();
+      jest
+        .spyOn(languageApi, 'putCourierLanguage')
+        .mockRejectedValue(new Error('Server offline'));
+      jest.spyOn(console, 'log').mockImplementation(() => {});
+
+      render(<LanguageScreen navigation={mockNavigation} route={{} as any} />);
+      expect(i18n.language).toBe('el');
+
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      const inside = within(scroll);
+      expect(
+        inside.getByText(i18n.t('translations:language_explained')),
+      ).toBeTruthy();
+      expect(
+        inside.getByText(i18n.t('translations:language_name_el')),
+      ).toBeTruthy();
+      const english = inside.getByText(i18n.t('translations:language_name_en'));
+
+      fireEvent.press(english);
+      await waitFor(() => {
+        expect(
+          within(screen.UNSAFE_getByType(ScrollView)).getByText(
+            i18n.t('translations:language_not_sent'),
+          ),
+        ).toBeTruthy();
+      });
+      expect(chooseSpy).toHaveBeenCalledWith('en');
+    });
+
+    it("keeps the list's end clear of Android's bottom bar", () => {
+      render(
+        <SafeAreaInsetsContext.Provider
+          value={{ top: 24, bottom: 48, left: 0, right: 0 }}>
+          <LanguageScreen navigation={mockNavigation} route={{} as any} />
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      const content = StyleSheet.flatten(scroll.props.contentContainerStyle);
+      expect(content.paddingBottom).toBe(48);
     });
   });
 });

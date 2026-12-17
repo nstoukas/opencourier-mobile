@@ -1,6 +1,12 @@
 import React from 'react';
-import { Text } from 'react-native';
-import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { UserStatus } from '@app/types/types';
 import { StatusPopup } from './StatusPopup';
@@ -202,5 +208,47 @@ describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () =>
         queryByText('Βεβαιωθείτε ότι ολοκληρώνετε τις εκκρεμείς παραγγελίες.'),
       ).toBeNull();
     });
+  });
+
+  // Row 287 (clause b): at large font in Greek, every status popup scrolls so its confirm and
+  // Cancel buttons can always be reached.
+  describe('Scrolling at large font (row 287)', () => {
+    it.each([
+      [UserStatus.Offline, 'Μετάβαση εκτός σύνδεσης'],
+      [UserStatus.LastCall, 'Επιβεβαίωση τελευταίας παραγγελίας'],
+      [UserStatus.Online, 'Μετάβαση σε σύνδεση'],
+    ])(
+      'renders %s popup copy and buttons inside a ScrollView that can grow past the screen in Greek',
+      async (status, confirmLabel) => {
+        await act(async () => {
+          await i18n.changeLanguage('el');
+        });
+        const onAccept = jest.fn();
+        const onCancel = jest.fn();
+
+        const { UNSAFE_getByType } = render(
+          <StatusPopup type={status} onAccept={onAccept} onCancel={onCancel} />,
+        );
+
+        const scroll = UNSAFE_getByType(ScrollView);
+        const contentStyle = StyleSheet.flatten(
+          scroll.props.contentContainerStyle,
+        );
+        // flexGrow centres the popup when short and lets it scroll when tall; flex: 1 would stop scrolling.
+        expect(contentStyle.flexGrow).toBe(1);
+        expect(contentStyle.flex).toBeUndefined();
+
+        const insideScroll = within(scroll);
+        const confirmBtn = insideScroll.getByText(confirmLabel);
+        const cancelBtn = insideScroll.getByText('Άκυρο');
+        expect(confirmBtn).toBeTruthy();
+        expect(cancelBtn).toBeTruthy();
+
+        fireEvent.press(confirmBtn);
+        expect(onAccept).toHaveBeenCalledWith(status);
+        fireEvent.press(cancelBtn);
+        expect(onCancel).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

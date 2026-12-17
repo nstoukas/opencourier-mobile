@@ -1,8 +1,9 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import notifee from '@notifee/react-native';
-import '@app/localization/i18n';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import i18n from '@app/localization/i18n';
 import { OfferAlertScreen } from './OfferAlertScreen';
 import {
   displayedOfferAlerts,
@@ -911,5 +912,158 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         expect(texts.slice(1, placeAt)).toEqual(card.lines);
       },
     );
+  });
+
+  // Row 287 (clause c, review finding 1): at font scale 2.0 in Greek on a 360 x 640 phone the offer's
+  // facts may not fit. Only the facts scroll; Accept and Decline always stay on the screen, outside the
+  // scrolling part, and the scroll bar stays drawn so a cut card never looks complete.
+  // Jest does not lay anything out, so these pin the structure that keeps the answers visible.
+  describe('large letters: the facts scroll, the answers never do (row 287)', () => {
+    beforeEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      (notifee.getInitialNotification as jest.Mock).mockResolvedValue({
+        notification: { id: 'del-screen-1', data: validOfferData },
+      });
+      (displayedOfferAlerts as jest.Mock).mockResolvedValue([
+        { notificationId: 'del-screen-1', data: validOfferData },
+      ]);
+    });
+
+    afterEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    const renderAlert = async () => {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(<OfferAlertScreen />);
+        await Promise.resolve();
+      });
+      return tree;
+    };
+
+    // The pressable whose Text says `label` (Accept, Decline, Open the app).
+    const pressableWith = (
+      root: renderer.ReactTestInstance,
+      label: string,
+    ): renderer.ReactTestInstance => {
+      const found = root.findAll(
+        node =>
+          typeof node.props?.onPress === 'function' &&
+          node
+            .findAllByType('Text' as any)
+            .some(text => text.props?.children === label),
+      );
+      expect(found.length).toBeGreaterThan(0);
+      return found[0];
+    };
+
+    const isInside = (
+      node: renderer.ReactTestInstance,
+      container: renderer.ReactTestInstance,
+    ): boolean => {
+      for (let at = node.parent; at; at = at.parent) {
+        if (at === container) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    it('puts the pay, the lines and the time left in a ScrollView, and Accept, Decline and Open the app outside it, in Greek', async () => {
+      const tree = await renderAlert();
+      expect(i18n.language).toBe('el');
+
+      const scrolls = tree.root.findAllByType(ScrollView);
+      expect(scrolls).toHaveLength(1);
+      const card = scrolls[0];
+      expect(card.props.testID).toBe('offer-alert-card');
+
+      const textsOf = (node: renderer.ReactTestInstance) =>
+        node
+          .findAllByType('Text' as any)
+          .map(text => String(text.props.children));
+      const cardTexts = textsOf(card);
+      expect(cardTexts[0]).toBe('€6.50');
+      // Every line the alert words for this offer is in the card.
+      const lines: string[] = (offerAlertLineList as jest.Mock).mock.results.at(
+        -1,
+      )!.value;
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        expect(cardTexts).toContain(line);
+      }
+      // Outside the card there are only the three buttons' words: the time left is in the card too.
+      const outside = textsOf(tree.root).filter(
+        text => !cardTexts.includes(text),
+      );
+      expect(outside).toEqual([
+        i18n.t('translations:accept'),
+        i18n.t('translations:decline'),
+        i18n.t('translations:offer_alert_open_app'),
+      ]);
+      expect(cardTexts).toHaveLength(1 + lines.length + 1);
+
+      const accept = pressableWith(tree.root, i18n.t('translations:accept'));
+      const decline = pressableWith(tree.root, i18n.t('translations:decline'));
+      const openApp = pressableWith(
+        tree.root,
+        i18n.t('translations:offer_alert_open_app'),
+      );
+      expect(isInside(accept, card)).toBe(false);
+      expect(isInside(decline, card)).toBe(false);
+      expect(isInside(openApp, card)).toBe(false);
+
+      act(() => tree.unmount());
+    });
+
+    it('lets the card give way to the answers: the card shrinks, Accept and Decline keep their full height', async () => {
+      const tree = await renderAlert();
+      const card = tree.root.findByType(ScrollView);
+      const cardStyle = StyleSheet.flatten(card.props.style);
+      // As tall as its words (no growing), and it is the one that shrinks when both do not fit.
+      expect(cardStyle.flexShrink).toBe(1);
+      expect(cardStyle.flexGrow ?? 0).toBe(0);
+      expect(cardStyle.flex).toBeUndefined();
+
+      for (const label of [
+        i18n.t('translations:accept'),
+        i18n.t('translations:decline'),
+      ]) {
+        const style = StyleSheet.flatten(
+          pressableWith(tree.root, label).props.style,
+        );
+        expect(style.height).toBe(100);
+        // React Native's default flexShrink is 0: a button that may shrink could be squeezed away.
+        expect(style.flexShrink ?? 0).toBe(0);
+        expect(style.flex).toBeUndefined();
+      }
+
+      act(() => tree.unmount());
+    });
+
+    it('keeps the scroll bar drawn on the facts, so a cut card does not look complete (review finding 1)', async () => {
+      const tree = await renderAlert();
+      const card = tree.root.findByType(ScrollView);
+      expect(card.props.persistentScrollbar).toBe(true);
+      act(() => tree.unmount());
+    });
+
+    it('keeps the answers clear of the bottom system bar: the offer screen pads every edge', async () => {
+      const tree = await renderAlert();
+      // The edges the screen asks for itself: ScreenSafeArea's default leaves the bottom out on
+      // Android (and Jest runs as iOS, where the default has it), so only an explicit list counts.
+      const safeAreas = tree.root.findAllByType(ScreenSafeArea);
+      expect(safeAreas).toHaveLength(1);
+      const edges: string[] = safeAreas[0].props.edges;
+      expect(edges).toEqual(
+        expect.arrayContaining(['top', 'right', 'bottom', 'left']),
+      );
+      act(() => tree.unmount());
+    });
   });
 });
