@@ -36,6 +36,8 @@ export const complaintFindingKey = (finding: string): string =>
 // a complaint's words were erased, not which ones there had been. So "(text erased)" stands only where there surely
 // were some: the complaint itself, a reply that has a date, the note of an upheld complaint, a decision from before
 // findings (which was all text) and the reason of a withdrawal. A "No fault" note may never have existed.
+// `outcome` and `withdrawnReason` answer for every erased complaint, whatever its status: the caller shows each only
+// for a decided or a withdrawn complaint, as Complaints.tsx does.
 export const complaintWords = (complaint: Complaint) => {
   const { textErasedAt, finding } = complaint;
   const noteWasSure = !finding || finding === 'UPHELD';

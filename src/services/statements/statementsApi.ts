@@ -39,8 +39,13 @@ export const openStatement = async (
   lang: 'el' | 'en',
 ): Promise<'opened' | 'notKept'> => {
   // Spec 0078 (AC-9): a month leaves the list when the co-op no longer keeps its hours. The rider may be looking
-  // at a list from before that.
-  const months = await fetchStatementMonths();
+  // at a list from before that. An answer with no list is a failure, never "not kept": it must not tell a rider
+  // that their hours were deleted.
+  const { data } = await client.get('earnings/statements');
+  const months: unknown = data.result?.months;
+  if (!Array.isArray(months)) {
+    throw new Error('The list of statement months came without months');
+  }
   if (!months.includes(month)) {
     return 'notKept';
   }

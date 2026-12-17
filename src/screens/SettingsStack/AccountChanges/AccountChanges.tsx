@@ -46,8 +46,13 @@ export const accountChangeLine = (
           })
         : '';
       // Spec 0078 (AC-11): the emergency contacts in here are erased when a rider leaves, and a rider who comes back
-      // still has the list. A real change always has a value on one side.
-      if (change.oldValue === null && change.newValue === null) {
+      // still has the list. A real change always has a value on one side. Only a change of a named field can have
+      // been erased, so a kind this app does not know, with no field, never claims it.
+      if (
+        change.field &&
+        change.oldValue === null &&
+        change.newValue === null
+      ) {
         return t('translations:account_change_field_erased', { field, by });
       }
       return t('translations:account_change_field', {

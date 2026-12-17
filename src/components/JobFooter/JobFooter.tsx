@@ -121,8 +121,8 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
           accessibilityRole="button"
           testID="job-removal-declined">
           <Icon icon={WarningIcon} size={18} tone="destructive" />
-          {/* Row 237: with no note there is nothing to tap, so the whole sentence gets two lines. */}
-          <Text style={styles.refusedText} numberOfLines={refusalNote ? 1 : 2}>
+          {/* Row 237: with nothing to tap (no note, or its words erased) the whole sentence gets two lines. */}
+          <Text style={styles.refusedText} numberOfLines={refusalOpens ? 1 : 2}>
             {refusalNote
               ? t('translations:removal_declined_with_note', {
                   note: refusalNote,
@@ -164,7 +164,9 @@ export const JobFooter = ({ order, leavingWait }: Props) => {
           accessibilityRole="button"
           testID="job-split-refused">
           <Icon icon={WarningIcon} size={18} tone="destructive" />
-          <Text style={styles.refusedText} numberOfLines={1}>
+          <Text
+            style={styles.refusedText}
+            numberOfLines={splitNoteOpens ? 1 : 2}>
             {splitNote
               ? t('translations:split_refused_with_note', { note: splitNote })
               : t('translations:split_refused')}

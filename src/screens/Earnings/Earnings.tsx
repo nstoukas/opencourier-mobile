@@ -82,7 +82,8 @@ type Props = DrawerScreenProp<DrawerScreens.Earnings>;
 const dayLabel = (date: string) =>
   moment(date, 'YYYY-MM-DD').format('ddd D MMM');
 
-// Spec 0078 (AC-9): days so old that the co-op no longer keeps their hours say so, in the server's words.
+// Spec 0078 (AC-9): days so old that the co-op no longer keeps their hours say so, in the server's words. A rider's
+// reach (two months) never gets there today, so the server does not send it yet; this is ready for a longer reach.
 const couldNotLoadText = (error: unknown, t: (key: string) => string) =>
   serverCode(error) === 'TIME_WORKED_NOT_KEPT'
     ? renderServerText('server.error.TIME_WORKED_NOT_KEPT')
