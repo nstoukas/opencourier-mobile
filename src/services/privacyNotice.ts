@@ -4,7 +4,7 @@ import { client } from '@app/services/Client';
 import { backendRoot } from '@app/utilities/config';
 
 // Spec 0078 (AC-22, AC-24, AC-25): the riders' privacy notice.
-export type PublicNotice = {
+type PublicNotice = {
   // Markdown, the markers already filled with the co-op's settings.
   content: string;
   // True until the co-op first approves it: the screen then says it is a draft.
@@ -13,7 +13,7 @@ export type PublicNotice = {
 };
 
 // What the signed in rider gets on top: the version to show once on its own, null while there is none (no approval).
-export type RiderNotice = PublicNotice & { showVersion: string | null };
+type RiderNotice = PublicNotice & { showVersion: string | null };
 
 // The backend's public page, readable before signing in. A plain request, not the API client: it needs no token, and a
 // refusal here must never look like an ended session.

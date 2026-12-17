@@ -1,31 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
-// Spec 0078: the privacy notice screen, laid out like Account.
+// Spec 0078: the privacy notice screen. Its frame (header, title, padding) is Account's; these are its own lines.
 export const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: color.background,
-    paddingHorizontal: space['4'],
-  },
-  safe: {
-    flex: 1,
-  },
-  navHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: space['4'],
-  },
-  title: {
-    ...typeScale.h1,
-    color: color.foreground,
-    marginLeft: space['4'],
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: space['4'],
-    paddingBottom: space['8'],
-  },
   muted: {
     ...typeScale['body-sm'],
     color: color['muted-foreground'],

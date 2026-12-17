@@ -15,6 +15,7 @@ import { currentLanguage } from '@app/localization/appLanguage';
 import { fetchPublicRiderNotice } from '@app/services/privacyNotice';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { coopDate } from '@app/utilities/timeWorked';
+import { styles as frame } from '@app/screens/Account/Account.styles';
 import { styles } from './PrivacyNotice.styles';
 
 // The approval day as people write it here, 17/12/2026, on the co-op's clock.
@@ -36,16 +37,16 @@ export const PrivacyNoticeScreen = ({
   });
 
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
+    <View style={frame.container}>
+      <ScreenSafeArea style={frame.safe}>
+        <View style={frame.navHeader}>
           <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title} accessibilityRole="header">
+          <Text style={frame.title} accessibilityRole="header">
             {t('translations:privacy_notice')}
           </Text>
         </View>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={frame.content}
           refreshControl={
             <RefreshControl
               refreshing={notice.isRefetching}

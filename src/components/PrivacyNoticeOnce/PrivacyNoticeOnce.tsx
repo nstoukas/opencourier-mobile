@@ -22,16 +22,9 @@ import { color, space, typeScale } from '@app/styles/theme';
 // React state, so nothing else would tell it).
 const RECHECK_MS = 15_000;
 
-// Spec 0078 (AC-24): after the co-op approves the riders' notice for the first time, or approves a version with "Show
-// this to everyone again", the rider sees it once on its own; one tap closes it. Never over a job, an offer or an SOS:
-// it waits while the rider holds a job, has an offer, shares an SOS, or has the offer screen or the SOS screen in front.
-// Never a draft. The phone remembers the version it showed; the server keeps no record of who read it.
-export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
-  const { t } = useTranslation();
-  const notice = useQuery({
-    queryKey: [QueryKeys.riderPrivacyNotice],
-    queryFn: fetchRiderNotice,
-  });
+// Whether a notice would get in the rider's way now: a job held, an offer showing, an SOS shared, or the SOS screen in
+// front. Lists not loaded yet count as busy: an offer may be about to show.
+const useRiderBusy = (courierId: string): boolean => {
   // The orders Home already reads: `enabled: false` reads them from the cache and never asks the server itself (Home
   // does). The same queryFn as Home's, so a refresh of the key elsewhere finds one.
   const jobs = useQuery({
@@ -45,6 +38,28 @@ export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
     enabled: false,
   });
   const sosSharing = isSharing(useSosRecord(courierId));
+  if (jobs.data === undefined || offers.data === undefined) {
+    return true;
+  }
+  const sosInFront =
+    navigationRef.isReady() &&
+    navigationRef.getCurrentRoute()?.name === RootScreen.Sos;
+  return (
+    jobs.data.length > 0 || offers.data.length > 0 || sosSharing || sosInFront
+  );
+};
+
+// Spec 0078 (AC-24): after the co-op approves the riders' notice for the first time, or approves a version with "Show
+// this to everyone again", the rider sees it once on its own; one tap closes it. Never over a job, an offer or an SOS:
+// it waits while the rider holds a job, has an offer, shares an SOS, or has the offer screen or the SOS screen in front.
+// Never a draft. The phone remembers the version it showed; the server keeps no record of who read it.
+export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
+  const { t } = useTranslation();
+  const notice = useQuery({
+    queryKey: [QueryKeys.riderPrivacyNotice],
+    queryFn: fetchRiderNotice,
+  });
+  const busy = useRiderBusy(courierId);
   // undefined until the phone has been read.
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -60,15 +75,6 @@ export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
     notice.data?.isDraft === false &&
     seen !== undefined &&
     seen !== version;
-  // Not loaded yet counts as busy: an offer may be about to show.
-  const busy =
-    jobs.data === undefined ||
-    offers.data === undefined ||
-    jobs.data.length > 0 ||
-    offers.data.length > 0 ||
-    sosSharing ||
-    (navigationRef.isReady() &&
-      navigationRef.getCurrentRoute()?.name === RootScreen.Sos);
 
   // While one is owed and not shown, look again now and then.
   useEffect(() => {
