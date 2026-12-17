@@ -1,6 +1,7 @@
 import {
   toApiUrl,
   toSocketUrl,
+  toBackendRoot,
   isAddressUsable,
   apiUrl,
   socketUrl,
@@ -8,6 +9,32 @@ import {
 import { client } from '@app/services/Client';
 
 describe('Config and Client URL configuration (spec 0039, AC-1, AC-4)', () => {
+  // Spec 0078 (AC-25): the public privacy page lives at the backend root, not under /api/courier/v1.
+  describe('toBackendRoot', () => {
+    it('removes /api/courier/v1 so the public page address is right', () => {
+      const root = toBackendRoot('https://coop.example.com/api/courier/v1');
+      expect(root).toBe('https://coop.example.com');
+      expect(`${root}/privacy/riders?lang=el`).toBe(
+        'https://coop.example.com/privacy/riders?lang=el',
+      );
+    });
+
+    it('keeps a port and a path prefix in front of the API path', () => {
+      expect(toBackendRoot('http://localhost:3000/api/courier/v1')).toBe(
+        'http://localhost:3000',
+      );
+      expect(toBackendRoot('https://example.com/coop/api/courier/v1')).toBe(
+        'https://example.com/coop',
+      );
+    });
+
+    it('leaves an address without the API path as it is', () => {
+      expect(toBackendRoot('https://coop.example.com')).toBe(
+        'https://coop.example.com',
+      );
+    });
+  });
+
   describe('toApiUrl', () => {
     it('removes trailing slashes from the API address', () => {
       expect(toApiUrl('https://coop.example.com/api/courier/v1/')).toBe(

@@ -271,6 +271,18 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
     );
   });
 
+  // Spec 0078, AC-25: the riders' privacy notice is readable from the sign in screen, signed out.
+  it('has a privacy notice link that opens the Privacy notice screen without any token (AC-25)', () => {
+    renderScreen();
+
+    fireEvent.press(screen.getByText(i18n.t('translations:privacy_notice')));
+
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      AuthScreen.PrivacyNotice,
+    );
+  });
+
   describe('Release build without a safe address (AC-4)', () => {
     it('shows warning sentence, disables form, and pressing Log in sends no request', () => {
       // Mock hasUsableAddress as false

@@ -17,7 +17,7 @@ describe('Account screen (row 84, decision 84.7)', () => {
     jest.clearAllMocks();
   });
 
-  it('renders title, back button, and the three account rows', () => {
+  it('renders title, back button, and the four account rows', () => {
     render(<Account navigation={mockNavigation} route={{} as any} />);
 
     expect(screen.getByText(i18n.t('translations:account'))).toBeTruthy();
@@ -26,6 +26,9 @@ describe('Account screen (row 84, decision 84.7)', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(i18n.t('translations:account_changes')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(i18n.t('translations:privacy_notice')),
     ).toBeTruthy();
     expect(screen.getByText(i18n.t('translations:licenses'))).toBeTruthy();
   });
@@ -52,6 +55,17 @@ describe('Account screen (row 84, decision 84.7)', () => {
     fireEvent.press(screen.getByText(i18n.t('translations:account_changes')));
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       MainScreens.AccountChanges,
+    );
+  });
+
+  // Spec 0078, AC-25: the privacy notice is always reachable from Account.
+  it('navigates to the Privacy notice screen on press (AC-25)', () => {
+    render(<Account navigation={mockNavigation} route={{} as any} />);
+
+    fireEvent.press(screen.getByText(i18n.t('translations:privacy_notice')));
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      MainScreens.PrivacyNotice,
     );
   });
 

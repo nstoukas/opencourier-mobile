@@ -105,6 +105,13 @@ jest.mock('@app/screens/Sos/SosScreen', () => {
   };
 });
 
+// Spec 0078 (AC-24): the one time notice is its own component; the router only has to mount it for a signed in rider.
+const mockPrivacyNoticeOnce = jest.fn((_props: { courierId: string }) => null);
+jest.mock('@app/components/PrivacyNoticeOnce/PrivacyNoticeOnce', () => ({
+  PrivacyNoticeOnce: (props: { courierId: string }) =>
+    mockPrivacyNoticeOnce(props),
+}));
+
 import { Router } from './router';
 
 describe('Router (Row 67, Ruling: one permission reader)', () => {
@@ -152,5 +159,25 @@ describe('Router (Row 67, Ruling: one permission reader)', () => {
       true,
       true,
     );
+  });
+
+  it('mounts the one time privacy notice for a signed in rider only (spec 0078, AC-24)', () => {
+    render(
+      <NavigationContainer>
+        <Router />
+      </NavigationContainer>,
+    );
+    expect(mockPrivacyNoticeOnce).toHaveBeenCalledWith({
+      courierId: 'courier-1',
+    });
+
+    mockPrivacyNoticeOnce.mockClear();
+    mockUseUser.mockReturnValue({ user: undefined as any });
+    render(
+      <NavigationContainer>
+        <Router />
+      </NavigationContainer>,
+    );
+    expect(mockPrivacyNoticeOnce).not.toHaveBeenCalled();
   });
 });
