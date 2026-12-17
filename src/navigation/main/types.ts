@@ -13,6 +13,8 @@ export enum MainScreens {
   Permissions = 'Permissions',
   PayoutActivity = 'PayoutActivity',
   Licences = 'Licences',
+  // Spec 0078 (AC-25): the riders' privacy notice, from Account.
+  PrivacyNotice = 'PrivacyNotice',
   LanguageScreen = 'LanguageScreen',
   // Row 84: offer sound and volume, and "Is my phone set up to ring?".
   OfferSound = 'OfferSound',
@@ -43,6 +45,7 @@ export type MainStackParamList = {
   Permissions: undefined;
   PayoutActivity: undefined;
   Licences: undefined;
+  PrivacyNotice: undefined;
   LanguageScreen: undefined;
   OfferSound: undefined;
   RingCheck: undefined;

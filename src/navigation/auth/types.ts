@@ -6,6 +6,8 @@ export enum AuthScreen {
   Login = 'Login',
   ForgotPassword = 'ForgotPassword',
   EnterCode = 'EnterCode',
+  // Spec 0078 (AC-25): the riders' privacy notice, readable before signing in.
+  PrivacyNotice = 'PrivacyNotice',
 }
 
 export type AuthStackParamList = {
@@ -14,6 +16,7 @@ export type AuthStackParamList = {
   ForgotPassword: { email: string };
   // The email the code was sent for: shown on the screen and sent with the code.
   EnterCode: { email: string };
+  PrivacyNotice: undefined;
 };
 
 export type AuthNavigationProp = NavigationProp<AuthStackParamList>;

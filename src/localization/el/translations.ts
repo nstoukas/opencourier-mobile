@@ -121,6 +121,13 @@ const translations: typeof en = {
   account_changes_more:
     'Τι άλλαξε ο συνεταιρισμός στον λογαριασμό σας, και πότε.',
   licenses_more: 'Το λογισμικό ανοιχτού κώδικα μέσα στην εφαρμογή.',
+  privacy_notice: 'Απόρρητο',
+  privacy_notice_more: 'Τι κρατά ο συνεταιρισμός για εσάς.',
+  privacy_notice_draft: 'Προσχέδιο, δεν έχει εγκριθεί ακόμη.',
+  privacy_notice_approved: 'Εγκρίθηκε {{date}}',
+  privacy_notice_failed: 'Δεν φορτώθηκε. Τραβήξτε προς τα κάτω για να ξαναδοκιμάσετε.',
+  privacy_notice_once_title: 'Η ενημέρωση απορρήτου μας',
+  privacy_notice_ok: 'Εντάξει',
   offer_sound: 'Ήχος προτάσεων',
   offer_sound_more: 'Ο ήχος των προτάσεων και πόσο δυνατά χτυπά',
   offer_sound_explained:

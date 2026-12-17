@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { DrawerStack } from '../drawer/DrawerNavigation';
 import { PayoutActivity } from '@app/screens/PayoutActivity/PayoutActivity';
 import { LicencesScreen } from '@app/screens/Licences/Licences';
+import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
 import { LanguageScreen } from '@app/screens/SettingsStack/Language/Language';
 import { EmergencyContact } from '@app/screens/SettingsStack/EmergencyContact/EmergencyContact';
 import { ChangePassword } from '@app/screens/SettingsStack/ChangePassword/ChangePassword';
@@ -57,6 +58,11 @@ export const MainStack = () => {
       <MainStackNavigator.Screen
         name={MainScreens.Licences}
         component={LicencesScreen}
+        options={DEFAULT_OPTIONS}
+      />
+      <MainStackNavigator.Screen
+        name={MainScreens.PrivacyNotice}
+        component={PrivacyNoticeScreen}
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen

@@ -4,6 +4,7 @@ import { AuthScreen, AuthStackParamList } from './types';
 import { Login } from '@app/screens/auth/Login/Login';
 import { ForgotPassword } from '@app/screens/auth/ForgotPassword/ForgotPassword';
 import { EnterCode } from '@app/screens/auth/EnterCode/EnterCode';
+import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
@@ -16,5 +17,9 @@ export const AuthStack = () => (
     <Stack.Screen name={AuthScreen.Login} component={Login} />
     <Stack.Screen name={AuthScreen.ForgotPassword} component={ForgotPassword} />
     <Stack.Screen name={AuthScreen.EnterCode} component={EnterCode} />
+    <Stack.Screen
+      name={AuthScreen.PrivacyNotice}
+      component={PrivacyNoticeScreen}
+    />
   </Stack.Navigator>
 );

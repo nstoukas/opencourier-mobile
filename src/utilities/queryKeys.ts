@@ -44,4 +44,8 @@ export const QueryKeys = {
   // Spec 0052: the complaints the rider filed and the ones about them. Never saved to disk: a reply box
   // must show only while the server still waits for the reply.
   complaints: 'complaints',
+  // Spec 0078: the riders' privacy notice, as anyone reads it, and the signed in rider's (which says which version to
+  // show once). Never saved to disk.
+  privacyNotice: 'privacyNotice',
+  riderPrivacyNotice: 'riderPrivacyNotice',
 };

@@ -22,8 +22,14 @@ export const toSocketUrl = (api: string): string => {
   return `${scheme}://${match[2]}`;
 };
 
+// Spec 0078 (AC-25): the backend's own address, the API address without its `/api/courier/v1`, for the public pages
+// it serves itself (the privacy notice a rider can read before signing in).
+export const toBackendRoot = (api: string): string =>
+  api.replace(/\/api\/courier\/v1$/i, '');
+
 export const apiUrl = toApiUrl(API_URL);
 export const socketUrl = toSocketUrl(apiUrl);
+export const backendRoot = toBackendRoot(apiUrl);
 
 // AC-4: a release build (`__DEV__` false) needs an `https://` address. Without one the login screen
 // says so and sends nothing. Dev builds may use `http://localhost`.

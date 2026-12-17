@@ -21,6 +21,7 @@ import { useClearPassedReadyNotices } from '@app/hooks/useClearPassedReadyNotice
 import { useSos } from '@app/hooks/useSos';
 import { SosScreen } from '@app/screens/Sos/SosScreen';
 import { SessionEndedNotice } from '@app/components/SessionEndedNotice/SessionEndedNotice';
+import { PrivacyNoticeOnce } from '@app/components/PrivacyNoticeOnce/PrivacyNoticeOnce';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 
@@ -69,6 +70,8 @@ export const Router = () => {
       <ArrivalDetector courierId={user?.id} />
       {/* Spec 0051 (AC-9): why the co-op ended the session, over the login screen. */}
       <SessionEndedNotice />
+      {/* Spec 0078 (AC-24): a newly approved privacy notice, once, at a calm moment. */}
+      {user ? <PrivacyNoticeOnce courierId={user.id} /> : null}
       <RootStack.Navigator>
         {!user ? (
           <>

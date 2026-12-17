@@ -24,6 +24,12 @@ const ROWS = [
     subtitle: 'account_changes_more',
     screen: MainScreens.AccountChanges,
   },
+  // Spec 0078 (AC-25): the riders' privacy notice is always here.
+  {
+    title: 'privacy_notice',
+    subtitle: 'privacy_notice_more',
+    screen: MainScreens.PrivacyNotice,
+  },
   {
     title: 'licenses',
     subtitle: 'licenses_more',

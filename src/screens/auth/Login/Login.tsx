@@ -114,6 +114,15 @@ export const Login = ({ navigation }: Props) => {
           {t('translations:forgot_password')}
         </Text>
       </TouchableOpacity>
+      {/* Spec 0078 (AC-25): the riders' privacy notice, readable before signing in. */}
+      <TouchableOpacity
+        style={authStyles.link}
+        accessibilityRole="link"
+        onPress={() => navigation.navigate(AuthScreen.PrivacyNotice)}>
+        <Text style={authStyles.linkText}>
+          {t('translations:privacy_notice')}
+        </Text>
+      </TouchableOpacity>
     </AuthFrame>
   );
 };
