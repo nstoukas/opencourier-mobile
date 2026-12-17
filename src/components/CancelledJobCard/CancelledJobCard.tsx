@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReportFullScreenCard } from '@app/services/fullScreenCards';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
@@ -83,6 +84,8 @@ export const CancelledJobCard = ({
   useEffect(() => {
     onShowingChange?.(showing);
   }, [showing, onShowingChange]);
+  // The privacy notice waits while this card covers the screen (review of spec 0078).
+  useReportFullScreenCard('cancelled', showing === true);
 
   if (!job) {
     return null;

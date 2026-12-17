@@ -112,10 +112,10 @@ export default {
   // Spec 0078: the riders' privacy notice (Account, the sign in screen, the one time screen).
   privacy_notice: 'Privacy notice',
   privacy_notice_more: 'What the co-op keeps about you.',
-  privacy_notice_draft: 'Draft, not approved yet.',
+  privacy_notice_draft: 'Draft',
   privacy_notice_approved: 'Approved {{date}}',
-  privacy_notice_failed: "Couldn't load it. Pull down to try again.",
-  privacy_notice_once_title: 'Our privacy notice',
+  privacy_notice_failed: "Couldn't load. Pull down.",
+  privacy_notice_once_title: 'Privacy',
   privacy_notice_ok: 'OK',
   offer_sound: 'Offer sound and volume',
   offer_sound_more: 'The sound offers ring with, and how loud',

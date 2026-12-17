@@ -14,6 +14,7 @@ import {
   useLocationPermission,
 } from '@app/hooks/useLocationPermission';
 import useUser from '@app/hooks/useUser';
+import { UserStatus } from '@app/types/types';
 import { useLocationTracking } from '@app/hooks/useLocationTracking';
 import { useOfflineWithoutLocation } from '@app/hooks/useOfflineWithoutLocation';
 import { useArrivalDetection } from '@app/hooks/useArrivalDetection';
@@ -71,7 +72,12 @@ export const Router = () => {
       {/* Spec 0051 (AC-9): why the co-op ended the session, over the login screen. */}
       <SessionEndedNotice />
       {/* Spec 0078 (AC-24): a newly approved privacy notice, once, at a calm moment. */}
-      {user ? <PrivacyNoticeOnce courierId={user.id} /> : null}
+      {user ? (
+        <PrivacyNoticeOnce
+          courierId={user.id}
+          offline={user.status === UserStatus.Offline}
+        />
+      ) : null}
       <RootStack.Navigator>
         {!user ? (
           <>

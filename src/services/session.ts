@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { Alert } from 'react-native';
+import { clearPrivacySeen } from './privacyNotice';
 import { clearSavedQueries } from './queryPersistence';
 import { clearRemovalNotices } from './removalNotice/removalNotice';
 import { clearJobEditMarks } from './jobEdits/jobEditMarks';
@@ -101,7 +102,9 @@ export const whileChangingCredentials = async <T>(
   try {
     return await work;
   } finally {
-    if (credentialChange === work) credentialChange = null;
+    if (credentialChange === work) {
+      credentialChange = null;
+    }
   }
 };
 
@@ -194,6 +197,8 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   await clearAddressNotesRulesSeen().catch(() => undefined);
   // Nor the offers whose alert Decline failed (row 131), as logging out does.
   await clearDeclineFailed().catch(() => undefined);
+  // Nor which privacy notice this phone showed them (spec 0078 review), as logging out does.
+  await clearPrivacySeen().catch(() => undefined);
 };
 
 // Logs the rider out on this phone after the backend refused to renew the

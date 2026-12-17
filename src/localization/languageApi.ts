@@ -12,6 +12,8 @@ const WORDED_BY_THE_SERVER = [
   QueryKeys.inProgressOrders,
   QueryKeys.earningsMonth,
   QueryKeys.earningsDelivery,
+  // The one time privacy notice, worded in the rider's language (review of spec 0078 slice 4).
+  QueryKeys.riderPrivacyNotice,
 ];
 
 // Spec 0054 (AC-1): `PUT courier/v1/courier/language` with { language }, stored as the rider's

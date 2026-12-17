@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useReportFullScreenCard } from '@app/services/fullScreenCards';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
 import { useJobContact } from '@app/hooks/useJobContact';
@@ -60,6 +61,8 @@ export const TakenAwayJobCard = ({
   const job = acknowledged
     ? takenAwayNeedingAttention(jobs, acknowledged)
     : undefined;
+  // Covering the screen: the full card, not its banner. The privacy notice waits while it does (review of spec 0078).
+  useReportFullScreenCard('takenAway', !!job && !covered && !later.has(job.id));
   if (!job || covered) {
     return null;
   }

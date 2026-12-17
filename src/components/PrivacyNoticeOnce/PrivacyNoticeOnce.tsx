@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { NoticeText } from '@app/components/NoticeText/NoticeText';
 import { isSharing } from '@app/services/sosStore';
+import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
 import { useSosRecord } from '@app/hooks/useSos';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { RootScreen } from '@app/navigation/types';
@@ -22,9 +30,11 @@ import { color, space, typeScale } from '@app/styles/theme';
 // React state, so nothing else would tell it).
 const RECHECK_MS = 15_000;
 
-// Whether a notice would get in the rider's way now: a job held, an offer showing, an SOS shared, or the SOS screen in
-// front. Lists not loaded yet count as busy: an offer may be about to show.
-const useRiderBusy = (courierId: string): boolean => {
+// Whether a notice would get in the rider's way now: Online (they may be riding, and the notice would cover Home's SOS
+// button; operator's call, review of slice 4), a job held, an offer showing or on its way, an SOS shared, the SOS
+// screen in front, or a cancelled or taken away job's full screen card. Lists not loaded yet count as busy: an offer
+// may be about to show.
+const useRiderBusy = (courierId: string, offline: boolean): boolean => {
   // The orders Home already reads: `enabled: false` reads them from the cache and never asks the server itself (Home
   // does). The same queryFn as Home's, so a refresh of the key elsewhere finds one.
   const jobs = useQuery({
@@ -38,7 +48,16 @@ const useRiderBusy = (courierId: string): boolean => {
     enabled: false,
   });
   const sosSharing = isSharing(useSosRecord(courierId));
-  if (jobs.data === undefined || offers.data === undefined) {
+  const cardShowing = useFullScreenCardShowing();
+  if (!offline || cardShowing) {
+    return true;
+  }
+  // Fetching: an offer the live connection just announced may be on its way to the screen.
+  if (
+    jobs.data === undefined ||
+    offers.data === undefined ||
+    offers.isFetching
+  ) {
     return true;
   }
   const sosInFront =
@@ -53,13 +72,19 @@ const useRiderBusy = (courierId: string): boolean => {
 // this to everyone again", the rider sees it once on its own; one tap closes it. Never over a job, an offer or an SOS:
 // it waits while the rider holds a job, has an offer, shares an SOS, or has the offer screen or the SOS screen in front.
 // Never a draft. The phone remembers the version it showed; the server keeps no record of who read it.
-export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
+export const PrivacyNoticeOnce = ({
+  courierId,
+  offline,
+}: {
+  courierId: string;
+  offline: boolean;
+}) => {
   const { t } = useTranslation();
   const notice = useQuery({
     queryKey: [QueryKeys.riderPrivacyNotice],
     queryFn: fetchRiderNotice,
   });
-  const busy = useRiderBusy(courierId);
+  const busy = useRiderBusy(courierId, offline);
   // undefined until the phone has been read.
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -69,6 +94,18 @@ export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
     getSeenPrivacyVersion().then(setSeen);
   }, []);
 
+  // Read again when the app comes back to the front, so a newly approved notice reaches a rider who keeps the app
+  // open for days, not only after a restart (review of slice 4).
+  const { refetch } = notice;
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        refetch().catch(() => undefined);
+      }
+    });
+    return () => subscription.remove();
+  }, [refetch]);
+
   const version = notice.data?.showVersion ?? null;
   const owed =
     !!version &&
@@ -77,13 +114,14 @@ export const PrivacyNoticeOnce = ({ courierId }: { courierId: string }) => {
     seen !== version;
 
   // While one is owed and not shown, look again now and then.
+  // Only while nothing else holds it back: busy changes redraw on their own, the alert screen does not.
   useEffect(() => {
-    if (!owed || open) {
+    if (!owed || open || busy) {
       return;
     }
     const timer = setInterval(() => setTick(value => value + 1), RECHECK_MS);
     return () => clearInterval(timer);
-  }, [owed, open]);
+  }, [owed, open, busy]);
 
   useEffect(() => {
     if (!owed || open || busy) {

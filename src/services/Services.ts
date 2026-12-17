@@ -11,6 +11,7 @@ import timeWorkedService, { TimeWorkedService } from './timeWorkedService';
 import complaintService, { ComplaintService } from './complaintService';
 import { clearComplaintNotice } from './complaintNotice';
 import { clearReviewSeen } from './reviewSeen';
+import { clearPrivacySeen } from './privacyNotice';
 import { clearReviewNotice } from './reviewNotice';
 import { clearChatSeen } from './chat/chatSeen';
 import { clearChatNotice } from './chat/chatNotice';
@@ -91,6 +92,10 @@ const Services = (): Services => {
     // Nor which review answers the last rider had opened, nor their notice (spec 0038).
     clearReviewSeen().catch(error =>
       console.log('Could not clear the review seen marks', error),
+    );
+    // Nor which privacy notice this phone showed them, so the next rider is shown it too (spec 0078 review).
+    clearPrivacySeen().catch(error =>
+      console.log('Could not clear the privacy notice mark', error),
     );
     clearReviewNotice();
     // Nor the notice of a complaint waiting for the last rider's reply (spec 0052).

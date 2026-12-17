@@ -36,7 +36,8 @@ export const fetchRiderNotice = async (): Promise<RiderNotice> => {
 };
 
 // AC-24: the version this phone last showed on its own. Kept on the phone and never sent anywhere: the server keeps
-// no record of who read it. Not cleared at logout: the spec has the phone remember it.
+// no record of who read it. Cleared when the rider signs out (operator's call, review of slice 4), so the next rider on
+// a shared phone is shown it too.
 const PRIVACY_SEEN_KEY = 'oc_privacy_seen';
 
 export async function getSeenPrivacyVersion(): Promise<string | null> {
@@ -50,4 +51,9 @@ export async function getSeenPrivacyVersion(): Promise<string | null> {
 
 export async function markPrivacyVersionSeen(version: string): Promise<void> {
   await AsyncStorage.setItem(PRIVACY_SEEN_KEY, version);
+}
+
+// At sign out, with the rest of what is kept per rider.
+export async function clearPrivacySeen(): Promise<void> {
+  await AsyncStorage.removeItem(PRIVACY_SEEN_KEY);
 }

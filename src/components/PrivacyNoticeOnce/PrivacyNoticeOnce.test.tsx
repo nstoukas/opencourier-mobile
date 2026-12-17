@@ -54,7 +54,7 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
   const mount = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <PrivacyNoticeOnce courierId="courier-1" />
+        <PrivacyNoticeOnce courierId="courier-1" offline />
       </QueryClientProvider>,
     );
 
@@ -292,7 +292,7 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
       // The SOS store is read through a hook; a fresh render of the same tree reads the new record.
       view.rerender(
         <QueryClientProvider client={queryClient}>
-          <PrivacyNoticeOnce courierId="courier-1" />
+          <PrivacyNoticeOnce courierId="courier-1" offline />
         </QueryClientProvider>,
       );
       await waitFor(() => expect(shown()).toBeNull());
