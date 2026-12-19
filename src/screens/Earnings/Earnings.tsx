@@ -208,7 +208,10 @@ const JobRow = ({
     t('translations:earnings_minutes', {
       minutes: jobMinutes(job, Date.now()),
     }),
-    ...(job.endLabel ? [t(`translations:${endLabelKey(job)}`)] : []),
+    // A delivered job says nothing here: the list is about the others (AC-8).
+    ...(endLabelKey(job) === 'earnings_end_delivered'
+      ? []
+      : [t(`translations:${endLabelKey(job)}`)]),
   ].join(' · ');
   return (
     <TouchableOpacity
