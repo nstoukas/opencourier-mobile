@@ -1,8 +1,11 @@
+import enTranslations from '@app/localization/en/translations';
+import elTranslations from '@app/localization/el/translations';
 import { setAppLocale } from './locale';
 import {
   addMonths,
   asOfLabel,
   END_LABEL_KEYS,
+  endLabelKey,
   formatKm,
   jobDate,
   jobMinutes,
@@ -24,6 +27,7 @@ import {
   EarningsMonth,
   EarningsShift,
   EarningsWeek,
+  JobEndLabel,
 } from '@app/types/earnings';
 
 describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () => {
@@ -1069,6 +1073,108 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
     });
   });
 
+  describe('endLabelKey (spec 0042 AC-8, row 299)', () => {
+    const knownLabels: [JobEndLabel, string][] = [
+      ['CANCELLED_AFTER_PICKUP', 'earnings_end_cancelled_after_pickup'],
+      ['CANCELLED', 'earnings_end_cancelled'],
+      ['REMOVED', 'earnings_end_removed'],
+      ['HANDED_BACK', 'earnings_end_handed_back'],
+      ['REASSIGNED', 'earnings_end_reassigned'],
+      ['FAILED', 'earnings_end_failed'],
+      ['ENDED', 'earnings_end_ended'],
+      ['IN_PROGRESS', 'earnings_end_in_progress'],
+    ];
+
+    it('returns the back-to-waiting key when backToWaiting is true on an ENDED job', () => {
+      // The server sends ENDED + backToWaiting: true so older apps still read "Ended".
+      expect(endLabelKey({ endLabel: 'ENDED', backToWaiting: true })).toBe(
+        'earnings_end_back_to_waiting',
+      );
+    });
+
+    it.each<JobEndLabel | null>([
+      null,
+      'CANCELLED_AFTER_PICKUP',
+      'CANCELLED',
+      'REMOVED',
+      'HANDED_BACK',
+      'REASSIGNED',
+      'FAILED',
+      'ENDED',
+      'IN_PROGRESS',
+      // Cast simulates a label a newer server sends that this build does not know yet.
+      'FUTURE_END_LABEL' as unknown as JobEndLabel,
+    ])('backToWaiting: true wins over any endLabel (%s)', label => {
+      expect(endLabelKey({ endLabel: label, backToWaiting: true })).toBe(
+        'earnings_end_back_to_waiting',
+      );
+    });
+
+    it('returns the delivered key when endLabel is null and backToWaiting is absent or false', () => {
+      expect(endLabelKey({ endLabel: null })).toBe('earnings_end_delivered');
+      expect(endLabelKey({ endLabel: null, backToWaiting: false })).toBe(
+        'earnings_end_delivered',
+      );
+    });
+
+    it.each(knownLabels)(
+      'maps known label %s to %s when backToWaiting is absent or false',
+      (label, expectedKey) => {
+        expect(endLabelKey({ endLabel: label })).toBe(expectedKey);
+        expect(endLabelKey({ endLabel: label, backToWaiting: false })).toBe(
+          expectedKey,
+        );
+      },
+    );
+
+    it.each(['BACK_TO_WAITING', 'SOME_FUTURE_LABEL', ''])(
+      'falls back to the ended key (never undefined) for unknown label %j',
+      unknownLabel => {
+        const label = unknownLabel as unknown as JobEndLabel;
+        expect(endLabelKey({ endLabel: label })).toBe('earnings_end_ended');
+        expect(endLabelKey({ endLabel: label, backToWaiting: false })).toBe(
+          'earnings_end_ended',
+        );
+      },
+    );
+
+    it('every key endLabelKey can return exists in both English and Greek translations', () => {
+      const inputs: {
+        endLabel: JobEndLabel | null;
+        backToWaiting?: boolean;
+      }[] = [
+        { endLabel: null },
+        { endLabel: 'ENDED', backToWaiting: true },
+        ...knownLabels.map(([endLabel]) => ({ endLabel })),
+        { endLabel: 'UNKNOWN_LABEL' as unknown as JobEndLabel },
+      ];
+
+      const returnedKeys = [...new Set(inputs.map(endLabelKey))];
+      // 8 known labels + delivered + backToWaiting = 10 distinct translation keys.
+      expect(returnedKeys).toHaveLength(10);
+
+      const enRecord = enTranslations as Record<string, string>;
+      const elRecord = elTranslations as Record<string, string>;
+
+      for (const key of returnedKeys) {
+        expect(typeof enRecord[key]).toBe('string');
+        expect(enRecord[key].trim().length).toBeGreaterThan(0);
+        expect(typeof elRecord[key]).toBe('string');
+        expect(elRecord[key].trim().length).toBeGreaterThan(0);
+      }
+
+      // Pin exact wording for row 299's endings in both languages.
+      expect(enRecord.earnings_end_back_to_waiting).toBe('Back to waiting');
+      expect(elRecord.earnings_end_back_to_waiting).toBe('Ξανά σε αναμονή');
+      expect(enRecord.earnings_end_reassigned).toBe('Reassigned');
+      expect(elRecord.earnings_end_reassigned).toBe('Ανατέθηκε αλλού');
+      expect(enRecord.earnings_end_ended).toBe('Ended');
+      expect(elRecord.earnings_end_ended).toBe('Τελείωσε');
+      expect(enRecord.earnings_end_delivered).toBe('Delivered');
+      expect(elRecord.earnings_end_delivered).toBe('Παραδόθηκε');
+    });
+  });
+
   describe('noShiftJobOn (AC-8: Week view keeps day with job in no shift)', () => {
     it('matches a job to its Athens day (22:30 UTC belongs to the next Athens day)', () => {
       // 2026-11-19 22:30 UTC is 2026-11-20 00:30 in Athens (UTC+2 in November)
@@ -1206,6 +1312,37 @@ describe('earnings pure helpers (spec 0042 AC-1, AC-2, AC-5, AC-7, AC-8)', () =>
       } finally {
         setAppLocale('en');
       }
+    });
+
+    it('treats a back-to-waiting job (ENDED + backToWaiting) the same as ENDED for pay day', () => {
+      // A job put back to waiting is not a delivering job: a later delivering job still wins.
+      expect(
+        payDayOf([
+          {
+            acceptedAt: '2026-12-03T10:00:00.000Z',
+            endLabel: 'ENDED',
+            backToWaiting: true,
+          } as { acceptedAt: string; endLabel: JobEndLabel | null },
+          {
+            acceptedAt: '2026-12-04T10:00:00.000Z',
+            endLabel: null,
+          },
+        ]),
+      ).toBe('4 Dec');
+
+      // When no job delivered the order, it falls back to the last job held (matching ENDED without the flag).
+      const withoutFlag = payDayOf([
+        { acceptedAt: '2026-12-03T10:00:00.000Z', endLabel: 'ENDED' },
+      ]);
+      const withFlag = payDayOf([
+        {
+          acceptedAt: '2026-12-03T10:00:00.000Z',
+          endLabel: 'ENDED',
+          backToWaiting: true,
+        } as { acceptedAt: string; endLabel: JobEndLabel | null },
+      ]);
+      expect(withFlag).toBe('3 Dec');
+      expect(withFlag).toBe(withoutFlag);
     });
   });
 });

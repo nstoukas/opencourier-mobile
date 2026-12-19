@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 299 (a job says "Reassigned" only when another rider took it, spec 0042, AC-8) was built on the branch `fix/reassigned-word` on 19 December. An order that a dispatch stop or a long wait put back to waiting says "Back to waiting" («Ξανά σε αναμονή») in the Earnings list and in the job's details, the words the timeline already used. Both screens get their words from one function, `endLabelKey`, and an ending this version does not know reads "Ended". An older server, or an answer saved on the phone by the older version, reads as before. Reviewed on Fable; tests written by agy, with 7 bugs put back by hand. Not run on an emulator.
+
 Scope row 297 (someone who comes back after an erase gets a new login email) was built on the branch `fix/login-email-on-return` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_NEEDS_EMAIL`, is copied here in English and Greek, so the test that compares the copies still passes. Riders never meet it.
 
 Scope row 296 (an erase holds its request, and a person who comes back is handled) was built on the branch `fix/erase-holds-its-request` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_ERASED`, is copied here in English and Greek, so the test that compares the copies still passes. Riders never meet it.
