@@ -328,6 +328,8 @@ export const serverEn = {
       ACCOUNT_NOT_DEACTIVATED: "This rider's account is not deactivated.",
       ACCOUNT_ERASED:
         "This rider's details were erased, so the account can't be reactivated. Create a new one.",
+      RESTAURANT_ERASED:
+        "This restaurant's details were erased, so it can't be enabled or changed. Create a new one.",
       TIME_WORKED_NOT_KEPT:
         'The hours of these days are no longer kept. Choose later days.',
       ACCOUNT_NEEDS_EMAIL:
