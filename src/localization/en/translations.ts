@@ -1221,6 +1221,7 @@ export default {
   earnings_end_removed: 'Removed',
   earnings_end_handed_back: 'Handed back',
   earnings_end_reassigned: 'Reassigned',
+  earnings_end_back_to_waiting: 'Back to waiting',
   earnings_end_failed: 'Failed',
   earnings_end_ended: 'Ended',
   earnings_end_in_progress: 'In progress',

@@ -1286,6 +1286,7 @@ const translations: typeof en = {
   earnings_end_removed: 'Αποδεσμευτήκατε',
   earnings_end_handed_back: 'Επιστράφηκε',
   earnings_end_reassigned: 'Ανατέθηκε αλλού',
+  earnings_end_back_to_waiting: 'Πίσω σε αναμονή',
   earnings_end_failed: 'Απέτυχε',
   earnings_end_ended: 'Τελείωσε',
   earnings_end_in_progress: 'Σε εξέλιξη',

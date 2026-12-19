@@ -44,7 +44,7 @@ import {
 } from '@app/types/earnings';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import {
-  END_LABEL_KEYS,
+  endLabelKey,
   EarningsMode,
   asOfLabel,
   MergedMonths,
@@ -208,9 +208,7 @@ const JobRow = ({
     t('translations:earnings_minutes', {
       minutes: jobMinutes(job, Date.now()),
     }),
-    ...(job.endLabel
-      ? [t(`translations:${END_LABEL_KEYS[job.endLabel]}`)]
-      : []),
+    ...(job.endLabel ? [t(`translations:${endLabelKey(job)}`)] : []),
   ].join(' · ');
   return (
     <TouchableOpacity

@@ -58,6 +58,9 @@ export interface EarningsJob extends WorkedJob {
   pickupWaitSeconds: number | null;
   cancelledAfterPickup: boolean;
   endLabel: JobEndLabel | null;
+  // Row 299: a dispatch stop or a long wait put the order back to waiting; `endLabel` is then ENDED. Absent from an older
+  // server, and from an answer saved on the phone before this field existed.
+  backToWaiting?: boolean;
 }
 
 export interface EarningsShift extends WorkedShift {
@@ -130,6 +133,8 @@ export interface EarningsDeliveryDetail {
     acceptedAt: string;
     endedAt: string | null;
     endLabel: JobEndLabel | null;
+    // Row 299: as on EarningsJob above.
+    backToWaiting?: boolean;
     minutes: number;
     pickupWaitSeconds: number | null;
   }[];

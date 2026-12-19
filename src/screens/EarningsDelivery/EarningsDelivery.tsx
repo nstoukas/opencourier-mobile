@@ -25,7 +25,7 @@ import {
   EarningsTimelineLine,
 } from '@app/types/earnings';
 import {
-  END_LABEL_KEYS,
+  endLabelKey,
   asOfLabel,
   formatKm,
   payDayOf,
@@ -322,9 +322,7 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
                   : t('translations:earnings_job_wait', {
                       minutes: waitMinutes(job.pickupWaitSeconds),
                     }),
-                job.endLabel
-                  ? t(`translations:${END_LABEL_KEYS[job.endLabel]}`)
-                  : t('translations:earnings_end_delivered'),
+                t(`translations:${endLabelKey(job)}`),
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -186,6 +186,21 @@ export const END_LABEL_KEYS: Record<JobEndLabel, string> = {
   IN_PROGRESS: 'earnings_end_in_progress',
 };
 
+// The words for how a job ended; delivered when the server sends no label (AC-8). A label this version does not know, from a
+// newer server, reads "Ended", never "undefined" (row 299).
+export const endLabelKey = (job: {
+  endLabel: JobEndLabel | null;
+  backToWaiting?: boolean;
+}): string => {
+  if (job.backToWaiting) {
+    return 'earnings_end_back_to_waiting';
+  }
+  if (job.endLabel === null) {
+    return 'earnings_end_delivered';
+  }
+  return END_LABEL_KEYS[job.endLabel] ?? 'earnings_end_ended';
+};
+
 // The month grid of the calendar (AC-7): weeks of seven days, Monday first; null pads the edges.
 export const monthGrid = (month: string): (string | null)[][] => {
   const first = `${month}-01`;
