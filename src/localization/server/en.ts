@@ -230,6 +230,7 @@ export const serverEn = {
     // Enum values as words, for the templates above (and for the apps).
     enum: {
       boxSize: { SMALL: 'Small', MEDIUM: 'Medium', LARGE: 'Large' },
+      dayWord: { ONE: 'day', MANY: 'days' },
       cancelledBy: {
         RESTAURANT: 'the restaurant',
         CUSTOMER: 'the customer',
@@ -294,6 +295,9 @@ export const serverEn = {
 
     // Refusals by code (AC-6, src/localization/error-sentences.ts). The English is the server's own sentence.
     error: {
+      // Row 292: a restaurant's own order, past restaurantHistoryDays.
+      ORDER_OLDER_THAN_HISTORY:
+        'This order is older than {{days}} $t(server.enum.dayWord.{{unit}}). The co-op can look it up for you.',
       API_KEY_DOES_NOT_WORK:
         'This API key does not work. Ask the co-op for a new one.',
       API_KEY_IN_URL:
@@ -326,6 +330,47 @@ export const serverEn = {
         "This rider's details were erased, so the account can't be reactivated. Create a new one.",
       TIME_WORKED_NOT_KEPT:
         'The hours of these days are no longer kept. Choose later days.',
+      ACCOUNT_NEEDS_EMAIL:
+        "This rider's login was erased. Give a new email to reactivate the account.",
+      DATA_REQUEST_NOT_FOUND: 'This request does not exist.',
+      DATA_REQUEST_PHONE:
+        'Write the whole phone number. A number from another country needs its country code.',
+      DATA_REQUEST_SUBJECT:
+        'Say who the request is about: a phone number for a customer, or the rider, or the restaurant.',
+      DATA_REQUEST_RECEIVED_DAY:
+        'The day the request arrived must be a real day, today or earlier.',
+      DATA_REQUEST_CLOSED: 'This request is closed.',
+      DATA_REQUEST_IDENTITY: 'First confirm that you checked who is asking.',
+      DATA_REQUEST_FORMAT: 'Choose a PDF or a data file, in Greek or English.',
+      DATA_REQUEST_CONFIRM:
+        "Confirm that you want to erase. It can't be undone.",
+      DATA_REQUEST_NOT_ERASURE: 'This request does not ask to erase anything.',
+      DATA_REQUEST_RIDER_ACTIVE:
+        "This rider is still a member. End the membership first: deactivate the rider's account.",
+      DATA_REQUEST_RESTAURANT_OPEN:
+        'This restaurant is still active. Disable it first.',
+      DATA_REQUEST_OUTCOME:
+        'Choose how the request ended, and a reason only when it was refused.',
+      DATA_REQUEST_STILL_WAITING:
+        'Something still waits to be erased. Close the request as partly done.',
+      // Spec 0078 (AC-22, AC-23): the privacy notices and the co-op's details they print.
+      NOTICE_CHANGED:
+        'Someone else changed or approved this notice meanwhile. Open it again to see the latest text.',
+      NOTICE_GREEK_BLANK:
+        'The Greek text is empty. Write both before approving.',
+      NOTICE_ENGLISH_BLANK:
+        'The English text is empty. Write both before approving.',
+      NOTICE_MARKER_UNKNOWN:
+        'The marker {{marker}} does not exist. Correct it or remove it.',
+      NOTICE_MARKER_EMPTY:
+        'The marker {{marker}} has no value yet. Fill it in on Instance configuration first.',
+      PRIVACY_DETAIL_TOO_LONG: '{{setting}} can be at most {{max}} characters.',
+      PRIVACY_EMAIL_INVALID:
+        'privacyEmail must be an email address, for example privacy@example.coop',
+      PRIVACY_PHONE_INVALID:
+        'privacyPhone must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
+      PRIVACY_DETAIL_IN_USE:
+        "{{setting}} can't be emptied while a privacy notice is approved: the notices print it.",
       ACCOUNT_JUST_OFFERED:
         'This rider was just offered a job. Try again in a moment.',
       ACCOUNT_WRONG_CURRENT_PASSWORD: 'Your current password is not right.',
@@ -599,6 +644,9 @@ export const serverEn = {
     // Row 251: lines the server writes into a chat thread, in the thread owner's language.
     chat: {
       REPORT_LINE: 'Reported: $t(server.enum.deliveryIssueReason.{{reason}})',
+      // Spec 0078 (AC-17): no name and no number, only that it happened and why.
+      SAVED_CUSTOMER_ERASED:
+        'The co-op deleted one of your saved customers, because they asked us to erase their data.',
     },
     // Mails (cross check 8), in the reader's User.language.
     mail: {
