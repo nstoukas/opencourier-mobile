@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 297 (someone who comes back after an erase gets a new login email) was built on the branch `fix/login-email-on-return` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_NEEDS_EMAIL`, is copied here in English and Greek, so the test that compares the copies still passes. Riders never meet it.
+
 Scope row 296 (an erase holds its request, and a person who comes back is handled) was built on the branch `fix/erase-holds-its-request` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_ERASED`, is copied here in English and Greek, so the test that compares the copies still passes. Riders never meet it.
 
 Scope row 292 (an order too old to open has a code of its own) was merged in on 19 December. The server's new sentence, `ORDER_OLDER_THAN_HISTORY`, and its words for "day" and "days" are copied in English and Greek. Riders never meet it; the copy keeps the two files the same. The 24 server texts that row 46's slices 3 and 4 added (people's requests about their data, the privacy notices) had not been copied here, so the test that compares the copies would fail against the current backend; they are copied now too.
