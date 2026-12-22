@@ -9,6 +9,7 @@ import { clearJobFinishedNotices } from './jobFinished/jobFinished';
 import { clearFoodOutcomeNotices } from './foodOutcomeNotice/foodOutcomeNotice';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
+import { clearDismissedNotices } from './dismissedNotices';
 import { clearChatSeen } from './chat/chatSeen';
 import { clearChatNotice } from './chat/chatNotice';
 import { clearChatOutgoing } from './chat/chatOutgoing';
@@ -181,6 +182,8 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   clearSplitNotices();
   // Nor a dispatch stop notice sent to them (row 207).
   clearDispatchStopNotices();
+  // Nor which of Home's notices they closed (spec 0084, AC-17).
+  clearDismissedNotices();
   // Nor what they had seen of their chat (spec 0034), its notice in the shade, or the lines
   // they wrote that were never sent (review of 2026-11-18).
   await clearChatSeen();
