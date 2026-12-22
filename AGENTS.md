@@ -89,9 +89,13 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 
 - An offer is answered with two held buttons, not a swipe (row 135, replacing spec 0018 AC-9 and 0019 AC-5): `OfferAnswers`
   draws Decline (`DECLINE_HOLD_MS`, 1 s) and Accept (`ACCEPT_HOLD_MS`, 0.2 s) as `HoldButton`s for the single, pair and add on
-  offer; on Home it sits in `HomeCard`'s `footer`, and the cells get `answersBelow` so they leave it out. Any other action that
+  offer; on Home it sits in `HomeCard`'s `footer`. Any other action that
   must not fire on a brush reuses `HoldButton`: a timer decides, the fill only shows progress, and a screen reader's
   `activate` fires at once (it cannot hold). `SosHoldButton` still has its own copy of the same logic.
+- The offer panel (spec 0085): Home draws `OfferTimer` and `OfferPay` (words from `offerPayOf`) in `HomeCard`'s fixed `header`; the three offer
+  cells hold the details only. What went wrong with an answer goes in `services/offerAnswerResult.ts` (memory only), worded by
+  `answerFailureOf`: never an `Alert.alert` on an offer. A problem is tied to `offerKeyOf` keys and cleared only by an answer to that offer.
+  `uiautomator dump` waits forever while the time bar moves: use screenshots there.
 - React Native Testing Library skips anything hidden from screen readers (`importantForAccessibility="no-hide-descendants"`,
   like the status word under Home's badge frame): query it with `includeHiddenElements: true` (row 134).
 - The offer card (spec 0019) shows only the total, the km to the restaurant and to the customer, the minutes, the
