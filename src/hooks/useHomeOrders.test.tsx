@@ -94,7 +94,17 @@ jest.mock('@app/services/offerReminder', () => ({
   cancelOfferReminder: (...args: any[]) => mockCancelOfferReminder(...args),
 }));
 
+import {
+  AnswerProblem,
+  EndedOffer,
+  clearOfferAnswerResult,
+  useAnswerProblem,
+  useEndedOffer,
+} from '@app/services/offerAnswerResult';
 import { useHomeOrders } from './useHomeOrders';
+
+let shownProblem: AnswerProblem | null = null;
+let shownEnded: EndedOffer | null = null;
 
 function HookHost({
   onRender,
@@ -102,6 +112,9 @@ function HookHost({
   onRender: (hook: ReturnType<typeof useHomeOrders>) => void;
 }) {
   const hook = useHomeOrders();
+  // What the offer's box and Home's notice would show (spec 0085).
+  shownProblem = useAnswerProblem();
+  shownEnded = useEndedOffer();
   onRender(hook);
   return null;
 }
@@ -156,7 +169,10 @@ describe('useHomeOrders', () => {
   });
 
   afterEach(() => {
+    // Spec 0085: no answer ever ends in a phone pop up.
+    expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
+    clearOfferAnswerResult();
     queryClient.clear();
     jest.useRealTimers();
   });
@@ -645,7 +661,7 @@ describe('useHomeOrders', () => {
   });
 
   describe('AC-5: 409 OFFER_HAS_ENDED error handling', () => {
-    it('drops offer immediately, alerts "This offer has ended", refetches and does not retry on 409 accept error', async () => {
+    it('drops offer immediately, says "This offer has ended", refetches and does not retry on 409 accept error', async () => {
       const testOffer: Order = {
         id: 'order-ended-1',
         offeredAt: '2026-10-26T12:00:00.000Z',
@@ -683,8 +699,8 @@ describe('useHomeOrders', () => {
       // Offer dropped from list immediately
       expect(hookResult?.dataSourceNew).toEqual([]);
 
-      // Alert shown: "This offer has ended"
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      // Said as a notice: "This offer has ended"
+      expect(shownEnded?.title).toBe('This offer has ended');
 
       // Refetches list once
       expect(mockGetNewOrders).toHaveBeenCalledTimes(1);
@@ -701,7 +717,7 @@ describe('useHomeOrders', () => {
       });
     });
 
-    it('drops offer immediately, alerts "This offer has ended", refetches and does not retry on 409 decline error', async () => {
+    it('drops offer immediately, says "This offer has ended", refetches and does not retry on 409 decline error', async () => {
       const testOffer: Order = {
         id: 'order-ended-2',
         offeredAt: '2026-10-26T12:00:00.000Z',
@@ -733,7 +749,7 @@ describe('useHomeOrders', () => {
       });
 
       expect(hookResult?.dataSourceNew).toEqual([]);
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      expect(shownEnded?.title).toBe('This offer has ended');
       expect(mockGetNewOrders).toHaveBeenCalledTimes(1);
 
       act(() => {
@@ -819,10 +835,10 @@ describe('useHomeOrders', () => {
 
       // Offer is released back onto New list for manual retry
       expect(hookResult?.dataSourceNew.map(o => o.id)).toEqual(['order-fail']);
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Error accepting order',
-        'Something went wrong. Try again in a minute.',
-      );
+      expect(shownProblem).toMatchObject({
+        title: 'Your answer was not sent',
+        line: 'Hold the button again.',
+      });
 
       act(() => {
         tree.unmount();
@@ -1784,7 +1800,7 @@ describe('useHomeOrders', () => {
       });
 
       expect(mockAcceptOrder).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      expect(shownEnded?.title).toBe('This offer has ended');
       // Must NOT be in handAnswerIds and NOT in dataSourceNew
       expect(hookResult?.handAnswerIds).toEqual([]);
       expect(hookResult?.dataSourceNew).toEqual([]);
@@ -1821,8 +1837,17 @@ describe('useHomeOrders', () => {
       // Not accepted automatically on arrival in manual mode
       expect(mockAcceptOrder).not.toHaveBeenCalled();
 
-      // Rider taps accept by hand, which fails with network error
-      mockAcceptOrder.mockRejectedValueOnce(new Error('Network error'));
+      // Rider taps accept by hand and the server refuses it: an answer did come
+      // back (with none, both lists are read again, spec 0085).
+      const refused = new AxiosError('Refused');
+      refused.response = {
+        status: 500,
+        statusText: 'Error',
+        headers: {},
+        config: {} as any,
+        data: {},
+      };
+      mockAcceptOrder.mockRejectedValueOnce(refused);
       await act(async () => {
         hookResult?.acceptOrderFn('order-manual-fail');
         await Promise.resolve();
@@ -1955,7 +1980,7 @@ describe('useHomeOrders', () => {
       });
     });
 
-    it('failed manual tap accept does NOT invalidate inProgressOrders and does NOT refetch new offers (decision 130.3)', async () => {
+    it('a manual tap accept the server refused does NOT invalidate inProgressOrders and does NOT refetch new offers (decision 130.3; spec 0085, AC-9)', async () => {
       mockDeliverySetting = OrderSetting.manual;
       const testOffer: Order = {
         id: 'order-manual-no-refetch',
@@ -1983,8 +2008,17 @@ describe('useHomeOrders', () => {
       mockGetNewOrders.mockClear();
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-      // Rider taps accept by hand, which fails with network error
-      mockAcceptOrder.mockRejectedValueOnce(new Error('Network error'));
+      // Rider taps accept by hand and the server refuses it: an answer did come
+      // back (with none, both lists are read again, spec 0085).
+      const refused = new AxiosError('Refused');
+      refused.response = {
+        status: 500,
+        statusText: 'Error',
+        headers: {},
+        config: {} as any,
+        data: {},
+      };
+      mockAcceptOrder.mockRejectedValueOnce(refused);
       await act(async () => {
         hookResult?.acceptOrderFn('order-manual-no-refetch');
         await Promise.resolve();
@@ -1997,7 +2031,7 @@ describe('useHomeOrders', () => {
         partnerId: undefined,
       });
 
-      // Decision 130.3: tapped accept failure does NOT trigger extra fetch of jobs or offers
+      // Decision 130.3: a refused tapped accept fetches nothing extra
       expect(invalidateSpy).not.toHaveBeenCalledWith(
         expect.objectContaining({
           queryKey: [QueryKeys.inProgressOrders],

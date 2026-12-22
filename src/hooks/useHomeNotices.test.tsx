@@ -18,6 +18,12 @@ import {
   dismissNotice,
 } from '@app/services/dismissedNotices';
 import { setLatestFix } from '@app/services/latestFix';
+import {
+  clearOfferAnswerResult,
+  setEndedOffer,
+  useEndedOffer,
+} from '@app/services/offerAnswerResult';
+import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
 import { setLocationOff } from '@app/services/locationOff';
 import * as jobStepOutbox from '@app/services/jobStepOutbox';
 import { OutboxItem, resetOutboxForTests } from '@app/services/jobStepOutbox';
@@ -79,6 +85,7 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
     sosActive: false,
     holdsJob: false,
     routeMissingFor: null as 'offer' | 'job' | null,
+    orderKeys: [] as string[],
   };
 
   beforeEach(async () => {
@@ -87,6 +94,7 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
     await AsyncStorage.clear();
     resetOutboxForTests();
     clearDismissedNotices();
+    clearOfferAnswerResult();
     clearRemovalNotices();
     setLocationOff(false);
     setLatestFix(null);
@@ -101,6 +109,7 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
     cleanup();
     resetOutboxForTests();
     clearDismissedNotices();
+    clearOfferAnswerResult();
     clearRemovalNotices();
     setLocationOff(false);
     setLatestFix(null);
@@ -154,6 +163,10 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       endTime: '23:00',
     });
 
+    act(() => {
+      setEndedOffer({ id: 'del-gone', title: 'This offer has ended' });
+    });
+
     // Mount set-aside reporters for cancelled & taken-away jobs.
     renderHook(() =>
       useReportSetAsideJob({
@@ -192,6 +205,7 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       'dispatch-stopped',
       'weak-signal',
       'route',
+      'offer-ended',
       'shift',
     ]);
 
@@ -203,6 +217,79 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       'job-taken-away',
       'dispatch-stopped',
     ]);
+  });
+
+  describe('An offer that ended (spec 0085, AC-10)', () => {
+    const endedNotice = (notices: ReturnType<typeof useHomeNotices>) =>
+      notices.find(n => n.kind === 'offer-ended');
+    const end = (id: string, title = 'This offer has ended') =>
+      act(() => {
+        setEndedOffer({ id, title });
+      });
+
+    it('is a blue notice with a clock and a cross, above the shift only', () => {
+      (useShiftNow as jest.Mock).mockReturnValue({
+        key: 'on-2026-12-23T23:00:00Z',
+        endTime: '23:00',
+      });
+      const { result } = renderHook(() => useHomeNotices(baseInput));
+
+      end('del-7');
+
+      expect(endedNotice(result.current)).toMatchObject({
+        id: 'offer-ended-del-7',
+        tone: 'blue',
+        icon: ClockIcon,
+        title: 'This offer has ended',
+      });
+      expect(endedNotice(result.current)?.isAlert).toBeFalsy();
+      expect(result.current.map(n => n.kind)).toEqual(['offer-ended', 'shift']);
+    });
+
+    it('its cross clears the store, and the next ended offer still shows', () => {
+      const { result } = renderHook(() => useHomeNotices(baseInput));
+      const stored = renderHook(() => useEndedOffer());
+      end('del-7');
+
+      act(() => {
+        endedNotice(result.current)!.onDismiss!();
+      });
+
+      expect(endedNotice(result.current)).toBeUndefined();
+      expect(stored.result.current).toBeNull();
+      // The very same id again: `dismissNotice` would have hidden it.
+      end('del-7');
+      expect(endedNotice(result.current)).toBeDefined();
+    });
+
+    it('stays while the orders on the phone stay or leave, and goes when a new one comes', () => {
+      const { result, rerender } = renderHook(
+        ({ orderKeys }: { orderKeys: string[] }) =>
+          useHomeNotices({ ...baseInput, orderKeys }),
+        { initialProps: { orderKeys: ['job-1', 'offer-2'] } },
+      );
+      end('del-7');
+
+      rerender({ orderKeys: ['job-1'] });
+      expect(endedNotice(result.current)).toBeDefined();
+
+      rerender({ orderKeys: ['job-1', 'offer-3'] });
+      expect(endedNotice(result.current)).toBeUndefined();
+    });
+
+    it('goes when the same order is offered again (a new offeredAt)', () => {
+      const { result, rerender } = renderHook(
+        ({ orderKeys }: { orderKeys: string[] }) =>
+          useHomeNotices({ ...baseInput, orderKeys }),
+        { initialProps: { orderKeys: ['del-7@10:00'] } },
+      );
+      end('del-7');
+
+      rerender({ orderKeys: [] });
+      rerender({ orderKeys: ['del-7@11:00'] });
+
+      expect(endedNotice(result.current)).toBeUndefined();
+    });
   });
 
   describe('Weak GPS signal (AC-15)', () => {

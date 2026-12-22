@@ -1,5 +1,10 @@
 import React from 'react';
-import { Dimensions, StyleSheet, Text } from 'react-native';
+import {
+  Dimensions,
+  ScrollView as RNScrollView,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import { ScrollView as RNGHScrollView } from 'react-native-gesture-handler';
 import { act, render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
@@ -272,32 +277,112 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
     });
   });
 
-  describe('Row 217: live window height cap (half the window height)', () => {
-    it.each([HomeCardMode.Offer, HomeCardMode.Job])(
-      'updates ScrollView maxHeight to half the window height on live resize in %s mode',
-      mode => {
-        setWindow(844, 390);
+  describe('Row 217: live window height cap for a job (half the window height)', () => {
+    it('updates ScrollView maxHeight to half the window height on live resize', () => {
+      setWindow(844, 390);
 
-        const { UNSAFE_getByType, unmount } = render(
-          <HomeCard {...defaultProps} mode={mode}>
-            <Text>Card Content</Text>
-          </HomeCard>,
-        );
+      const { UNSAFE_getByType, getByTestId, unmount } = render(
+        <HomeCard {...defaultProps} mode={HomeCardMode.Job}>
+          <Text>Card Content</Text>
+        </HomeCard>,
+      );
 
-        const scrollMaxHeight = () =>
-          StyleSheet.flatten(UNSAFE_getByType(RNGHScrollView).props.style)
-            .maxHeight;
+      const scrollMaxHeight = () =>
+        StyleSheet.flatten(UNSAFE_getByType(RNGHScrollView).props.style)
+          .maxHeight;
 
-        expect(scrollMaxHeight()).toBeCloseTo(390 / 2);
+      expect(scrollMaxHeight()).toBeCloseTo(390 / 2);
 
-        setWindow(390, 844);
-        expect(scrollMaxHeight()).toBeCloseTo(844 / 2);
+      setWindow(390, 844);
+      expect(scrollMaxHeight()).toBeCloseTo(844 / 2);
 
-        setWindow(390, 500);
-        expect(scrollMaxHeight()).toBeCloseTo(250);
+      setWindow(390, 500);
+      expect(scrollMaxHeight()).toBeCloseTo(250);
+      // The panel itself has no cap for a job (spec 0085, AC-1).
+      expect(
+        StyleSheet.flatten(getByTestId('home-card-job').props.style).maxHeight,
+      ).toBeUndefined();
 
-        unmount();
-      },
+      unmount();
+    });
+  });
+
+  describe('an offer panel (spec 0085, AC-1, AC-9)', () => {
+    const offerCard = (
+      extra: Partial<React.ComponentProps<typeof HomeCard>> = {},
+    ) => (
+      <HomeCard
+        {...defaultProps}
+        mode={HomeCardMode.Offer}
+        header={<Text testID="offer-top">Time and pay</Text>}
+        footer={<Text testID="offer-foot">Answers</Text>}
+        {...extra}>
+        <Text testID="offer-details">Details</Text>
+      </HomeCard>
     );
+
+    it('keeps the header and the footer outside the part that scrolls', () => {
+      const screen = render(offerCard());
+
+      const scroll = screen.UNSAFE_getByType(RNGHScrollView);
+      const inside = (testID: string) =>
+        scroll.findAllByProps({ testID }).length > 0;
+      expect(screen.getByTestId('offer-top')).toBeTruthy();
+      expect(screen.getByTestId('offer-foot')).toBeTruthy();
+      expect(inside('offer-details')).toBe(true);
+      expect(inside('offer-top')).toBe(false);
+      expect(inside('offer-foot')).toBe(false);
+      const json = JSON.stringify(screen.toJSON());
+      expect(json.indexOf('Time and pay')).toBeLessThan(
+        json.indexOf('Details'),
+      );
+      expect(json.indexOf('Details')).toBeLessThan(json.indexOf('Answers'));
+    });
+
+    it('takes at most 78% of the window height, live', () => {
+      setWindow(360, 640);
+      const screen = render(offerCard());
+      const maxHeight = () =>
+        StyleSheet.flatten(screen.getByTestId('home-card-offer').props.style)
+          .maxHeight;
+
+      expect(maxHeight()).toBeCloseTo(640 * 0.78);
+
+      setWindow(640, 360);
+      expect(maxHeight()).toBeCloseTo(360 * 0.78);
+    });
+
+    it('lets the details give way first, never under 48', () => {
+      const screen = render(offerCard());
+
+      const style = StyleSheet.flatten(
+        screen.UNSAFE_getByType(RNGHScrollView).props.style,
+      );
+      expect(style.minHeight).toBe(48);
+      expect(style.flexShrink).toBe(1);
+      expect(style.flexGrow).toBe(0);
+      expect(style.maxHeight).toBeUndefined();
+    });
+
+    it('scrolls the details back to the top when scrollToTopKey changes', () => {
+      const screen = render(offerCard({ scrollToTopKey: null }));
+      const scrollTo = screen.UNSAFE_getByType(RNScrollView).instance
+        .scrollTo as jest.Mock;
+      scrollTo.mockClear();
+
+      const failure = { title: 'first' };
+      screen.rerender(offerCard({ scrollToTopKey: failure }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0 });
+
+      screen.rerender(offerCard({ scrollToTopKey: failure }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+
+      screen.rerender(offerCard({ scrollToTopKey: { title: 'second' } }));
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      screen.rerender(offerCard({ scrollToTopKey: null }));
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
   });
 });

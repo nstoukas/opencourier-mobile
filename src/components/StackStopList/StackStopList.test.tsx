@@ -1,6 +1,9 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render } from '@testing-library/react-native';
+import { act, render, within } from '@testing-library/react-native';
+import { Icon } from '@app/components/Icon/Icon';
+import { HouseLineIcon } from 'phosphor-react-native/src/icons/HouseLine';
+import { StorefrontIcon } from 'phosphor-react-native/src/icons/Storefront';
 import i18n from '@app/localization/i18n';
 import { StackStopList } from './StackStopList';
 import { Order, StackStop } from '@app/types/types';
@@ -181,7 +184,7 @@ describe('StackStopList (spec 0048, row 80, AC-10; spec 0083, AC-3, AC-5)', () =
     expect(queryByText('Παράδοση ·')).toBeNull();
   });
 
-  it('keeps pickup rows limited to one line while drop off rows have no line limit so the street wraps (spec 0083, AC-5)', () => {
+  it('lets a long restaurant name and a street both wrap, never cut (spec 0083, AC-5; spec 0085, AC-14)', () => {
     const { getByText } = render(
       <StackStopList stops={stops} orders={[order1, order2]} isOffer={true} />,
     );
@@ -192,13 +195,39 @@ describe('StackStopList (spec 0048, row 80, AC-10; spec 0083, AC-3, AC-5)', () =
     const dropoff2 = getByText('Drop off · Port Area, Iasonos 50');
 
     expect(pickup1.type).toBe('Text');
-    expect(pickup1.props.numberOfLines).toBe(1);
-    expect(pickup2.props.numberOfLines).toBe(1);
+    expect(pickup1.props.numberOfLines).toBeUndefined();
+    expect(pickup2.props.numberOfLines).toBeUndefined();
     expect(dropoff1.props.numberOfLines).toBeUndefined();
     expect(dropoff2.props.numberOfLines).toBeUndefined();
     // Drop off text can shrink inside its flex row so long streets wrap instead of overflowing.
+    expect(StyleSheet.flatten(pickup1.props.style).flexShrink).toBe(1);
     expect(StyleSheet.flatten(dropoff1.props.style).flexShrink).toBe(1);
     expect(StyleSheet.flatten(dropoff2.props.style).flexShrink).toBe(1);
+  });
+
+  it('draws a shop for a pick up and a house for a drop off, by a 28 round number, with no km (spec 0085, AC-7)', () => {
+    const screen = render(
+      <StackStopList stops={stops} orders={[order1, order2]} isOffer={true} />,
+    );
+
+    const iconsOf = (row: number) =>
+      within(screen.getByTestId(`stack-stop-${row}`))
+        .UNSAFE_getAllByType(Icon)
+        .map(icon => icon.props.icon);
+    stops.forEach((stop, index) => {
+      expect(iconsOf(index + 1)).toEqual([
+        stop.stop === 'PICKUP' ? StorefrontIcon : HouseLineIcon,
+      ]);
+    });
+    let circle = screen.getByText('1').parent!;
+    while (StyleSheet.flatten(circle.props.style)?.width === undefined) {
+      circle = circle.parent!;
+    }
+    expect(StyleSheet.flatten(circle.props.style)).toMatchObject({
+      width: 28,
+      height: 28,
+    });
+    expect(JSON.stringify(screen.toJSON())).not.toContain('km');
   });
 
   it.each([

@@ -267,6 +267,7 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   });
 
   it('with a job, fits again when legs first become non empty, when bottomInset first becomes > 0, and when own position first appears, but NOT again when only legs contents change for the same fitKey', () => {
+    jest.useFakeTimers();
     const { rerender } = render(
       <RouteMap
         legs={[]}
@@ -284,7 +285,11 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // 1. Initial fit runs on mount
     expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
 
-    // 2. bottomInset first becomes above 0: fit runs again
+    // 2. bottomInset first becomes above 0: fit runs again. The card is long
+    // settled, so only the "first known" rule is at work.
+    act(() => {
+      jest.advanceTimersByTime(1100);
+    });
     rerender(
       <RouteMap
         legs={[]}
@@ -300,7 +305,11 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     );
     expect(mockFitToCoordinates).toHaveBeenCalledTimes(2);
 
-    // Changes to bottomInset while already > 0 do NOT refit
+    // Changes to bottomInset while already > 0 do NOT refit, once the new
+    // card has had its second to settle (spec 0085).
+    act(() => {
+      jest.advanceTimersByTime(1100);
+    });
     rerender(
       <RouteMap
         legs={[]}
@@ -401,6 +410,65 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       />,
     );
     expect(mockFitToCoordinates).toHaveBeenCalledTimes(5);
+    jest.useRealTimers();
+  });
+
+  describe('a new card settling (spec 0085)', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const map = (fitKey: string, bottomInset: number) => (
+      <RouteMap
+        legs={sampleLegs}
+        pickup={pickupPos}
+        dropoff={dropoffPos}
+        ownPosition={ownPos}
+        restaurantLayerOn={false}
+        pickupPoints={[]}
+        onToggleRestaurantLayer={jest.fn()}
+        fitKey={fitKey}
+        bottomInset={bottomInset}
+      />
+    );
+    const wait = (millis: number) => {
+      act(() => {
+        jest.advanceTimersByTime(millis);
+      });
+    };
+    const bottomOfLastFit = () =>
+      mockFitToCoordinates.mock.calls.at(-1)![1].edgePadding.bottom;
+
+    it('fits again when the new card is measured within 1 s of the new fitKey', () => {
+      const { rerender } = render(map('offer-1', 200));
+      wait(5000);
+      const bottomForShortCard = bottomOfLastFit();
+
+      rerender(map('offer-2', 200));
+      mockFitToCoordinates.mockClear();
+      wait(900);
+      rerender(map('offer-2', 420));
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
+      // With the room the taller card needs.
+      expect(bottomOfLastFit()).toBeGreaterThan(bottomForShortCard);
+    });
+
+    it('does not fit again when the height changes later', () => {
+      const { rerender } = render(map('offer-1', 200));
+      wait(5000);
+
+      rerender(map('offer-2', 200));
+      mockFitToCoordinates.mockClear();
+      wait(1100);
+      rerender(map('offer-2', 420));
+
+      expect(mockFitToCoordinates).not.toHaveBeenCalled();
+    });
   });
 
   it('with no job and no own position, fits pickup points once they arrive', () => {

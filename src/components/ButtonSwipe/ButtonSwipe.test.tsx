@@ -3,7 +3,7 @@ import { ActivityIndicator, Dimensions, StyleSheet } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import { PanGestureHandler } from 'react-native-gesture-handler';
 import * as Reanimated from 'react-native-reanimated';
-import ButtonSwipe, { swipeWidthFor, useSwipeWidth } from './ButtonSwipe';
+import ButtonSwipe from './ButtonSwipe';
 import { color, space } from '@app/styles/theme';
 
 // Spec 0084 (AC-8): one swipe component, 64 high, green, 56 white knob, panel width inside 16 px
@@ -193,29 +193,6 @@ describe('ButtonSwipe (spec 0084 AC-8, spec 0018, row 217)', () => {
   });
 
   describe('Live window width (row 217, spec 0084 AC-8)', () => {
-    it('swipeWidthFor computes windowWidth / 1.2 for offer held buttons until row 311', () => {
-      expect(swipeWidthFor(390)).toBeCloseTo(325);
-      expect(swipeWidthFor(844)).toBeCloseTo(844 / 1.2);
-      expect(swipeWidthFor(0)).toBe(0);
-    });
-
-    it('useSwipeWidth updates when the window changes size', () => {
-      const seen: number[] = [];
-      function WidthProbe() {
-        seen.push(useSwipeWidth());
-        return null;
-      }
-
-      setWindowSize(844, 390);
-      const { unmount } = render(<WidthProbe />);
-      expect(seen[seen.length - 1]).toBeCloseTo(swipeWidthFor(844));
-
-      setWindowSize(390, 844);
-      expect(seen[seen.length - 1]).toBeCloseTo(swipeWidthFor(390));
-
-      unmount();
-    });
-
     it('updates container width, swipeRange, and 85% threshold when the window rotates from sideways to upright', () => {
       let capturedHandlers: any = null;
       jest

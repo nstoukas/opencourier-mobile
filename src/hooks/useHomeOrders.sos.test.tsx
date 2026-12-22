@@ -82,8 +82,15 @@ jest.mock('@app/services/offerReminder', () => ({
   cancelOfferReminder: jest.fn(),
 }));
 
+import {
+  AnswerProblem,
+  clearOfferAnswerResult,
+  useAnswerProblem,
+} from '@app/services/offerAnswerResult';
 import { useHomeOrders } from './useHomeOrders';
 import * as answeredOffers from '@app/services/offerPush/answeredOffers';
+
+let shownProblem: AnswerProblem | null = null;
 
 function HookHost({
   onRender,
@@ -91,6 +98,8 @@ function HookHost({
   onRender: (hook: ReturnType<typeof useHomeOrders>) => void;
 }) {
   const hook = useHomeOrders();
+  // What the offer's box would show (spec 0085).
+  shownProblem = useAnswerProblem();
   onRender(hook);
   return null;
 }
@@ -159,20 +168,23 @@ describe('useHomeOrders during an SOS (decision 73.10)', () => {
         tree!.unmount();
       });
     }
+    // Spec 0085: no answer ever ends in a phone pop up.
+    expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
+    clearOfferAnswerResult();
     queryClient.clear();
     jest.useRealTimers();
   });
 
   describe('a tapped accept', () => {
-    it('sends nothing and shows sos_no_accept while the SOS is shared', async () => {
+    it('sends nothing and says sos_no_accept while the SOS is shared', async () => {
       await startSos('rider-1', { clientId: 'c1', heldAt: 1000 });
       await mount();
 
       await tapAccept();
 
       expect(mockAcceptOrder).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(SOS_NO_ACCEPT);
+      expect(shownProblem?.title).toBe(SOS_NO_ACCEPT);
       // The offer stays on screen: it expires as usual (AC-7).
       expect(hook?.dataSourceNew.map(order => order.id)).toEqual(['order-1']);
     });
@@ -186,7 +198,7 @@ describe('useHomeOrders during an SOS (decision 73.10)', () => {
         id: 'order-1',
         automatic: false,
       });
-      expect(alertSpy).not.toHaveBeenCalledWith(SOS_NO_ACCEPT);
+      expect(shownProblem).toBeNull();
     });
 
     it('is sent once the rider ended the SOS (its end may still wait for signal)', async () => {
@@ -197,7 +209,7 @@ describe('useHomeOrders during an SOS (decision 73.10)', () => {
       await tapAccept();
 
       expect(mockAcceptOrder).toHaveBeenCalledTimes(1);
-      expect(alertSpy).not.toHaveBeenCalledWith(SOS_NO_ACCEPT);
+      expect(shownProblem).toBeNull();
     });
 
     it('is refused once an SOS starts while Home is already open', async () => {
@@ -209,7 +221,7 @@ describe('useHomeOrders during an SOS (decision 73.10)', () => {
       await tapAccept();
 
       expect(mockAcceptOrder).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(SOS_NO_ACCEPT);
+      expect(shownProblem?.title).toBe(SOS_NO_ACCEPT);
     });
   });
 

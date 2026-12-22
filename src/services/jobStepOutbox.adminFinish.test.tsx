@@ -34,6 +34,7 @@ const RefusedNoticesProbe = ({ courierId }: { courierId: string }) => {
     sosActive: false,
     holdsJob: false,
     routeMissingFor: null,
+    orderKeys: [],
   });
   return (
     <MapNotices

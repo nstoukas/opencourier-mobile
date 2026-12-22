@@ -2,7 +2,14 @@ import React from 'react';
 import fs from 'fs';
 import path from 'path';
 import { Dimensions, StyleSheet } from 'react-native';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import {
+  render,
+  fireEvent,
+  act,
+  cleanup,
+  within,
+} from '@testing-library/react-native';
+import { Icon } from '@app/components/Icon/Icon';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import en from '@app/localization/en/translations';
@@ -10,10 +17,6 @@ import el from '@app/localization/el/translations';
 import { OfferAnswers, ACCEPT_HOLD_MS, DECLINE_HOLD_MS } from './OfferAnswers';
 import { Order } from '@app/types/types';
 import { HoldButton } from '../HoldButton/HoldButton';
-import { swipeWidthFor } from '../ButtonSwipe/ButtonSwipe';
-
-// Row 217 (mechanical): the swipe's width for the test window, as BUTTON_WIDTH was.
-const BUTTON_WIDTH = swipeWidthFor(Dimensions.get('window').width);
 import { color, control, space } from '@app/styles/theme';
 
 describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
@@ -46,13 +49,16 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
         />,
       );
 
-      // Row container has BUTTON_WIDTH, flexDirection 'row', and gap
+      // A row with 8 between, as wide as the panel inside its 16 edges (spec 0085, AC-8)
       const answersContainer = getByTestId('offer-answers');
       const rowContainer = answersContainer.props.children;
       const rowStyle = StyleSheet.flatten(rowContainer.props.style);
       expect(rowStyle.flexDirection).toBe('row');
-      expect(rowStyle.width).toBe(BUTTON_WIDTH);
-      expect(rowStyle.gap).toBe(space['3']);
+      expect(rowStyle.width).toBeUndefined();
+      expect(rowStyle.gap).toBe(space['2']);
+      expect(space['2']).toBe(8);
+      const footerStyle = StyleSheet.flatten(answersContainer.props.style);
+      expect(footerStyle.paddingHorizontal).toBe(16);
 
       // Two HoldButtons in the row
       const holdButtons = UNSAFE_getAllByType(HoldButton);
@@ -81,36 +87,23 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
       expect(acceptStyle.height).toBe(100);
     });
 
-    it('applies pinned styles with top border and padding when pinned is true, leaves them out when false', () => {
-      const { getByTestId, rerender } = render(
+    it('has the top line and padding of the pinned footer (spec 0085, AC-8)', () => {
+      const { getByTestId } = render(
         <OfferAnswers
           order={dummyOrder}
           acceptLabel="Accept"
           acceptHint="Hold to take this order"
           onAccept={jest.fn()}
           onDecline={jest.fn()}
-          pinned={true}
         />,
       );
 
-      const container = getByTestId('offer-answers');
-      let flatStyle = StyleSheet.flatten(container.props.style);
+      const flatStyle = StyleSheet.flatten(
+        getByTestId('offer-answers').props.style,
+      );
       expect(flatStyle.borderTopWidth).toBe(1);
       expect(flatStyle.borderTopColor).toBe(color.border);
       expect(flatStyle.paddingTop).toBe(space['3']);
-
-      rerender(
-        <OfferAnswers
-          order={dummyOrder}
-          acceptLabel="Accept"
-          acceptHint="Hold to take this order"
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          pinned={false}
-        />,
-      );
-      flatStyle = StyleSheet.flatten(container.props.style);
-      expect(flatStyle.borderTopWidth).toBeUndefined();
     });
   });
 
@@ -286,6 +279,10 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
         'slide_to_accept',
         'stack_offer_slide',
         'add_on_offer_slide',
+        // Spec 0085: the failed answer is said on the card now.
+        'accept_failed_title',
+        'decline_failed_title',
+        'offer_alert_time_left',
       ];
 
       for (const key of removedKeys) {
@@ -300,6 +297,15 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
         'decline_hold_hint',
         'stack_offer_hold_hint',
         'add_on_offer_hold_hint',
+        'offer_ends_in_seconds',
+        'offer_ends_in_minutes',
+        'accept_hold_word',
+        'offer_answer_not_sent',
+        'offer_answer_hold_again',
+        'offer_answer_not_accepted',
+        'offer_auto_accept_failed',
+        'offer_auto_accept_by_hand',
+        'offer_alert_new',
       ];
 
       for (const key of newKeys) {
@@ -311,53 +317,92 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
     });
   });
 
-  describe('Row 217: live window width', () => {
+  describe('spec 0085, AC-8: "Hold", letter size, and a plain tap', () => {
     const initialWindow = Dimensions.get('window');
     const initialScreen = Dimensions.get('screen');
 
-    afterEach(() => {
-      act(() => {
-        Dimensions.set({ window: initialWindow, screen: initialScreen });
-      });
-    });
-
-    const setWindowSize = (width: number, height: number) => {
-      const next = { width, height, scale: 2, fontScale: 1 };
+    const setFontScale = (fontScale: number) => {
+      const next = { width: 360, height: 640, scale: 2, fontScale };
       act(() => {
         Dimensions.set({ window: next, screen: next });
       });
     };
 
-    it('updates the answers row width to match the swipe width when the window resizes', () => {
-      // Start sideways (844 wide), as if a push woke the app while another app was landscape.
-      setWindowSize(844, 390);
+    afterEach(async () => {
+      cleanup();
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+      await i18n.changeLanguage('en');
+    });
 
-      const { getByTestId, unmount } = render(
+    const draw = () => {
+      const onAccept = jest.fn();
+      const onDecline = jest.fn();
+      const screen = render(
         <OfferAnswers
           order={dummyOrder}
           acceptLabel="Accept"
           acceptHint="Hold to take this order"
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
+          onAccept={onAccept}
+          onDecline={onDecline}
         />,
       );
+      return { screen, onAccept, onDecline };
+    };
 
-      const rowWidth = () =>
-        StyleSheet.flatten(
-          getByTestId('offer-answers').props.children.props.style,
-        ).width;
+    it('says "Hold" under Accept only', () => {
+      setFontScale(1);
+      const { screen } = draw();
 
-      expect(rowWidth()).toBeCloseTo(swipeWidthFor(844));
+      expect(screen.getAllByText('Hold')).toHaveLength(1);
+      expect(
+        within(screen.getByTestId('offer-accept')).getByText('Hold'),
+      ).toBeTruthy();
+    });
 
-      // Rotate to portrait (390 wide): row shrinks live to match upright swipe width.
-      setWindowSize(390, 844);
-      expect(rowWidth()).toBeCloseTo(swipeWidthFor(390));
+    it('says it in Greek', async () => {
+      setFontScale(1);
+      await i18n.changeLanguage('el');
 
-      // Resize to a narrow screen (320 wide): row follows again.
-      setWindowSize(320, 640);
-      expect(rowWidth()).toBeCloseTo(swipeWidthFor(320));
+      expect(draw().screen.getByText('Κρατήστε')).toBeTruthy();
+    });
 
-      unmount();
+    it('keeps the icons and "Hold" at a letter size of 1.3', () => {
+      setFontScale(1.3);
+      const { screen } = draw();
+
+      expect(screen.UNSAFE_queryAllByType(Icon)).toHaveLength(2);
+      expect(screen.getByText('Hold')).toBeTruthy();
+    });
+
+    it('leaves out the icons and "Hold" past 1.3, keeping the words, live', () => {
+      setFontScale(1);
+      const { screen } = draw();
+
+      setFontScale(1.31);
+
+      expect(screen.UNSAFE_queryAllByType(Icon)).toHaveLength(0);
+      expect(screen.queryByText('Hold')).toBeNull();
+      expect(screen.getByText('Accept')).toBeTruthy();
+      expect(screen.getByText(i18n.t('translations:decline'))).toBeTruthy();
+    });
+
+    it('does nothing on a tap', () => {
+      const { screen, onAccept, onDecline } = draw();
+
+      for (const id of ['offer-accept', 'offer-decline']) {
+        const button = screen.getByTestId(id);
+        fireEvent(button, 'pressIn');
+        fireEvent(button, 'pressOut');
+        fireEvent.press(button);
+      }
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+
+      expect(onAccept).not.toHaveBeenCalled();
+      expect(onDecline).not.toHaveBeenCalled();
     });
   });
 });

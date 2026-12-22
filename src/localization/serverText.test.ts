@@ -12,7 +12,7 @@ import {
   serverCode,
   serverSentence,
 } from '@app/hooks/useMoveDropoffPin';
-import { serverSentenceOf } from '@app/services/orderService';
+import { answerFailureOf } from '@app/utilities/answerFailure';
 import { setAppLocale } from '@app/utilities/locale';
 import { serverEn } from './server/en';
 import { serverEl } from './server/el';
@@ -203,7 +203,7 @@ describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', ()
     });
   });
 
-  describe('serverMessage, serverCode, serverSentence and serverSentenceOf', () => {
+  describe('serverMessage, serverCode, serverSentence and answerFailureOf', () => {
     const makeError = (status: number, data: unknown): AxiosError => {
       const err = new AxiosError('Request failed');
       err.response = {
@@ -240,7 +240,7 @@ describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', ()
       expect(serverCode(error500)).toBeUndefined();
     });
 
-    it('serverSentenceOf extracts 409 refusal translated sentence', async () => {
+    it('answerFailureOf takes the translated sentence of a 409 refusal', async () => {
       await i18n.changeLanguage('en');
       setAppLocale('en');
 
@@ -248,16 +248,16 @@ describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', ()
         result: [{ code: 'STACK_CHANGED' }],
       });
 
-      expect(serverSentenceOf(error)).toBe(
+      expect(answerFailureOf(error, false).sentence).toBe(
         'One order of this pair changed before your answer arrived, so nothing was accepted. Check your offers again.',
       );
     });
 
-    it('serverSentenceOf returns null for non-409 errors', () => {
-      const error404 = makeError(404, {
+    it('answerFailureOf has no sentence for a 500', () => {
+      const error500 = makeError(500, {
         result: [{ code: 'STACK_CHANGED' }],
       });
-      expect(serverSentenceOf(error404)).toBeNull();
+      expect(answerFailureOf(error500, false).sentence).toBeUndefined();
     });
   });
 

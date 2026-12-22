@@ -34,55 +34,51 @@ describe('NewOrderCell leg line (spec 0046, AC-7)', () => {
     boxSize: 'LARGE',
   } as unknown as Order;
 
-  const legNodesOf = (order: Order) => {
+  // The leg stands on the box size's line (spec 0085, AC-4).
+  const loadLineOf = (order: Order): string | null => {
     let component: renderer.ReactTestRenderer;
     act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={order}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-        />,
-      );
+      component = renderer.create(<NewOrderCell order={order} />);
     });
-    const nodes = component!.root.findAllByProps({ testID: 'offer-leg' });
-    const sizes = component!.root.findAllByProps({ testID: 'offer-box-size' });
-    const found = {
-      legs: nodes.map(node => node.props.children),
-      sizes: sizes.map(node => node.props.children),
-    };
+    const [node] = component!.root.findAllByProps({ testID: 'offer-box-size' });
+    const line = node ? (node.props.children as string) : null;
     act(() => {
       component.unmount();
     });
-    return found;
+    return line;
   };
 
   it.each([
-    [1, 2, 'Leg 1 of 2'],
-    [2, 2, 'Leg 2 of 2'],
-    [3, 4, 'Leg 3 of 4'],
-  ])('leg %i of %i shows "%s" before the rider answers', (legNumber, legCount, expected) => {
-    const found = legNodesOf({ ...offer, legNumber, legCount } as Order);
+    [1, 2, 'Large order · Leg 1 of 2'],
+    [2, 2, 'Large order · Leg 2 of 2'],
+    [3, 4, 'Large order · Leg 3 of 4'],
+  ])(
+    'leg %i of %i shows "%s" before the rider answers',
+    (legNumber, legCount, expected) => {
+      expect(loadLineOf({ ...offer, legNumber, legCount } as Order)).toBe(
+        expected,
+      );
+    },
+  );
 
-    expect(found.legs).toContain(expected);
+  it('shows the leg alone when the size is unknown, with no lone dot', () => {
+    expect(
+      loadLineOf({
+        ...offer,
+        boxSize: undefined,
+        legNumber: 1,
+        legCount: 2,
+      } as Order),
+    ).toBe('Leg 1 of 2');
   });
 
-  it('shows the leg beside the size, not instead of it', () => {
-    const found = legNodesOf({ ...offer, legNumber: 1, legCount: 2 } as Order);
-
-    expect(found.legs).toContain('Leg 1 of 2');
-    expect(found.sizes).toContain('Large order');
-  });
-
-  it('shows no leg line for a single delivery, or from a server that sends no legs', () => {
+  it('shows no leg for a single delivery, or from a server that sends no legs', () => {
     for (const labels of [
       { legNumber: null, legCount: null },
       {},
       { legNumber: 1, legCount: null },
     ]) {
-      const found = legNodesOf({ ...offer, ...labels } as Order);
-      expect(found.legs).toHaveLength(0);
+      expect(loadLineOf({ ...offer, ...labels } as Order)).toBe('Large order');
     }
   });
 });

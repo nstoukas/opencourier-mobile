@@ -80,7 +80,17 @@ jest.mock('@app/services/offerPush/autoAccepted', () => ({
   announceAutoAccept: (...args: any[]) => mockAnnounceAutoAccept(...args),
 }));
 
+import {
+  AnswerProblem,
+  EndedOffer,
+  clearOfferAnswerResult,
+  useAnswerProblem,
+  useEndedOffer,
+} from '@app/services/offerAnswerResult';
 import { useHomeOrders } from './useHomeOrders';
+
+let shownProblem: AnswerProblem | null = null;
+let shownEnded: EndedOffer | null = null;
 
 function HookHost({
   onRender,
@@ -88,6 +98,9 @@ function HookHost({
   onRender: (hook: ReturnType<typeof useHomeOrders>) => void;
 }) {
   const hook = useHomeOrders();
+  // What the offer's box and Home's notice would show (spec 0085).
+  shownProblem = useAnswerProblem();
+  shownEnded = useEndedOffer();
   onRender(hook);
   return null;
 }
@@ -148,7 +161,10 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
   });
 
   afterEach(() => {
+    // Spec 0085: no answer ever ends in a phone pop up.
+    expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
+    clearOfferAnswerResult();
     queryClient.clear();
     jest.useRealTimers();
   });
@@ -308,11 +324,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       expect(mockAnnounceAutoAccept).toHaveBeenCalledTimes(1);
-      expect(mockAnnounceAutoAccept).toHaveBeenCalledWith(
-        'stack-1',
-        '',
-        true,
-      );
+      expect(mockAnnounceAutoAccept).toHaveBeenCalledWith('stack-1', '', true);
 
       act(() => {
         tree.unmount();
@@ -346,7 +358,10 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       expect(mockAcceptOrder).toHaveBeenCalledTimes(1);
       expect(hookResult?.handAnswerIds).toEqual(['stack-1', 'stack-2']);
       // Both orders are released back to the rider
-      expect(hookResult?.dataSourceNew.map(o => o.id)).toEqual(['stack-1', 'stack-2']);
+      expect(hookResult?.dataSourceNew.map(o => o.id)).toEqual([
+        'stack-1',
+        'stack-2',
+      ]);
 
       act(() => {
         tree.unmount();
@@ -390,7 +405,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       expect(mockAcceptOrder).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      expect(shownEnded?.title).toBe('This offer has ended');
       expect(hookResult?.handAnswerIds).toEqual([]);
       expect(hookResult?.dataSourceNew).toEqual([]);
 
@@ -665,7 +680,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
         hookResult?.acceptOrderFn('stack-1');
       });
 
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      expect(shownEnded?.title).toBe('This offer has ended');
       expect(hookResult?.dataSourceNew).toEqual([]);
 
       act(() => {
@@ -712,7 +727,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
         hookResult?.declineOrderFn('stack-1');
       });
 
-      expect(alertSpy).toHaveBeenCalledWith('This offer has ended');
+      expect(shownEnded?.title).toBe('This offer has ended');
       expect(hookResult?.dataSourceNew).toEqual([]);
 
       act(() => {
@@ -720,7 +735,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
     });
 
-    it('releases both orders and alerts the server sentence when stack accept is refused (e.g. partner changed)', async () => {
+    it('releases both orders and says the server sentence when stack accept is refused (e.g. partner changed)', async () => {
       const serverSentence =
         'One order of this pair changed before your answer arrived, so nothing was accepted. Check your offers again.';
       const conflictError = new AxiosError('Conflict');
@@ -760,14 +775,14 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       // Shows the server sentence directly to the rider
-      expect(alertSpy).toHaveBeenCalledWith(serverSentence, undefined);
+      expect(shownProblem?.title).toBe(serverSentence);
 
       act(() => {
         tree.unmount();
       });
     });
 
-    it('releases both orders and alerts the server sentence when stack decline is refused (gap from row 80 review)', async () => {
+    it('releases both orders and says the server sentence when stack decline is refused (gap from row 80 review)', async () => {
       const serverSentence =
         'One order of this pair changed before your answer arrived, so nothing was declined. Check your offers again.';
       const conflictError = new AxiosError('Conflict');
@@ -807,14 +822,14 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       // Shows the server sentence directly to the rider
-      expect(alertSpy).toHaveBeenCalledWith(serverSentence, undefined);
+      expect(shownProblem?.title).toBe(serverSentence);
 
       act(() => {
         tree.unmount();
       });
     });
 
-    it('releases both orders and alerts the error message when stack decline encounters a generic error (gap from row 80 review)', async () => {
+    it('releases both orders and says it was not sent when stack decline encounters a generic error (gap from row 80 review)', async () => {
       const genericError = new Error('Network timeout during decline');
 
       mockDeclineOrder.mockRejectedValueOnce(genericError);
@@ -841,10 +856,10 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
         hookResult?.declineOrderFn('stack-1');
       });
 
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Error declining order',
-        'Something went wrong. Try again in a minute.',
-      );
+      expect(shownProblem).toMatchObject({
+        title: 'Your answer was not sent',
+        line: 'Hold the button again.',
+      });
 
       act(() => {
         tree.unmount();
@@ -853,7 +868,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
   });
 
   describe('Review fixes (row 80): Guard against half a pair and missing stops before accept', () => {
-    it('half a pair: when partner order is not in offers list, refetches and alerts without sending accept', async () => {
+    it('half a pair: when partner order is not in offers list, refetches and says so without sending accept', async () => {
       // Only stack-1 is in newOrders; partner stack-2 has not arrived yet
       queryClient.setQueryData([QueryKeys.newOrders], [stackOffer1]);
 
@@ -882,8 +897,8 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       // Triggers refetch so the other order can arrive
       expect(mockGetNewOrders).toHaveBeenCalledTimes(1);
 
-      // Alerts that the other order is still loading
-      expect(alertSpy).toHaveBeenCalledWith(
+      // The offer says the other order is still loading
+      expect(shownProblem?.title).toBe(
         'The other order of this pair is still on its way to your phone. Check your offers again in a moment.',
       );
 
@@ -895,7 +910,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
     });
 
-    it('missing stops: when stackStops is undefined on a grouped offer, refetches and alerts without sending accept', async () => {
+    it('missing stops: when stackStops is undefined on a grouped offer, refetches and says so without sending accept', async () => {
       const offerNoStops1: Order = {
         ...stackOffer1,
         stackStops: undefined,
@@ -930,7 +945,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       expect(mockGetNewOrders).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith(
+      expect(shownProblem?.title).toBe(
         'The other order of this pair is still on its way to your phone. Check your offers again in a moment.',
       );
       expect(mockAcceptOrder).not.toHaveBeenCalled();
@@ -940,7 +955,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
     });
 
-    it('malformed stops: when stackStops contains invalid delivery ids, refetches and alerts without sending accept', async () => {
+    it('malformed stops: when stackStops contains invalid delivery ids, refetches and says so without sending accept', async () => {
       const invalidStops: StackStop[] = [
         { deliveryId: 'stack-1', stop: 'PICKUP' },
         { deliveryId: 'wrong-id', stop: 'PICKUP' },
@@ -981,7 +996,7 @@ describe('useHomeOrders.stack (spec 0048, row 80, AC-5, AC-8 as amended by decis
       });
 
       expect(mockGetNewOrders).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith(
+      expect(shownProblem?.title).toBe(
         'The other order of this pair is still on its way to your phone. Check your offers again in a moment.',
       );
       expect(mockAcceptOrder).not.toHaveBeenCalled();

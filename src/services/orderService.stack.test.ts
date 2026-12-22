@@ -1,72 +1,7 @@
-import { AxiosError } from 'axios';
-import orderService, { serverSentenceOf } from './orderService';
+import orderService from './orderService';
 import { UClient } from './Client';
 
-describe('orderService.stack & serverSentenceOf (spec 0048, AC-5)', () => {
-  describe('serverSentenceOf', () => {
-    const makeAxiosError = (status: number, data: unknown): AxiosError => {
-      const err = new AxiosError('Request failed');
-      err.response = {
-        status,
-        statusText: 'Error',
-        headers: {},
-        config: {} as any,
-        data,
-      };
-      return err;
-    };
-
-    it('extracts the server message on 409 when result has a message', () => {
-      const message =
-        'One order of this pair changed before your answer arrived, so nothing was accepted. Check your offers again.';
-      const error = makeAxiosError(409, {
-        error: true,
-        result: [{ code: 'STACK_CHANGED', message }],
-      });
-
-      expect(serverSentenceOf(error)).toBe(message);
-    });
-
-    it('falls back to the server message when the code is unknown', () => {
-      const message = 'Some custom refusal from newer backend';
-      const error = makeAxiosError(409, {
-        error: true,
-        result: [{ code: 'UNKNOWN_NEW_CODE', message }],
-      });
-
-      expect(serverSentenceOf(error)).toBe(message);
-    });
-
-    it('returns null if error is not 409', () => {
-      const error500 = makeAxiosError(500, {
-        result: [{ message: 'Internal error' }],
-      });
-      const error404 = makeAxiosError(404, {
-        result: [{ message: 'Not found' }],
-      });
-
-      expect(serverSentenceOf(error500)).toBeNull();
-      expect(serverSentenceOf(error404)).toBeNull();
-    });
-
-    it('returns null if result is missing, not an array, or empty', () => {
-      expect(serverSentenceOf(makeAxiosError(409, {}))).toBeNull();
-      expect(serverSentenceOf(makeAxiosError(409, { result: [] }))).toBeNull();
-      expect(
-        serverSentenceOf(makeAxiosError(409, { result: 'invalid' })),
-      ).toBeNull();
-      expect(
-        serverSentenceOf(makeAxiosError(409, { result: [{ message: '' }] })),
-      ).toBeNull();
-    });
-
-    it('returns null for generic Error or non-Axios objects', () => {
-      expect(serverSentenceOf(new Error('Network error'))).toBeNull();
-      expect(serverSentenceOf(null)).toBeNull();
-      expect(serverSentenceOf(undefined)).toBeNull();
-    });
-  });
-
+describe('orderService.stack (spec 0048, AC-5)', () => {
   describe('acceptOrder for a stack (partnerId provided)', () => {
     it('calls accept on the primary id, then marks BOTH orders as dispatched', async () => {
       const mockPost = jest.fn().mockResolvedValue({ data: { result: 'ok' } });

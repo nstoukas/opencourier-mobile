@@ -22,6 +22,7 @@ import { InProgressCell } from '@app/components/InProgressCell/InProgressCell';
 import { NewOrderCell } from '@app/components/NewOrderCell/NewOrderCell';
 import { StackOfferCell } from '@app/components/StackOfferCell/StackOfferCell';
 import { AddOnOfferCell } from '@app/components/AddOnOfferCell/AddOnOfferCell';
+import { OfferAnswers } from '@app/components/OfferAnswers/OfferAnswers';
 import { StackStopList } from '@app/components/StackStopList/StackStopList';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
 import { HomeCard } from '@app/components/HomeCard/HomeCard';
@@ -401,13 +402,14 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(UNSAFE_queryByType(InProgressCell)).toBeNull();
 
       // Rider can accept or decline by hand
+      const answers = UNSAFE_getByType(OfferAnswers);
       act(() => {
-        cell.props.onAccept(mockOffer);
+        answers.props.onAccept(mockOffer);
       });
       expect(mockHomeOrders.acceptOrderFn).toHaveBeenCalledWith(mockOffer.id);
 
       act(() => {
-        cell.props.onDecline(mockOffer);
+        answers.props.onDecline(mockOffer);
       });
       expect(mockHomeOrders.declineOrderFn).toHaveBeenCalledWith(mockOffer.id);
 
@@ -428,20 +430,17 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       unmount();
     });
 
-    it('passes autoAcceptOrders={false} to NewOrderCell for a rider on auto accept with order in handAnswerIds (decision 130.3)', () => {
+    it('shows the time and its bar to a rider on auto accept with order in handAnswerIds (decision 130.3; spec 0085, AC-3)', () => {
       mockUser!.deliverySetting = OrderSetting.auto_accept;
       mockHomeOrders.dataSourceNew = [mockOffer];
       mockHomeOrders.dataSourceInProgress = [];
       mockHomeOrders.serverInProgress = [];
       mockHomeOrders.handAnswerIds = [mockOffer.id];
 
-      const { UNSAFE_getByType, unmount } = renderHome();
+      const { getByText, getByTestId, unmount } = renderHome();
 
-      // Decision 130.3: an offer card drawn on Home always gets autoAcceptOrders={false}
-      // so the handed back card draws its countdown bar like a hand answered offer
-      const cell = UNSAFE_getByType(NewOrderCell);
-      expect(cell).toBeTruthy();
-      expect(cell.props.autoAcceptOrders).toBe(false);
+      expect(getByText('Ends in 30 s')).toBeTruthy();
+      expect(getByTestId('offer-timer-bar')).toBeTruthy();
 
       unmount();
     });
@@ -1222,17 +1221,17 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       const { UNSAFE_getByType, unmount } = renderHome();
 
-      const cell = UNSAFE_getByType(AddOnOfferCell);
+      const answers = UNSAFE_getByType(OfferAnswers);
 
       act(() => {
-        cell.props.onAccept(addOnOffer);
+        answers.props.onAccept(addOnOffer);
       });
       expect(mockHomeOrders.acceptOrderFn).toHaveBeenCalledWith(
         'offer-addon-1',
       );
 
       act(() => {
-        cell.props.onDecline(addOnOffer);
+        answers.props.onDecline(addOnOffer);
       });
       expect(mockHomeOrders.declineOrderFn).toHaveBeenCalledWith(
         'offer-addon-1',

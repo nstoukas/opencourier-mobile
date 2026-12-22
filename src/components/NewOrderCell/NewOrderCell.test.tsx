@@ -1,12 +1,9 @@
 import React from 'react';
-import { Animated, Dimensions, StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { Order } from '@app/types/types';
 import '@app/localization/i18n';
-import { OfferAnswers } from '../OfferAnswers/OfferAnswers';
 import { NewOrderCell } from './NewOrderCell';
-import { Paralelogram } from '../Paralelogram/Paralelogram';
-import { control } from '@app/styles/theme';
 
 jest.mock('@app/hooks/useUser', () => () => ({
   user: {
@@ -15,28 +12,7 @@ jest.mock('@app/hooks/useUser', () => () => ({
   },
 }));
 
-describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8, AC-9)', () => {
-  let consoleErrorSpy: jest.SpyInstance;
-  const keyWarnings: unknown[][] = [];
-
-  beforeAll(() => {
-    consoleErrorSpy = jest
-      .spyOn(console, 'error')
-      .mockImplementation((...args) => {
-        if (
-          args.some(
-            arg => typeof arg === 'string' && arg.includes('unique "key" prop'),
-          )
-        ) {
-          keyWarnings.push(args);
-        }
-      });
-  });
-
-  afterAll(() => {
-    consoleErrorSpy.mockRestore();
-  });
-
+describe('NewOrderCell (spec 0085, AC-4; spec 0019, AC-3; spec 0083; spec 0043)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
   });
@@ -56,117 +32,6 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     dropoffLocationFormattedAddress: 'Dropoff 1',
   } as unknown as Order;
 
-  it('draws no bar and shows "Waiting less than 1 min" when offer has no deadline and waited < 1 min', () => {
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={null} // Expiry off: no deadline
-          totalMillis={null}
-          millisWaited={25000} // 25 seconds
-        />,
-      );
-    });
-
-    const paralelograms = component!.root.findAllByType(Paralelogram);
-    expect(paralelograms).toHaveLength(0);
-
-    const waitingNode = component!.root.findByProps({
-      testID: 'offer-waiting',
-    });
-    expect(waitingNode.props.children).toBe('Waiting less than 1 min');
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
-  it('draws no bar and shows "Waiting 3 min" when waited time is 3 minutes', () => {
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={null}
-          totalMillis={null}
-          millisWaited={180000} // 3 minutes
-        />,
-      );
-    });
-
-    const paralelograms = component!.root.findAllByType(Paralelogram);
-    expect(paralelograms).toHaveLength(0);
-
-    const waitingNode = component!.root.findByProps({
-      testID: 'offer-waiting',
-    });
-    expect(waitingNode.props.children).toBe('Waiting 3 min');
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
-  it('draws countdown bar and hides waiting line when offer has a deadline', () => {
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={30000} // 30s left
-          totalMillis={60000} // 60s total
-          millisWaited={30000}
-        />,
-      );
-    });
-
-    const paralelograms = component!.root.findAllByType(Paralelogram);
-    expect(paralelograms.length).toBeGreaterThan(0);
-
-    const waitingNodes = component!.root.findAllByProps({
-      testID: 'offer-waiting',
-    });
-    expect(waitingNodes).toHaveLength(0);
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
-  it('hides countdown bar when autoAcceptOrders is true even when offer has a deadline (decision 130.3)', () => {
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={true}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={30000}
-          totalMillis={60000}
-          millisWaited={30000}
-        />,
-      );
-    });
-
-    const paralelograms = component!.root.findAllByType(Paralelogram);
-    expect(paralelograms).toHaveLength(0);
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
   it('renders distances from route in "km" and never "mi" (AC-7)', async () => {
     const orderWithTrip: Order = {
       ...dummyOrder,
@@ -179,24 +44,20 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
     let component: renderer.ReactTestRenderer;
     await act(async () => {
-      component = renderer.create(
-        <NewOrderCell
-          order={orderWithTrip}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={null}
-          totalMillis={null}
-          millisWaited={1000}
-        />,
-      );
+      component = renderer.create(<NewOrderCell order={orderWithTrip} />);
     });
 
     const rootString = JSON.stringify(component!.toJSON());
-    expect(rootString).toContain(
-      '1.2 km to the restaurant · 2.9 km to the customer',
-    );
-    expect(rootString).toContain('About 9 min');
+    expect(
+      component!.root.findByProps({ testID: 'offer-trip-restaurant' }).props
+        .children,
+    ).toBe('1.2 km to the restaurant');
+    expect(
+      component!.root.findByProps({ testID: 'offer-trip-customer' }).props
+        .children,
+    ).toBe('2.9 km to the customer');
+    // The minutes and the pay are fixed above the details (spec 0085, AC-1).
+    expect(rootString).not.toContain('About 9 min');
     expect(rootString).not.toMatch(/\bmi\b/);
     expect(rootString).not.toContain('miles');
 
@@ -205,10 +66,13 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     });
   });
 
-  it('shows in order: total, waiting line, distances, minutes, restaurant name, dropoff area and street; and hides customer name, phone, floor, doorbell, items, formatted addresses, copy button, €/km, mi (spec 0019 AC-3, spec 0083 AC-1, AC-10)', () => {
+  it('shows in order: km to the restaurant, km to the customer, box size and leg, restaurant, area and street; and nothing about the customer, items or €/km (spec 0085 AC-4, spec 0019, spec 0083 AC-1, AC-10)', () => {
     const fullOrder: Order = {
       ...dummyOrder,
       totalCompensation: 550, // €5.50
+      boxSize: 'MEDIUM',
+      legNumber: 1,
+      legCount: 2,
       pickupBusinessName: 'Pizza Roma',
       dropoffArea: 'Downtown Area',
       dropoffLocation: {
@@ -235,61 +99,27 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
     let component: renderer.ReactTestRenderer;
     act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={fullOrder}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={null}
-          totalMillis={null}
-          millisWaited={25000}
-        />,
-      );
+      component = renderer.create(<NewOrderCell order={fullOrder} />);
     });
 
     const rootJson = JSON.stringify(component!.toJSON());
 
-    // 1. Shows exactly in this order:
-    // Total (€5.50) -> Waiting line -> Distances -> Minutes -> Restaurant name -> Dropoff area and street
-    const totalIndex = rootJson.indexOf('€5.50');
-    const waitingIndex = rootJson.indexOf('Waiting less than 1 min');
-    const distancesIndex = rootJson.indexOf(
-      '1.2 km to the restaurant · 2.9 km to the customer',
-    );
-    const minutesIndex = rootJson.indexOf('About 9 min');
-    const restaurantIndex = rootJson.indexOf('Pizza Roma');
-    const placeIndex = rootJson.indexOf('Downtown Area, Κωνσταντά 112');
+    const inOrder = [
+      '1.2 km to the restaurant',
+      '2.9 km to the customer',
+      'Medium order · Leg 1 of 2',
+      'Pizza Roma',
+      'Downtown Area, Κωνσταντά 112',
+    ].map(words => rootJson.indexOf(words));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
 
-    expect(totalIndex).toBeGreaterThan(-1);
-    expect(waitingIndex).toBeGreaterThan(totalIndex);
-    expect(distancesIndex).toBeGreaterThan(waitingIndex);
-    expect(minutesIndex).toBeGreaterThan(distancesIndex);
-    expect(restaurantIndex).toBeGreaterThan(minutesIndex);
-    expect(placeIndex).toBeGreaterThan(restaurantIndex);
-
-    // 2. Also assert by testIDs
-    expect(
-      component!.root.findByProps({ testID: 'offer-waiting' }).props.children,
-    ).toBe('Waiting less than 1 min');
-    expect(
-      component!.root.findByProps({ testID: 'offer-trip-distances' }).props
-        .children,
-    ).toBe('1.2 km to the restaurant · 2.9 km to the customer');
-    expect(
-      component!.root.findByProps({ testID: 'offer-trip-minutes' }).props
-        .children,
-    ).toBe('About 9 min');
-    expect(
-      component!.root.findByProps({ testID: 'offer-restaurant' }).props
-        .children,
-    ).toBe('Pizza Roma');
-    const dropoffNode = component!.root.findByProps({
-      testID: 'offer-dropoff-area',
-    });
-    expect(dropoffNode.props.children).toBe('Downtown Area, Κωνσταντά 112');
-    // AC-1: a long line wraps and is never cut.
-    expect(dropoffNode.props.numberOfLines).toBeUndefined();
+    // AC-1: a long name or street wraps and is never cut.
+    for (const testID of ['offer-restaurant', 'offer-dropoff-area']) {
+      expect(
+        component!.root.findAllByProps({ testID })[0]!.props.numberOfLines,
+      ).toBeUndefined();
+    }
 
     // 3. Does NOT show (AC-10):
     // Customer name, phone, floor, doorbell
@@ -299,6 +129,9 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     expect(rootJson).not.toContain('Papadopoulos');
     // Any order item
     expect(rootJson).not.toContain('Secret Pizza Item');
+    // The pay, the time and the minutes stand in the fixed top, not here.
+    expect(rootJson).not.toContain('€5.50');
+    expect(rootJson).not.toContain('About 9 min');
     // Formatted addresses
     expect(rootJson).not.toContain('123 Restaurant Street');
     expect(rootJson).not.toContain('456 Formatted Address Avenue');
@@ -322,17 +155,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
       const renderPlace = (order: Order) => {
         let component: renderer.ReactTestRenderer;
         act(() => {
-          component = renderer.create(
-            <NewOrderCell
-              order={order}
-              autoAcceptOrders={false}
-              onAccept={jest.fn()}
-              onDecline={jest.fn()}
-              millisRemaining={null}
-              totalMillis={null}
-              millisWaited={1000}
-            />,
-          );
+          component = renderer.create(<NewOrderCell order={order} />);
         });
         const nodes = component!.root.findAllByProps({
           testID: 'offer-dropoff-area',
@@ -405,17 +228,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
       let component: renderer.ReactTestRenderer;
       act(() => {
-        component = renderer.create(
-          <NewOrderCell
-            order={order}
-            autoAcceptOrders={false}
-            onAccept={jest.fn()}
-            onDecline={jest.fn()}
-            millisRemaining={null}
-            totalMillis={null}
-            millisWaited={1000}
-          />,
-        );
+        component = renderer.create(<NewOrderCell order={order} />);
       });
 
       const node = component!.root.findByProps({
@@ -438,97 +251,13 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
     let component: renderer.ReactTestRenderer;
     act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={orderWithoutArea}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={null}
-          totalMillis={null}
-          millisWaited={1000}
-        />,
-      );
+      component = renderer.create(<NewOrderCell order={orderWithoutArea} />);
     });
 
     const areaNodes = component!.root.findAllByProps({
       testID: 'offer-dropoff-area',
     });
     expect(areaNodes).toHaveLength(0);
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
-  it('renders OfferAnswers with Accept (100 tall, flex 2) and Decline (100 tall, flex 1) and calls onAccept / onDecline with order (Clause 1, 2, 5)', () => {
-    const onAcceptMock = jest.fn();
-    const onDeclineMock = jest.fn();
-
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={false}
-          onAccept={onAcceptMock}
-          onDecline={onDeclineMock}
-        />,
-      );
-    });
-
-    const offerAnswers = component!.root.findByType(OfferAnswers);
-    expect(offerAnswers.props.acceptLabel).toBe('Accept');
-    expect(offerAnswers.props.acceptHint).toBe('Hold to take this order');
-
-    const acceptBtn = component!.root.findByProps({ testID: 'offer-accept' });
-    const acceptStyle = StyleSheet.flatten(acceptBtn.props.style);
-    expect(acceptStyle.height).toBe(control.offer);
-    expect(acceptStyle.height).toBe(100);
-    expect(acceptStyle.flex).toBe(2);
-
-    const declineBtn = component!.root.findByProps({ testID: 'offer-decline' });
-    const declineStyle = StyleSheet.flatten(declineBtn.props.style);
-    expect(declineStyle.height).toBe(control.offer);
-    expect(declineStyle.height).toBe(100);
-    expect(declineStyle.flex).toBe(1);
-
-    // Holding or activating Accept calls onAccept with order
-    act(() => {
-      acceptBtn.props.onHeld();
-    });
-    expect(onAcceptMock).toHaveBeenCalledTimes(1);
-    expect(onAcceptMock).toHaveBeenCalledWith(dummyOrder);
-
-    // Holding or activating Decline calls onDecline with order
-    act(() => {
-      declineBtn.props.onHeld();
-    });
-    expect(onDeclineMock).toHaveBeenCalledTimes(1);
-    expect(onDeclineMock).toHaveBeenCalledWith(dummyOrder);
-
-    act(() => {
-      component.unmount();
-    });
-  });
-
-  it('countdown bar Paralelograms carry React keys and do not log key warning (Row 66, Clause 6)', () => {
-    let component: renderer.ReactTestRenderer;
-    act(() => {
-      component = renderer.create(
-        <NewOrderCell
-          order={dummyOrder}
-          autoAcceptOrders={false}
-          onAccept={jest.fn()}
-          onDecline={jest.fn()}
-          millisRemaining={30000}
-          totalMillis={60000}
-          millisWaited={30000}
-        />,
-      );
-    });
-
-    expect(keyWarnings).toHaveLength(0);
 
     act(() => {
       component.unmount();
@@ -546,12 +275,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
         let component: renderer.ReactTestRenderer;
         act(() => {
           component = renderer.create(
-            <NewOrderCell
-              order={{ ...dummyOrder, boxSize }}
-              autoAcceptOrders={false}
-              onAccept={jest.fn()}
-              onDecline={jest.fn()}
-            />,
+            <NewOrderCell order={{ ...dummyOrder, boxSize }} />,
           );
         });
 
@@ -571,12 +295,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
         let component: renderer.ReactTestRenderer;
         act(() => {
           component = renderer.create(
-            <NewOrderCell
-              order={{ ...dummyOrder, boxSize }}
-              autoAcceptOrders={false}
-              onAccept={jest.fn()}
-              onDecline={jest.fn()}
-            />,
+            <NewOrderCell order={{ ...dummyOrder, boxSize }} />,
           );
         });
 
@@ -596,12 +315,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
         let component: renderer.ReactTestRenderer;
         act(() => {
           component = renderer.create(
-            <NewOrderCell
-              order={{ ...dummyOrder, boxSize }}
-              autoAcceptOrders={false}
-              onAccept={jest.fn()}
-              onDecline={jest.fn()}
-            />,
+            <NewOrderCell order={{ ...dummyOrder, boxSize }} />,
           );
         });
 
@@ -629,121 +343,33 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     });
   });
 
-  describe('OfferAnswers and answersBelow prop (Clause 6)', () => {
-    it('renders OfferAnswers when answersBelow is false or omitted', () => {
-      let component: renderer.ReactTestRenderer;
-      act(() => {
-        component = renderer.create(
-          <NewOrderCell
-            order={dummyOrder}
-            autoAcceptOrders={false}
-            onAccept={jest.fn()}
-            onDecline={jest.fn()}
-          />,
-        );
-      });
-
-      const offerAnswers = component!.root.findAllByType(OfferAnswers);
-      expect(offerAnswers).toHaveLength(1);
-
-      act(() => {
-        component.unmount();
-      });
+  it('leaves out each unknown distance on its own (spec 0085, AC-4)', () => {
+    let component: renderer.ReactTestRenderer;
+    act(() => {
+      component = renderer.create(
+        <NewOrderCell
+          order={{
+            ...dummyOrder,
+            offerTrip: {
+              toPickupMetres: null,
+              toDropoffMetres: 2900,
+              minutes: null,
+            },
+          }}
+        />,
+      );
     });
 
-    it('leaves OfferAnswers out when answersBelow is true', () => {
-      let component: renderer.ReactTestRenderer;
-      act(() => {
-        component = renderer.create(
-          <NewOrderCell
-            order={dummyOrder}
-            autoAcceptOrders={false}
-            onAccept={jest.fn()}
-            onDecline={jest.fn()}
-            answersBelow={true}
-          />,
-        );
-      });
+    expect(
+      component!.root.findAllByProps({ testID: 'offer-trip-restaurant' }),
+    ).toHaveLength(0);
+    expect(
+      component!.root.findByProps({ testID: 'offer-trip-customer' }).props
+        .children,
+    ).toBe('2.9 km to the customer');
 
-      const offerAnswers = component!.root.findAllByType(OfferAnswers);
-      expect(offerAnswers).toHaveLength(0);
-
-      act(() => {
-        component.unmount();
-      });
-    });
-  });
-
-  describe('Row 217: live countdown bar width and stripe count', () => {
-    const initialWindow = Dimensions.get('window');
-    const initialScreen = Dimensions.get('screen');
-
-    afterEach(() => {
-      act(() => {
-        Dimensions.set({ window: initialWindow, screen: initialScreen });
-      });
-      jest.restoreAllMocks();
-    });
-
-    const setWindowSize = (width: number, height: number) => {
-      const next = { width, height, scale: 2, fontScale: 1 };
-      act(() => {
-        Dimensions.set({ window: next, screen: next });
-      });
-    };
-
-    // Reads either a plain number or an Animated node's current value.
-    const readWidth = (width: unknown): number =>
-      typeof width === 'number'
-        ? width
-        : (width as { __getValue: () => number }).__getValue();
-
-    it('updates countdown bar width and stripe count on live resize without restarting the animation', () => {
-      const timingSpy = jest.spyOn(Animated, 'timing');
-      // Start sideways (844 wide -> bar fullWidth 790, stripes floor(844 / 16) = 52).
-      setWindowSize(844, 390);
-
-      let component: renderer.ReactTestRenderer;
-      act(() => {
-        component = renderer.create(
-          <NewOrderCell
-            order={dummyOrder}
-            autoAcceptOrders={false}
-            onAccept={jest.fn()}
-            onDecline={jest.fn()}
-            millisRemaining={30000} // 50% elapsed of 60s
-            totalMillis={60000}
-            millisWaited={30000}
-          />,
-        );
-      });
-
-      const readBarState = () => {
-        const stripes = component!.root.findAllByType(Paralelogram);
-        // The progress Animated.View sits beside the Paralelogram stripes inside containerLoader.
-        const progressBar = stripes[0].parent!.findByType(Animated.View);
-        const flatStyle = StyleSheet.flatten(progressBar.props.style);
-        return {
-          stripeCount: stripes.length,
-          barWidth: readWidth(flatStyle.width),
-        };
-      };
-
-      expect(readBarState().stripeCount).toBe(Math.floor(844 / 16));
-      expect(readBarState().barWidth).toBeCloseTo(0.5 * (844 - 54));
-      expect(timingSpy).toHaveBeenCalledTimes(1);
-
-      // Rotate upright (390 wide -> bar fullWidth 336, stripes floor(390 / 16) = 24).
-      setWindowSize(390, 844);
-
-      expect(readBarState().stripeCount).toBe(Math.floor(390 / 16));
-      expect(readBarState().barWidth).toBeCloseTo(0.5 * (390 - 54));
-      // Resizing must not restart the countdown animation.
-      expect(timingSpy).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        component.unmount();
-      });
+    act(() => {
+      component.unmount();
     });
   });
 });

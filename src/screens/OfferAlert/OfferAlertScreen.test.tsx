@@ -20,8 +20,12 @@ import {
   toNotificationData,
 } from '@app/services/offerPush/offerMessage';
 import { NewOrderCell } from '@app/components/NewOrderCell/NewOrderCell';
+import { OfferTimer } from '@app/components/OfferPanel/OfferTimer';
+import { Button, ButtonType } from '@app/components/Button/Button';
+import { color } from '@app/styles/theme';
 import { Order } from '@app/types/types';
 import { OfferTrip } from '@app/utilities/offerTrip';
+import { offerPayOf } from '@app/utilities/offerPay';
 
 // The alert's lines are the real ones (row 100): what the screen shows is
 // what the card shows, so they are not mocked.
@@ -596,49 +600,131 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
     tree.unmount();
   });
 
-  it('renders Accept and Decline buttons with height 100 (control.offer, spec 0007 AC-5)', async () => {
-    (notifee.getInitialNotification as jest.Mock).mockResolvedValue({
-      notification: {
-        id: 'del-screen-1',
-        data: validOfferData,
-      },
+  describe('the new look (spec 0085, AC-12)', () => {
+    const show = async (data: Record<string, string> = validOfferData) => {
+      (notifee.getInitialNotification as jest.Mock).mockResolvedValue({
+        notification: { id: data.deliveryId, data },
+      });
+      (displayedOfferAlerts as jest.Mock).mockResolvedValue([
+        { notificationId: data.deliveryId, data },
+      ]);
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(<OfferAlertScreen />);
+        await Promise.resolve();
+      });
+      return tree;
+    };
+    const textsOf = (tree: renderer.ReactTestRenderer) =>
+      tree.root
+        .findAllByType('Text' as any)
+        .map(node => String(node.props.children));
+    const barShare = (tree: renderer.ReactTestRenderer) => {
+      const bar = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.testID === 'offer-timer-bar',
+      )[0]!;
+      return parseFloat(String(StyleSheet.flatten(bar.props.style).width));
+    };
+    const buttons = (tree: renderer.ReactTestRenderer) =>
+      tree.root.findAllByType(Button);
+    const wait = async (millis: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(millis);
+        await Promise.resolve();
+      });
+    };
+    const dataFor = (deliveryId: string, millisLeft: number) => ({
+      ...validOfferData,
+      deliveryId,
+      deadlineAt: String(Date.now() + millisLeft),
     });
-    (displayedOfferAlerts as jest.Mock).mockResolvedValue([
-      {
-        notificationId: 'del-screen-1',
-        data: validOfferData,
-      },
-    ]);
 
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<OfferAlertScreen />);
-      await Promise.resolve();
+    it('is a light screen with tap buttons 64 high: green, red, outline', async () => {
+      const tree = await show(dataFor('del-screen-1', 30000));
+
+      expect(
+        StyleSheet.flatten(tree.root.findByType(ScreenSafeArea).props.style)
+          .backgroundColor,
+      ).toBe(color.background);
+      expect(buttons(tree).map(button => button.props.type)).toEqual([
+        ButtonType.green,
+        ButtonType.red,
+        ButtonType.white,
+      ]);
+      for (const button of buttons(tree).slice(0, 2)) {
+        expect(StyleSheet.flatten(button.props.style).minHeight).toBe(64);
+        expect(typeof button.props.onPress).toBe('function');
+      }
+      tree.unmount();
     });
 
-    const root = tree.root;
-    const acceptBtn = root.findAll(
-      node =>
-        typeof node.props?.onPress === 'function' &&
-        node
-          .findAllByType('Text' as any)
-          .some(t => t.props?.children === 'Accept'),
-    )[0];
-    const declineBtn = root.findAll(
-      node =>
-        typeof node.props?.onPress === 'function' &&
-        node
-          .findAllByType('Text' as any)
-          .some(t => t.props?.children === 'Decline'),
-    )[0];
+    it('shows the time and a bar that starts full, from what is left when first drawn', async () => {
+      const tree = await show(dataFor('del-screen-1', 30000));
 
-    const acceptStyle = StyleSheet.flatten(acceptBtn.props.style);
-    expect(acceptStyle.height).toBe(100);
+      expect(textsOf(tree)).toContain('Ends in 30 s');
+      expect(barShare(tree)).toBe(100);
+      await wait(10000);
+      expect(textsOf(tree)).toContain('Ends in 20 s');
+      // A redraw (here: the answer going out) does not move the end.
+      (answerOffer as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+      await act(async () => {
+        buttons(tree)[0]!.props.onPress();
+      });
+      await wait(1000);
+      expect(textsOf(tree)).toContain('Ends in 19 s');
+      tree.unmount();
+    });
 
-    const declineStyle = StyleSheet.flatten(declineBtn.props.style);
-    expect(declineStyle.height).toBe(100);
+    it('starts the time and bar again for the next offer on the same screen', async () => {
+      const tree = await show(dataFor('del-screen-1', 30000));
+      await wait(10000);
+      const next = dataFor('del-screen-2', 45000);
+      (displayedOfferAlerts as jest.Mock).mockResolvedValue([
+        { notificationId: 'del-screen-2', data: next },
+      ]);
 
-    tree.unmount();
+      await act(async () => {
+        mockReopenListener?.('del-screen-2');
+        await Promise.resolve();
+      });
+
+      expect(textsOf(tree)).toContain('Ends in 45 s');
+      expect(barShare(tree)).toBe(100);
+      tree.unmount();
+    });
+
+    it('disables Accept and Decline while the answer is on its way', async () => {
+      (answerOffer as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+      const tree = await show(dataFor('del-screen-1', 30000));
+
+      await act(async () => {
+        buttons(tree)[0]!.props.onPress();
+      });
+
+      expect(buttons(tree)[0]!.props.disabled).toBe(true);
+      expect(buttons(tree)[1]!.props.disabled).toBe(true);
+      tree.unmount();
+    });
+
+    it('with no deadline says it waits for an answer, with no bar', async () => {
+      const tree = await show({ ...validOfferData, deadlineAt: '' });
+
+      expect(textsOf(tree)).toContain('Waiting for your answer');
+      expect(tree.root.findAllByType(OfferTimer)).toHaveLength(0);
+      tree.unmount();
+    });
+
+    it('stays at 0 and answers nothing by itself', async () => {
+      const tree = await show(dataFor('del-screen-1', 2000));
+
+      await wait(10000);
+
+      expect(textsOf(tree)).toContain('Ends in 0 s');
+      expect(answerOffer).not.toHaveBeenCalled();
+      tree.unmount();
+    });
   });
 
   // Row 100 (decision 100.2, spec 0019 AC-3): the full screen alert shows the
@@ -694,9 +780,15 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
     it('shows the total, then the distances, the minutes and the place, in that order', async () => {
       const texts = await screenTexts(toNotificationData(offer, null));
 
-      expect(texts.slice(0, 4)).toEqual(['€6.50', DISTANCES, MINUTES, PLACE]);
+      expect(texts.slice(0, 5)).toEqual([
+        'New offer',
+        '€6.50',
+        DISTANCES,
+        MINUTES,
+        PLACE,
+      ]);
       // Then the time line; the offer's facts stop there.
-      expect(texts[4]).toBe('Waiting for your answer');
+      expect(texts[5]).toBe('Waiting for your answer');
     });
 
     it('draws exactly the lines offerAlertLineList gives, in its order (the one source)', async () => {
@@ -713,7 +805,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         const texts = await screenTexts(toNotificationData(offer, null));
 
         expect(offerAlertLineList).toHaveBeenCalled();
-        expect(texts.slice(0, 4)).toEqual([
+        expect(texts.slice(0, 5)).toEqual([
+          'New offer',
           '€6.50',
           'Third written first',
           'First written second',
@@ -733,8 +826,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         .offerAlertLineList(offer);
 
       expect(lines).toHaveLength(3);
-      expect(texts.slice(1, 1 + lines.length)).toEqual(lines);
-      expect(texts[1 + lines.length]).toBe('Waiting for your answer');
+      expect(texts.slice(2, 2 + lines.length)).toEqual(lines);
+      expect(texts[2 + lines.length]).toBe('Waiting for your answer');
     });
 
     it('with routing down shows the total and the place only, like the card', async () => {
@@ -752,7 +845,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         ),
       );
 
-      expect(texts.slice(0, 3)).toEqual([
+      expect(texts.slice(0, 4)).toEqual([
+        'New offer',
         '€6.50',
         PLACE,
         'Waiting for your answer',
@@ -776,7 +870,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         ),
       );
 
-      expect(texts.slice(0, 4)).toEqual([
+      expect(texts.slice(0, 5)).toEqual([
+        'New offer',
         '€6.50',
         '1.8 km to the restaurant',
         PLACE,
@@ -828,7 +923,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         distanceKm: '3.7',
       });
 
-      expect(texts.slice(0, 3)).toEqual([
+      expect(texts.slice(0, 4)).toEqual([
+        'New offer',
         '€6.50',
         PLACE,
         'Waiting for your answer',
@@ -836,8 +932,8 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       expect(texts.some(text => /km/.test(text))).toBe(false);
     });
 
-    // The card (NewOrderCell) for the same trip: its total and its two trip
-    // lines, by testID, in the order it draws them.
+    // The card for the same trip: its pay and minutes in the fixed top
+    // (`offerPayOf`) and its two distances in the details (NewOrderCell).
     const cardTexts = (trip: OfferTrip) => {
       const order = {
         id: 'order-card-1',
@@ -849,28 +945,24 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       } as unknown as Order;
       let tree!: renderer.ReactTestRenderer;
       act(() => {
-        tree = renderer.create(
-          <NewOrderCell
-            order={order}
-            autoAcceptOrders={false}
-            onAccept={jest.fn()}
-            onDecline={jest.fn()}
-            millisRemaining={null}
-            totalMillis={null}
-            millisWaited={null}
-          />,
-        );
+        tree = renderer.create(<NewOrderCell order={order} />);
       });
-      const total = tree.root.findAllByType('Text' as any)[0].props.children;
-      const lines = ['offer-trip-distances', 'offer-trip-minutes'].flatMap(
-        testID =>
-          tree.root
-            .findAllByType('Text' as any)
-            .filter(node => node.props.testID === testID)
-            .map(node => node.props.children as string),
+      const distances = [
+        'offer-trip-restaurant',
+        'offer-trip-customer',
+      ].flatMap(testID =>
+        tree.root
+          .findAllByType('Text' as any)
+          .filter(node => node.props.testID === testID)
+          .map(node => node.props.children as string),
       );
       act(() => tree.unmount());
-      return { total, lines };
+      const top = offerPayOf(order, undefined, [], (key, options) =>
+        String(i18n.t(key, options)),
+      );
+      // The alert says the distances on one line, then the minutes.
+      const lines = [distances.join(' · '), top.beside ?? ''].filter(Boolean);
+      return { total: top.pay, lines };
     };
 
     it.each<[string, OfferTrip]>([
@@ -911,12 +1003,12 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
           toNotificationData({ ...offer, trip }, null),
         );
 
-        // The total first, as on the card.
-        expect(texts[0]).toBe(card.total);
+        // The total first, under "New offer", as on the card.
+        expect(texts[1]).toBe(card.total);
         // Then exactly the card's trip lines, in the card's order, then the place.
         const placeAt = texts.indexOf(PLACE);
         expect(placeAt).toBeGreaterThan(0);
-        expect(texts.slice(1, placeAt)).toEqual(card.lines);
+        expect(texts.slice(2, placeAt)).toEqual(card.lines);
       },
     );
   });
@@ -981,7 +1073,7 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       return false;
     };
 
-    it('puts the pay, the lines and the time left in a ScrollView, and Accept, Decline and Open the app outside it, in Greek', async () => {
+    it('puts the pay and the lines in a ScrollView, and the time left, Accept, Decline and Open the app outside it, in Greek', async () => {
       const tree = await renderAlert();
       expect(i18n.language).toBe('el');
 
@@ -995,7 +1087,10 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
           .findAllByType('Text' as any)
           .map(text => String(text.props.children));
       const cardTexts = textsOf(card);
-      expect(cardTexts[0]).toBe('€6.50');
+      expect(cardTexts.slice(0, 2)).toEqual([
+        i18n.t('translations:offer_alert_new'),
+        '€6.50',
+      ]);
       // Every line the alert words for this offer is in the card.
       const lines: string[] = (offerAlertLineList as jest.Mock).mock.results.at(
         -1,
@@ -1004,16 +1099,17 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       for (const line of lines) {
         expect(cardTexts).toContain(line);
       }
-      // Outside the card there are only the three buttons' words: the time left is in the card too.
+      // Outside the card: the time left, which never scrolls away, and the three buttons' words.
       const outside = textsOf(tree.root).filter(
         text => !cardTexts.includes(text),
       );
       expect(outside).toEqual([
+        expect.stringMatching(/^Λήγει σε \d+ δευτ\.$/),
         i18n.t('translations:accept'),
         i18n.t('translations:decline'),
         i18n.t('translations:offer_alert_open_app'),
       ]);
-      expect(cardTexts).toHaveLength(1 + lines.length + 1);
+      expect(cardTexts).toHaveLength(2 + lines.length);
 
       const accept = pressableWith(tree.root, i18n.t('translations:accept'));
       const decline = pressableWith(tree.root, i18n.t('translations:decline'));
@@ -1028,14 +1124,12 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       act(() => tree.unmount());
     });
 
-    it('lets the card give way to the answers: the card shrinks, Accept and Decline keep their full height', async () => {
+    it('lets the card give way to the answers: the card takes what is left, Accept and Decline keep their height', async () => {
       const tree = await renderAlert();
       const card = tree.root.findByType(ScrollView);
       const cardStyle = StyleSheet.flatten(card.props.style);
-      // As tall as its words (no growing), and it is the one that shrinks when both do not fit.
-      expect(cardStyle.flexShrink).toBe(1);
-      expect(cardStyle.flexGrow ?? 0).toBe(0);
-      expect(cardStyle.flex).toBeUndefined();
+      // It takes the room the answers leave, so it is the one that gives way.
+      expect(cardStyle.flex).toBe(1);
 
       for (const label of [
         i18n.t('translations:accept'),
@@ -1044,7 +1138,7 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
         const style = StyleSheet.flatten(
           pressableWith(tree.root, label).props.style,
         );
-        expect(style.height).toBe(100);
+        expect(style.minHeight).toBe(64);
         // React Native's default flexShrink is 0: a button that may shrink could be squeezed away.
         expect(style.flexShrink ?? 0).toBe(0);
         expect(style.flex).toBeUndefined();
