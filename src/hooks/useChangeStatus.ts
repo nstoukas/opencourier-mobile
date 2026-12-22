@@ -21,6 +21,7 @@ export const useChangeStatus = (openConfirm: (status: UserStatus) => void) => {
     if (!canChangeStatus(current, newStatus)) {
       return;
     }
+    // It still works after the status sheet that asked has closed: nothing in it draws.
     // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
     setStatusConfirm(async () => {
       if (newStatus === UserStatus.Online) {

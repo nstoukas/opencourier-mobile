@@ -54,6 +54,8 @@ export default {
   hide: 'hide',
   hi: 'Hi',
   online: 'Online',
+  // What a screen reader says for the money and the time in Home's bar.
+  shift_figures_a11y: 'This shift: {{money}}, {{time}}',
   // Spec 0084: Home's notices.
   connection_retrying: 'Trying again',
   connection_reopen: 'Open the app again',
@@ -71,7 +73,7 @@ export default {
   connection_off: 'No connection',
   offline: 'Offline',
   last_call: 'Last Call',
-  // The short word on the status tag under Home's badge frame.
+  // The short word for Last call in Home's bar.
   last_call_tag: 'Last Call',
   new: 'New',
   in_progress: 'In Progress',
@@ -243,7 +245,7 @@ export default {
   sos_button_hint: 'Hold for 3 seconds to call 112 and alert the co-op',
   sos_active_banner: 'SOS active',
   // Row 156: Home's banner while Online with the phone's location switched off. Shortest wording
-  // (operator, 23 Nov); the button opens the phone's location settings.
+  // (operator, 23 Nov); a tap opens the phone's location settings.
   location_off_banner: 'Location is off',
   location_off_turn_on: 'Tap to turn it on',
   sos_title: 'SOS',

@@ -65,6 +65,8 @@ const translations: typeof en = {
   hide: 'απόκρυψη',
   hi: 'Γεια σας',
   online: 'Σε σύνδεση',
+  // What a screen reader says for the money and the time in Home's bar.
+  shift_figures_a11y: 'Αυτή η βάρδια: {{money}}, {{time}}',
   // Spec 0084: Home's notices.
   connection_retrying: 'Γίνεται νέα προσπάθεια',
   connection_reopen: 'Ανοίξτε ξανά την εφαρμογή',
@@ -82,7 +84,7 @@ const translations: typeof en = {
   connection_off: 'Χωρίς σύνδεση',
   offline: 'Εκτός σύνδεσης',
   last_call: 'Τελευταία παραγγελία',
-  // The short word on the status tag under Home's badge frame.
+  // The short word for Last call in Home's bar.
   last_call_tag: 'Τελευταία',
   new: 'Νέες',
   in_progress: 'Σε εξέλιξη',

@@ -22,12 +22,16 @@ export const ShiftFigures = ({ inFront }: { inFront: boolean }) => {
       </Text>
     );
   }
+  const money = formatCurrencyFromCents(view.moneyCents, view.currencyCode);
+  const time = formatWorkDuration(view.workSeconds);
   return (
-    <View style={styles.box} accessible testID="shift-figures">
-      <Text style={styles.money}>
-        {formatCurrencyFromCents(view.moneyCents, view.currencyCode)}
-      </Text>
-      <Text style={styles.time}>{formatWorkDuration(view.workSeconds)}</Text>
+    <View
+      style={styles.box}
+      accessible
+      accessibilityLabel={t('translations:shift_figures_a11y', { money, time })}
+      testID="shift-figures">
+      <Text style={styles.money}>{money}</Text>
+      <Text style={styles.time}>{time}</Text>
     </View>
   );
 };

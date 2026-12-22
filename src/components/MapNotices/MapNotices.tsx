@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Pressable,
@@ -30,6 +30,8 @@ type Props = {
   // The offer in the panel, or null. An offer leaves room for one notice, and a new one closes the list.
   offerId: string | null;
   inFront: boolean;
+  // How tall the panel at the bottom is, so the opened list stays above it.
+  panelHeight: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -39,6 +41,7 @@ export const MapNotices = ({
   notices,
   offerId,
   inFront,
+  panelHeight,
   open,
   onOpenChange,
 }: Props) => {
@@ -48,6 +51,12 @@ export const MapNotices = ({
     notices,
     noticeLimit(offerId !== null, height, fontScale),
   );
+
+  // Where the opened list starts, from the top of the screen. It gets the room down to the panel, less
+  // the "Less" button and the gaps, and never more than half the screen; the rest scrolls.
+  const [listTop, setListTop] = useState(0);
+  const freeRoom = height - listTop - panelHeight - control.xl - 2 * space['2'];
+  const listHeight = Math.max(Math.min(height / 2, freeRoom), control.xl);
 
   // An offer arriving, or leaving Home, closes the list, so it never sits over a counting offer.
   useEffect(() => {
@@ -70,13 +79,15 @@ export const MapNotices = ({
     if (!inFront) {
       return;
     }
-    notices
+    // One announcement for all the new ones, the most urgent first: a second would cut off the first.
+    const words = notices
       .filter(notice => !readOut.current.includes(notice.id))
-      .forEach(notice =>
-        AccessibilityInfo.announceForAccessibility(
-          notice.line ? `${notice.title}. ${notice.line}` : notice.title,
-        ),
+      .map(notice =>
+        notice.line ? `${notice.title}. ${notice.line}` : notice.title,
       );
+    if (words.length > 0) {
+      AccessibilityInfo.announceForAccessibility(words.join('. '));
+    }
     readOut.current = notices.map(notice => notice.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, inFront]);
@@ -85,7 +96,8 @@ export const MapNotices = ({
     return (
       <>
         <ScrollView
-          style={{ maxHeight: height / 2 }}
+          style={{ maxHeight: listHeight }}
+          onLayout={event => setListTop(event.nativeEvent.layout.y)}
           contentContainerStyle={styles.list}
           testID="notices-list">
           {notices.map(notice => (

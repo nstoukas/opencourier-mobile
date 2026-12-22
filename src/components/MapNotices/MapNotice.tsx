@@ -66,6 +66,9 @@ export const MapNotice = ({ notice }: { notice: HomeNotice }) => {
     onOpen ??
     (notice.tapToRead && line ? () => Alert.alert(title, line) : undefined);
 
+  // A notice a tap does nothing on is a plain view, or a screen reader would call it "disabled".
+  const Body: React.ElementType = onPress ? Pressable : View;
+
   return (
     <View
       style={[
@@ -74,10 +77,9 @@ export const MapNotice = ({ notice }: { notice: HomeNotice }) => {
       ]}
       accessibilityRole={notice.isAlert ? 'alert' : undefined}
       testID={`notice-${notice.kind}`}>
-      <Pressable
+      <Body
         style={styles.body}
         onPress={onPress}
-        disabled={!onPress}
         accessible
         accessibilityRole={onPress ? 'button' : 'text'}
         accessibilityLabel={line ? `${title}. ${line}` : title}
@@ -98,7 +100,7 @@ export const MapNotice = ({ notice }: { notice: HomeNotice }) => {
         {onOpen ? (
           <Icon icon={CaretRightIcon} size={20} tone={look.text} />
         ) : null}
-      </Pressable>
+      </Body>
       {onDismiss ? (
         <Pressable
           style={styles.cross}

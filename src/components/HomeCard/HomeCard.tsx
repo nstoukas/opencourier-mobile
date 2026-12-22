@@ -88,11 +88,13 @@ export const HomeCard = ({
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   // Row 217: the window's current height, so the cap follows a resize.
-  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const { height: windowHeight, width, fontScale } = useWindowDimensions();
 
-  // Side by side, or one above the other when large letters need the width (AC-7).
-  const twoButtons = [styles.two, fontScale > 1.3 && styles.stacked];
-  const buttonStyle = fontScale > 1.3 ? undefined : styles.half;
+  // Side by side, or one above the other when large letters or a narrow phone need the width (AC-7).
+  // Under 400 for normal letters the Greek "Μετάβαση εκτός σύνδεσης" needs a third row, which is cut.
+  const stacked = fontScale > 1.3 || width / fontScale < 400;
+  const twoButtons = [styles.two, stacked && styles.stacked];
+  const buttonStyle = stacked ? undefined : styles.half;
 
   const goOffline = (style?: StyleProp<ViewStyle>) => (
     <Button

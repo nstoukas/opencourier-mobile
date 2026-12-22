@@ -117,7 +117,7 @@ const pointOf = (location?: {
     : undefined;
 
 // Spec 0018: home is a full screen map with one card at the bottom holding
-// what the rider deals with now, and the banners on top.
+// what the rider deals with now, and the bar with its notices on top.
 export const HomeScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const { user, isLoading, updateStatus } = useUser();
@@ -133,7 +133,7 @@ export const HomeScreen = ({ navigation }: Props) => {
   const { locationPermission, requestLocationPermission } =
     useLocationPermission();
   const isFocused = useIsFocused();
-  // Row 237: under the stop banner, "Waiting for offers" is not true; the card leaves it out.
+  // Row 237: while dispatch is stopped, "Waiting for offers" is not true; the card leaves it out.
   const dispatchStopped = useIsDispatchStopped();
   // Spec 0070 (AC-8): whether the cancelled job card covers the screen; the taken away card waits until it does not.
   // null: not known yet (the cancelled card has not read the phone), treated as covering.
@@ -164,9 +164,9 @@ export const HomeScreen = ({ navigation }: Props) => {
     acceptOrderFn,
   } = useHomeOrders();
 
-  // Spec 0022 (AC-1): the SOS pill shows while the rider is Online, on Last
+  // Spec 0022 (AC-1): the SOS button shows while the rider is Online, on Last
   // call, or holds a job, never Offline with no job. While their SOS is
-  // active it gives way to the "SOS active" banner.
+  // active it gives way to the SOS notice.
   const sosRecord = useSosRecord(user?.id);
   const sosActive = isSharing(sosRecord);
   const holdsJob = dataSourceInProgress.length > 0;
@@ -356,7 +356,7 @@ export const HomeScreen = ({ navigation }: Props) => {
   };
 
   const [cardHeight, setCardHeight] = useState(0);
-  // The top slot's height (badge, hours, SOS, banners), so the map's fit keeps
+  // The top slot's height (the bar and its notices), so the map's fit keeps
   // pins out from under it, as the card's height does at the bottom.
   const [topSlotHeight, setTopSlotHeight] = useState(0);
 
@@ -370,6 +370,14 @@ export const HomeScreen = ({ navigation }: Props) => {
     routeMissingFor: routeMissing && shown ? shown.kind : null,
   });
   const [noticesOpen, setNoticesOpen] = useState(false);
+  // The bar and its notices as drawn now. Only the closed list counts for the map's fit (AC-13); the
+  // effect also runs when the list closes, so a height that came just before is not lost.
+  const [barHeight, setBarHeight] = useState(0);
+  useEffect(() => {
+    if (!noticesOpen) {
+      setTopSlotHeight(barHeight);
+    }
+  }, [barHeight, noticesOpen]);
 
   // Spec 0053: the riders' notes on a held job's stop. Adding and editing open the note screen,
   // deleting asks first; upvote and flag go straight to the server.
@@ -678,18 +686,14 @@ export const HomeScreen = ({ navigation }: Props) => {
         }`}
         bottomInset={cardHeight}
         topInset={topSlotHeight}
+        buttonsHidden={noticesOpen}
       />
       <HomeBar
         userStatus={userStatus}
         onMenu={() => navigation.toggleDrawer()}
         onStatus={() => navigation.navigate(RootScreen.StatusSheet)}
         inFront={isFocused}
-        // Only the closed list counts for the map's fit (spec 0084, AC-13).
-        onHeight={height => {
-          if (!noticesOpen) {
-            setTopSlotHeight(height);
-          }
-        }}
+        onHeight={setBarHeight}
         sosAction={
           showSosPill ? <SosHoldButton onHeld={onSosHeld} /> : undefined
         }>
@@ -697,6 +701,7 @@ export const HomeScreen = ({ navigation }: Props) => {
           notices={notices}
           offerId={shown?.kind === 'offer' ? shown.order.id : null}
           inFront={isFocused}
+          panelHeight={cardHeight}
           open={noticesOpen}
           onOpenChange={setNoticesOpen}
         />

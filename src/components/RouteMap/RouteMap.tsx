@@ -53,10 +53,12 @@ type Props = {
   fitKey: string;
   // Room the bottom card takes, so the fit keeps the route above it.
   bottomInset: number;
-  // Room the top slot takes (badge, hours, SOS, banners), so the fit keeps the
+  // Room the top slot takes (the bar and its notices), so the fit keeps the
   // pins below it. Left out or 0 until it is measured: the fit then keeps the
   // fixed top margin it always had.
   topInset?: number;
+  // True while the opened notice list lies over the map: the two map buttons hide.
+  buttonsHidden?: boolean;
 };
 
 // One empty list for every single order, so the memo below keeps its value.
@@ -86,6 +88,7 @@ export const RouteMap = ({
   fitKey,
   bottomInset,
   topInset = 0,
+  buttonsHidden = false,
 }: Props) => {
   const { t } = useTranslation();
   // The window's height now; unlike a value read once at start, this hook
@@ -296,31 +299,36 @@ export const RouteMap = ({
       </MapView>
       {/* Just above the panel. Hidden when the map left between the notices and the panel is too
           short for them, so they never lie under a notice (spec 0084, AC-11). */}
-      {windowHeight - topInset - bottomInset >= MAP_BUTTONS_HEIGHT && (
-        <View style={[styles.mapButtons, { bottom: bottomInset + space['4'] }]}>
-          <TouchableOpacity
-            testID="map-layers-button"
-            accessibilityRole="switch"
-            accessibilityState={{ checked: restaurantLayerOn }}
-            accessibilityLabel={t('translations:map_restaurant_layer')}
-            style={[styles.mapButton, restaurantLayerOn && styles.mapButtonOn]}
-            onPress={onToggleRestaurantLayer}>
-            <Icon
-              icon={StackIcon}
-              weight={restaurantLayerOn ? 'fill' : 'regular'}
-              tone={restaurantLayerOn ? 'primary-foreground' : 'foreground'}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID="map-recentre-button"
-            accessibilityRole="button"
-            accessibilityLabel={t('translations:map_recentre')}
-            style={styles.mapButton}
-            onPress={frame}>
-            <Icon icon={CrosshairIcon} />
-          </TouchableOpacity>
-        </View>
-      )}
+      {!buttonsHidden &&
+        windowHeight - topInset - bottomInset >= MAP_BUTTONS_HEIGHT && (
+          <View
+            style={[styles.mapButtons, { bottom: bottomInset + space['4'] }]}>
+            <TouchableOpacity
+              testID="map-layers-button"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: restaurantLayerOn }}
+              accessibilityLabel={t('translations:map_restaurant_layer')}
+              style={[
+                styles.mapButton,
+                restaurantLayerOn && styles.mapButtonOn,
+              ]}
+              onPress={onToggleRestaurantLayer}>
+              <Icon
+                icon={StackIcon}
+                weight={restaurantLayerOn ? 'fill' : 'regular'}
+                tone={restaurantLayerOn ? 'primary-foreground' : 'foreground'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="map-recentre-button"
+              accessibilityRole="button"
+              accessibilityLabel={t('translations:map_recentre')}
+              style={styles.mapButton}
+              onPress={frame}>
+              <Icon icon={CrosshairIcon} />
+            </TouchableOpacity>
+          </View>
+        )}
     </View>
   );
 };

@@ -1,6 +1,5 @@
-import { Colors } from '@app/styles/colors';
 import { StyleSheet } from 'react-native';
-import { radius, typeScale } from '@app/styles/theme';
+import { color, radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   content: {
@@ -13,19 +12,19 @@ export const styles = StyleSheet.create({
   container: {
     alignSelf: 'stretch',
     alignItems: 'stretch',
-    backgroundColor: Colors.white,
+    backgroundColor: color.popover,
     borderRadius: radius['2xl'],
     padding: 24,
   },
   title: {
     ...typeScale.h3,
-    color: Colors.black1,
+    color: color.foreground,
     textAlign: 'center',
     marginBottom: 4,
   },
   subtitle: {
     ...typeScale.body,
-    color: Colors.gray19,
+    color: color['muted-foreground'],
     textAlign: 'center',
     marginBottom: 16,
   },

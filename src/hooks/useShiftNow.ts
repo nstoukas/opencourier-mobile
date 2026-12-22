@@ -16,7 +16,8 @@ export const useShiftNow = (inFront: boolean): ShiftNow | null => {
   const { data, shiftsOn } = useShifts(inFront);
   const [, setTick] = useState(0);
   const bookings = data?.myBookings ?? [];
-  const serverNow = Date.now() + (data?.clockOffsetMs ?? 0);
+  const clockOffsetMs = data?.clockOffsetMs ?? 0;
+  const serverNow = Date.now() + clockOffsetMs;
   const current = bookingInProgress(bookings, serverNow);
   const nextChange = nextBannerChange(bookings, serverNow);
 
@@ -27,10 +28,10 @@ export const useShiftNow = (inFront: boolean): ShiftNow | null => {
     // setTimeout takes at most about 24.8 days; a shift is never further than 14 days ahead.
     const timer = setTimeout(
       () => setTick(tick => tick + 1),
-      nextChange - serverNow + 50,
+      nextChange - (Date.now() + clockOffsetMs) + 50,
     );
     return () => clearTimeout(timer);
-  }, [nextChange, serverNow]);
+  }, [nextChange, clockOffsetMs]);
 
   if (!shiftsOn || !data) {
     return null;

@@ -71,7 +71,10 @@ export const StatusSheetScreen = () => {
             <Icon icon={XIcon} />
           </TouchableOpacity>
         </View>
-        <ScrollView contentContainerStyle={styles.list} bounces={false}>
+        <ScrollView
+          contentContainerStyle={styles.list}
+          bounces={false}
+          accessibilityRole="radiogroup">
           {CHOICES.filter(
             status => status === current || canChangeStatus(current, status),
           ).map(status => (
