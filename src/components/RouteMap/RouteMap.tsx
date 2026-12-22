@@ -143,10 +143,11 @@ export const RouteMap = ({
   // through the minute refetches, and again only when something the fit needs
   // first becomes available for this key: the map itself (Android ignores a
   // fit before it is ready), the card's height, the top slot's height, the
-  // route's lines, the rider's own position, or (with no job) the restaurants
-  // (Fable's review). Each of these is checked as "known yet or not", so the
-  // fit runs a few times at most per delivery and status; a later change in a
-  // height (a banner, the card growing) does not fit again by itself.
+  // route's lines, the rider's own position, the street label (spec 0083: it
+  // needs more room), or (with no job) the restaurants (Fable's review). Each of
+  // these is checked as "known yet or not", so the fit runs a few times at most
+  // per delivery and status; a later change in a height (a banner, the card
+  // growing) does not fit again by itself.
   const [mapReady, setMapReady] = useState(false);
   const hasOwnPosition = ownPosition !== null;
   const hasLegs = legs.length > 0;
@@ -167,6 +168,7 @@ export const RouteMap = ({
     insetKnown,
     topInsetKnown,
     hasPickupPoints,
+    hasLabel,
   ]);
 
   return (

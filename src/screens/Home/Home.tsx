@@ -536,7 +536,9 @@ export const HomeScreen = ({ navigation }: Props) => {
         toCustomer={lines.toCustomer}
         routeUnavailable={routeUnavailable}
         onNavigate={onNavigate}
-        isOneOfTwo={shownStack}
+        // Only when the stop list above really shows the address; without the
+        // list, the card must say it (spec 0083, AC-8).
+        isOneOfTwo={stackStops !== null}
         actionsButton={<JobActionsButton {...jobActionProps(order)} />}
       />
     );
