@@ -251,6 +251,44 @@ describe('HomeScreen dropoff street on map and job card (spec 0083, AC-6, AC-7, 
       expect(queryByTestId('dropoff-label')).toBeNull();
     });
 
+    it.each([
+      [
+        'dispatched after the hand back minute ends',
+        OrderStatus.dispatched,
+        -1_000,
+      ],
+      ['picked up', OrderStatus.picked_up, -60_000],
+      ['on the way to the customer', OrderStatus.on_the_way, -120_000],
+    ])(
+      'keeps the street-only label on the map for a single held job when %s',
+      (_stage, status, handBackOffsetMs) => {
+        const heldJob: Order = {
+          ...singleOffer,
+          status,
+          handBackUntilOnPhone: Date.now() + handBackOffsetMs,
+        };
+        mockHomeOrders.dataSourceInProgress = [heldJob];
+        mockHomeOrders.serverInProgress = [heldJob];
+
+        const { UNSAFE_getByType, getByTestId } = renderHome();
+
+        expect(UNSAFE_getByType(RouteMap).props.dropoffLabel).toBe(
+          'Κωνσταντά 112',
+        );
+        expect(getByTestId('dropoff-pin')).toBeTruthy();
+        const label = getByTestId('dropoff-label');
+        expect(label.findByProps({ children: 'Κωνσταντά 112' })).toBeTruthy();
+        // Street only on the pin label, never the area.
+        expect(
+          label.findAll(
+            node =>
+              typeof node.props?.children === 'string' &&
+              node.props.children.includes('Κέντρο'),
+          ),
+        ).toHaveLength(0);
+      },
+    );
+
     it('draws no dropoff pin and no label once a single order is dropped off', () => {
       const droppedJob: Order = {
         ...singleOffer,
@@ -317,6 +355,131 @@ describe('HomeScreen dropoff street on map and job card (spec 0083, AC-6, AC-7, 
         expect(queryByTestId('dropoff-label')).toBeNull();
       },
     );
+
+    // An add-on offer's stackStops names both the held job and the offered order.
+    const addOnStops: StackStop[] = [
+      { deliveryId: 'held-1', stop: 'PICKUP' },
+      { deliveryId: 'addon-2', stop: 'PICKUP' },
+      { deliveryId: 'held-1', stop: 'DROPOFF' },
+      { deliveryId: 'addon-2', stop: 'DROPOFF' },
+    ];
+
+    const makeAddOn = (): { heldJob: Order; addOnOffer: Order } => ({
+      heldJob: {
+        id: 'held-1',
+        status: OrderStatus.picked_up,
+        currencyCode: 'EUR',
+        deliveryFee: 400,
+        totalCompensation: 400,
+        pickupBusinessName: 'Pizza Roma',
+        dropoffArea: 'Κέντρο',
+        pickupLocation: { latitude: 39.36, longitude: 22.94 },
+        dropoffLocation: {
+          latitude: 39.37,
+          longitude: 22.95,
+          street: 'Κωνσταντά',
+          houseNumber: '112',
+        },
+      } as unknown as Order,
+      addOnOffer: {
+        id: 'addon-2',
+        addOn: true,
+        stackStops: addOnStops,
+        currencyCode: 'EUR',
+        deliveryFee: 420,
+        totalCompensation: 420,
+        pickupBusinessName: 'Souvlaki Bar',
+        dropoffArea: 'Ανάληψη',
+        pickupLocation: { latitude: 39.362, longitude: 22.942 },
+        dropoffLocation: {
+          latitude: 39.372,
+          longitude: 22.952,
+          street: 'Ιάσονος',
+          houseNumber: '50',
+        },
+      } as unknown as Order,
+    });
+
+    it.each([
+      [
+        'loaded route',
+        {
+          data: {
+            legs: [],
+            stops: [
+              {
+                number: 1,
+                deliveryId: 'held-1',
+                stop: 'PICKUP' as const,
+                latitude: 39.36,
+                longitude: 22.94,
+                done: true,
+              },
+              {
+                number: 2,
+                deliveryId: 'addon-2',
+                stop: 'PICKUP' as const,
+                latitude: 39.362,
+                longitude: 22.942,
+                done: false,
+              },
+            ],
+          },
+          isLoading: false,
+          isError: false,
+        },
+        true,
+      ],
+      [
+        'loading (missing route)',
+        { data: undefined, isLoading: true, isError: false },
+        false,
+      ],
+      [
+        'failed route',
+        { data: undefined, isLoading: false, isError: true },
+        false,
+      ],
+    ])(
+      'add-on offer joined to its held job when stack route is %s: dropoffLabel is empty and no label is rendered',
+      (_label, routeState, hasLoadedStops) => {
+        const { heldJob, addOnOffer } = makeAddOn();
+        mockHomeOrders.dataSourceNew = [addOnOffer];
+        mockHomeOrders.dataSourceInProgress = [heldJob];
+        mockHomeOrders.serverInProgress = [heldJob];
+        mockStackRoute = routeState;
+
+        const { UNSAFE_getByType, getByTestId, queryByTestId } = renderHome();
+
+        const map = UNSAFE_getByType(RouteMap);
+        expect(map.props.dropoffLabel).toBe('');
+        expect(queryByTestId('dropoff-label')).toBeNull();
+        if (hasLoadedStops) {
+          expect(getByTestId('stack-stop-pin-1')).toBeTruthy();
+        } else {
+          expect(map.props.stops).toEqual([]);
+          expect(getByTestId('pickup-pin')).toBeTruthy();
+          expect(getByTestId('dropoff-pin')).toBeTruthy();
+        }
+      },
+    );
+
+    it('add-on offer before the job list has its held job: shows the street label on the map (spec Edge cases)', () => {
+      const { addOnOffer } = makeAddOn();
+      mockHomeOrders.dataSourceNew = [addOnOffer];
+      // Held job has not arrived in the job list yet, so Home shows a single order on the map.
+      mockHomeOrders.dataSourceInProgress = [];
+      mockHomeOrders.serverInProgress = [];
+
+      const { UNSAFE_getByType, getByTestId, queryByTestId } = renderHome();
+
+      expect(getByTestId('add-on-offer-card')).toBeTruthy();
+      expect(queryByTestId('stack-stop-list')).toBeNull();
+      const map = UNSAFE_getByType(RouteMap);
+      expect(map.props.dropoffLabel).toBe('Ιάσονος 50');
+      const label = getByTestId('dropoff-label');
+      expect(label.findByProps({ children: 'Ιάσονος 50' })).toBeTruthy();
+    });
   });
 
   describe('AC-8: Home passes isOneOfTwo to InProgressCell', () => {
@@ -343,14 +506,51 @@ describe('HomeScreen dropoff street on map and job card (spec 0083, AC-6, AC-7, 
       mockHomeOrders.dataSourceInProgress = [job1, job2];
       mockHomeOrders.serverInProgress = [job1, job2];
 
-      const { UNSAFE_getByType, queryByTestId, getByText } = renderHome();
+      const { UNSAFE_getByType, getByTestId, queryByTestId, getByText } =
+        renderHome();
 
       const cell = UNSAFE_getByType(InProgressCell);
       expect(cell.props.isOneOfTwo).toBe(true);
+      expect(getByTestId('stack-stop-list')).toBeTruthy();
       expect(queryByTestId('job-dropoff-place')).toBeNull();
       // The stop list above the card shows the area and street for both orders.
       expect(getByText('Drop off · Κέντρο, Κωνσταντά 112')).toBeTruthy();
       expect(getByText('Drop off · Ανάληψη, Ιάσονος 50')).toBeTruthy();
+    });
+
+    it('shows job-dropoff-place when a held pair has an unusable stop list on the shown order so no stop list is drawn', () => {
+      const [baseJob1, baseJob2] = makePair(true);
+      // groupJobs checks job1's list (valid, with pair-2's pickup first), so Home
+      // shows job2 as the active order with job1 as partner; job2 carries a stale
+      // list for another pair, so stackStopsOf(job2, job1) returns null.
+      const job1: Order = {
+        ...baseJob1,
+        stackStops: [
+          { deliveryId: 'pair-2', stop: 'PICKUP' },
+          { deliveryId: 'pair-1', stop: 'PICKUP' },
+          { deliveryId: 'pair-2', stop: 'DROPOFF' },
+          { deliveryId: 'pair-1', stop: 'DROPOFF' },
+        ],
+      };
+      const job2: Order = {
+        ...baseJob2,
+        stackStops: [
+          { deliveryId: 'pair-2', stop: 'PICKUP' },
+          { deliveryId: 'other-3', stop: 'PICKUP' },
+          { deliveryId: 'pair-2', stop: 'DROPOFF' },
+          { deliveryId: 'other-3', stop: 'DROPOFF' },
+        ],
+      };
+      mockHomeOrders.dataSourceInProgress = [job1, job2];
+      mockHomeOrders.serverInProgress = [job1, job2];
+
+      const { UNSAFE_getByType, getByTestId, queryByTestId } = renderHome();
+
+      expect(queryByTestId('stack-stop-list')).toBeNull();
+      expect(UNSAFE_getByType(InProgressCell).props.isOneOfTwo).toBe(false);
+      expect(getByTestId('job-dropoff-place').props.children).toBe(
+        'Drop off: Ανάληψη, Ιάσονος 50',
+      );
     });
   });
 });

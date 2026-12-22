@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { StackStopList } from './StackStopList';
@@ -195,7 +196,58 @@ describe('StackStopList (spec 0048, row 80, AC-10; spec 0083, AC-3, AC-5)', () =
     expect(pickup2.props.numberOfLines).toBe(1);
     expect(dropoff1.props.numberOfLines).toBeUndefined();
     expect(dropoff2.props.numberOfLines).toBeUndefined();
+    // Drop off text can shrink inside its flex row so long streets wrap instead of overflowing.
+    expect(StyleSheet.flatten(dropoff1.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(dropoff2.props.style).flexShrink).toBe(1);
   });
+
+  it.each([
+    ['offered pair', true, false],
+    ['add-on offer', true, true],
+    ['held pair', false, false],
+  ])(
+    'never shows customer name, phone, floor or doorbell on a %s (spec 0083, AC-10)',
+    (_label, isOffer, addOn) => {
+      const orderWithDetails1: Order = {
+        ...order1,
+        dropoffName: 'Maria Papadopoulou',
+        dropoffPhoneNumber: '+306912345678',
+        dropoffFloor: '3rd',
+        dropoffDoorbell: 'Papadopoulou Bell',
+      } as Order;
+      const orderWithDetails2: Order = {
+        ...order2,
+        dropoffName: 'Nikos Georgiou',
+        dropoffPhoneNumber: '+306987654321',
+        dropoffFloor: '2nd',
+        dropoffDoorbell: 'Georgiou Bell',
+      } as Order;
+
+      const { getByText, toJSON } = render(
+        <StackStopList
+          stops={stops}
+          orders={[orderWithDetails1, orderWithDetails2]}
+          isOffer={isOffer}
+          addOn={addOn}
+        />,
+      );
+
+      expect(getByText('Drop off · Center, Κωνσταντά 112')).toBeTruthy();
+      expect(getByText('Drop off · Port Area, Iasonos 50')).toBeTruthy();
+
+      const rendered = JSON.stringify(toJSON());
+      expect(rendered).not.toContain('Maria');
+      expect(rendered).not.toContain('Papadopoulou');
+      expect(rendered).not.toContain('+306912345678');
+      expect(rendered).not.toContain('3rd');
+      expect(rendered).not.toContain('Papadopoulou Bell');
+      expect(rendered).not.toContain('Nikos');
+      expect(rendered).not.toContain('Georgiou');
+      expect(rendered).not.toContain('+306987654321');
+      expect(rendered).not.toContain('2nd');
+      expect(rendered).not.toContain('Georgiou Bell');
+    },
+  );
 
   describe('on an add-on offer (spec 0048, row 81, decision 81.12; spec 0083, AC-5)', () => {
     // order1 is the rider's held job, order2 is the new offered add-on

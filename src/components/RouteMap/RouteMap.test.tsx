@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { AppState, AppStateStatus, Dimensions } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
-import MapView from 'react-native-maps';
+import MapView, { Marker } from 'react-native-maps';
 import '@app/localization/i18n';
 import { TRACK_FOR_MS } from '@app/hooks/useTrackOnce';
 import { RouteMap } from './RouteMap';
@@ -34,7 +34,16 @@ jest.mock('react-native-maps', () => {
   });
   (MockMapView as any).fitToCoordinates = jest.fn();
   (MockMapView as any).animateToRegion = jest.fn();
-  const MockMarker = (props: any) => mockReact.createElement(View, props);
+  const MockMarker: any = (props: any) => {
+    mockReact.useEffect(() => {
+      MockMarker.onMount(props.testID);
+      return () => MockMarker.onUnmount(props.testID);
+      // Empty deps: only record mount and unmount to detect when React replaces a marker.
+    }, []);
+    return mockReact.createElement(View, props);
+  };
+  MockMarker.onMount = jest.fn();
+  MockMarker.onUnmount = jest.fn();
   const MockPolyline = (props: any) => mockReact.createElement(View, props);
   const MockCallout = (props: any) => mockReact.createElement(View, props);
   return {
@@ -49,6 +58,8 @@ jest.mock('react-native-maps', () => {
 describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   const mockFitToCoordinates = (MapView as any).fitToCoordinates;
   const mockAnimateToRegion = (MapView as any).animateToRegion;
+  const mockMarkerOnMount = (Marker as any).onMount as jest.Mock;
+  const mockMarkerOnUnmount = (Marker as any).onUnmount as jest.Mock;
 
   const ownPos: RoutePoint = { latitude: 39.3622, longitude: 22.9425 };
   const pickupPos: RoutePoint = { latitude: 39.365, longitude: 22.945 };
@@ -1353,8 +1364,9 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     it('tracks view changes on dropoff-label briefly when first drawn and stops after TRACK_FOR_MS', () => {
       jest.useFakeTimers();
+      let unmount: (() => void) | undefined;
       try {
-        const { getByTestId } = render(
+        const rendered = render(
           <RouteMap
             legs={sampleLegs}
             pickup={pickupPos}
@@ -1368,19 +1380,104 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
             bottomInset={100}
           />,
         );
+        unmount = rendered.unmount;
 
-        expect(getByTestId('dropoff-label').props.tracksViewChanges).toBe(true);
+        expect(
+          rendered.getByTestId('dropoff-label').props.tracksViewChanges,
+        ).toBe(true);
 
         act(() => {
           jest.advanceTimersByTime(TRACK_FOR_MS);
         });
 
-        expect(getByTestId('dropoff-label').props.tracksViewChanges).toBe(
-          false,
-        );
+        expect(
+          rendered.getByTestId('dropoff-label').props.tracksViewChanges,
+        ).toBe(false);
       } finally {
+        unmount?.();
+        jest.clearAllTimers();
         jest.useRealTimers();
       }
+    });
+
+    it('refits once with wider label padding when dropoffLabel goes from empty to a street under the same fitKey, and does not refit on a second rerender with the same label', () => {
+      const baseProps = {
+        legs: sampleLegs,
+        pickup: pickupPos,
+        dropoff: dropoffPos,
+        ownPosition: ownPos,
+        restaurantLayerOn: false,
+        pickupPoints: [],
+        onToggleRestaurantLayer: jest.fn(),
+        fitKey: 'order-1-ACCEPTED',
+        bottomInset: 100,
+        topInset: 118,
+      };
+
+      const { rerender } = render(<RouteMap {...baseProps} dropoffLabel="" />);
+
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+
+      mockFitToCoordinates.mockClear();
+      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+
+      // Label appeared on the same fitKey: refits once with the label's wider padding.
+      expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 88, bottom: 196, left: 88 },
+        }),
+      );
+
+      mockFitToCoordinates.mockClear();
+      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+
+      // Second rerender with the same label does not fit again.
+      expect(mockFitToCoordinates).not.toHaveBeenCalled();
+    });
+
+    it('unmounts the old label marker and mounts a new one when the street changes', () => {
+      const baseProps = {
+        legs: sampleLegs,
+        pickup: pickupPos,
+        dropoff: dropoffPos,
+        ownPosition: ownPos,
+        restaurantLayerOn: false,
+        pickupPoints: [],
+        onToggleRestaurantLayer: jest.fn(),
+        fitKey: 'order-1-ACCEPTED',
+        bottomInset: 100,
+      };
+
+      const { rerender, getByText } = render(
+        <RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />,
+      );
+
+      expect(getByText('Κωνσταντά 112')).toBeTruthy();
+      expect(mockMarkerOnMount).toHaveBeenCalledWith('dropoff-label');
+      expect(mockMarkerOnUnmount).not.toHaveBeenCalledWith('dropoff-label');
+
+      mockMarkerOnMount.mockClear();
+      mockMarkerOnUnmount.mockClear();
+
+      // Same street keeps the existing marker mounted.
+      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+      expect(mockMarkerOnUnmount).not.toHaveBeenCalledWith('dropoff-label');
+      expect(mockMarkerOnMount).not.toHaveBeenCalledWith('dropoff-label');
+
+      // A new street unmounts the old marker and creates a new one so Android
+      // does not resize the old bitmap.
+      rerender(<RouteMap {...baseProps} dropoffLabel="Ιάσονος 50" />);
+      expect(mockMarkerOnUnmount).toHaveBeenCalledWith('dropoff-label');
+      expect(mockMarkerOnMount).toHaveBeenCalledWith('dropoff-label');
+      expect(getByText('Ιάσονος 50')).toBeTruthy();
     });
   });
 });
