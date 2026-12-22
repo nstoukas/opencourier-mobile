@@ -28,6 +28,8 @@ export const JOB_READY_UPDATED_EVENT = 'JOB_READY_UPDATED';
 export const JOB_EDITED_EVENT = 'JOB_EDITED';
 // Dispatch marked a job this rider held delivered for them (spec 0055).
 export const JOB_FINISHED_BY_DISPATCH_EVENT = 'JOB_FINISHED_BY_DISPATCH';
+// Dispatch recorded for this rider what happened to cancelled food (spec 0081).
+export const FOOD_OUTCOME_BY_DISPATCH_EVENT = 'FOOD_OUTCOME_BY_DISPATCH';
 // Dispatch answered this rider's removal request (spec 0035).
 export const REMOVAL_REQUEST_DECIDED_EVENT = 'REMOVAL_REQUEST_DECIDED';
 // Dispatch answered this rider's split request (spec 0047).
@@ -132,6 +134,8 @@ export type LiveConnectionHandlers = {
   onJobEdited?: (message: unknown) => void;
   // Dispatch finished a held job for the rider (spec 0055); the raw message, read by `parseJobFinished`.
   onJobFinishedByDispatch?: (message: unknown) => void;
+  // Dispatch recorded what happened to cancelled food (spec 0081); the raw message, read by `parseFoodOutcomeRecorded`.
+  onFoodOutcomeByDispatch?: (message: unknown) => void;
   // Dispatch answered a removal request (spec 0035); the raw message, read by `parseRemovalDecision`.
   onRemovalRequestDecided?: (message: unknown) => void;
   onSplitRequestDecided?: (message: unknown) => void;
@@ -217,6 +221,9 @@ export class LiveConnection {
     );
     socket.on(JOB_FINISHED_BY_DISPATCH_EVENT, (message: unknown) =>
       this.handlers.onJobFinishedByDispatch?.(message),
+    );
+    socket.on(FOOD_OUTCOME_BY_DISPATCH_EVENT, (message: unknown) =>
+      this.handlers.onFoodOutcomeByDispatch?.(message),
     );
     socket.on(REMOVAL_REQUEST_DECIDED_EVENT, (message: unknown) =>
       this.handlers.onRemovalRequestDecided?.(message),

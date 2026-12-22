@@ -287,6 +287,10 @@ const translations: typeof en = {
     'Ο συντονισμός σημείωσε την #{{shortId}} ως παραδομένη.',
   job_finished_offline: 'Είσαι εκτός σύνδεσης.',
   job_finished_channel: 'Παραγγελίες που ολοκλήρωσε ο συντονισμός',
+  // Spec 0081 (AC-13): dispatch recorded what happened to cancelled food for the rider.
+  food_outcome_returned: 'Η διανομή κατέγραψε επιστροφή φαγητού, #{{code}}',
+  food_outcome_not_returned:
+    'Η διανομή κατέγραψε μη επιστροφή φαγητού, #{{code}}',
   job_edited_notice: '{{restaurant}}: {{what}}',
   job_edited_line: 'Αλλαγή από το κατάστημα: {{what}}',
   job_edited_notes: 'σημειώσεις',

@@ -273,7 +273,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_MESSAGE_CODE has a non-empty template in both server/en and server/el', () => {
       const codeNames = Object.keys(EVENT_MESSAGE_CODES);
-      expect(codeNames.length).toBe(96); // 96 since rows 253 (CANCELED_BY_ADMIN_WITH_NOTE) and 262 (NO_COURIER_AVAILABLE_SKIPPING)
+      expect(codeNames.length).toBe(98); // 98 since row 324 (FOOD_RETURNED_BY_ADMIN, FOOD_NOT_RETURNED_BY_ADMIN)
 
       for (const code of codeNames) {
         expect(serverEnEvents[code]).toBeDefined();

@@ -273,6 +273,9 @@ export default {
   job_finished_by_dispatch: 'Dispatch marked #{{shortId}} delivered.',
   job_finished_offline: "You're Offline.",
   job_finished_channel: 'Jobs finished by dispatch',
+  // Spec 0081 (AC-13): dispatch recorded what happened to cancelled food for the rider.
+  food_outcome_returned: 'Dispatch recorded food returned, #{{code}}',
+  food_outcome_not_returned: 'Dispatch recorded food not returned, #{{code}}',
   job_edited_notice: '{{restaurant}}: {{what}}',
   job_edited_line: 'Restaurant changed: {{what}}',
   job_edited_notes: 'notes',

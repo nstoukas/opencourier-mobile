@@ -7,6 +7,7 @@
 // about an offer the server has already made, ended or recorded.
 
 import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
+import { receiveFoodOutcome } from '@app/services/foodOutcomeNotice/foodOutcomeNotice';
 import { receiveDispatchStopNotice } from '@app/services/dispatchStopNotice/dispatchStopNotice';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
@@ -135,6 +136,16 @@ export const onRemoteMessage = async (
     if (await AsyncStorage.getItem('token')) {
       await receiveJobFinished(message.data).catch(error =>
         console.log('Could not show the job finished notice', error),
+      );
+    }
+    return;
+  }
+  // Spec 0081 (AC-13): dispatch recorded for the rider what happened to cancelled food. Awaited, so a phone woken
+  // only for this push reads its saved marks and posts the notice before Android puts the app back to sleep.
+  if (message.data?.type === 'FOOD_OUTCOME_BY_DISPATCH') {
+    if (await AsyncStorage.getItem('token')) {
+      await receiveFoodOutcome(message.data, queryClient).catch(error =>
+        console.log('Could not show the food outcome notice', error),
       );
     }
     return;

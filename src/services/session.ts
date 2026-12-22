@@ -6,6 +6,7 @@ import { clearRemovalNotices } from './removalNotice/removalNotice';
 import { clearJobEditMarks } from './jobEdits/jobEditMarks';
 import { clearJobEditedNotices } from './readyNotice/readyNotice';
 import { clearJobFinishedNotices } from './jobFinished/jobFinished';
+import { clearFoodOutcomeNotices } from './foodOutcomeNotice/foodOutcomeNotice';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
 import { clearChatSeen } from './chat/chatSeen';
@@ -175,6 +176,8 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   await clearJobEditedNotices();
   // Nor the notices that dispatch finished a job for them (spec 0055).
   await clearJobFinishedNotices();
+  // Nor the notices that dispatch recorded what happened to their cancelled food (spec 0081).
+  await clearFoodOutcomeNotices();
   clearSplitNotices();
   // Nor a dispatch stop notice sent to them (row 207).
   clearDispatchStopNotices();

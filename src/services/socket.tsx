@@ -1,4 +1,5 @@
 import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
+import { receiveFoodOutcome } from '@app/services/foodOutcomeNotice/foodOutcomeNotice';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
   showJobEditedNotice,
@@ -177,6 +178,13 @@ const SocketProvider = ({ children }: Props) => {
       onJobFinishedByDispatch: (message: unknown) => {
         receiveJobFinished(message).catch(error =>
           console.log('Could not show the job finished notice', error),
+        );
+      },
+      // Spec 0081 (AC-13): dispatch recorded for the rider what happened to cancelled food. No
+      // DELIVERY_STATUS_UPDATED comes with it, so this reads the cancelled jobs and Earnings again itself.
+      onFoodOutcomeByDispatch: (message: unknown) => {
+        receiveFoodOutcome(message, queryClient).catch(error =>
+          console.log('Could not show the food outcome notice', error),
         );
       },
       // Row 164: the restaurant changed a held job's notes or times. The card is

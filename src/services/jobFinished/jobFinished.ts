@@ -54,7 +54,8 @@ export const jobFinishedNoticeText = (
 // Which deliveries' notices were already posted while the app runs, so the live copy and the push show once.
 const shown = new Set<string>();
 
-const ensureChannel = async () => {
+// Exported for the food outcome notice (spec 0081), which is posted on the same quiet channel.
+export const ensureJobFinishedChannel = async () => {
   if (Platform.OS !== 'android') {
     return;
   }
@@ -75,7 +76,7 @@ export const receiveJobFinished = async (raw: unknown): Promise<void> => {
   // Marked before the first await, so the two copies arriving together post one notice; given back on failure.
   shown.add(finished.deliveryId);
   try {
-    await ensureChannel();
+    await ensureJobFinishedChannel();
     const text = jobFinishedNoticeText(finished, i18next.t.bind(i18next));
     await notifee.displayNotification({
       // One id per delivery, so a second copy that slips through replaces the first instead of stacking.
