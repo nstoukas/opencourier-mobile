@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -17,6 +18,7 @@ import {
   typeScale,
   withAlpha,
 } from '@app/styles/theme';
+import { mapStyle } from '@app/styles/mapStyle';
 import { Icon } from '@app/components/Icon/Icon';
 import { StackIcon } from 'phosphor-react-native/src/icons/Stack';
 import { CrosshairIcon } from 'phosphor-react-native/src/icons/Crosshair';
@@ -59,6 +61,12 @@ type Props = {
 
 // One empty list for every single order, so the memo below keeps its value.
 const NO_STOPS: RouteStop[] = [];
+
+// Spec 0084 (AC-1): the leg ridden now, and the one after it.
+const ROUTE_WIDTH = 6;
+const ROUTE_NEXT_WIDTH = 4;
+// The two map buttons, one over the other, with the gap between them and above the panel.
+const MAP_BUTTONS_HEIGHT = 2 * control.xl + space['2'] + 2 * space['4'];
 
 const ZOOMED_IN = { latitudeDelta: 0.02, longitudeDelta: 0.02 };
 
@@ -186,6 +194,8 @@ export const RouteMap = ({
         // The rider is drawn below from the phone's own fix; the map's own
         // location dot would start a second location reader (row 67).
         showsUserLocation={false}
+        // The grey map (spec 0084, AC-1). Google's rules, so Android only.
+        customMapStyle={Platform.OS === 'android' ? mapStyle : undefined}
         toolbarEnabled={false}>
         {legs.map((leg, index) => (
           <Polyline
@@ -193,12 +203,10 @@ export const RouteMap = ({
             key={`${leg.kind}-${leg.toStopNumber ?? index}`}
             testID={`route-leg-${leg.kind}`}
             coordinates={leg.points}
-            strokeWidth={5}
+            strokeWidth={isRiderLeg(leg) ? ROUTE_WIDTH : ROUTE_NEXT_WIDTH}
             lineCap="round"
             strokeColor={
-              isRiderLeg(leg)
-                ? color.route
-                : withAlpha(color['muted-foreground'], 0.7)
+              isRiderLeg(leg) ? color.route : color['muted-foreground']
             }
           />
         ))}
@@ -286,30 +294,33 @@ export const RouteMap = ({
           </StillMarker>
         )}
       </MapView>
-      {/* Just above the card, clear of the banners at the top of home. */}
-      <View style={[styles.mapButtons, { bottom: bottomInset + space['4'] }]}>
-        <TouchableOpacity
-          testID="map-layers-button"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: restaurantLayerOn }}
-          accessibilityLabel={t('translations:map_restaurant_layer')}
-          style={[styles.mapButton, restaurantLayerOn && styles.mapButtonOn]}
-          onPress={onToggleRestaurantLayer}>
-          <Icon
-            icon={StackIcon}
-            weight={restaurantLayerOn ? 'fill' : 'regular'}
-            tone={restaurantLayerOn ? 'primary-foreground' : 'foreground'}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity
-          testID="map-recentre-button"
-          accessibilityRole="button"
-          accessibilityLabel={t('translations:map_recentre')}
-          style={styles.mapButton}
-          onPress={frame}>
-          <Icon icon={CrosshairIcon} />
-        </TouchableOpacity>
-      </View>
+      {/* Just above the panel. Hidden when the map left between the notices and the panel is too
+          short for them, so they never lie under a notice (spec 0084, AC-11). */}
+      {windowHeight - topInset - bottomInset >= MAP_BUTTONS_HEIGHT && (
+        <View style={[styles.mapButtons, { bottom: bottomInset + space['4'] }]}>
+          <TouchableOpacity
+            testID="map-layers-button"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: restaurantLayerOn }}
+            accessibilityLabel={t('translations:map_restaurant_layer')}
+            style={[styles.mapButton, restaurantLayerOn && styles.mapButtonOn]}
+            onPress={onToggleRestaurantLayer}>
+            <Icon
+              icon={StackIcon}
+              weight={restaurantLayerOn ? 'fill' : 'regular'}
+              tone={restaurantLayerOn ? 'primary-foreground' : 'foreground'}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="map-recentre-button"
+            accessibilityRole="button"
+            accessibilityLabel={t('translations:map_recentre')}
+            style={styles.mapButton}
+            onPress={frame}>
+            <Icon icon={CrosshairIcon} />
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 };

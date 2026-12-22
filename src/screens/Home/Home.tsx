@@ -5,13 +5,8 @@ import ActionSheet from 'react-native-action-sheet';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { styles } from './Home.styles';
-import { DispatchStopBanner } from '@app/components/DispatchStopBanner/DispatchStopBanner';
-import { ShiftBanner } from '@app/components/ShiftBanner/ShiftBanner';
-import { TimeWorkedCounter } from '@app/components/TimeWorkedCounter/TimeWorkedCounter';
 import { CancelledJobCard } from '@app/components/CancelledJobCard/CancelledJobCard';
 import { TakenAwayJobCard } from '@app/components/TakenAwayJobCard/TakenAwayJobCard';
-import { RemovalNotices } from '@app/components/RemovalNotices/RemovalNotices';
-import { RefusedSteps } from '@app/components/RefusedSteps/RefusedSteps';
 import { NewOrderCell } from '@app/components/NewOrderCell/NewOrderCell';
 import { StackOfferCell } from '@app/components/StackOfferCell/StackOfferCell';
 import { AddOnOfferCell } from '@app/components/AddOnOfferCell/AddOnOfferCell';
@@ -21,7 +16,8 @@ import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import type { JobActionProps } from '@app/components/JobFooter/useJobActions';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
-import { HomeTopSlot } from '@app/components/HomeTopSlot/HomeTopSlot';
+import { HomeBar } from '@app/components/HomeBar/HomeBar';
+import { MapNotices } from '@app/components/MapNotices/MapNotices';
 import { HomeCard, HomeCardMode } from '@app/components/HomeCard/HomeCard';
 import { NoteStop, Order, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
@@ -31,13 +27,11 @@ import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { useHomeOrders } from '@app/hooks/useHomeOrders';
+import { useChangeStatus } from '@app/hooks/useChangeStatus';
+import { useHomeNotices } from '@app/hooks/useHomeNotices';
 import useUser from '@app/hooks/useUser';
 import { useIsDispatchStopped } from '@app/hooks/useDispatchState';
-import {
-  setNoteDeleted,
-  setStatusConfirm,
-} from '@app/navigation/modalCallbacks';
-import { useConnectionStatus } from '@app/services/socket';
+import { setNoteDeleted } from '@app/navigation/modalCallbacks';
 import { prepareToGoOnline } from '@app/services/offerPush/goOnlineChecks';
 import { confirmLocationForOnline } from '@app/services/locationForOnline';
 import { cancelOfferAlert } from '@app/services/offerPush/offerAlert';
@@ -73,9 +67,7 @@ import { useNavigateTo } from '@app/hooks/useNavigateTo';
 import { useLocationPermission } from '@app/hooks/useLocationPermission';
 import { OfferAnswers } from '@app/components/OfferAnswers/OfferAnswers';
 import { SosHoldButton } from '@app/components/SosHoldButton/SosHoldButton';
-import { SosActiveBanner } from '@app/components/SosActiveBanner/SosActiveBanner';
-import { LocationOffBanner } from '@app/components/LocationOffBanner/LocationOffBanner';
-import { beginSos, openSosScreen, useSosRecord } from '@app/hooks/useSos';
+import { beginSos, useSosRecord } from '@app/hooks/useSos';
 import { isSharing } from '@app/services/sosStore';
 import { setOwnPosition, useOwnPosition } from '@app/services/ownPosition';
 import {
@@ -137,7 +129,6 @@ export const HomeScreen = ({ navigation }: Props) => {
   const withdrawRemoval = useWithdrawRemoval();
   // Spec 0047: leaving an order dispatch did not split in time.
   const leaveSplit = useLeaveSplit();
-  const connectionStatus = useConnectionStatus();
   const navigateTo = useNavigateTo();
   const { locationPermission, requestLocationPermission } =
     useLocationPermission();
@@ -347,7 +338,8 @@ export const HomeScreen = ({ navigation }: Props) => {
   const allLegs = (shownStack ? stackRoute.data?.legs : route.data) ?? [];
   const legs = visibleLegs(allLegs, ownPosition);
   const lines = legLines(legs);
-  const routeUnavailable = shownRoute.isError && shownRoute.data === undefined;
+  // The route could not be had (OSRM down, no signal). Still loading says nothing (spec 0084, AC-19).
+  const routeMissing = shownRoute.isError && shownRoute.data === undefined;
   const mapStops = shownStack ? stackRoute.data?.stops ?? [] : [];
 
   // AC-11: the restaurant layer.
@@ -367,6 +359,17 @@ export const HomeScreen = ({ navigation }: Props) => {
   // The top slot's height (badge, hours, SOS, banners), so the map's fit keeps
   // pins out from under it, as the card's height does at the bottom.
   const [topSlotHeight, setTopSlotHeight] = useState(0);
+
+  // Spec 0084: everything Home has to say, the most urgent first.
+  const notices = useHomeNotices({
+    userStatus,
+    courierId: user?.id,
+    inFront: isFocused,
+    sosActive,
+    holdsJob,
+    routeMissingFor: routeMissing && shown ? shown.kind : null,
+  });
+  const [noticesOpen, setNoticesOpen] = useState(false);
 
   // Spec 0053: the riders' notes on a held job's stop. Adding and editing open the note screen,
   // deleting asks first; upvote and flag go straight to the server.
@@ -390,11 +393,9 @@ export const HomeScreen = ({ navigation }: Props) => {
     retentionDays: jobContact?.addressNoteRetentionDays,
   });
 
-  const confirmStatus = (newStatus: UserStatus) => {
-    // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
-    setStatusConfirm(() => updateStatus(newStatus));
-    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus });
-  };
+  const changeStatus = useChangeStatus(newStatus =>
+    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus }),
+  );
 
   // Changes after a refused swipe, so the Go Online knob springs back (a
   // ButtonSwipe only resets when its key changes).
@@ -534,7 +535,6 @@ export const HomeScreen = ({ navigation }: Props) => {
         addressNotesFor={addressNotesFor}
         toRestaurant={lines.toRestaurant}
         toCustomer={lines.toCustomer}
-        routeUnavailable={routeUnavailable}
         onNavigate={onNavigate}
         // Only when the stop list above really shows the address; without the
         // list, the card must say it (spec 0083, AC-8).
@@ -679,41 +679,39 @@ export const HomeScreen = ({ navigation }: Props) => {
         bottomInset={cardHeight}
         topInset={topSlotHeight}
       />
-      <HomeTopSlot
+      <HomeBar
         userStatus={userStatus}
-        connectionStatus={connectionStatus}
         onMenu={() => navigation.toggleDrawer()}
-        onHeight={setTopSlotHeight}
+        onStatus={() => navigation.navigate(RootScreen.StatusSheet)}
+        inFront={isFocused}
+        // Only the closed list counts for the map's fit (spec 0084, AC-13).
+        onHeight={height => {
+          if (!noticesOpen) {
+            setTopSlotHeight(height);
+          }
+        }}
         sosAction={
           showSosPill ? <SosHoldButton onHeld={onSosHeld} /> : undefined
-        }
-        // The open shift's time, money and € per hour (spec 0040, AC-10),
-        // in the top row between the badge and SOS.
-        middle={<TimeWorkedCounter inFront={isFocused} />}>
-        {/* The rider's own SOS is active (spec 0022, AC-3). */}
-        {sosActive && <SosActiveBanner onPress={() => openSosScreen()} />}
-        {/* Row 156: Online with the phone's location switched off. */}
-        <LocationOffBanner userStatus={userStatus} />
-        {/* On shift or free, while the co-op runs shifts (spec 0027). */}
-        <ShiftBanner inFront={isFocused} />
-        {/* Dispatch stopped for heat or a storm, or about to be (spec 0014). */}
-        <DispatchStopBanner inFront={isFocused} />
-        {/* Spec 0015: a job this rider held was cancelled. */}
-        <CancelledJobCard
+        }>
+        <MapNotices
+          notices={notices}
+          offerId={shown?.kind === 'offer' ? shown.order.id : null}
           inFront={isFocused}
-          onShowingChange={setCancelledShowing}
+          open={noticesOpen}
+          onOpenChange={setNoticesOpen}
         />
-        {/* Spec 0070: a job this rider held was taken away. One full screen card at a time: a cancelled one first. */}
-        <TakenAwayJobCard
-          inFront={isFocused}
-          onOpenChat={openDispatchChat}
-          covered={cancelledShowing !== false}
-        />
-        {/* Spec 0035: dispatch's answer to a removal request, until tapped. */}
-        <RemovalNotices />
-        {/* Steps the co-op refused after they waited for signal (spec 0009). */}
-        <RefusedSteps courierId={user?.id} />
-      </HomeTopSlot>
+      </HomeBar>
+      {/* Spec 0015: a job this rider held was cancelled. */}
+      <CancelledJobCard
+        inFront={isFocused}
+        onShowingChange={setCancelledShowing}
+      />
+      {/* Spec 0070: a job this rider held was taken away. One full screen card at a time: a cancelled one first. */}
+      <TakenAwayJobCard
+        inFront={isFocused}
+        onOpenChat={openDispatchChat}
+        covered={cancelledShowing !== false}
+      />
       <HomeCard
         mode={cardMode()}
         pager={{
@@ -726,9 +724,9 @@ export const HomeScreen = ({ navigation }: Props) => {
         isLoading={isLoading ?? false}
         onGoOnline={onGoOnline}
         goOnlineAttempt={goOnlineAttempt}
-        onLastCall={() => confirmStatus(UserStatus.LastCall)}
+        onLastCall={() => changeStatus(UserStatus.LastCall)}
         onStayOnline={() => updateStatus(UserStatus.Online)}
-        onGoOffline={() => confirmStatus(UserStatus.Offline)}
+        onGoOffline={() => changeStatus(UserStatus.Offline)}
         onHeight={setCardHeight}
         dispatchStopped={dispatchStopped}
         footer={renderFooter()}>

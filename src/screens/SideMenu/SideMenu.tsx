@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Alert, Linking } from 'react-native';
 import { RootScreen } from '@app/navigation/types';
-import { setStatusConfirm } from '@app/navigation/modalCallbacks';
 import { styles } from './SideMenu.styles';
 import {
   DrawerContentComponentProps,
@@ -24,6 +23,7 @@ import {
 import { clearSavedQueries } from '@app/services/queryPersistence';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useUser from '@app/hooks/useUser';
+import { useChangeStatus } from '@app/hooks/useChangeStatus';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { syncShiftReminders } from '@app/services/shifts/shiftReminder';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,8 +31,6 @@ import { LOGOUT_OFFLINE_TIMEOUT_MS } from '@app/utilities/constants';
 import { services } from '@app/services/service';
 import { unregisterThisPhone } from '@app/services/offerPush/registration';
 import { cancelAllOfferAlerts } from '@app/services/offerPush/offerAlert';
-import { prepareToGoOnline } from '@app/services/offerPush/goOnlineChecks';
-import { confirmLocationForOnline } from '@app/services/locationForOnline';
 import { useChatUnseen } from '@app/hooks/useChat';
 import { MainScreens } from '@app/navigation/main/types';
 
@@ -84,8 +82,6 @@ export const SideMenu = ({ navigation }: Props) => {
   const queryClient = useQueryClient();
 
   const [status, setStatus] = useState<string | undefined>(user?.status);
-
-  const { updateStatus } = useUser();
 
   const isSwitchOn = (item: SideMenuItem) => {
     switch (item) {
@@ -245,32 +241,10 @@ export const SideMenu = ({ navigation }: Props) => {
     }
   };
 
-  const onUserStatusSelect = (newStatus: UserStatus) => {
-    if (newStatus === status) {
-      return;
-    }
-    if (status === UserStatus.Offline && newStatus === UserStatus.LastCall) {
-      return;
-    }
-    // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
-    setStatusConfirm(async () => {
-      if (newStatus === UserStatus.Online) {
-        // Location first: refused, the rider stays as they are and is told
-        // why (row 17, spec 0039, AC-16).
-        if (
-          !(await confirmLocationForOnline(() => requestLocationPermission()))
-        ) {
-          return;
-        }
-        // Then, the first time, ask for the alert permissions; every time,
-        // warn if the phone is on silent (spec 0003, AC-8, AC-9). The rider
-        // decides; either answer goes Online.
-        await prepareToGoOnline();
-      }
-      updateStatus(newStatus);
-    });
-    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus });
-  };
+  // Spec 0084 (AC-5): the same confirm and checks as Home's bar.
+  const onUserStatusSelect = useChangeStatus(newStatus =>
+    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus }),
+  );
 
   return (
     <DrawerContentScrollView>

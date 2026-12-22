@@ -1,14 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Linking,
-  Modal,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Linking, Modal, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReportFullScreenCard } from '@app/services/fullScreenCards';
+import { useReportSetAsideJob } from '@app/services/setAsideJobs';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
 import { useJobContact } from '@app/hooks/useJobContact';
@@ -34,6 +28,11 @@ type Props = {
   // nothing, but stays mounted, so its list keeps polling and alerting and a card set aside with Later stays set aside.
   covered?: boolean;
 };
+
+// The order as the rest of the app names it: its code, the last six characters of the delivery id (spec 0021), never the
+// restaurant's own reference, which can be long (seen on the emulator, run7.19).
+const orderOf = (job: { restaurantName: string; deliveryId: string }): string =>
+  `${job.restaurantName} · #${orderCodeOf(job.deliveryId)}`;
 
 // Spec 0070 (row 225). A job this rider held was taken away: given to another rider, or returned by a dispatch stop.
 // Covers the screen like a cancelled job (Home shows it only when no cancelled job is showing, AC-8): what happened, the
@@ -63,6 +62,23 @@ export const TakenAwayJobCard = ({
     : undefined;
   // Covering the screen: the full card, not its banner. The privacy notice waits while it does (review of spec 0078).
   useReportFullScreenCard('takenAway', !!job && !covered && !later.has(job.id));
+  // Set aside with Later: Home's notices show it, and a tap there brings this card back (spec 0084).
+  useReportSetAsideJob(
+    job && !covered && later.has(job.id)
+      ? {
+          kind: 'job-taken-away',
+          id: job.id,
+          title: takenAwayTitle(job),
+          line: orderOf(job),
+          open: () =>
+            setLater(previous => {
+              const next = new Set(previous);
+              next.delete(job.id);
+              return next;
+            }),
+        }
+      : null,
+  );
   if (!job || covered) {
     return null;
   }
@@ -72,31 +88,12 @@ export const TakenAwayJobCard = ({
     setAcknowledged(previous => new Set(previous ?? []).add(job.id));
   };
   const setAside = () => setLater(previous => new Set(previous).add(job.id));
-  const bringBack = () =>
-    setLater(previous => {
-      const next = new Set(previous);
-      next.delete(job.id);
-      return next;
-    });
 
-  // The order as the rest of the app names it: its code, the last six characters of the delivery id (spec 0021), never the
-  // restaurant's own reference, which can be long (seen on the emulator, run7.19).
-  const order = `${job.restaurantName} · #${orderCodeOf(job.deliveryId)}`;
+  const order = orderOf(job);
   const dispatchPhone = contact?.dispatchPhoneNumber ?? null;
 
   if (later.has(job.id)) {
-    return (
-      <View style={styles.bannerWrap}>
-        <TouchableOpacity
-          style={styles.reminder}
-          onPress={bringBack}
-          accessibilityRole="button"
-          testID="taken-away-banner">
-          <Text style={styles.reminderTitle}>{takenAwayTitle(job)}</Text>
-          <Text style={styles.reminderText}>{order}</Text>
-        </TouchableOpacity>
-      </View>
-    );
+    return null;
   }
 
   return (

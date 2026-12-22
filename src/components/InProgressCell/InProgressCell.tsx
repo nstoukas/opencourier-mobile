@@ -68,9 +68,6 @@ type Props = {
   // Spec 0018 (AC-7): each leg's km, from the co-op's route.
   toRestaurant?: LegFigures;
   toCustomer?: LegFigures;
-  // The route could not be had (OSRM down, no signal): the card says so
-  // instead of the km (spec 0018, AC-6).
-  routeUnavailable?: boolean;
   // Row 138: the job's ⋯ button (`JobActionsButton`), drawn at the right of the current
   // stop's address. Left out, nothing is drawn there.
   actionsButton?: React.ReactNode;
@@ -128,7 +125,6 @@ export const InProgressCell = ({
   addressNotesFor,
   toRestaurant,
   toCustomer,
-  routeUnavailable = false,
   actionsButton,
   isOneOfTwo = false,
 }: Props) => {
@@ -184,11 +180,6 @@ export const InProgressCell = ({
         toRestaurant={toRestaurant}
         toCustomer={toCustomer}
       />
-      {routeUnavailable && !toRestaurant && !toCustomer ? (
-        <Text style={styles.secondary} testID="route-unavailable">
-          {t('translations:route_not_available')}
-        </Text>
-      ) : null}
       {/* Spec 0046 (AC-7): at every step, so the rider knows at the door too
           that a colleague brings the rest. */}
       {leg !== '' ? (

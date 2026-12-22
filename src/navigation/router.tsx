@@ -5,6 +5,7 @@ import { LoadingScreen } from '@app/screens/Loading/Loading';
 import { AuthStack } from '@app/navigation/auth/AuthNavigation';
 import { MainStack } from './main/MainNavigation';
 import { StatusPopupScreen } from '@app/screens/StatusPopup/StatusPopupScreen';
+import { StatusSheetScreen } from '@app/screens/StatusSheet/StatusSheetScreen';
 import { useOfferPushRegistration } from '@app/services/offerPush/registration';
 import { AddNote } from '@app/screens/AddNote/AddNote';
 import { DeleteNote } from '@app/screens/DeleteNote/DeleteNote';
@@ -102,6 +103,11 @@ export const Router = () => {
             <RootStack.Screen
               name={RootScreen.UserStatusModal}
               component={StatusPopupScreen}
+              options={{ headerShown: false, presentation: 'transparentModal' }}
+            />
+            <RootStack.Screen
+              name={RootScreen.StatusSheet}
+              component={StatusSheetScreen}
               options={{ headerShown: false, presentation: 'transparentModal' }}
             />
             <RootStack.Screen

@@ -1,9 +1,11 @@
 import React, { ReactNode } from 'react';
 import {
+  StyleProp,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  ViewStyle,
   useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +17,9 @@ import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { Icon } from '@app/components/Icon/Icon';
 import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
+import { FlagCheckeredIcon } from 'phosphor-react-native/src/icons/FlagCheckered';
+import { MopedIcon } from 'phosphor-react-native/src/icons/Moped';
+import { PowerIcon } from 'phosphor-react-native/src/icons/Power';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 import {
   color,
@@ -83,67 +88,88 @@ export const HomeCard = ({
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   // Row 217: the window's current height, so the cap follows a resize.
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
 
-  const idle = () => {
+  // Side by side, or one above the other when large letters need the width (AC-7).
+  const twoButtons = [styles.two, fontScale > 1.3 && styles.stacked];
+  const buttonStyle = fontScale > 1.3 ? undefined : styles.half;
+
+  const goOffline = (style?: StyleProp<ViewStyle>) => (
+    <Button
+      style={style}
+      type={ButtonType.white}
+      icon={PowerIcon}
+      title={t('translations:go_offline')}
+      onPress={onGoOffline}
+    />
+  );
+
+  // The words of each idle state: a title, and a line when there is more to say.
+  const idleWords = (): { title: string; line?: string } | null => {
+    switch (mode) {
+      case HomeCardMode.Offline:
+        return {
+          title: t('translations:offline_panel_title'),
+          line: t('translations:offline_no_new_offers'),
+        };
+      case HomeCardMode.Online:
+        return dispatchStopped
+          ? null
+          : { title: t('translations:waiting_for_offers') };
+      case HomeCardMode.LastCall:
+        return {
+          title: t('translations:last_call'),
+          line: t('translations:ending_soon'),
+        };
+      default:
+        return null;
+    }
+  };
+
+  const idleActions = () => {
     switch (mode) {
       case HomeCardMode.Offline:
         return (
           <ButtonSwipe
             key={`go-online-${goOnlineAttempt}`}
-            style={styles.swipe}
             isSwiped={false}
             onSwiped={onGoOnline}
             enabled={true}
-            title={t('translations:go_online')}
-            subtitle={t('translations:slide_to_start')}
+            icon={MopedIcon}
+            title={t('translations:slide_to_online')}
             isLoading={isLoading}
           />
         );
       case HomeCardMode.Online:
         return (
-          <>
-            {!dispatchStopped && (
-              <Text style={styles.message} testID="home-card-waiting">
-                {t('translations:waiting_for_offers')}
-              </Text>
-            )}
+          <View style={twoButtons}>
             <Button
-              type={ButtonType.black}
+              style={buttonStyle}
+              type={ButtonType.yellow}
+              icon={FlagCheckeredIcon}
               title={t('translations:last_call_button')}
               onPress={onLastCall}
             />
-            <Button
-              style={styles.secondButton}
-              type={ButtonType.white}
-              title={t('translations:go_offline')}
-              onPress={onGoOffline}
-            />
-          </>
+            {goOffline(buttonStyle)}
+          </View>
         );
       case HomeCardMode.LastCall:
         return (
           <>
-            <Text style={styles.message} testID="home-card-last-call">
-              {t('translations:last_call_explained')}
-            </Text>
             <Button
               type={ButtonType.black}
               title={t('translations:stay_online')}
               onPress={onStayOnline}
             />
-            <Button
-              style={styles.secondButton}
-              type={ButtonType.white}
-              title={t('translations:go_offline')}
-              onPress={onGoOffline}
-            />
+            {goOffline()}
           </>
         );
       default:
         return null;
     }
   };
+
+  const words = idleWords();
 
   return (
     <View
@@ -187,7 +213,22 @@ export const HomeCard = ({
           {footer}
         </>
       ) : (
-        <View style={styles.idle}>{idle()}</View>
+        <View style={styles.idle}>
+          {/* The words scroll at the largest letters; the buttons stay (AC-10). */}
+          {words && (
+            <ScrollView
+              style={{ maxHeight: windowHeight / 3 }}
+              testID="home-card-words">
+              <Text style={styles.title} accessibilityRole="header">
+                {words.title}
+              </Text>
+              {words.line ? (
+                <Text style={styles.line}>{words.line}</Text>
+              ) : null}
+            </ScrollView>
+          )}
+          {idleActions()}
+        </View>
       )}
     </View>
   );
@@ -199,27 +240,37 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: color.card,
+    backgroundColor: color.popover,
+    // Android draws no shadow upwards, so a hairline marks the edge there.
+    borderTopWidth: 1,
+    borderColor: color.border,
     borderTopLeftRadius: radius['2xl'],
     borderTopRightRadius: radius['2xl'],
     paddingTop: space['3'],
-    ...shadow.lg,
+    ...shadow.up,
   },
   idle: {
+    paddingTop: space['1'],
     paddingHorizontal: space['4'],
+    gap: space['3'],
+  },
+  title: {
+    ...typeScale.h2,
+    color: color.foreground,
+  },
+  line: {
+    ...typeScale.body,
+    color: color['muted-foreground'],
+  },
+  two: {
+    flexDirection: 'row',
     gap: space['2'],
   },
-  swipe: {
-    alignSelf: 'center',
+  stacked: {
+    flexDirection: 'column',
   },
-  message: {
-    ...typeScale.body,
-    color: color.foreground,
-    textAlign: 'center',
-    marginBottom: space['2'],
-  },
-  secondButton: {
-    marginTop: space['1'],
+  half: {
+    flex: 1,
   },
   pager: {
     flexDirection: 'row',

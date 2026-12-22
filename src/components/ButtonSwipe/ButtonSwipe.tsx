@@ -1,4 +1,3 @@
-import { Colors } from '@app/styles/colors';
 import React, { FunctionComponent, useEffect } from 'react';
 import {
   ActivityIndicator,
@@ -18,14 +17,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import LinearGradient from 'react-native-linear-gradient';
-import { radius, typeScale } from '@app/styles/theme';
+import type { Icon as PhosphorIcon } from 'phosphor-react-native';
+import { CaretDoubleRightIcon } from 'phosphor-react-native/src/icons/CaretDoubleRight';
+import { color, radius, space, typeScale } from '@app/styles/theme';
 import { Icon } from '@app/components/Icon/Icon';
-import { CheckFatIcon } from 'phosphor-react-native/src/icons/CheckFat';
 
-// The swipe's width for a window this wide (row 217: from the window's current
-// width, never a width read once at start). Exported so a button beside a swipe
-// can match its width (spec 0019).
+// The width the offer's held buttons keep until row 311 redraws them (row 217: from the window's
+// current width, never a width read once at start).
 export function swipeWidthFor(windowWidth: number): number {
   return windowWidth / 1.2;
 }
@@ -36,20 +34,22 @@ export function useSwipeWidth(): number {
   return swipeWidthFor(useWindowDimensions().width);
 }
 
-const BUTTON_HEIGHT = 48;
-const BUTTON_PADDING = 7;
+// Spec 0084 (AC-8). Kept here because the native theme has no size of its own for the swipe.
+const SWIPE_HEIGHT = 64;
+const KNOB_WIDTH = 56;
+const PADDING = space['1'];
+// How much of the knob's travel must be done for the swipe to count.
+export const SWIPE_DONE_SHARE = 0.85;
 
 interface Props {
   isSwiped: boolean;
   onSwiped: (newState: boolean) => void;
   enabled: boolean;
   title: string;
-  subtitle?: string;
   isLoading: boolean;
   style?: StyleProp<ViewStyle>;
-  // How tall the swipe is (48 by default; the offer card uses `control.offer`).
-  // The knob, how far it travels and the half way point all follow from it.
-  height?: number;
+  // What the knob shows; arrows pointing the way when left out.
+  icon?: PhosphorIcon;
 }
 
 const ButtonSwipe: FunctionComponent<Props> = ({
@@ -57,20 +57,14 @@ const ButtonSwipe: FunctionComponent<Props> = ({
   onSwiped,
   enabled,
   isLoading,
-  title = 'Slide to Complete',
-  subtitle = '',
+  title,
   style = {},
-  height = BUTTON_HEIGHT,
+  icon = CaretDoubleRightIcon,
 }: Props) => {
-  // The knob is a circle filling the height inside the padding; it travels the
-  // rest of the width (spec 0019: a taller swipe gets a thumb sized knob).
-  // The room for the knob sets how far it travels; the knob drawn is 2 px
-  // smaller, so a default 48 px swipe draws its 32 px knob exactly as before.
-  const buttonWidth = useSwipeWidth();
-  const knobRoom = height - 2 * BUTTON_PADDING;
-  const knob = knobRoom - 2;
-  const swipeRange = buttonWidth - 2 * BUTTON_PADDING - knobRoom;
-  const halfWay = buttonWidth / 2 - knobRoom / 2;
+  // As wide as the panel it sits in, inside its 16 px edges.
+  const buttonWidth = useWindowDimensions().width - 2 * space['4'];
+  const swipeRange = buttonWidth - 2 * PADDING - KNOB_WIDTH;
+  const doneAt = swipeRange * SWIPE_DONE_SHARE;
   // The knob's place is not moved when the width changes: a resize while it rests at the
   // end or is in hand draws it past the edge until the parent's `key` remounts the swipe.
   // Accepted (row 217 review): rare on a portrait only app, and short.
@@ -87,19 +81,15 @@ const ButtonSwipe: FunctionComponent<Props> = ({
       ctx.completed = isSwiped;
     },
     onActive: (e, ctx) => {
-      let newValue;
-
-      if (ctx.completed) {
-        newValue = swipeRange + e.translationX;
-      } else {
-        newValue = e.translationX;
-      }
-      if (newValue >= 0 && newValue <= swipeRange) {
-        X.value = newValue;
-      }
+      const moved = ctx.completed
+        ? swipeRange + e.translationX
+        : e.translationX;
+      // A quick swipe can jump past the end between two readings; the knob then rests at the end
+      // instead of staying where it was, short of the finish.
+      X.value = Math.min(Math.max(moved, 0), swipeRange);
     },
     onEnd: () => {
-      if (X.value < halfWay) {
+      if (X.value < doneAt) {
         X.value = withTiming(0);
         runOnJS(onSwiped)(false);
       } else {
@@ -132,11 +122,18 @@ const ButtonSwipe: FunctionComponent<Props> = ({
 
   return (
     <View
-      style={[styles.swipeContainer, { height, width: buttonWidth }, style]}>
+      style={[
+        styles.container,
+        { width: buttonWidth },
+        !enabled && styles.containerOff,
+        style,
+      ]}
+      testID="button-swipe">
       {isLoading ? (
-        <View style={styles.activityIndicator}>
-          <ActivityIndicator size="small" color={Colors.white} />
-        </View>
+        <ActivityIndicator
+          size="small"
+          color={color[enabled ? 'success-foreground' : 'muted-foreground']}
+        />
       ) : (
         <>
           {/* activeOffsetX: the swipe claims a drag once it has moved 10 px
@@ -146,66 +143,25 @@ const ButtonSwipe: FunctionComponent<Props> = ({
             activeOffsetX={[-10, 10]}
             enabled={enabled}>
             <Animated.View
-              style={[
-                styles.swipeable,
-                { width: knob, height: knob },
-                AnimatedStyles.swipeable,
-              ]}>
-              <LinearGradient
-                style={[
-                  styles.containerGradient,
-                  { width: knob, height: knob },
-                ]}
-                colors={Colors.swipeButtonGradientArray}>
-                <View
-                  style={[
-                    styles.containerCheckmark,
-                    { width: knob * 0.4, height: knob * 0.4 },
-                  ]}>
-                  <Icon
-                    icon={CheckFatIcon}
-                    weight="fill"
-                    size={Math.round(knob * 0.22)}
-                    tone="background"
-                  />
-                </View>
-              </LinearGradient>
+              style={[styles.knob, AnimatedStyles.swipeable]}
+              testID="button-swipe-knob">
+              <Icon
+                icon={icon}
+                size={28}
+                tone={enabled ? 'foreground' : 'muted-foreground'}
+              />
             </Animated.View>
           </PanGestureHandler>
-          {/* The words are centred on the whole button, with the knob's room
-              kept free on both sides, so the knob never covers them. Each line
-              shrinks its letters to fit rather than being cut (long Greek
-              labels). No subtitle, no empty second line, so a lone title is
-              centred top to bottom. */}
-          <View
+          {/* Centred on the whole button, with the knob's room kept free on both
+              sides. A long label wraps and the button grows, so it is never cut. */}
+          <Animated.Text
             style={[
-              styles.textArea,
-              {
-                left: BUTTON_PADDING + knobRoom,
-                right: BUTTON_PADDING + knobRoom,
-              },
-            ]}
-            pointerEvents="none">
-            <Animated.Text
-              style={[styles.swipeText, AnimatedStyles.swipeText]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}>
-              {title}
-            </Animated.Text>
-            {subtitle !== '' && (
-              <Animated.Text
-                style={[styles.swipeTextSubtitle, AnimatedStyles.swipeText]}
-                // A standard 48 px swipe has room for one line under the
-                // title (a second one was cut by its edge in Greek, the
-                // screenshot tour, 23 Nov); only a taller swipe takes two.
-                numberOfLines={height > BUTTON_HEIGHT ? 2 : 1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}>
-                {subtitle}
-              </Animated.Text>
-            )}
-          </View>
+              styles.title,
+              !enabled && styles.titleOff,
+              AnimatedStyles.swipeText,
+            ]}>
+            {title}
+          </Animated.Text>
         </>
       )}
     </View>
@@ -213,70 +169,42 @@ const ButtonSwipe: FunctionComponent<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  swipeContainer: {
-    height: BUTTON_HEIGHT,
-    padding: BUTTON_PADDING,
-    display: 'flex',
+  container: {
+    minHeight: SWIPE_HEIGHT,
+    paddingVertical: space['2'],
+    paddingHorizontal: KNOB_WIDTH + 2 * PADDING,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.full,
-    backgroundColor: Colors.black1,
     alignSelf: 'center',
+    borderRadius: radius.full,
+    backgroundColor: color.success,
     // The words slide right with the knob; whatever passes the edge is hidden.
     overflow: 'hidden',
   },
-  swipeable: {
-    borderRadius: radius.full,
+  containerOff: {
+    backgroundColor: color.secondary,
+  },
+  // `top` and `bottom` together stretch the knob to the button's height.
+  knob: {
     position: 'absolute',
-    left: BUTTON_PADDING,
-    zIndex: 3,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textArea: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swipeText: {
-    textAlign: 'center',
-    color: Colors.white,
-    fontSize: typeScale.h3.fontSize,
-    fontWeight: '700',
-    zIndex: 2,
-  },
-  swipeTextSubtitle: {
-    textAlign: 'center',
-    color: Colors.white,
-    fontSize: typeScale.caption.fontSize,
-    zIndex: 2,
-  },
-  activityIndicator: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  containerGradient: {
-    width: 32,
-    height: 32,
+    left: PADDING,
+    top: PADDING,
+    bottom: PADDING,
+    width: KNOB_WIDTH,
+    zIndex: 1,
     borderRadius: radius.full,
+    backgroundColor: color.card,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
-  containerCheckmark: {
-    width: 13,
-    height: 13,
-    borderRadius: radius.full,
-    backgroundColor: Colors.black1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+  title: {
+    ...typeScale.h3,
+    lineHeight: 24,
+    textAlign: 'center',
+    color: color['success-foreground'],
+  },
+  titleOff: {
+    color: color['muted-foreground'],
   },
 });
 

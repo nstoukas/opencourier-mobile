@@ -8,6 +8,8 @@ export enum RootScreen {
   Auth = 'Auth',
   Main = 'Main',
   UserStatusModal = 'UserStatusModal',
+  // Spec 0084: the status choices, opened from Home's bar.
+  StatusSheet = 'StatusSheet',
   AddNoteModal = 'AddNoteModal',
   DeleteNoteModal = 'DeleteNoteModal',
   DatePickerScreen = 'DatePickerScreen',
@@ -18,6 +20,7 @@ export enum RootScreen {
 export type RootStackParamList = {
   Loading: undefined;
   Sos: undefined;
+  StatusSheet: undefined;
   Auth: undefined;
   Main: undefined;
   // Row 237: only data here; what the confirm runs is set with setStatusConfirm (modalCallbacks.ts).

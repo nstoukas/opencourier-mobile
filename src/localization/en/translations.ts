@@ -54,11 +54,21 @@ export default {
   hide: 'hide',
   hi: 'Hi',
   online: 'Online',
-  connection_live: 'Connected',
-  connection_connecting: 'Connecting…',
-  connection_lost: 'No connection, retrying',
-  connection_refused: 'Not connected, reopen the app to retry',
-  connection_off: 'Not connected',
+  // Spec 0084: Home's notices.
+  connection_retrying: 'Trying again',
+  connection_reopen: 'Open the app again',
+  connection_steps_waiting_one: '{{count}} step will send by itself',
+  connection_steps_waiting_other: '{{count}} steps will send by themselves',
+  weak_signal_title: 'Weak GPS signal',
+  weak_signal_line: 'You may be {{metres}} m off',
+  route_navigation_works: 'Navigation still works',
+  notice_dismiss: 'Dismiss: {{title}}',
+  notices_more_one: '{{count}} more notice',
+  notices_more_other: '{{count}} more notices',
+  notices_less: 'Less',
+  step_refused_title: '“{{step}}” was not accepted',
+  step_refused_line: '{{restaurant}}. Call the co-op',
+  connection_off: 'No connection',
   offline: 'Offline',
   last_call: 'Last Call',
   // The short word on the status tag under Home's badge frame.
@@ -68,8 +78,8 @@ export default {
   history: 'History',
   // Spec 0027: shifts.
   shifts: 'Shifts',
-  shift_banner_on: 'ON SHIFT until {{time}}',
-  shift_banner_free: 'FREE (no shift)',
+  shift_banner_on: 'On shift until {{time}}',
+  shift_banner_free: 'Free, no shift',
   shift_reminder_title: 'Your shift starts soon',
   shift_reminder_body: 'Your shift starts at {{time}}.',
   shift_mine: 'Your shifts',
@@ -234,10 +244,8 @@ export default {
   sos_active_banner: 'SOS active',
   // Row 156: Home's banner while Online with the phone's location switched off. Shortest wording
   // (operator, 23 Nov); the button opens the phone's location settings.
-  location_off_banner: 'Location off',
-  location_off_turn_on: 'Turn on',
-  location_off_hint: "Opens the phone's location settings",
-  sos_active_banner_hint: 'Tap to open',
+  location_off_banner: 'Location is off',
+  location_off_turn_on: 'Tap to turn it on',
   sos_title: 'SOS',
   sos_alerted: 'The co-op has been alerted',
   sos_alerting: 'Alerting the co-op…',
@@ -404,8 +412,6 @@ export default {
   map_recentre: 'Back to my position',
   waiting_for_offers: 'Waiting for offers',
   last_call_button: 'Last call',
-  last_call_explained:
-    'Last call: you go offline when you accept your next order.',
   previous: 'Previous',
   next: 'Next',
   card_position: '{{position}} of {{count}}',
@@ -565,7 +571,12 @@ export default {
   report_note_placeholder: 'What happened? Dispatch reads this.',
   report_send: 'Send report',
   handed_to_customer: 'Handed Over Directly To Customer',
-  slide_to_start: 'Slide to start accepting deliveries',
+  // Spec 0084: the home panel and the status sheet.
+  slide_to_online: 'Slide to go online',
+  offline_panel_title: 'You are offline',
+  status_change_hint: 'Opens the status choices',
+  status_sheet_title: 'Your status',
+  status_sheet_close: 'Close',
   // Offers with no deadline (spec 0002, AC-4) and offers that ended (AC-5).
   offer_waiting_minutes: 'Waiting {{minutes}} min',
   // Spec 0045 (row 14): why a job came to you, on its page in Earnings.
@@ -672,9 +683,6 @@ export default {
   step_dispatched: 'On the way to pickup',
   step_arrived_at_dropoff: 'Arrived at the customer',
   step_not_saved_title: 'This step could not be saved on the phone',
-  step_refused_body:
-    '{{restaurant}}: "{{step}}" was not accepted by the co-op. Call the co-op.',
-  step_refused_close: 'Close',
   logout_waiting_title: 'Steps waiting to send',
   logout_outbox_unreadable:
     'The phone could not check for steps waiting to send. Try again in a moment; if it keeps happening, call the co-op before logging out.',
@@ -937,7 +945,6 @@ export default {
     'You are off this order. This reason is not paid.',
   removal_notice_declined: 'Keep working this order, or ask again.',
   removal_notice_declined_with_note: '{{note}}',
-  removal_notice_close: 'OK',
   // Spec 0035, AC-17: the two new lines in the rider's earnings.
   earnings_removal: 'Removal from an order',
   earnings_return_trip: 'Return trip',
@@ -1155,6 +1162,7 @@ export default {
   job_actions_title: 'Actions',
   // Row 137: a time under an hour, as the counter and the Earnings figures show it.
   work_duration_minutes: '{{minutes}} min',
+  work_duration_hours: '{{hours}} h {{minutes}} min',
   time_worked_split: 'Jobs {{job}} · Paid waiting {{wait}} · Unpaid {{unpaid}}',
   time_worked_not_in_shift: '{{amount}} paid for work outside a recorded shift',
   time_worked_shift: '{{start}} to {{end}}',

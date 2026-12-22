@@ -11,10 +11,10 @@ import { color, control, radius, shadow } from '@app/styles/theme';
 // enough to be deliberate, so a brush in a pocket never calls 112.
 export const SOS_HOLD_MS = 3000;
 
-// A round button, the size a rider's thumb needs (spec 0007: 48 px), with the
+// A round button, 56 px (spec 0084, AC-6), as tall as the bar beside it, with the
 // siren only: the word SOS is read out by a screen reader (operator, 23 Nov).
-const WIDTH = control.xl;
-const HEIGHT = control.xl;
+const WIDTH = control.bar;
+const HEIGHT = control.bar;
 const STROKE = 3;
 // The ring runs just inside the button's edge: a rounded rectangle whose
 // corners are half its height, which for a square is a circle.
@@ -75,7 +75,7 @@ export const SosHoldButton = ({ onHeld }: Props) => {
       <View style={styles.content} pointerEvents="none">
         <Icon
           icon={SirenIcon}
-          size={24}
+          size={28}
           tone="destructive-foreground"
           weight="fill"
         />

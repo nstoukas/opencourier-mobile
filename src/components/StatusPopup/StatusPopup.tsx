@@ -4,11 +4,10 @@ import { styles } from './StatusPopup.styles';
 import { UserStatus } from '@app/types/types';
 import { Button, ButtonType } from '../Button/Button';
 import { useTranslation } from 'react-i18next';
-import { typeScale } from '@app/styles/theme';
 import { Icon } from '@app/components/Icon/Icon';
 import { FlagCheckeredIcon } from 'phosphor-react-native/src/icons/FlagCheckered';
 import { PowerIcon } from 'phosphor-react-native/src/icons/Power';
-import { SteeringWheelIcon } from 'phosphor-react-native/src/icons/SteeringWheel';
+import { MopedIcon } from 'phosphor-react-native/src/icons/Moped';
 
 type Props = {
   style?: StyleProp<ViewStyle>;
@@ -46,7 +45,7 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
       case UserStatus.Online:
         return ButtonType.green;
       case UserStatus.Offline:
-        return ButtonType.red;
+        return ButtonType.black;
       case UserStatus.LastCall:
         return ButtonType.yellow;
     }
@@ -66,7 +65,7 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
   const image = useMemo(() => {
     switch (type) {
       case UserStatus.Online:
-        return SteeringWheelIcon;
+        return MopedIcon;
       case UserStatus.Offline:
         return PowerIcon;
       case UserStatus.LastCall:
@@ -81,7 +80,7 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
           as wide as the card. Before, the icon sat in a column of its own and
           the words beside it ran past the card's right edge in Greek. */}
       <View style={[styles.container, style]}>
-        {image && <Icon icon={image} style={styles.image} />}
+        {image && <Icon icon={image} size={32} style={styles.image} />}
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
         <Button
@@ -89,13 +88,11 @@ export const StatusPopup = ({ style, type, onAccept, onCancel }: Props) => {
           type={primaryButtonType}
           title={primaryButtonTitle}
           onPress={() => onAccept(type)}
-          textStyle={{ fontSize: typeScale['body-sm'].fontSize }}
         />
         <Button
-          type={ButtonType.grayBGBlackText}
+          type={ButtonType.white}
           title={t('translations:cancel')}
           onPress={onCancel}
-          textStyle={{ fontSize: typeScale['body-sm'].fontSize }}
         />
       </View>
     </ScrollView>

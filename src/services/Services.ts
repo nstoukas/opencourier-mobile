@@ -1,3 +1,4 @@
+import { clearDismissedNotices } from '@app/services/dismissedNotices';
 import { client } from './Client';
 import commentService, { CommentService } from './commentService';
 import orderService, { OrderService } from './orderService';
@@ -85,6 +86,8 @@ const Services = (): Services => {
     clearSplitNotices();
     // Nor a dispatch stop notice sent to them (row 207).
     clearDispatchStopNotices();
+    // Nor which of Home's notices the last rider closed (spec 0084).
+    clearDismissedNotices();
     // Nor what the last rider had seen of their chat (spec 0034, AC-12).
     clearChatSeen().catch(error =>
       console.log('Could not clear the chat seen mark', error),

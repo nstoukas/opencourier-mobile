@@ -5,11 +5,11 @@ import {
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReportFullScreenCard } from '@app/services/fullScreenCards';
+import { useReportSetAsideJob } from '@app/services/setAsideJobs';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
@@ -87,6 +87,28 @@ export const CancelledJobCard = ({
   // The privacy notice waits while this card covers the screen (review of spec 0078).
   useReportFullScreenCard('cancelled', showing === true);
 
+  // Set aside with Later: Home's notices show it, and a tap there brings this card back (spec 0084).
+  useReportSetAsideJob(
+    job && later.has(job.id)
+      ? {
+          kind: 'job-cancelled',
+          id: job.id,
+          title: t('translations:cancelled_title'),
+          line: job.pickedUp
+            ? t('translations:cancelled_reminder_food', {
+                restaurant: job.pickupBusinessName || job.pickupName,
+              })
+            : t('translations:cancelled_reminder'),
+          open: () =>
+            setLater(previous => {
+              const next = new Set(previous);
+              next.delete(job.id);
+              return next;
+            }),
+        }
+      : null,
+  );
+
   if (!job) {
     return null;
   }
@@ -123,36 +145,13 @@ export const CancelledJobCard = ({
   };
 
   const setAside = () => setLater(previous => new Set(previous).add(job.id));
-  const bringBack = () =>
-    setLater(previous => {
-      const next = new Set(previous);
-      next.delete(job.id);
-      return next;
-    });
 
   const restaurant = job.pickupBusinessName || job.pickupName;
 
-  // Set aside: a banner on Home, tap to open the card again. Offers, the job screen and the menu
+  // Set aside: a notice on Home, tap to open the card again. Offers, the job screen and the menu
   // stay usable on the ride back (values 4 and 32.8).
   if (later.has(job.id)) {
-    return (
-      <View style={styles.bannerWrap}>
-        <TouchableOpacity
-          style={styles.reminder}
-          onPress={bringBack}
-          accessibilityRole="button"
-          testID="cancelled-job-banner">
-          <Text style={styles.reminderTitle}>
-            {t('translations:cancelled_title')}
-          </Text>
-          <Text style={styles.reminderText}>
-            {job.pickedUp
-              ? t('translations:cancelled_reminder_food', { restaurant })
-              : t('translations:cancelled_reminder')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
+    return null;
   }
 
   return (

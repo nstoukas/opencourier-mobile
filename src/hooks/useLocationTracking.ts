@@ -108,6 +108,8 @@ export const useLocationTracking = (
     if (mode === TrackingMode.Off) {
       // No watch, so nothing to warn about (an Offline rider never sees the banner).
       setLocationOff(false);
+      // An old fix must not warn of a weak signal when the watch starts again (spec 0084, AC-15).
+      setLatestFix(null);
       return;
     }
     // False once this watch is stopped, so a first fix that arrives late

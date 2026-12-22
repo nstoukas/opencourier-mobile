@@ -65,11 +65,20 @@ const translations: typeof en = {
   hide: 'απόκρυψη',
   hi: 'Γεια σας',
   online: 'Σε σύνδεση',
-  connection_live: 'Σύνδεση ενεργή',
-  connection_connecting: 'Σύνδεση…',
-  connection_lost: 'Χωρίς σύνδεση, νέα προσπάθεια',
-  connection_refused:
-    'Χωρίς σύνδεση, ανοίξτε ξανά την εφαρμογή για νέα προσπάθεια',
+  // Spec 0084: Home's notices.
+  connection_retrying: 'Γίνεται νέα προσπάθεια',
+  connection_reopen: 'Ανοίξτε ξανά την εφαρμογή',
+  connection_steps_waiting_one: '{{count}} βήμα θα σταλεί μόνο του',
+  connection_steps_waiting_other: '{{count}} βήματα θα σταλούν μόνα τους',
+  weak_signal_title: 'Αδύναμο σήμα GPS',
+  weak_signal_line: 'Η θέση σας μπορεί να απέχει {{metres}} μ.',
+  route_navigation_works: 'Η πλοήγηση δουλεύει κανονικά',
+  notice_dismiss: 'Απόκρυψη: {{title}}',
+  notices_more_one: '{{count}} ακόμη ειδοποίηση',
+  notices_more_other: '{{count}} ακόμη ειδοποιήσεις',
+  notices_less: 'Λιγότερα',
+  step_refused_title: 'Το «{{step}}» δεν έγινε δεκτό',
+  step_refused_line: '{{restaurant}}. Καλέστε τον συνεταιρισμό',
   connection_off: 'Χωρίς σύνδεση',
   offline: 'Εκτός σύνδεσης',
   last_call: 'Τελευταία παραγγελία',
@@ -80,8 +89,8 @@ const translations: typeof en = {
   history: 'Ιστορικό',
   // Spec 0027: shifts.
   shifts: 'Βάρδιες',
-  shift_banner_on: 'ΣΕ ΒΑΡΔΙΑ έως {{time}}',
-  shift_banner_free: 'ΕΚΤΟΣ ΒΑΡΔΙΑΣ (ελεύθερη ώρα)',
+  shift_banner_on: 'Σε βάρδια έως {{time}}',
+  shift_banner_free: 'Εκτός βάρδιας, ελεύθερη ώρα',
   shift_reminder_title: 'Η βάρδιά σας ξεκινά σε λίγο',
   shift_reminder_body: 'Έναρξη βάρδιας: {{time}}.',
   shift_mine: 'Οι βάρδιές σας',
@@ -247,10 +256,8 @@ const translations: typeof en = {
   sos_button_hint:
     'Κρατήστε πατημένο 3 δευτερόλεπτα για να καλέσετε το 112 και να ειδοποιήσετε τον συνεταιρισμό',
   sos_active_banner: 'SOS ενεργό',
-  location_off_banner: 'Τοποθεσία κλειστή',
-  location_off_turn_on: 'Άνοιγμα',
-  location_off_hint: 'Ανοίγει τις ρυθμίσεις τοποθεσίας του τηλεφώνου',
-  sos_active_banner_hint: 'Πατήστε για άνοιγμα',
+  location_off_banner: 'Η τοποθεσία είναι κλειστή',
+  location_off_turn_on: 'Πατήστε για άνοιγμα',
   sos_title: 'SOS',
   sos_alerted: 'Ο συνεταιρισμός ειδοποιήθηκε',
   sos_alerting: 'Ειδοποίηση του συνεταιρισμού…',
@@ -430,8 +437,6 @@ const translations: typeof en = {
   map_recentre: 'Επιστροφή στη θέση μου',
   waiting_for_offers: 'Αναμονή για προτάσεις',
   last_call_button: 'Τελευταία παραγγελία',
-  last_call_explained:
-    'Τελευταία παραγγελία: περνάτε εκτός σύνδεσης μόλις αποδεχτείτε την επόμενη παραγγελία.',
   previous: 'Προηγούμενο',
   next: 'Επόμενο',
   card_position: '{{position}} από {{count}}',
@@ -590,7 +595,12 @@ const translations: typeof en = {
   report_note_placeholder: 'Τι έγινε; Το διαβάζει ο συντονισμός.',
   report_send: 'Αποστολή αναφοράς',
   handed_to_customer: 'Παραδόθηκε απευθείας στον πελάτη',
-  slide_to_start: 'Σύρετε για να αρχίσετε να δέχεστε παραγγελίες',
+  // Spec 0084: the home panel and the status sheet.
+  slide_to_online: 'Σύρετε για σύνδεση',
+  offline_panel_title: 'Εκτός σύνδεσης',
+  status_change_hint: 'Ανοίγει τις επιλογές κατάστασης',
+  status_sheet_title: 'Η κατάστασή σας',
+  status_sheet_close: 'Κλείσιμο',
   // Offers with no deadline (spec 0002, AC-4) and offers that ended (AC-5).
   offer_waiting_minutes: 'Σε αναμονή {{minutes}} λ.',
   // Spec 0045 (row 14): why a job came to you, on its page in Earnings.
@@ -703,9 +713,6 @@ const translations: typeof en = {
   step_dispatched: 'Καθ’ οδόν για παραλαβή',
   step_arrived_at_dropoff: 'Άφιξη στον πελάτη',
   step_not_saved_title: 'Αυτό το βήμα δεν αποθηκεύτηκε στο τηλέφωνο',
-  step_refused_body:
-    '{{restaurant}}: ο συνεταιρισμός δεν δέχτηκε το «{{step}}». Καλέστε τον συνεταιρισμό.',
-  step_refused_close: 'Κλείσιμο',
   logout_waiting_title: 'Βήματα σε αναμονή αποστολής',
   logout_outbox_unreadable:
     'Το τηλέφωνο δεν μπόρεσε να ελέγξει αν υπάρχουν βήματα σε αναμονή αποστολής. Δοκιμάστε ξανά σε λίγο· αν συνεχίσει, καλέστε τον συνεταιρισμό πριν αποσυνδεθείτε.',
@@ -982,7 +989,6 @@ const translations: typeof en = {
     'Αποδεσμευτήκατε από αυτή την παραγγελία. Αυτός ο λόγος δεν αμείβεται.',
   removal_notice_declined: 'Συνεχίστε με αυτή την παραγγελία ή ζητήστε ξανά.',
   removal_notice_declined_with_note: '{{note}}',
-  removal_notice_close: 'Εντάξει',
   // Spec 0035, AC-17: the two new lines in the rider's earnings.
   earnings_removal: 'Αποδέσμευση από παραγγελία',
   earnings_return_trip: 'Διαδρομή επιστροφής',
@@ -1193,7 +1199,7 @@ const translations: typeof en = {
     'Επιλέξτε «Ακριβής» τοποθεσία: τη χρειάζονται ο συντονισμός και η καταγραφή της άφιξης.',
   // Spec 0040: time worked, the home counter, the Earnings section and the co-op card.
   time_worked_per_hour: '{{amount}}/ώρα',
-  time_worked_on_break: 'Σε διάλειμμα {{minutes}} λ.',
+  time_worked_on_break: 'Διάλειμμα {{minutes}} λ.',
   time_worked_title: 'Χρόνος εργασίας',
   time_worked_recorded_from: 'Ο χρόνος εργασίας καταγράφεται από {{date}}.',
   time_worked_recorded_from_today: 'Ο χρόνος εργασίας καταγράφεται από σήμερα.',
@@ -1211,6 +1217,7 @@ const translations: typeof en = {
   job_actions_title: 'Ενέργειες',
   // Row 137: a time under an hour, as the counter and the Earnings figures show it.
   work_duration_minutes: '{{minutes}} λ.',
+  work_duration_hours: '{{hours}} ώρ. {{minutes}} λ.',
   time_worked_split:
     'Παραγγελίες {{job}} · Αμειβόμενη αναμονή {{wait}} · Χωρίς αμοιβή {{unpaid}}',
   time_worked_not_in_shift:
