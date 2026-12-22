@@ -1,12 +1,11 @@
 import { OrderStatus } from '@app/types/enums';
-import { Order, Location } from '@app/types/types';
+import { Order } from '@app/types/types';
 import {
   handBackUntilOnPhone,
   handBackSecondsLeft,
   isHandBackWindowOpen,
   hidesCustomerDetails,
   canHandBack,
-  dropoffAreaOf,
 } from './handBackWindow';
 
 describe('handBackWindow (spec 0020, AC-3, AC-4, AC-9, decisions 71.10, 71.11)', () => {
@@ -169,82 +168,6 @@ describe('handBackWindow (spec 0020, AC-3, AC-4, AC-9, decisions 71.10, 71.11)',
           now,
         ),
       ).toBe(false);
-    });
-  });
-
-  describe('dropoffAreaOf (decision 71.11, copy of backend dropoffAreaOf)', () => {
-    it('matches the backend rule: street unless street contains house number, then city; never a number', () => {
-      // 1. Standard case: street without house number -> returns street
-      expect(
-        dropoffAreaOf({
-          street: 'Iasonos',
-          houseNumber: '42',
-          city: 'Volos',
-        }),
-      ).toBe('Iasonos');
-
-      // 2. Street contains house number -> falls back to city
-      expect(
-        dropoffAreaOf({
-          street: 'Iasonos 42',
-          houseNumber: '42',
-          city: 'Volos',
-        }),
-      ).toBe('Volos');
-
-      // 3. Street contains house number and city contains house number -> returns empty string (never leak house number)
-      expect(
-        dropoffAreaOf({
-          street: 'Iasonos 42',
-          houseNumber: '42',
-          city: 'Volos 42',
-        }),
-      ).toBe('');
-
-      // 4. Missing house number -> falls back to city
-      expect(
-        dropoffAreaOf({
-          street: 'Iasonos',
-          houseNumber: '',
-          city: 'Volos',
-        }),
-      ).toBe('Volos');
-
-      // 5. Missing street -> returns city unless city contains house number
-      expect(
-        dropoffAreaOf({
-          street: '',
-          houseNumber: '10',
-          city: 'Larissa',
-        }),
-      ).toBe('Larissa');
-
-      expect(
-        dropoffAreaOf({
-          street: '',
-          houseNumber: '10',
-          city: 'Larissa 10',
-        }),
-      ).toBe('');
-
-      // 6. Trims whitespace around values
-      expect(
-        dropoffAreaOf({
-          street: '  Ermou  ',
-          houseNumber: '  15  ',
-          city: '  Athens  ',
-        }),
-      ).toBe('Ermou');
-
-      // 7. Undefined or empty location -> returns empty string
-      expect(dropoffAreaOf(undefined)).toBe('');
-      expect(
-        dropoffAreaOf({
-          street: undefined as unknown as string,
-          houseNumber: undefined as unknown as string,
-          city: undefined as unknown as string,
-        }),
-      ).toBe('');
     });
   });
 });

@@ -265,8 +265,8 @@ export type Order = {
   // Spec 0019: the ride the offer means, worked out by the backend from the
   // co-op's routing; null figures are unknown. Offers only.
   offerTrip?: OfferTrip;
-  // Spec 0019: the drop off street, or the city when the street would give
-  // the house away (the same as the offer push). Offers only.
+  // Spec 0072: the drop off area, or the town; never a street. In the rider's
+  // language. Both the offer list and the job list send it.
   dropoffArea?: string;
   // Spec 0020: the end of the free hand back, as ISO date text on the server's
   // clock; set only while it is ahead and the rider has not reached the

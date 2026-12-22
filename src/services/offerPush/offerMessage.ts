@@ -20,7 +20,7 @@ export type OfferAlertData = {
   payTotal: number; // minor units (cents)
   currencyCode: string;
   restaurantName: string;
-  dropoffArea: string; // a street or a town, never a house number
+  dropoffArea: string; // the area or the town, never a street (spec 0083, AC-9)
   // The offer card's trip (row 100): metres to the restaurant and on to the
   // customer, and the minutes for both; null when unknown, so the alert shows
   // exactly what the card shows. The server still sends the quote's single

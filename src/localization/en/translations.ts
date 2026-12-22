@@ -626,6 +626,7 @@ export default {
   stack_offer_hold_hint: 'Hold to take both orders',
   stack_stop_pickup: 'Pick up · {{place}}',
   stack_stop_dropoff: 'Drop off · {{place}}',
+  stack_stop_dropoff_only: 'Drop off',
   stack_stop_a11y: 'Stop {{number}}',
   stack_stop_done_a11y: 'Stop {{number}}, done',
   stack_offer_alert_title: 'Two orders together',
@@ -772,6 +773,8 @@ export default {
   stage_customer: 'Customer',
   order_code_label: 'Order code {{code}}',
   order_for: 'for {{name}}',
+  // Spec 0083: where the order goes, while it can still be handed back for free.
+  job_dropoff_place: 'Drop off: {{place}}',
   picked_up_at: '{{restaurant}} · picked up {{time}}',
   items_count_one: '{{count}} item',
   items_count_other: '{{count}} items',

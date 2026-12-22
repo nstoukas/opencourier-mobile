@@ -14,6 +14,11 @@ export const MIN_TOP = EDGE * 2;
 // none of the pins, and Google Maps may refuse the padding outright.
 export const MIN_BAND = 120;
 
+// Spec 0083 (AC-6): the street label under the customer's pin is up to 160 wide
+// and hangs below it, so it needs more room at the sides and the bottom.
+const LABEL_SIDE = 88;
+const LABEL_BOTTOM = 48;
+
 export type FitPadding = {
   top: number;
   right: number;
@@ -23,14 +28,17 @@ export type FitPadding = {
 
 // All figures in dp. `mapHeight` is the map's height on screen (the whole
 // window on Home); `topInset` and `bottomInset` are the measured heights of
-// the top slot and the bottom card, 0 while not yet measured.
+// the top slot and the bottom card, 0 while not yet measured. `hasLabel` is true
+// when the customer's pin has its street under it.
 export function fitPadding(
   mapHeight: number,
   topInset: number,
   bottomInset: number,
+  hasLabel = false,
 ): FitPadding {
   let top = Math.max(MIN_TOP, topInset + EDGE);
-  let bottom = bottomInset + EDGE;
+  let bottom = bottomInset + EDGE + (hasLabel ? LABEL_BOTTOM : 0);
+  const side = hasLabel ? LABEL_SIDE : EDGE;
 
   // What the two may take between them and still leave the band.
   const room = Math.max(0, mapHeight - MIN_BAND);
@@ -48,5 +56,5 @@ export function fitPadding(
     bottom = Math.floor(bottom * share);
   }
 
-  return { top, right: EDGE, bottom, left: EDGE };
+  return { top, right: side, bottom, left: side };
 }

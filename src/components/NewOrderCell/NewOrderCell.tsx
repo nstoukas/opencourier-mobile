@@ -14,6 +14,7 @@ import { OfferAnswers } from '../OfferAnswers/OfferAnswers';
 import { offerTripLines } from '@app/utilities/offerTrip';
 import { boxSizeLine } from '@app/utilities/boxSize';
 import { legLine } from '@app/utilities/legs';
+import { dropoffPlaceOf } from '@app/utilities/dropoffPlace';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { Paralelogram } from '../Paralelogram/Paralelogram';
 import { Colors } from '@app/styles/colors';
@@ -76,6 +77,8 @@ export const NewOrderCell = ({
   const boxSize = boxSizeLine(order.boxSize, t);
   // Spec 0046 (AC-7): "Leg 1 of 2" when the order goes as several deliveries.
   const leg = legLine(order, t);
+  // Spec 0083 (AC-1): the area and the street, so the rider can judge the trip.
+  const dropoffPlace = dropoffPlaceOf(order);
   const { width: windowWidth } = useWindowDimensions();
   const progressBarWidth = windowWidth - PROGRESS_BAR_INSET;
   const numberOfParalelograms = Math.floor(windowWidth / PARALELOGRAM_WIDTH);
@@ -105,7 +108,8 @@ export const NewOrderCell = ({
         </Text>
       )}
       {/* Spec 0019 (AC-3): the ride, then the minutes, then where from and
-          where to. No €/km, no items, no customer name, no full address. */}
+          where to. No €/km, no items, no customer name, phone, floor or
+          doorbell. */}
       {trip.distances !== '' && (
         <Text style={styles.textTrip} testID="offer-trip-distances">
           {trip.distances}
@@ -133,11 +137,11 @@ export const NewOrderCell = ({
           {order.pickupBusinessName}
         </Text>
       </View>
-      {order.dropoffArea ? (
+      {dropoffPlace !== '' ? (
         <View style={styles.place}>
           <Icon icon={HouseLineIcon} size={24} tone="muted-foreground" />
           <Text style={styles.textArea} testID="offer-dropoff-area">
-            {order.dropoffArea}
+            {dropoffPlace}
           </Text>
         </View>
       ) : null}

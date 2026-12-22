@@ -95,16 +95,18 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - React Native Testing Library skips anything hidden from screen readers (`importantForAccessibility="no-hide-descendants"`,
   like the status word under Home's badge frame): query it with `includeHiddenElements: true` (row 134).
 - The offer card (spec 0019) shows only the total, the km to the restaurant and to the customer, the minutes, the
-  restaurant and the drop off area, from the offer's `offerTrip` and `dropoffArea` (the backend works them out; null parts
-  are left out). Never add the customer's name, items, a full address or €/km to it. `ButtonSwipe` takes a `height`; its
+  restaurant and where it goes, from the offer's `offerTrip` and `dropoffPlaceOf` (null parts are left out). Never add the
+  customer's name, phone, floor, doorbell, items or €/km to it. `dropoffPlaceOf` (`src/utilities/dropoffPlace.ts`, spec 0083)
+  is the one place that joins the area and the street as typed, for the offer card, the stop list and the job card; the map
+  pin's label is `streetLineOf`, for one order only. A push, a notification and the full screen alert keep the area alone. `ButtonSwipe` takes a `height`; its
   knob, travel and half way follow from it, and the default 48 px swipe is unchanged.
 
 - Auto accept and the hand back (spec 0020): only the app's auto accept loop sends `{ automatic: true }` with an accept; a
   tap never does, and only an automatic accept posts the `auto-accepted` notice (its own channel and `auto_accept.wav`;
   a new sound needs a new channel id). After an accept, a 409 `CANT_UPDATE_DELIVERY_STATUS` or a 404 on the dispatched step
   counts as done. The Hand back button counts down from `handBackUntilOnPhone` (the server's end, corrected by the job
-  list's `serverNow`); during the window, before the restaurant, the card shows only the drop off area
-  (`hidesCustomerDetails`, `dropoffAreaOf`, a copy of the backend rule that must stay the same).
+  list's `serverNow`); during the window, before the restaurant, the card shows where the order goes
+  (area and street, spec 0083) in place of the customer's first name (`hidesCustomerDetails`).
 
 - Arrival detection and the two swipes (spec 0021): `useArrivalDetection` runs in the `ArrivalDetector` leaf in
   `router.tsx` over every held job, from the in-memory `latestFix` (accuracy and the phone's `Date.now()`, never GPS

@@ -25,6 +25,7 @@ import { HouseLineIcon } from 'phosphor-react-native/src/icons/HouseLine';
 import { PickupPoint, RouteLeg, RoutePoint, RouteStop } from '@app/types/route';
 import { FALLBACK_CENTRE, isRiderLeg } from '@app/utilities/routeLegs';
 import { StillMarker } from '@app/components/RouteMap/StillMarker';
+import { DropoffLabel } from '@app/components/RouteMap/DropoffLabel';
 import { fitPadding } from '@app/components/RouteMap/fitPadding';
 
 type Props = {
@@ -33,6 +34,9 @@ type Props = {
   // The pins of the offer or job in the card; none when the card has nothing.
   pickup?: RoutePoint;
   dropoff?: RoutePoint;
+  // Spec 0083 (AC-6): the street shown under the drop off pin. Left out or empty
+  // for no label, and always for two orders (AC-7).
+  dropoffLabel?: string;
   // Spec 0048 (AC-10): a stack's stops, pinned with their numbers 1 to 4 in
   // place of the two pins above. Empty or left out for a single order.
   stops?: RouteStop[];
@@ -65,6 +69,7 @@ export const RouteMap = ({
   legs,
   pickup,
   dropoff,
+  dropoffLabel = '',
   stops = NO_STOPS,
   ownPosition,
   restaurantLayerOn,
@@ -80,6 +85,10 @@ export const RouteMap = ({
   const { height: windowHeight } = useWindowDimensions();
   // `useRef` holds the map itself, so the fit and recentre can move it.
   const mapRef = useRef<MapView>(null);
+
+  // The label hangs from the drop off pin, so it is there only when the pin is.
+  const hasLabel =
+    dropoffLabel !== '' && dropoff !== undefined && stops.length === 0;
 
   // Everything worth having in view, in priority order of what exists.
   const fitPoints = useMemo<RoutePoint[]>(() => {
@@ -105,7 +114,12 @@ export const RouteMap = ({
     }
     // The room each fit leaves around the points: clear of the top slot and
     // the card, but always leaving a band of map to fit into (row 215).
-    const edgePadding = fitPadding(windowHeight, topInset, bottomInset);
+    const edgePadding = fitPadding(
+      windowHeight,
+      topInset,
+      bottomInset,
+      hasLabel,
+    );
     // With an offer or job: everything on it. With nothing: the rider, then the
     // restaurants, then Volos (AC-5).
     const hasJob =
@@ -247,6 +261,15 @@ export const RouteMap = ({
               />
             </View>
           </StillMarker>
+        )}
+        {hasLabel && (
+          <DropoffLabel
+            // A new street makes a new marker; Android would otherwise resize
+            // the old picture.
+            key={`dropoff-label-${dropoffLabel}`}
+            coordinate={dropoff}
+            text={dropoffLabel}
+          />
         )}
         {ownPosition && (
           <StillMarker

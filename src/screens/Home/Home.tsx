@@ -25,6 +25,7 @@ import { HomeTopSlot } from '@app/components/HomeTopSlot/HomeTopSlot';
 import { HomeCard, HomeCardMode } from '@app/components/HomeCard/HomeCard';
 import { NoteStop, Order, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
+import { streetLineOf } from '@app/utilities/dropoffPlace';
 import { RoutePoint } from '@app/types/route';
 import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
@@ -535,6 +536,7 @@ export const HomeScreen = ({ navigation }: Props) => {
         toCustomer={lines.toCustomer}
         routeUnavailable={routeUnavailable}
         onNavigate={onNavigate}
+        isOneOfTwo={shownStack}
         actionsButton={<JobActionsButton {...jobActionProps(order)} />}
       />
     );
@@ -658,6 +660,12 @@ export const HomeScreen = ({ navigation }: Props) => {
         legs={legs}
         pickup={shownPickup}
         dropoff={shownDropoff}
+        // Spec 0083 (AC-6, AC-7): the street under the pin for one order only.
+        // Two orders never show one, even while the map falls back to plain
+        // pins because their route is loading or failed.
+        dropoffLabel={
+          shownStack ? '' : streetLineOf(shown?.order.dropoffLocation)
+        }
         stops={mapStops}
         ownPosition={ownPosition}
         restaurantLayerOn={layerOn}

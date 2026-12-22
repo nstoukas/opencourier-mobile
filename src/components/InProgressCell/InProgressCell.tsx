@@ -20,6 +20,7 @@ import {
 import { JobItemsLine } from '@app/components/JobItemsLine/JobItemsLine';
 import { boxSizeLine } from '@app/utilities/boxSize';
 import { legLine } from '@app/utilities/legs';
+import { dropoffPlaceOf } from '@app/utilities/dropoffPlace';
 import { ReadyLine } from '@app/components/ReadyLine/ReadyLine';
 import { JobEditedLine } from '@app/components/JobEditedLine/JobEditedLine';
 import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
@@ -73,6 +74,9 @@ type Props = {
   // Row 138: the job's ⋯ button (`JobActionsButton`), drawn at the right of the current
   // stop's address. Left out, nothing is drawn there.
   actionsButton?: React.ReactNode;
+  // Spec 0083 (AC-8): one of two orders carried together. The stop list above the
+  // card already says where each goes, so the card leaves its drop off line out.
+  isOneOfTwo?: boolean;
 };
 
 // Spec 0016 (AC-8): the pin can be moved while the shown status is "arrived at
@@ -126,6 +130,7 @@ export const InProgressCell = ({
   toCustomer,
   routeUnavailable = false,
   actionsButton,
+  isOneOfTwo = false,
 }: Props) => {
   const { t } = useTranslation();
   const stage = cardStageOf(order.status);
@@ -144,6 +149,9 @@ export const InProgressCell = ({
   // customer's first name appears the moment it ends (decision 71.10).
   useHandBackCountdown(order.handBackUntilOnPhone);
   const hideCustomer = hidesCustomerDetails(order, Date.now());
+
+  // Spec 0083 (AC-8): while the order can still be handed back for free, where it goes.
+  const dropoffPlace = hideCustomer && !isOneOfTwo ? dropoffPlaceOf(order) : '';
 
   const restaurantName = order.pickupBusinessName || order.pickupName || '';
   const restaurantAddress =
@@ -229,6 +237,12 @@ export const InProgressCell = ({
             </Text>
             {actionsButton}
           </View>
+          {/* No line limit: the street is never cut (spec 0083). */}
+          {dropoffPlace !== '' ? (
+            <Text style={styles.secondary} testID="job-dropoff-place">
+              {t('translations:job_dropoff_place', { place: dropoffPlace })}
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             {canReachRestaurant ? (
               <IconAction

@@ -654,6 +654,7 @@ const translations: typeof en = {
   stack_offer_hold_hint: 'Κρατήστε πατημένο για να πάρετε και τις δύο',
   stack_stop_pickup: 'Παραλαβή · {{place}}',
   stack_stop_dropoff: 'Παράδοση · {{place}}',
+  stack_stop_dropoff_only: 'Παράδοση',
   stack_stop_a11y: 'Στάση {{number}}',
   stack_stop_done_a11y: 'Στάση {{number}}, ολοκληρώθηκε',
   stack_offer_alert_title: 'Δύο παραγγελίες μαζί',
@@ -808,6 +809,8 @@ const translations: typeof en = {
   stage_customer: 'Πελάτης',
   order_code_label: 'Κωδικός παραγγελίας {{code}}',
   order_for: 'για {{name}}',
+  // Spec 0083: where the order goes, while it can still be handed back for free.
+  job_dropoff_place: 'Παράδοση: {{place}}',
   picked_up_at: '{{restaurant}} · παραλαβή {{time}}',
   items_count_one: '{{count}} είδος',
   items_count_other: '{{count}} είδη',

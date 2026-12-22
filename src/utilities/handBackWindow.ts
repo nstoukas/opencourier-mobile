@@ -6,7 +6,7 @@
 // the same way an offer's deadline is (`offerClock.ts`): a phone clock that is
 // minutes wrong cannot stretch or cut the window.
 
-import { Location, Order } from '@app/types/types';
+import { Order } from '@app/types/types';
 import { OrderStatus } from '@app/types/enums';
 import { offerTimesOnPhone } from './offerClock';
 
@@ -43,12 +43,12 @@ export const handBackSecondsLeft = (
   return Math.max(0, Math.ceil((untilOnPhone - now) / 1000));
 };
 
-// True while the window is still ahead. During it the job card shows the drop
-// off area, not the customer's name and address (decision 71.10).
+// True while the window is still ahead. During it the job card shows where the
+// order goes, not the customer's name (decision 71.10, spec 0083).
 export const isHandBackWindowOpen = (order: Order, now: number): boolean =>
   handBackSecondsLeft(order.handBackUntilOnPhone, now) > 0;
 
-// True while the card must show the area instead of the customer: the window
+// True while the card must keep the customer's name back: the window
 // is open AND the status the screen shows is still before the restaurant. A
 // rider who swiped "Arrived at pickup" inside the minute (the step may still
 // wait in the outbox) sees the customer's name again, which the restaurant
@@ -63,25 +63,3 @@ export const canHandBack = (order: Order, now: number): boolean =>
   isHandBackWindowOpen(order, now) &&
   HAND_BACK_STATUSES.includes(order.status) &&
   !order.waitingToSend;
-
-// The drop off street, or the town when the street would give the house away;
-// never a house number. The same rule as the backend's `dropoffAreaOf`, which
-// fills the offer card's `dropoffArea` (spec 0019): the job list does not send
-// that field, so the phone works it out from the drop off location.
-export const dropoffAreaOf = (
-  location: Pick<Location, 'street' | 'houseNumber' | 'city'> | undefined,
-): string => {
-  if (!location) {
-    return '';
-  }
-  const houseNumber = location.houseNumber?.trim() ?? '';
-  const street = location.street?.trim() ?? '';
-  const city = location.city?.trim() ?? '';
-  if (street && houseNumber && !street.includes(houseNumber)) {
-    return street;
-  }
-  if (houseNumber && city.includes(houseNumber)) {
-    return '';
-  }
-  return city;
-};
