@@ -77,7 +77,7 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   location permission, which the emulator can lose: `adb shell pm grant com.opendeli android.permission.ACCESS_FINE_LOCATION`.
 
 - Home is a full screen map (spec 0018): `RouteMap` behind, `HomeCard` (one of Offline, Online, Last call, an offer, a job)
-  at the bottom, `HomeTopSlot` (status, connection dot, banners) on top; History is gone, Earnings is the one history (spec 0042). Routes come only
+  at the bottom, `HomeBar` (status button, shift figures, SOS) on top with the notices under it (spec 0084: a new notice is a row in `useHomeNotices` and a place in `NOTICE_ORDER`, never a banner of its own); History is gone, Earnings is the one history (spec 0042). Routes come only
   from the backend's `deliveries/:id/route`, asked by the SERVER status (not the outbox's); no routing server is ever called
   from the app (`routingSourceGuard.test.ts` fails on `project-osrm`). The rider marker is the phone's own newest fix
   (`ownPosition.ts`, memory only, cleared at logout), never the `user` cache, which each refetch resets to the server copy.
