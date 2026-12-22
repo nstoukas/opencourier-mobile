@@ -82,6 +82,10 @@ const StatusItem = ({ status, selected, onPress }: StatusItemProps) => {
           statusButtonStyle(status),
           styles.segment,
           { backgroundColor: statusButtonColor(status, selected) },
+          // The chosen part's edge takes its own colour, so no grey frame is drawn round it.
+          selected === status && {
+            borderColor: statusButtonColor(status, selected),
+          },
         ]}>
         <Text
           numberOfLines={2}

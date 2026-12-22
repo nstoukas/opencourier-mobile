@@ -623,7 +623,8 @@ export const Earnings = ({ navigation }: Props) => {
               <Icon
                 icon={CaretLeftIcon}
                 size={22}
-                tone={canGoBack ? 'foreground' : 'input'}
+                tone={canGoBack ? 'foreground' : 'muted-foreground'}
+                style={!canGoBack && styles.arrowOff}
               />
             </TouchableOpacity>
             <TouchableOpacity
@@ -650,7 +651,8 @@ export const Earnings = ({ navigation }: Props) => {
               <Icon
                 icon={CaretRightIcon}
                 size={22}
-                tone={canGoForward ? 'foreground' : 'input'}
+                tone={canGoForward ? 'foreground' : 'muted-foreground'}
+                style={!canGoForward && styles.arrowOff}
               />
             </TouchableOpacity>
           </View>

@@ -59,7 +59,8 @@ export const MonthCalendar = ({
           <Icon
             icon={CaretLeftIcon}
             size={20}
-            tone={canGoBack ? 'foreground' : 'input'}
+            tone={canGoBack ? 'foreground' : 'muted-foreground'}
+            style={!canGoBack && styles.arrowOff}
           />
         </TouchableOpacity>
         <Text style={styles.monthTitle} accessibilityRole="header">
@@ -76,7 +77,8 @@ export const MonthCalendar = ({
           <Icon
             icon={CaretRightIcon}
             size={20}
-            tone={canGoForward ? 'foreground' : 'input'}
+            tone={canGoForward ? 'foreground' : 'muted-foreground'}
+            style={!canGoForward && styles.arrowOff}
           />
         </TouchableOpacity>
       </View>

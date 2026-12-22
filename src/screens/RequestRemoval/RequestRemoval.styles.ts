@@ -68,7 +68,7 @@ export const styles = StyleSheet.create({
   },
   separator: {
     height: 1,
-    backgroundColor: Colors.gray12,
+    backgroundColor: Colors.gray1,
   },
   noteBox: {
     marginTop: 16,
@@ -91,7 +91,7 @@ export const styles = StyleSheet.create({
   },
   noteCount: {
     fontSize: typeScale.caption.fontSize,
-    color: Colors.gray12,
+    color: color['muted-foreground'],
     textAlign: 'right',
     marginVertical: 6,
   },

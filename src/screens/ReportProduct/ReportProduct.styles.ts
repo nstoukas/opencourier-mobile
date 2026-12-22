@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { Colors } from '@app/styles/colors';
-import { radius, typeScale } from '@app/styles/theme';
+import { borderWidth, radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   safe: {
@@ -36,10 +36,12 @@ export const styles = StyleSheet.create({
   },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    // Was 14: the edge is 1 px thicker, so the chip keeps its width.
+    paddingHorizontal: 13,
     justifyContent: 'center',
     borderRadius: radius.md,
-    borderWidth: 1,
+    // A choice: the 2 px edge (spec 0082, AC-7).
+    borderWidth: borderWidth.control,
     borderColor: Colors.gray12,
   },
   chipSelected: {

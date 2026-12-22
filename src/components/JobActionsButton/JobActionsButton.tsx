@@ -9,7 +9,7 @@ import {
   JobActionProps,
   useJobActions,
 } from '@app/components/JobFooter/useJobActions';
-import { color, control, radius, space } from '@app/styles/theme';
+import { borderWidth, color, control, radius, space } from '@app/styles/theme';
 
 // Row 138 (operator, 23 Nov, like the efood rider app): the job's small actions
 // (Έφτασα, Chat, Request removal, Report a problem and the rest) sit behind one
@@ -101,8 +101,9 @@ const styles = StyleSheet.create({
     width: control.xl,
     height: control.xl,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.border,
+    // An outline button: the 2 px edge (spec 0082, AC-7).
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
     alignItems: 'center',
     justifyContent: 'center',
   },

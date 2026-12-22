@@ -261,11 +261,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  textDecline: {
-    color: Colors.gray12,
-    fontSize: typeScale['body-sm'].fontSize,
-    textTransform: 'uppercase',
-  },
   containerGradient: {
     width: 32,
     height: 32,

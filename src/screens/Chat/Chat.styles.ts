@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { color, radius, typeScale } from '@app/styles/theme';
+import { borderWidth, color, radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   container: {
@@ -128,10 +128,12 @@ export const styles = StyleSheet.create({
   preset: {
     minHeight: 48,
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: color.border,
+    // An outline button: the 2 px edge (spec 0082, AC-7).
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
     borderRadius: radius.full,
-    paddingHorizontal: 16,
+    // Was 16: the edge is 1 px thicker, so the button keeps its width.
+    paddingHorizontal: 15,
     backgroundColor: color.background,
   },
   presetText: {

@@ -5,6 +5,10 @@
     "scripts/copyGivenNames.js", // run by hand after the backend's given names list changes
     "scripts/eslint-rules/**/*.js" // scripts/i18n-lint-ratchet.js loads the folder with --rulesdir
   ],
+  "ignoreExports": [
+    // A generated file, copied whole (spec 0082): it exports every token, used yet or not.
+    { "file": "src/styles/theme.ts", "exports": ["*"] }
+  ],
   "ignoreDependencies": [
     "@env", // not a package: react-native-dotenv makes this module from .env (babel.config.js)
     "reactotron-react-native" // a debugging tool; App.tsx loads ReactotronConfig.js in dev builds only

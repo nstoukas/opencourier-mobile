@@ -1,5 +1,6 @@
 import React, { forwardRef, useEffect, useMemo, useState } from 'react';
 import { Colors } from '@app/styles/colors';
+import { color } from '@app/styles/theme';
 import {
   StyleProp,
   Text,
@@ -41,21 +42,14 @@ export const TextField = forwardRef<TextInput, TextFieldProps>((props, ref) => {
   const [inputTextHidden, setInputTextHidden] =
     useState<boolean>(secureTextEntry);
 
+  // The design's field edges (spec 0082): ink while typing, red with an error, else the field grey.
+  // The old pale yellow, green and grey could hardly be seen on white.
   const borderColor = useMemo(() => {
     if (isFocused) {
-      return Colors.yellow1;
-    } else {
-      if (error !== undefined) {
-        return Colors.red4;
-      } else {
-        if (value && value.length > 0) {
-          return Colors.green5;
-        } else {
-          return Colors.gray22;
-        }
-      }
+      return color.ring;
     }
-  }, [isFocused, error, value]);
+    return error !== undefined ? color.destructive : color.input;
+  }, [isFocused, error]);
 
   const backgroundColor = useMemo(() => {
     if (error !== undefined && !isFocused) {

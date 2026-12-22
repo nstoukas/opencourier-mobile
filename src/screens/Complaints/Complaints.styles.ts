@@ -93,7 +93,7 @@ export const styles = StyleSheet.create({
   },
   replyCount: {
     fontSize: typeScale.caption.fontSize,
-    color: Colors.gray12,
+    color: color['muted-foreground'],
     textAlign: 'right',
     marginVertical: 6,
   },

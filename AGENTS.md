@@ -33,6 +33,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 
 ## Conventions
 
+- `src/styles/theme.ts` is a byte for byte copy of `design-system-build/out/native/theme.ts` in the workspace root (spec 0082). Never edit or format it:
+  change `design-system-new/opencourier/tokens.json`, run `node design-system-build/build.js`, and copy the file again. An outline button, toggle or
+  choice card takes `borderWidth.control` with `color.input`; `input` is for edges, never text.
 - Tests are `*.test.ts(x)` beside the code. `jest.setup.js` mocks every native module
   once, so a screen or the whole `App` can render under Jest (see `src/App.smoke.test.tsx`);
   use fake timers when rendering `App`, or React Query's timers keep Jest from exiting.

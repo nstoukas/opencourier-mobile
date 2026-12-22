@@ -103,6 +103,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // An arrow that leads nowhere: half strength, as a disabled button is.
+  arrowOff: {
+    opacity: 0.5,
+  },
   periodLabel: {
     flex: 1,
     minHeight: control.xl,

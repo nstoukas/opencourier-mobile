@@ -37,7 +37,14 @@ import {
   notesFor,
   orderCodeOf,
 } from '@app/utilities/jobCard';
-import { color, control, radius, space, typeScale } from '@app/styles/theme';
+import {
+  borderWidth,
+  color,
+  control,
+  radius,
+  space,
+  typeScale,
+} from '@app/styles/theme';
 import { coopClock } from '@app/utilities/timeWorked';
 import { orderItemsOf } from '@app/utilities/orderItems';
 
@@ -396,8 +403,9 @@ const styles = StyleSheet.create({
     width: control.xl,
     height: control.xl,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.border,
+    // An outline button: the 2 px edge (spec 0082, AC-7).
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
     alignItems: 'center',
     justifyContent: 'center',
   },

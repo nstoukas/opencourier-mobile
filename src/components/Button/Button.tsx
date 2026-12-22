@@ -1,5 +1,5 @@
 import React from 'react';
-import { color, ColorName } from '@app/styles/theme';
+import { borderWidth, color, ColorName } from '@app/styles/theme';
 // `import type`: TypeScript types only, removed when the app is built.
 import type { Icon as PhosphorIcon, IconWeight } from 'phosphor-react-native';
 import { Icon } from '@app/components/Icon/Icon';
@@ -64,8 +64,9 @@ const BUTTON_LOOKS: Record<ButtonType, ButtonLook> = {
   [ButtonType.white]: {
     background: color.background,
     text: 'foreground',
+    // The outline button: a 2 px edge a rider can see in sunlight (spec 0082, AC-7).
     border: color.input,
-    borderWidth: 2,
+    borderWidth: borderWidth.control,
   },
   [ButtonType.gray]: {
     background: color.secondary,

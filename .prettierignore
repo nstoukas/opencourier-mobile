@@ -1,0 +1,3 @@
+# A byte for byte copy of design-system-build/out/native/theme.ts in the workspace root (spec 0082).
+# Prettier would change its layout, and then it would no longer match.
+src/styles/theme.ts

@@ -1,9 +1,4 @@
-// A COPY of opencourier-design-system/native/theme.ts (spec 0007). The design system is the source:
-// change a token there and copy the file again (then run Prettier on it), keeping the app additions at the end.
-//
-// OpenCourier tokens for React Native (opencourier-mobile). Generated from tokens.json.
-// Use with NativeWind / React Native Reusables via ../web/tailwind4/globals.css, or directly:
-//   import { colors, space, radius, control, type } from "@/styles/theme"
+// Generated from design-system-new/opencourier/tokens.json by design-system-build/build.js in the workspace root. Do not edit.
 import { Platform, type TextStyle } from 'react-native';
 
 const monoFamily = Platform.select({
@@ -31,7 +26,8 @@ export const colors = {
     destructive: '#c8453e',
     'destructive-foreground': '#ffffff',
     border: '#e9e7e2',
-    input: '#d0d5dd',
+    input: '#8f8d88',
+    'border-strong': '#cfccc5',
     ring: '#393938',
     'chart-1': '#2a78d6',
     'chart-2': '#eb6834',
@@ -57,7 +53,14 @@ export const colors = {
     'info-soft': '#ecf2f8',
     'destructive-soft': '#fcedec',
     overlay: 'rgba(0, 0, 0, 0.5)',
-    route: '#5096f0',
+    route: '#2a78d6',
+    'map-ground': '#ebebeb',
+    'map-park': '#deddda',
+    'map-road': '#ffffff',
+    'map-path': '#f6f6f6',
+    'map-line': '#cfccc5',
+    'map-label': '#62615f',
+    'map-halo': '#ffffff',
     'online-tint': '#65c466',
     'offline-tint': '#919296',
   },
@@ -79,7 +82,8 @@ export const colors = {
     destructive: '#e5675f',
     'destructive-foreground': '#1c1c1b',
     border: '#3a3936',
-    input: '#55534f',
+    input: '#7d7a74',
+    'border-strong': '#55534f',
     ring: '#f4f3f0',
     'chart-1': '#3987e5',
     'chart-2': '#d95926',
@@ -105,7 +109,14 @@ export const colors = {
     'info-soft': '#1d2733',
     'destructive-soft': '#3a2220',
     overlay: 'rgba(0, 0, 0, 0.5)',
-    route: '#5096f0',
+    route: '#2a78d6',
+    'map-ground': '#1c1c1b',
+    'map-park': '#262625',
+    'map-road': '#3a3936',
+    'map-path': '#2a2a28',
+    'map-line': '#151514',
+    'map-label': '#a9a7a1',
+    'map-halo': '#1c1c1b',
     'online-tint': '#65c466',
     'offline-tint': '#919296',
   },
@@ -115,18 +126,18 @@ export type ColorName = keyof typeof colors.light;
 
 /** Tailwind's 4px scale by class step: space[4] = 16 */
 export const space = {
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  6: 24,
+  8: 32,
+  12: 48,
   '0.5': 2,
-  '1': 4,
   '1.5': 6,
-  '2': 8,
-  '3': 12,
-  '4': 16,
-  '6': 24,
-  '8': 32,
-  '12': 48,
 } as const;
 
-/** shadcn radius math on a 10px base; full = pill */
+/** Corners; full = pill */
 export const radius = {
   base: 10,
   sm: 6,
@@ -137,14 +148,28 @@ export const radius = {
   full: 9999,
 } as const;
 
-/** Control heights. Mobile controls use xl (48); offer is Accept/Decline only. */
+/** Control heights. Everything a rider touches is xl (48) or more; offer is Accept and Decline only. */
 export const control = {
   xs: 24,
   sm: 32,
   default: 36,
   lg: 40,
   xl: 48,
+  bar: 56,
   offer: 100,
+} as const;
+
+/** Edge widths. An outline button, a toggle or a choice card takes control (2) with color.input. */
+export const borderWidth = {
+  default: 1,
+  control: 2,
+} as const;
+
+/** Milliseconds */
+export const duration = {
+  fast: 150,
+  base: 200,
+  slow: 300,
 } as const;
 
 export const type = {
@@ -154,15 +179,53 @@ export const type = {
     fontWeight: '700',
     letterSpacing: -1.2,
   },
-  h1: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.75 },
-  h2: { fontSize: 24, lineHeight: 32, fontWeight: '600', letterSpacing: -0.6 },
-  h3: { fontSize: 18, lineHeight: 28, fontWeight: '600' },
-  h4: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
-  lead: { fontSize: 18, lineHeight: 28, fontWeight: '400' },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  'body-sm': { fontSize: 14, lineHeight: 20, fontWeight: '400' },
-  label: { fontSize: 14, lineHeight: 14, fontWeight: '500' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  h1: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.75,
+  },
+  h2: {
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '600',
+    letterSpacing: -0.6,
+  },
+  h3: {
+    fontSize: 18,
+    lineHeight: 28,
+    fontWeight: '600',
+  },
+  h4: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
+  lead: {
+    fontSize: 18,
+    lineHeight: 28,
+    fontWeight: '400',
+  },
+  body: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '400',
+  },
+  'body-sm': {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+  },
+  label: {
+    fontSize: 14,
+    lineHeight: 14,
+    fontWeight: '500',
+  },
+  caption: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
   overline: {
     fontSize: 12,
     lineHeight: 16,
@@ -170,12 +233,18 @@ export const type = {
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
-  'button-lg': { fontSize: 16, lineHeight: 24, fontWeight: '600' },
+  'button-lg': {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
   amount: {
     fontSize: 36,
     lineHeight: 40,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    fontVariant: [
+      'tabular-nums',
+    ],
   },
   code: {
     fontSize: 14,
@@ -185,31 +254,69 @@ export const type = {
   },
 } satisfies Record<string, TextStyle>;
 
+/** Android draws its own shadow from `elevation`, always downwards: `up` needs a top border there too. */
 export const shadow = {
+  xs: {
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    elevation: 1,
+  },
   sm: {
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
     elevation: 1,
   },
   md: {
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 6,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
     elevation: 3,
+  },
+  action: {
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    elevation: 4,
+  },
+  up: {
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: {
+      width: 0,
+      height: -4,
+    },
+    elevation: 8,
   },
   lg: {
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 15,
-    shadowOffset: { width: 0, height: 10 },
+    shadowOffset: {
+      width: 0,
+      height: 10,
+    },
     elevation: 6,
   },
 } as const;
-
-// ─── App additions (spec 0007) ────────────────────────────────────────────────
 
 // The app is light only, so screens read `color.<token>`: the light set under a short name.
 export const color = colors.light;

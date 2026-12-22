@@ -21,6 +21,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // An arrow that leads nowhere: half strength, as a disabled button is.
+  arrowOff: {
+    opacity: 0.5,
+  },
   monthTitle: {
     fontSize: typeScale.h4.fontSize,
     fontWeight: '600',
@@ -51,7 +55,9 @@ export const styles = StyleSheet.create({
     color: color.foreground,
   },
   cellTextDisabled: {
-    color: color.input,
+    // `input` is for edges, never text. At half strength, as a disabled button is.
+    color: color['muted-foreground'],
+    opacity: 0.5,
   },
   cellTextSelected: {
     fontWeight: '700',

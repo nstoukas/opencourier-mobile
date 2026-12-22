@@ -1,6 +1,12 @@
 import { StyleSheet } from 'react-native';
 import { Colors } from '@app/styles/colors';
-import { color, radius, space, typeScale } from '@app/styles/theme';
+import {
+  borderWidth,
+  color,
+  radius,
+  space,
+  typeScale,
+} from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   container: {
@@ -54,10 +60,12 @@ export const styles = StyleSheet.create({
   pill: {
     minHeight: 48,
     minWidth: 64,
-    paddingHorizontal: space['4'],
+    // 1 px less than space 4: the edge is 1 px thicker, so the pill keeps its width.
+    paddingHorizontal: 15,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.border,
+    // A choice: the 2 px edge (spec 0082, AC-7).
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
     alignItems: 'center',
     justifyContent: 'center',
   },

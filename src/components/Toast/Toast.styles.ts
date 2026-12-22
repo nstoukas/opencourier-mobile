@@ -1,6 +1,6 @@
 import { Colors } from '@app/styles/colors';
 import { StyleSheet } from 'react-native';
-import { control, radius, typeScale } from '@app/styles/theme';
+import { color, control, radius, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   iconInfo: {
@@ -54,7 +54,8 @@ export const styles = StyleSheet.create({
   separator: {
     width: 1,
     height: 24,
-    backgroundColor: Colors.gray9,
+    // One step darker than other lines: `border` can't be seen on the pink toast.
+    backgroundColor: color['border-strong'],
     marginRight: 8,
   },
   textEnable: {

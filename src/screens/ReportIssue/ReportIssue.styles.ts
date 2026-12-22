@@ -38,7 +38,7 @@ export const styles = StyleSheet.create({
   },
   separator: {
     height: 1,
-    backgroundColor: Colors.gray12,
+    backgroundColor: Colors.gray1,
   },
   cellHorizonal: {
     flexDirection: 'row',
@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
   },
   noteCount: {
     fontSize: typeScale.caption.fontSize,
-    color: Colors.gray12,
+    color: Colors.gray2,
     textAlign: 'right',
     marginVertical: 6,
   },

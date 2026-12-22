@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Colors } from '@app/styles/colors';
-import { color, radius, typeScale } from '@app/styles/theme';
+import { borderWidth, color, radius, typeScale } from '@app/styles/theme';
 import { renderServerText } from '@app/localization/serverText';
 import { monthLabel } from '@app/utilities/dateLabels';
 import {
@@ -129,11 +129,12 @@ const styles = StyleSheet.create({
   },
   button: {
     marginLeft: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    // An outline button: the 2 px edge (spec 0082, AC-7). The padding is 1 px less, so its size stays.
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
     minWidth: 56,
     alignItems: 'center',
   },
