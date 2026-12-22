@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Linking } from 'react-native';
 import {
   render,
@@ -23,14 +24,11 @@ import { StackOfferCell } from '@app/components/StackOfferCell/StackOfferCell';
 import { AddOnOfferCell } from '@app/components/AddOnOfferCell/AddOnOfferCell';
 import { StackStopList } from '@app/components/StackStopList/StackStopList';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
-import { HomeTopSlot } from '@app/components/HomeTopSlot/HomeTopSlot';
 import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
-import { DispatchStopBanner } from '@app/components/DispatchStopBanner/DispatchStopBanner';
 import { CancelledJobCard } from '@app/components/CancelledJobCard/CancelledJobCard';
-import { RefusedSteps } from '@app/components/RefusedSteps/RefusedSteps';
 import { useDispatchState } from '@app/hooks/useDispatchState';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
@@ -229,8 +227,9 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
   let getPickupPointsSpy: jest.SpyInstance;
   let getStackRouteSpy: jest.SpyInstance;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     resetSosStoreForTests();
+    await AsyncStorage.clear();
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockIsFocused = true;
@@ -298,7 +297,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       </QueryClientProvider>,
     );
 
-  describe('Card states with no offers or jobs (Pin 6)', () => {
+  describe('Card states with no offers or jobs (Pin 6, spec 0084 AC-7)', () => {
     it('with status ONLINE shows "Waiting for offers", Last call button, and Go offline button', () => {
       mockHomeOrders.dataSourceNew = [];
       mockHomeOrders.dataSourceInProgress = [];
@@ -307,13 +306,13 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       const { getByTestId, getByText } = renderHome();
 
-      expect(getByTestId('home-card-waiting')).toBeTruthy();
+      expect(getByTestId('home-card-words')).toBeTruthy();
       expect(getByText(i18n.t('translations:waiting_for_offers'))).toBeTruthy();
       expect(getByText(i18n.t('translations:last_call_button'))).toBeTruthy();
       expect(getByText(i18n.t('translations:go_offline'))).toBeTruthy();
     });
 
-    it('with status LAST_CALL shows "Last call: you go offline when you accept your next order.", Stay online button, and Go offline button', () => {
+    it('with status LAST_CALL shows "Last Call", ending_soon line, Stay online button, and Go offline button', () => {
       mockHomeOrders.dataSourceNew = [];
       mockHomeOrders.dataSourceInProgress = [];
       mockHomeOrders.serverInProgress = [];
@@ -321,15 +320,14 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       const { getByTestId, getByText } = renderHome();
 
-      expect(getByTestId('home-card-last-call')).toBeTruthy();
-      expect(
-        getByText(i18n.t('translations:last_call_explained')),
-      ).toBeTruthy();
+      expect(getByTestId('home-card-last_call')).toBeTruthy();
+      expect(getByTestId('home-card-words')).toBeTruthy();
+      expect(getByText(i18n.t('translations:ending_soon'))).toBeTruthy();
       expect(getByText(i18n.t('translations:stay_online'))).toBeTruthy();
       expect(getByText(i18n.t('translations:go_offline'))).toBeTruthy();
     });
 
-    it('with status OFFLINE shows the Go online swipe', () => {
+    it('with status OFFLINE shows "You are offline" and the "Slide to go online" swipe', () => {
       mockHomeOrders.dataSourceNew = [];
       mockHomeOrders.dataSourceInProgress = [];
       mockHomeOrders.serverInProgress = [];
@@ -337,9 +335,12 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       const { getByText, UNSAFE_getByType } = renderHome();
 
-      expect(getByText(i18n.t('translations:go_online'))).toBeTruthy();
+      expect(
+        getByText(i18n.t('translations:offline_panel_title')),
+      ).toBeTruthy();
+      expect(getByText(i18n.t('translations:slide_to_online'))).toBeTruthy();
       const swipe = UNSAFE_getByType(ButtonSwipe);
-      expect(swipe.props.title).toBe(i18n.t('translations:go_online'));
+      expect(swipe.props.title).toBe(i18n.t('translations:slide_to_online'));
     });
   });
 
@@ -513,22 +514,54 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     });
   });
 
-  describe('Top slot, routes, and RouteLines (Pin 6, AC-6, AC-14)', () => {
-    it('top slot shows the ProfileBadge, ConnectionDot, and banners', () => {
+  describe('Top bar, routes, and notices (Pin 6, spec 0084 AC-2, AC-5, AC-19)', () => {
+    it('HomeBar replaces avatar and connection dot, opens menu and StatusSheet, and renders notices under it', () => {
       mockDispatchState = {
         current: {
           reason: 'STORM',
+          startsAt: '2026-11-01T10:00:00Z',
           message: 'Dispatch stopped for storm',
         },
         next: null,
       };
 
-      const { getByTestId, getByText } = renderHome();
+      const { getByTestId, queryByTestId, getByText } = renderHome();
 
-      expect(getByTestId('home-top-slot')).toBeTruthy();
-      expect(getByTestId('connection-dot')).toBeTruthy();
-      expect(getByTestId('dispatch-stop-banner')).toBeTruthy();
+      expect(getByTestId('home-bar')).toBeTruthy();
+      // Avatar and connection dot left Home (spec 0084, AC-2).
+      expect(queryByTestId('profile-badge')).toBeNull();
+      expect(queryByTestId('connection-dot')).toBeNull();
+
+      // Menu button opens drawer; status button opens StatusSheet (AC-5).
+      fireEvent.press(getByTestId('home-menu-button'));
+      expect(mockNav.toggleDrawer).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(getByTestId('home-status-button'));
+      expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.StatusSheet);
+
+      expect(getByTestId('notice-dispatch-stopped')).toBeTruthy();
       expect(getByText('Dispatch stopped for storm')).toBeTruthy();
+    });
+
+    it('opens StatusSheet from the bar while holding a job and while an offer is on screen (AC-5)', () => {
+      // Holding a job: status button opens StatusSheet.
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [mockJob];
+      const jobView = renderHome();
+      fireEvent.press(jobView.getByTestId('home-status-button'));
+      expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.StatusSheet);
+      jobView.unmount();
+
+      // Offer on screen: status button still opens StatusSheet.
+      mockNav.navigate.mockClear();
+      mockHomeOrders.dataSourceNew = [mockOffer];
+      mockHomeOrders.dataSourceInProgress = [];
+      mockHomeOrders.serverInProgress = [];
+      const offerView = renderHome();
+      fireEvent.press(offerView.getByTestId('home-status-button'));
+      expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.StatusSheet);
+      offerView.unmount();
     });
 
     it('requests the route with server status of shown job and feeds legs to RouteMap and InProgressCell', async () => {
@@ -560,7 +593,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(jobFooter.props.order.id).toBe(mockJob.id);
     });
 
-    it('shows "Route not available" when route query fails with no data', async () => {
+    it('shows "Route not available" as a notice (not in the job card) when route query fails with no data (AC-19)', async () => {
       getDeliveryRouteSpy.mockRejectedValue(
         new Error('503 Service Unavailable'),
       );
@@ -568,7 +601,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       mockHomeOrders.dataSourceInProgress = [mockJob];
       mockHomeOrders.serverInProgress = [mockJob];
 
-      const { getByTestId } = renderHome();
+      const { getByTestId, queryByTestId, getByText } = renderHome();
 
       for (let i = 0; i < 5; i++) {
         await act(async () => {
@@ -576,10 +609,51 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
         });
       }
 
-      expect(getByTestId('route-unavailable')).toBeTruthy();
-      expect(getByTestId('route-unavailable').props.children).toBe(
-        i18n.t('translations:route_not_available'),
+      // Notice appears with "Navigation still works" for a job; job card has no route-unavailable line.
+      expect(queryByTestId('route-unavailable')).toBeNull();
+      expect(getByTestId('notice-route')).toBeTruthy();
+      expect(
+        getByText(i18n.t('translations:route_not_available')),
+      ).toBeTruthy();
+      expect(
+        getByText(i18n.t('translations:route_navigation_works')),
+      ).toBeTruthy();
+    });
+
+    it('shows "Route not available" with NO second line when an offer route fails with no data (AC-19)', async () => {
+      getDeliveryRouteSpy.mockRejectedValue(
+        new Error('503 Service Unavailable'),
       );
+      mockHomeOrders.dataSourceNew = [mockOffer];
+      mockHomeOrders.dataSourceInProgress = [];
+      mockHomeOrders.serverInProgress = [];
+
+      const { getByTestId, getByText, queryByText } = renderHome();
+
+      for (let i = 0; i < 5; i++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      expect(getByTestId('notice-route')).toBeTruthy();
+      expect(
+        getByText(i18n.t('translations:route_not_available')),
+      ).toBeTruthy();
+      expect(
+        queryByText(i18n.t('translations:route_navigation_works')),
+      ).toBeNull();
+    });
+
+    it('shows no "Route not available" notice while a route is still loading (AC-19)', () => {
+      // Never-resolving promise keeps the route query in loading state.
+      getDeliveryRouteSpy.mockReturnValue(new Promise(() => {}));
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [mockJob];
+
+      const { queryByTestId } = renderHome();
+      expect(queryByTestId('notice-route')).toBeNull();
     });
   });
 
@@ -849,7 +923,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(queryByTestId('sos-active-banner')).toBeNull();
     });
 
-    it('hides SOS pill and shows SOS active banner while rider SOS is shared, tapping banner opens Sos screen', async () => {
+    it('hides SOS pill and shows SOS active notice while rider SOS is shared, tapping notice opens Sos screen (AC-6)', async () => {
       mockUser!.status = UserStatus.Online;
       mockHomeOrders.dataSourceInProgress = [];
 
@@ -865,16 +939,16 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       const { queryByTestId, getByTestId } = renderHome();
 
       expect(queryByTestId('sos-hold-button')).toBeNull();
-      expect(getByTestId('sos-active-banner')).toBeTruthy();
+      expect(getByTestId('notice-sos')).toBeTruthy();
 
-      // Tapping banner opens Sos screen
-      fireEvent.press(getByTestId('sos-active-banner'));
+      // Tapping notice opens Sos screen
+      fireEvent.press(getByTestId('notice-sos-body'));
       expect(openSosScreenSpy).toHaveBeenCalledTimes(1);
 
       openSosScreenSpy.mockRestore();
     });
   });
-  describe('Shift banner on Home (spec 0027, AC-1, AC-8)', () => {
+  describe('Shift notice on Home (spec 0027 AC-1, AC-8; spec 0084 AC-17)', () => {
     let fetchShiftsSpy: jest.SpyInstance;
 
     beforeEach(() => {
@@ -890,25 +964,25 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       fetchShiftsSpy.mockRestore();
     });
 
-    it('shows "FREE (no shift)" while the co-op runs shifts', async () => {
+    it('shows "Free, no shift" notice while the co-op runs shifts', async () => {
       mockJobContact = {
         dispatchPhoneNumber: '+302421012345',
         shiftsEnabled: true,
       };
       const { findByTestId, getByText } = renderHome();
-      expect(await findByTestId('shift-banner')).toBeTruthy();
-      expect(getByText('FREE (no shift)')).toBeTruthy();
+      expect(await findByTestId('notice-shift')).toBeTruthy();
+      expect(getByText('Free, no shift')).toBeTruthy();
       expect(fetchShiftsSpy).toHaveBeenCalled();
     });
 
-    it('shows no banner and reads no schedule while shifts are off or unknown', () => {
+    it('shows no shift notice and reads no schedule while shifts are off or unknown', () => {
       for (const contact of [
         { dispatchPhoneNumber: '+302421012345', shiftsEnabled: false },
         { dispatchPhoneNumber: '+302421012345' },
       ]) {
         mockJobContact = contact;
         const { queryByTestId, unmount } = renderHome();
-        expect(queryByTestId('shift-banner')).toBeNull();
+        expect(queryByTestId('notice-shift')).toBeNull();
         unmount();
       }
       expect(fetchShiftsSpy).not.toHaveBeenCalled();
@@ -1348,8 +1422,8 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     });
   });
 
-  describe('row 215: HomeTopSlot height feeds RouteMap topInset', () => {
-    it('passes the measured top slot height to RouteMap, refits once with top + 48, and ignores later height growth', async () => {
+  describe('row 215 + spec 0084 AC-13: HomeBar height feeds RouteMap topInset (closed stack only)', () => {
+    it('passes the measured bar height to RouteMap, refits once with top + 48, and ignores later height growth', async () => {
       const mockFitToCoordinates = (MapView as any)
         .fitToCoordinates as jest.Mock;
       mockFitToCoordinates.mockClear();
@@ -1370,7 +1444,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
         ).toBeGreaterThan(0);
       });
 
-      // Before HomeTopSlot lays out, topInset is 0 and the map uses the 96 dp floor
+      // Before HomeBar lays out, topInset is 0 and the map uses the 96 dp floor
       expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(0);
       expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
         expect.any(Array),
@@ -1381,8 +1455,8 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       const callsBeforeLayout = mockFitToCoordinates.mock.calls.length;
 
-      // First layout of HomeTopSlot reports 118 dp -> topInset updates and map refits with 166 dp
-      fireEvent(getByTestId('home-top-slot'), 'layout', {
+      // First layout of HomeBar reports 118 dp -> topInset updates and map refits with 166 dp
+      fireEvent(getByTestId('home-bar'), 'layout', {
         nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 118 } },
       });
 
@@ -1395,8 +1469,8 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
         }),
       );
 
-      // A banner arriving later grows the slot to 180 dp -> topInset tracks it, no extra refit
-      fireEvent(getByTestId('home-top-slot'), 'layout', {
+      // A notice arriving later grows the closed bar to 180 dp -> topInset tracks it, no extra refit
+      fireEvent(getByTestId('home-bar'), 'layout', {
         nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 180 } },
       });
 
@@ -1405,9 +1479,57 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
 
       unmount();
     });
+
+    it('counts only the bar and closed notice stack for RouteMap topInset, never the opened list (spec 0084, AC-13)', async () => {
+      // Two notices with fontScale 2 (Jest default) -> 1 shown + "+1" button.
+      mockDispatchState = {
+        current: {
+          reason: 'HEAT',
+          startsAt: '2026-11-01T10:00:00Z',
+          endsAt: '2026-11-01T15:00:00Z',
+          message: 'Dispatch stopped.',
+        },
+        next: null,
+      };
+      getDeliveryRouteSpy.mockRejectedValue(new Error('503'));
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [mockJob];
+
+      const component = renderHome();
+      const { getByTestId, unmount } = component;
+
+      for (let i = 0; i < 5; i++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      // Closed stack height reported as 140 -> RouteMap gets topInset 140.
+      fireEvent(getByTestId('home-bar'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 140 } },
+      });
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(140);
+
+      // Open the full list via "+N" button -> layout grows to 420, but topInset MUST stay 140.
+      fireEvent.press(getByTestId('notices-more'));
+      fireEvent(getByTestId('home-bar'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 420 } },
+      });
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(140);
+
+      // Closing the list via Less lets layout measurements update topInset again.
+      fireEvent.press(getByTestId('notices-less'));
+      fireEvent(getByTestId('home-bar'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 150 } },
+      });
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(150);
+
+      unmount();
+    });
   });
 
-  describe('Row 237: dispatch stop hides Waiting for offers and confirms pass plain-data params', () => {
+  describe('Row 237 + spec 0084 AC-7: dispatch stop hides Waiting for offers and confirms pass plain-data params', () => {
     beforeEach(() => {
       mockHomeOrders = {
         ...mockHomeOrders,
@@ -1420,7 +1542,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       resetModalCallbacksForTests();
     });
 
-    it('hides home-card-waiting when a dispatch stop is active, and shows it otherwise (item 14)', () => {
+    it('hides "Waiting for offers" when a dispatch stop is active, and shows it otherwise (item 14, AC-7)', () => {
       mockUser = {
         id: 'courier-1',
         status: UserStatus.Online,
@@ -1438,12 +1560,18 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       };
 
       const stoppedView = renderHome();
-      expect(stoppedView.queryByTestId('home-card-waiting')).toBeNull();
+      expect(stoppedView.queryByTestId('home-card-words')).toBeNull();
+      expect(
+        stoppedView.queryByText(i18n.t('translations:waiting_for_offers')),
+      ).toBeNull();
       stoppedView.unmount();
 
       mockDispatchState = { current: null, next: null };
       const openView = renderHome();
-      expect(openView.queryByTestId('home-card-waiting')).toBeTruthy();
+      expect(openView.queryByTestId('home-card-words')).toBeTruthy();
+      expect(
+        openView.getByText(i18n.t('translations:waiting_for_offers')),
+      ).toBeTruthy();
       openView.unmount();
     });
 

@@ -4,9 +4,20 @@ import { ScrollView as RNGHScrollView } from 'react-native-gesture-handler';
 import { act, render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import { HomeCard, HomeCardMode } from './HomeCard';
+import { Button, ButtonType } from '@app/components/Button/Button';
 import i18n from '@app/localization/i18n';
 
-describe('HomeCard (spec 0018, AC-8)', () => {
+describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
+  const initialWindow = Dimensions.get('window');
+  const initialScreen = Dimensions.get('screen');
+
+  const setWindow = (width: number, height: number, fontScale = 1) => {
+    const next = { width, height, scale: 2, fontScale };
+    act(() => {
+      Dimensions.set({ window: next, screen: next });
+    });
+  };
+
   const defaultProps = {
     isLoading: false,
     onGoOnline: jest.fn(),
@@ -19,37 +30,76 @@ describe('HomeCard (spec 0018, AC-8)', () => {
     jest.clearAllMocks();
   });
 
-  describe('card modes', () => {
-    it('renders Offline mode with Go Online swipe', () => {
+  afterEach(() => {
+    act(() => {
+      Dimensions.set({ window: initialWindow, screen: initialScreen });
+    });
+  });
+
+  describe('card modes (AC-7)', () => {
+    it('renders Offline mode with title "You are offline", line, and "Slide to go online" swipe', () => {
       const { getByTestId, getByText } = render(
         <HomeCard {...defaultProps} mode={HomeCardMode.Offline} />,
       );
 
       expect(getByTestId('home-card-offline')).toBeTruthy();
-      expect(getByText(i18n.t('translations:go_online'))).toBeTruthy();
+      expect(getByText('You are offline')).toBeTruthy();
+      expect(
+        getByText(i18n.t('translations:offline_no_new_offers')),
+      ).toBeTruthy();
+      expect(getByText('Slide to go online')).toBeTruthy();
     });
 
-    it('renders Online mode with "Waiting for offers", Last call button, and Go offline button', () => {
-      const { getByTestId, getByText } = render(
+    it('renders Online mode with "Waiting for offers", yellow Last call and outline Go offline side by side', () => {
+      setWindow(390, 844, 1);
+      const { getByTestId, getByText, UNSAFE_getAllByType } = render(
         <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
       );
 
       expect(getByTestId('home-card-online')).toBeTruthy();
-      expect(getByTestId('home-card-waiting')).toBeTruthy();
-      expect(getByText(i18n.t('translations:waiting_for_offers'))).toBeTruthy();
+      expect(getByTestId('home-card-words')).toBeTruthy();
+      expect(getByText('Waiting for offers')).toBeTruthy();
 
-      const lastCallBtn = getByText(i18n.t('translations:last_call_button'));
-      const goOfflineBtn = getByText(i18n.t('translations:go_offline'));
+      const buttons = UNSAFE_getAllByType(Button);
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0].props.type).toBe(ButtonType.yellow);
+      expect(buttons[1].props.type).toBe(ButtonType.white);
 
-      fireEvent.press(lastCallBtn);
+      // Side by side at normal font scale.
+      const rowStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
+      expect(rowStyle.flexDirection).toBe('row');
+
+      fireEvent.press(getByText(i18n.t('translations:last_call_button')));
       expect(defaultProps.onLastCall).toHaveBeenCalledTimes(1);
 
-      fireEvent.press(goOfflineBtn);
+      fireEvent.press(getByText(i18n.t('translations:go_offline')));
       expect(defaultProps.onGoOffline).toHaveBeenCalledTimes(1);
     });
 
-    // Row 237 (item 14): under a dispatch stop banner, "Waiting for offers" is hidden.
-    it('hides home-card-waiting in Online mode when dispatchStopped is true, and shows it when false (row 237, item 14)', () => {
+    it('stacks Online buttons vertically when fontScale is over 1.3 (AC-7)', () => {
+      setWindow(390, 844, 1.31);
+      const { UNSAFE_getAllByType } = render(
+        <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
+      );
+
+      const buttons = UNSAFE_getAllByType(Button);
+      const containerStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
+      expect(containerStyle.flexDirection).toBe('column');
+    });
+
+    it('keeps Online buttons side by side at fontScale exactly 1.3 (AC-7)', () => {
+      setWindow(390, 844, 1.3);
+      const { UNSAFE_getAllByType } = render(
+        <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
+      );
+
+      const buttons = UNSAFE_getAllByType(Button);
+      const containerStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
+      expect(containerStyle.flexDirection).toBe('row');
+    });
+
+    // Row 237 (item 14) + AC-7: under a dispatch stop, "Waiting for offers" is left out.
+    it('leaves out "Waiting for offers" in Online mode when dispatchStopped is true, and shows it when false', () => {
       const { queryByTestId, queryByText, getByText, rerender } = render(
         <HomeCard
           {...defaultProps}
@@ -58,7 +108,7 @@ describe('HomeCard (spec 0018, AC-8)', () => {
         />,
       );
 
-      expect(queryByTestId('home-card-waiting')).toBeNull();
+      expect(queryByTestId('home-card-words')).toBeNull();
       expect(queryByText(i18n.t('translations:waiting_for_offers'))).toBeNull();
       // The action buttons still stay available.
       expect(getByText(i18n.t('translations:last_call_button'))).toBeTruthy();
@@ -71,29 +121,42 @@ describe('HomeCard (spec 0018, AC-8)', () => {
           dispatchStopped={false}
         />,
       );
-      expect(queryByTestId('home-card-waiting')).toBeTruthy();
+      expect(queryByTestId('home-card-words')).toBeTruthy();
       expect(getByText(i18n.t('translations:waiting_for_offers'))).toBeTruthy();
     });
 
-    it('renders LastCall mode with explanation sentence, Stay online button, and Go offline button', () => {
-      const { getByTestId, getByText } = render(
+    it('renders LastCall mode with title "Last Call", ending_soon line, black Stay online and outline Go offline', () => {
+      const { getByTestId, getByText, UNSAFE_getAllByType } = render(
         <HomeCard {...defaultProps} mode={HomeCardMode.LastCall} />,
       );
 
       expect(getByTestId('home-card-last_call')).toBeTruthy();
-      expect(getByTestId('home-card-last-call')).toBeTruthy();
-      expect(
-        getByText(i18n.t('translations:last_call_explained')),
-      ).toBeTruthy();
+      expect(getByText(i18n.t('translations:last_call'))).toBeTruthy();
+      expect(getByText(i18n.t('translations:ending_soon'))).toBeTruthy();
 
-      const stayOnlineBtn = getByText(i18n.t('translations:stay_online'));
-      const goOfflineBtn = getByText(i18n.t('translations:go_offline'));
+      const buttons = UNSAFE_getAllByType(Button);
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0].props.type).toBe(ButtonType.black);
+      expect(buttons[1].props.type).toBe(ButtonType.white);
 
-      fireEvent.press(stayOnlineBtn);
+      fireEvent.press(getByText(i18n.t('translations:stay_online')));
       expect(defaultProps.onStayOnline).toHaveBeenCalledTimes(1);
 
-      fireEvent.press(goOfflineBtn);
+      fireEvent.press(getByText(i18n.t('translations:go_offline')));
       expect(defaultProps.onGoOffline).toHaveBeenCalledTimes(1);
+    });
+
+    it('places idle words inside a ScrollView while buttons stay outside it (AC-10)', () => {
+      const { getByTestId, UNSAFE_getByType } = render(
+        <HomeCard {...defaultProps} mode={HomeCardMode.LastCall} />,
+      );
+
+      expect(getByTestId('home-card-words')).toBeTruthy();
+      const wordsScroll = UNSAFE_getByType(RNGHScrollView);
+      expect(wordsScroll.props.testID).toBe('home-card-words');
+      // Buttons must NOT be nested inside the words ScrollView.
+      const buttonsInsideScroll = wordsScroll.findAllByType(Button);
+      expect(buttonsInsideScroll).toHaveLength(0);
     });
 
     it('renders Offer mode with children in scroll view', () => {
@@ -204,27 +267,10 @@ describe('HomeCard (spec 0018, AC-8)', () => {
   });
 
   describe('Row 217: live window height cap (half the window height)', () => {
-    const initialWindow = Dimensions.get('window');
-    const initialScreen = Dimensions.get('screen');
-
-    afterEach(() => {
-      act(() => {
-        Dimensions.set({ window: initialWindow, screen: initialScreen });
-      });
-    });
-
-    const setWindowSize = (width: number, height: number) => {
-      const next = { width, height, scale: 2, fontScale: 1 };
-      act(() => {
-        Dimensions.set({ window: next, screen: next });
-      });
-    };
-
     it.each([HomeCardMode.Offer, HomeCardMode.Job])(
       'updates ScrollView maxHeight to half the window height on live resize in %s mode',
       mode => {
-        // Start sideways (height 390 -> maxHeight 195).
-        setWindowSize(844, 390);
+        setWindow(844, 390);
 
         const { UNSAFE_getByType, unmount } = render(
           <HomeCard {...defaultProps} mode={mode}>
@@ -238,12 +284,10 @@ describe('HomeCard (spec 0018, AC-8)', () => {
 
         expect(scrollMaxHeight()).toBeCloseTo(390 / 2);
 
-        // Rotate upright (height 844 -> maxHeight 422).
-        setWindowSize(390, 844);
+        setWindow(390, 844);
         expect(scrollMaxHeight()).toBeCloseTo(844 / 2);
 
-        // Resize to a shorter split-screen window (height 500 -> maxHeight 250).
-        setWindowSize(390, 500);
+        setWindow(390, 500);
         expect(scrollMaxHeight()).toBeCloseTo(250);
 
         unmount();

@@ -7,7 +7,10 @@ import { HomeScreen } from './Home';
 import { Order, User, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
 import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
-import { RemovalNotices } from '@app/components/RemovalNotices/RemovalNotices';
+import {
+  clearRemovalNotices,
+  showRemovalDecision,
+} from '@app/services/removalNotice/removalNotice';
 import { DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
 import {
@@ -149,6 +152,9 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
   });
 
   afterEach(() => {
+    act(() => {
+      clearRemovalNotices();
+    });
     testQueryClient.clear();
     jest.useRealTimers();
   });
@@ -210,9 +216,21 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
     expect(footer.props.removalBusy).toBe(false);
   });
 
-  it('renders RemovalNotices component on Home in HomeTopSlot (AC-11)', () => {
-    const { UNSAFE_getByType } = renderHome();
+  it('renders removal answers inside HomeBar MapNotices (spec 0035 AC-11, spec 0084 AC-18)', async () => {
+    await act(async () => {
+      await showRemovalDecision({
+        deliveryId: 'delivery-job-removal-wiring',
+        outcome: 'APPROVED',
+        decisionNote: null,
+        paid: true,
+        payAmount: 380,
+        currencyCode: 'EUR',
+      });
+    });
 
-    expect(UNSAFE_getByType(RemovalNotices)).toBeTruthy();
+    const { getByTestId, getByText } = renderHome();
+
+    expect(getByTestId('notice-removal-answered')).toBeTruthy();
+    expect(getByText(/€3\.80/)).toBeTruthy();
   });
 });

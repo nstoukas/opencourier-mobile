@@ -15,6 +15,7 @@ import {
   loadAcknowledged,
 } from '@app/services/cancelledJobs/cancelledJobs';
 import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
+import { useSetAsideJobs } from '@app/services/setAsideJobs';
 import { CancelledJobCard } from './CancelledJobCard';
 
 jest.mock('@app/hooks/useCancelledJobs');
@@ -92,7 +93,7 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
     );
   });
 
-  it('reports null -> true when a job shows, false on Later, true on banner tap, and false on OK', async () => {
+  it('reports null -> true when a job shows, false on Later, true on notice open, and false on OK', async () => {
     let resolveLoad!: (ids: Set<string>) => void;
     (loadAcknowledged as jest.Mock).mockReturnValue(
       new Promise<Set<string>>(resolve => {
@@ -103,6 +104,7 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
       data: [prePickupCancelled],
     });
     const onShowingChange = jest.fn();
+    const setAsideReader = renderHook(() => useSetAsideJobs());
 
     render(<CancelledJobCard onShowingChange={onShowingChange} />, { wrapper });
 
@@ -114,14 +116,20 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
 
     await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(true));
 
-    // Later moves the card behind a banner -> no longer covering the screen.
+    // Later moves the card behind a notice -> no longer covering the screen.
     fireEvent.press(screen.getByText('Later'));
     await waitFor(() =>
       expect(onShowingChange).toHaveBeenLastCalledWith(false),
     );
 
-    // Tapping the banner reopens the full screen card -> covering again.
-    fireEvent.press(screen.getByTestId('cancelled-job-banner'));
+    // Opening the set-aside notice reopens the full screen card -> covering again.
+    const entry = setAsideReader.result.current.find(
+      j => j.kind === 'job-cancelled',
+    );
+    expect(entry).toBeDefined();
+    act(() => {
+      entry!.open();
+    });
     await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(true));
 
     // OK closes it for good -> no longer covering.
@@ -140,17 +148,24 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
       data: [prePickupCancelled],
     });
     const reader = renderHook(() => useFullScreenCardShowing());
+    const setAsideReader = renderHook(() => useSetAsideJobs());
     expect(reader.result.current).toBe(false);
 
     const card = render(<CancelledJobCard />, { wrapper });
     await waitFor(() => expect(reader.result.current).toBe(true));
 
-    // Later: only the banner is left, so the screen is free again.
+    // Later: only the notice is left, so the screen is free again.
     fireEvent.press(screen.getByText('Later'));
     await waitFor(() => expect(reader.result.current).toBe(false));
 
-    // The banner brings the card back.
-    fireEvent.press(screen.getByTestId('cancelled-job-banner'));
+    // Opening the notice brings the card back.
+    const entry = setAsideReader.result.current.find(
+      j => j.kind === 'job-cancelled',
+    );
+    expect(entry).toBeDefined();
+    act(() => {
+      entry!.open();
+    });
     await waitFor(() => expect(reader.result.current).toBe(true));
 
     // Unmounting while it shows stops it counting.

@@ -18,6 +18,7 @@ import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { TakenAwayJob } from '@app/services/takenAwayJobs/takenAwayJobs';
 import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
+import { useSetAsideJobs } from '@app/services/setAsideJobs';
 import { TakenAwayJobCard } from './TakenAwayJobCard';
 
 jest.mock('@app/hooks/useTakenAwayJobs');
@@ -110,6 +111,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(expectedCode).toBe('985ujg');
       (useTakenAwayJobs as jest.Mock).mockReturnValue({ data: [job] });
 
+      const setAsideReader = renderHook(() => useSetAsideJobs());
       render(<TakenAwayJobCard />);
 
       await waitFor(() => {
@@ -120,11 +122,14 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(screen.queryByText(/RESTAURANT-LONG-REF-999/)).toBeNull();
       expect(screen.queryByText(/cmxjdm95i00cuijayol985ujg/)).toBeNull();
 
-      // Tap Later -> the reminder banner also uses the six-character code, never orderReference.
+      // Tap Later -> the set-aside notice also uses the six-character code, never orderReference.
       fireEvent.press(screen.getByText('Later'));
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
-      expect(screen.getByText(`Ouzeri Volos · #${expectedCode}`)).toBeTruthy();
-      expect(screen.queryByText(/RESTAURANT-LONG-REF-999/)).toBeNull();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-taken-away',
+      );
+      expect(entry).toBeDefined();
+      expect(entry?.line).toBe(`Ouzeri Volos · #${expectedCode}`);
+      expect(entry?.line).not.toMatch(/RESTAURANT-LONG-REF-999/);
     });
 
     it('shows the REASSIGNED title and the exact pay figure returned by the API', async () => {
@@ -200,6 +205,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
         data: [makeJob({ kind: 'REASSIGNED', pickedUp: true })],
       });
 
+      const setAsideReader = renderHook(() => useSetAsideJobs());
       render(<TakenAwayJobCard onOpenChat={onOpenChat} />);
 
       await waitFor(() => {
@@ -216,12 +222,14 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(screen.queryByText('Food returned')).toBeNull();
       expect(screen.queryByText("Couldn't return it")).toBeNull();
 
-      // Chat opens untagged (no arguments) and sets the card aside behind the banner (AC-3, AC-5).
+      // Chat opens untagged (no arguments) and sets the card aside in setAsideJobs (AC-3, AC-5, spec 0084).
       fireEvent.press(screen.getByText('Chat'));
       expect(onOpenChat).toHaveBeenCalledTimes(1);
       expect(onOpenChat).toHaveBeenCalledWith();
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeDefined();
     });
 
     it('hides Call dispatch when dispatchPhoneNumber is unset, while keeping the food line and Chat', async () => {
@@ -305,10 +313,11 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(remount.queryByTestId('taken-away-banner')).toBeNull();
     });
 
-    it('Later sets the card aside behind a banner without acknowledging, and tapping the banner brings it back', async () => {
+    it('Later sets the card aside in setAsideJobs without acknowledging, and opening brings it back', async () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
         data: [makeJob({ id: 'evt-later-1' })],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       render(<TakenAwayJobCard />);
 
@@ -318,24 +327,33 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
 
       fireEvent.press(screen.getByText('Later'));
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-taken-away',
+      );
+      expect(entry).toBeDefined();
+      expect(entry?.id).toBe('evt-later-1');
       // Later must not write the id as acknowledged.
       expect(
         await AsyncStorage.getItem('takenAwayJobsAcknowledged'),
       ).toBeNull();
 
-      // Tapping the banner brings the full screen card back.
-      fireEvent.press(screen.getByTestId('taken-away-banner'));
+      // Opening the notice brings the full screen card back.
+      act(() => {
+        entry!.open();
+      });
       expect(screen.getByTestId('taken-away-card')).toBeTruthy();
-      expect(screen.queryByTestId('taken-away-banner')).toBeNull();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeUndefined();
     });
 
     // Review of spec 0078 slice 4: the router's privacy notice must never open over this card.
-    it('tells the full screen card store only while the full card covers the screen (not its banner), and stops on unmount', async () => {
+    it('tells the full screen card store only while the full card covers the screen (not when set aside), and stops on unmount', async () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
         data: [makeJob({ id: 'evt-report-1' })],
       });
       const reader = renderHook(() => useFullScreenCardShowing());
+      const setAsideReader = renderHook(() => useSetAsideJobs());
       expect(reader.result.current).toBe(false);
 
       const card = render(<TakenAwayJobCard />);
@@ -345,10 +363,15 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(reader.result.current).toBe(true);
 
       fireEvent.press(screen.getByText('Later'));
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-taken-away',
+      );
+      expect(entry).toBeDefined();
       expect(reader.result.current).toBe(false);
 
-      fireEvent.press(screen.getByTestId('taken-away-banner'));
+      act(() => {
+        entry!.open();
+      });
       expect(reader.result.current).toBe(true);
 
       act(() => card.unmount());
@@ -368,10 +391,11 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(reader.result.current).toBe(false);
     });
 
-    it('Android back button (Modal onRequestClose) sets the card aside behind the banner without acknowledging', async () => {
+    it('Android back button (Modal onRequestClose) sets the card aside in setAsideJobs without acknowledging', async () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
         data: [makeJob({ id: 'evt-back-1' })],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       const { UNSAFE_getByType } = render(<TakenAwayJobCard />);
 
@@ -385,7 +409,9 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       });
 
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeDefined();
       expect(
         await AsyncStorage.getItem('takenAwayJobsAcknowledged'),
       ).toBeNull();
@@ -397,6 +423,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
         data: [makeJob({ id: 'evt-cov-1' })],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       const { rerender } = render(<TakenAwayJobCard covered={true} />);
 
@@ -405,7 +432,9 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
         await Promise.resolve();
       });
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.queryByTestId('taken-away-banner')).toBeNull();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeUndefined();
 
       rerender(<TakenAwayJobCard covered={false} />);
       await waitFor(() => {
@@ -413,10 +442,11 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       });
     });
 
-    it('preserves Later state across covered toggling true then false (banner returns, not the modal, and card is not lost)', async () => {
+    it('preserves Later state across covered toggling true then false (notice returns, not the modal, and card is not lost)', async () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
         data: [makeJob({ id: 'evt-cov-later' })],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       const { rerender } = render(<TakenAwayJobCard covered={false} />);
 
@@ -424,22 +454,31 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
         expect(screen.getByTestId('taken-away-card')).toBeTruthy();
       });
 
-      // Rider taps Later -> banner shown.
+      // Rider taps Later -> reported in setAsideJobs.
       fireEvent.press(screen.getByText('Later'));
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeDefined();
 
-      // A cancelled card covers the screen -> taken away renders nothing, staying mounted.
+      // A cancelled card covers the screen -> taken away renders nothing and leaves setAsideJobs.
       rerender(<TakenAwayJobCard covered={true} />);
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.queryByTestId('taken-away-banner')).toBeNull();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
+      ).toBeUndefined();
 
-      // Cancelled card closes -> banner comes back (not the full-screen modal popping over the rider).
+      // Cancelled card closes -> notice comes back (not the full-screen modal popping over the rider).
       rerender(<TakenAwayJobCard covered={false} />);
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
-      expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-taken-away',
+      );
+      expect(entry).toBeDefined();
 
-      // Tapping the banner still reopens the card (not lost for good).
-      fireEvent.press(screen.getByTestId('taken-away-banner'));
+      // Opening the notice still reopens the card (not lost for good).
+      act(() => {
+        entry!.open();
+      });
       expect(screen.getByTestId('taken-away-card')).toBeTruthy();
     });
   });

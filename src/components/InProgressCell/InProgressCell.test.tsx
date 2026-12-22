@@ -380,33 +380,14 @@ describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
     });
   });
 
-  describe('Route unavailable message (spec 0018, AC-6)', () => {
-    it('displays route not available message when routeUnavailable is true and no leg figures', () => {
-      const { getByTestId } = render(
-        <InProgressCell
-          order={baseOrder}
-          {...noopProps}
-          routeUnavailable={true}
-        />,
-      );
-
-      expect(getByTestId('route-unavailable')).toBeTruthy();
-      expect(getByTestId('route-unavailable').props.children).toBe(
-        i18n.t('translations:route_not_available'),
-      );
-    });
-
-    it('does not display route not available when legs are present', () => {
-      const { queryByTestId } = render(
-        <InProgressCell
-          order={baseOrder}
-          {...noopProps}
-          routeUnavailable={true}
-          toRestaurant={{ km: '1.0', minutes: 3 }}
-        />,
+  describe('Route unavailable message moved to MapNotices (spec 0084, AC-19)', () => {
+    it('never renders a route-unavailable line inside the job card even when leg figures are absent', () => {
+      const { queryByTestId, queryByText } = render(
+        <InProgressCell order={baseOrder} {...noopProps} />,
       );
 
       expect(queryByTestId('route-unavailable')).toBeNull();
+      expect(queryByText(i18n.t('translations:route_not_available'))).toBeNull();
     });
   });
 

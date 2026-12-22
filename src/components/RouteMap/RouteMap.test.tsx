@@ -1,11 +1,13 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { AppState, AppStateStatus, Dimensions } from 'react-native';
+import { AppState, AppStateStatus, Dimensions, Platform, StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import MapView, { Marker } from 'react-native-maps';
 import '@app/localization/i18n';
 import { TRACK_FOR_MS } from '@app/hooks/useTrackOnce';
+import { color } from '@app/styles/theme';
+import { mapStyle } from '@app/styles/mapStyle';
 import { RouteMap } from './RouteMap';
 import {
   PickupPoint,
@@ -1478,6 +1480,130 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       expect(mockMarkerOnUnmount).toHaveBeenCalledWith('dropoff-label');
       expect(mockMarkerOnMount).toHaveBeenCalledWith('dropoff-label');
       expect(getByText('Ιάσονος 50')).toBeTruthy();
+    });
+  });
+
+  // Spec 0084 (AC-1, AC-11): Android-only customMapStyle, route line widths/colours, and map button hiding.
+  describe('Spec 0084 (AC-1, AC-11): grey map style, route widths, and map button room', () => {
+    const originalPlatform = Platform.OS;
+    const initialWindow = Dimensions.get('window');
+    const initialScreen = Dimensions.get('screen');
+
+    afterEach(() => {
+      Platform.OS = originalPlatform;
+      act(() => {
+        Dimensions.set({ window: initialWindow, screen: initialScreen });
+      });
+    });
+
+    it('passes customMapStyle={mapStyle} on Android and leaves it undefined on iOS (AC-1)', () => {
+      Platform.OS = 'android';
+      const androidView = render(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          bottomInset={100}
+        />,
+      );
+      expect(androidView.UNSAFE_getByType(MapView).props.customMapStyle).toBe(
+        mapStyle,
+      );
+      androidView.unmount();
+
+      Platform.OS = 'ios';
+      const iosView = render(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          bottomInset={100}
+        />,
+      );
+      expect(
+        iosView.UNSAFE_getByType(MapView).props.customMapStyle,
+      ).toBeUndefined();
+      iosView.unmount();
+    });
+
+    it('draws the ridden leg in route colour at width 6 and the later leg in muted-foreground at width 4 (AC-1)', () => {
+      const { getByTestId } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-DISPATCHED"
+          bottomInset={100}
+        />,
+      );
+
+      const riderLeg = getByTestId(`route-leg-${RouteLegKind.RiderToPickup}`);
+      expect(riderLeg.props.strokeWidth).toBe(6);
+      expect(riderLeg.props.strokeColor).toBe(color.route);
+
+      const laterLeg = getByTestId(
+        `route-leg-${RouteLegKind.PickupToDropoff}`,
+      );
+      expect(laterLeg.props.strokeWidth).toBe(4);
+      expect(laterLeg.props.strokeColor).toBe(color['muted-foreground']);
+    });
+
+    it('keeps Show restaurants and Recenter 48x48 when free map height fits them, and hides both when shorter than the two buttons (AC-11)', () => {
+      // Window 800 high. MAP_BUTTONS_HEIGHT = 2 * 48 + 8 + 2 * 16 = 136.
+      act(() => {
+        Dimensions.set({
+          window: { width: 390, height: 800, scale: 2, fontScale: 1 },
+          screen: { width: 390, height: 800, scale: 2, fontScale: 1 },
+        });
+      });
+
+      // Free height = 800 - 200 - 464 = 136 -> buttons shown, 48x48 each.
+      const { getByTestId, queryByTestId, rerender } = render(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          topInset={200}
+          bottomInset={464}
+        />,
+      );
+
+      const layersBtn = getByTestId('map-layers-button');
+      const recentreBtn = getByTestId('map-recentre-button');
+      expect(StyleSheet.flatten(layersBtn.props.style).width).toBe(48);
+      expect(StyleSheet.flatten(layersBtn.props.style).height).toBe(48);
+      expect(StyleSheet.flatten(recentreBtn.props.style).width).toBe(48);
+      expect(StyleSheet.flatten(recentreBtn.props.style).height).toBe(48);
+
+      // Free height = 800 - 200 - 465 = 135 (< 136) -> both hide so they never lie under a notice.
+      rerender(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          topInset={200}
+          bottomInset={465}
+        />,
+      );
+
+      expect(queryByTestId('map-layers-button')).toBeNull();
+      expect(queryByTestId('map-recentre-button')).toBeNull();
     });
   });
 });

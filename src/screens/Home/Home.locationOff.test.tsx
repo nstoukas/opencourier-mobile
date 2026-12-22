@@ -97,7 +97,7 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
     return rendered;
   };
 
-  it('renders LocationOffBanner on Home while Online and locationOff is true (Clause 1)', async () => {
+  it('renders Location is off notice on Home while Online and locationOff is true (Clause 1, spec 0084)', async () => {
     mockUser = {
       id: 'courier-1',
       status: UserStatus.Online,
@@ -108,12 +108,12 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
 
     await renderHome();
 
-    expect(screen.getByTestId('location-off-banner')).toBeTruthy();
-    expect(screen.getByText('Location off')).toBeTruthy();
-    expect(screen.getByText('Turn on')).toBeTruthy();
+    expect(screen.getByTestId('notice-location-off')).toBeTruthy();
+    expect(screen.getByText('Location is off')).toBeTruthy();
+    expect(screen.getByText('Tap to turn it on')).toBeTruthy();
   });
 
-  it('renders LocationOffBanner on Home while on Last call and locationOff is true (Clause 1)', async () => {
+  it('renders Location is off notice on Home while on Last call and locationOff is true (Clause 1, spec 0084)', async () => {
     mockUser = {
       id: 'courier-1',
       status: UserStatus.LastCall,
@@ -124,12 +124,12 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
 
     await renderHome();
 
-    expect(screen.getByTestId('location-off-banner')).toBeTruthy();
-    expect(screen.getByText('Location off')).toBeTruthy();
-    expect(screen.getByText('Turn on')).toBeTruthy();
+    expect(screen.getByTestId('notice-location-off')).toBeTruthy();
+    expect(screen.getByText('Location is off')).toBeTruthy();
+    expect(screen.getByText('Tap to turn it on')).toBeTruthy();
   });
 
-  it('never renders LocationOffBanner on Home while Offline even if locationOff is true (Clause 3)', async () => {
+  it('never renders Location is off notice on Home while Offline even if locationOff is true (Clause 3)', async () => {
     mockUser = {
       id: 'courier-1',
       status: UserStatus.Offline,
@@ -140,10 +140,10 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
 
     await renderHome();
 
-    expect(screen.queryByTestId('location-off-banner')).toBeNull();
+    expect(screen.queryByTestId('notice-location-off')).toBeNull();
   });
 
-  it('does not render LocationOffBanner on Home when locationOff is false', async () => {
+  it('does not render Location is off notice on Home when locationOff is false', async () => {
     mockUser = {
       id: 'courier-1',
       status: UserStatus.Online,
@@ -154,6 +154,6 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
 
     await renderHome();
 
-    expect(screen.queryByTestId('location-off-banner')).toBeNull();
+    expect(screen.queryByTestId('notice-location-off')).toBeNull();
   });
 });

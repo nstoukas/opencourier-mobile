@@ -105,8 +105,8 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       // Shift header exists
       expect(screen.getByTestId('time-worked-shift')).toBeTruthy();
 
-      // Duration and money
-      expect(screen.getByText(/3h12/)).toBeTruthy();
+      // Duration and money (spec 0084, AC-4)
+      expect(screen.getByText(/3 h 12 min/)).toBeTruthy();
       expect(screen.getByText(/€38.50/)).toBeTruthy();
       expect(screen.getByText(/€12.03\/h/)).toBeTruthy();
 
@@ -114,9 +114,9 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       expect(
         screen.getByText(
           i18n.t('translations:time_worked_split', {
-            job: '2h00',
+            job: '2 h 0 min',
             wait: '12 min',
-            unpaid: '1h00',
+            unpaid: '1 h 0 min',
           }),
         ),
       ).toBeTruthy();
@@ -419,7 +419,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       expect(
         screen.getByText(
           i18n.t('translations:time_worked_coop_line', {
-            hours: '42h15',
+            hours: '42 h 15 min',
             share: '25%',
             rate: i18n.t('translations:time_worked_per_hour', {
               amount: '€12.50',
@@ -447,7 +447,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       expect(
         screen.getByText(
           i18n.t('translations:time_worked_coop_line', {
-            hours: '42h15',
+            hours: '42 h 15 min',
             share: '25%',
             rate: '—',
           }),

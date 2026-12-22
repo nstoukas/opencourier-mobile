@@ -210,24 +210,60 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
     });
   });
 
-  // Row 156: Location off warning banner and button translations (Done when Clause 1).
-  describe('row 156 keys', () => {
+  // Row 156 + Spec 0084 (row 309): Location off warning notice and home design translations.
+  describe('row 156 and spec 0084 keys', () => {
     const enMap = en as Record<string, string>;
     const elMap = el as Record<string, string>;
 
-    it('both languages define location_off_banner, location_off_turn_on, and location_off_hint', () => {
-      expect(enMap.location_off_banner).toBe('Location off');
-      expect(elMap.location_off_banner).toBe('Τοποθεσία κλειστή');
+    it('both languages define the updated location off notice words (spec 0084)', () => {
+      expect(enMap.location_off_banner).toBe('Location is off');
+      expect(elMap.location_off_banner).toBe('Η τοποθεσία είναι κλειστή');
 
-      expect(enMap.location_off_turn_on).toBe('Turn on');
-      expect(elMap.location_off_turn_on).toBe('Άνοιγμα');
+      expect(enMap.location_off_turn_on).toBe('Tap to turn it on');
+      expect(elMap.location_off_turn_on).toBe('Πατήστε για άνοιγμα');
+    });
 
-      expect(enMap.location_off_hint).toBe(
-        "Opens the phone's location settings",
+    it('both languages define every spec 0084 home panel, duration, and notice key', () => {
+      expect(enMap.work_duration_hours).toBe('{{hours}} h {{minutes}} min');
+      expect(elMap.work_duration_hours).toBe('{{hours}} ώρ. {{minutes}} λ.');
+      expect(enMap.slide_to_online).toBe('Slide to go online');
+      expect(elMap.slide_to_online).toBe('Σύρετε για σύνδεση');
+      expect(enMap.offline_panel_title).toBe('You are offline');
+      expect(elMap.offline_panel_title).toBe('Εκτός σύνδεσης');
+      expect(enMap.weak_signal_title).toBe('Weak GPS signal');
+      expect(elMap.weak_signal_title).toBe('Αδύναμο σήμα GPS');
+      expect(enMap.weak_signal_line).toBe('You may be {{metres}} m off');
+      expect(elMap.weak_signal_line).toBe(
+        'Η θέση σας μπορεί να απέχει {{metres}} μ.',
       );
-      expect(elMap.location_off_hint).toBe(
-        'Ανοίγει τις ρυθμίσεις τοποθεσίας του τηλεφώνου',
+      expect(enMap.connection_off).toBe('No connection');
+      expect(elMap.connection_off).toBe('Χωρίς σύνδεση');
+      expect(enMap.connection_retrying).toBe('Trying again');
+      expect(elMap.connection_retrying).toBe('Γίνεται νέα προσπάθεια');
+      expect(enMap.connection_reopen).toBe('Open the app again');
+      expect(elMap.connection_reopen).toBe('Ανοίξτε ξανά την εφαρμογή');
+      expect(enMap.connection_steps_waiting_one).toBe(
+        '{{count}} step will send by itself',
       );
+      expect(enMap.connection_steps_waiting_other).toBe(
+        '{{count}} steps will send by themselves',
+      );
+      expect(elMap.connection_steps_waiting_one).toBe(
+        '{{count}} βήμα θα σταλεί μόνο του',
+      );
+      expect(elMap.connection_steps_waiting_other).toBe(
+        '{{count}} βήματα θα σταλούν μόνα τους',
+      );
+      expect(enMap.route_navigation_works).toBe('Navigation still works');
+      expect(elMap.route_navigation_works).toBe(
+        'Η πλοήγηση δουλεύει κανονικά',
+      );
+      expect(enMap.notices_less).toBe('Less');
+      expect(elMap.notices_less).toBe('Λιγότερα');
+      expect(enMap.shift_banner_on).toBe('On shift until {{time}}');
+      expect(elMap.shift_banner_on).toBe('Σε βάρδια έως {{time}}');
+      expect(enMap.shift_banner_free).toBe('Free, no shift');
+      expect(elMap.shift_banner_free).toBe('Εκτός βάρδιας, ελεύθερη ώρα');
     });
   });
 

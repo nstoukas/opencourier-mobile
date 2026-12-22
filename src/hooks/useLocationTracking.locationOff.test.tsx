@@ -12,6 +12,7 @@ import {
   getLocationOff,
   setLocationOff,
 } from '@app/services/locationOff';
+import { getLatestFix, setLatestFix } from '@app/services/latestFix';
 import { stopOnlineService } from '@app/services/onlineService';
 import { useLocationTracking } from './useLocationTracking';
 
@@ -250,6 +251,44 @@ describe('useLocationTracking locationOff warning & retry (Row 156, Clauses 1, 2
       rerender({ user: offlineUser, hasPermission: true });
 
       expect(getLocationOff()).toBe(false);
+    });
+
+    it('clears latestFix when tracking mode becomes Off so an old weak fix never warns later (spec 0084, AC-15)', () => {
+      const { rerender } = renderHook(
+        ({ user, hasPermission }) => useLocationTracking(user, hasPermission),
+        {
+          initialProps: { user: onlineUser, hasPermission: true },
+          wrapper: createWrapper(),
+        },
+      );
+
+      // A weak fix arrives while Online.
+      act(() => {
+        watchSuccessCb!({
+          coords: {
+            latitude: 39.362,
+            longitude: 22.945,
+            accuracy: 80,
+          },
+        });
+      });
+      expect(getLatestFix()?.accuracyMetres).toBe(80);
+
+      // Tracking goes Off (rider goes Offline with no job) -> latestFix is cleared.
+      rerender({ user: offlineUser, hasPermission: true });
+      expect(getLatestFix()).toBeNull();
+
+      // Also cleared on initial mount when already Off with a stale fix in store.
+      setLatestFix({
+        latitude: 39.362,
+        longitude: 22.945,
+        accuracyMetres: 90,
+        at: Date.now(),
+      });
+      renderHook(() => useLocationTracking(offlineUser, true), {
+        wrapper: createWrapper(),
+      });
+      expect(getLatestFix()).toBeNull();
     });
   });
 

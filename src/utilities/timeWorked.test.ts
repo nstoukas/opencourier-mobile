@@ -28,12 +28,12 @@ describe('timeWorked utilities (spec 0040, AC-10, AC-7, AC-6)', () => {
       expect(formatWorkDuration(59 * 60 + 59)).toBe('59 min');
     });
 
-    it('returns "<h>h<mm>" from an hour', () => {
-      expect(formatWorkDuration(3600)).toBe('1h00');
-      expect(formatWorkDuration(3600 + 5 * 60)).toBe('1h05');
-      // 3h12 = 3 * 3600 + 12 * 60 = 11520 s
-      expect(formatWorkDuration(11520)).toBe('3h12');
-      expect(formatWorkDuration(10 * 3600 + 45 * 60)).toBe('10h45');
+    it('returns "<h> h <m> min" from an hour with no leading zero (spec 0084, AC-4)', () => {
+      expect(formatWorkDuration(3600)).toBe('1 h 0 min');
+      expect(formatWorkDuration(3600 + 5 * 60)).toBe('1 h 5 min');
+      // 3 h 12 min = 3 * 3600 + 12 * 60 = 11520 s
+      expect(formatWorkDuration(11520)).toBe('3 h 12 min');
+      expect(formatWorkDuration(10 * 3600 + 45 * 60)).toBe('10 h 45 min');
     });
   });
 
@@ -57,17 +57,18 @@ describe('timeWorked utilities (spec 0040, AC-10, AC-7, AC-6)', () => {
       expect(formatWorkDuration(48 * 60)).not.toContain('min');
     });
 
-    it('returns "<h>h<mm>" from an hour, the same as in English', () => {
-      expect(formatWorkDuration(3600)).toBe('1h00');
-      expect(formatWorkDuration(11520)).toBe('3h12');
-      expect(formatWorkDuration(10 * 3600 + 45 * 60)).toBe('10h45');
+    it('returns "<h> ώρ. <m> λ." from an hour in Greek with no leading zero (spec 0084, AC-4)', () => {
+      expect(formatWorkDuration(3600)).toBe('1 ώρ. 0 λ.');
+      expect(formatWorkDuration(3600 + 5 * 60)).toBe('1 ώρ. 5 λ.');
+      expect(formatWorkDuration(11520)).toBe('3 ώρ. 12 λ.');
+      expect(formatWorkDuration(10 * 3600 + 45 * 60)).toBe('10 ώρ. 45 λ.');
     });
 
-    it('follows a language switch: "48 min" again once the app is back in English', async () => {
+    it('follows a language switch: "48 min" and "3 h 12 min" again once the app is back in English', async () => {
       expect(formatWorkDuration(48 * 60)).toBe('48 λ.');
       await i18n.changeLanguage('en');
       expect(formatWorkDuration(48 * 60)).toBe('48 min');
-      expect(formatWorkDuration(11520)).toBe('3h12');
+      expect(formatWorkDuration(11520)).toBe('3 h 12 min');
     });
   });
 

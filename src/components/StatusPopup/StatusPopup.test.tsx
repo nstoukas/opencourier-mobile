@@ -10,6 +10,11 @@ import {
 import i18n from '@app/localization/i18n';
 import { UserStatus } from '@app/types/types';
 import { StatusPopup } from './StatusPopup';
+import { Button, ButtonType } from '@app/components/Button/Button';
+import { Icon } from '@app/components/Icon/Icon';
+import { MopedIcon } from 'phosphor-react-native/src/icons/Moped';
+import { FlagCheckeredIcon } from 'phosphor-react-native/src/icons/FlagCheckered';
+import { PowerIcon } from 'phosphor-react-native/src/icons/Power';
 
 // Helper: reads the text of every rendered <Text> node inside the popup so tests can
 // check the complete copy shown to the rider, not just one matching line.
@@ -248,6 +253,35 @@ describe('StatusPopup (row 224: Going Offline asks nothing of the rider)', () =>
         expect(onAccept).toHaveBeenCalledWith(status);
         fireEvent.press(cancelBtn);
         expect(onCancel).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
+  // Spec 0084 (AC-9): icon (moped, flag, power), action button colour (green Online, yellow Last call,
+  // black Offline), then Cancel (white).
+  describe('Dialog icons and button colours (spec 0084, AC-9)', () => {
+    it.each([
+      [UserStatus.Online, MopedIcon, ButtonType.green],
+      [UserStatus.LastCall, FlagCheckeredIcon, ButtonType.yellow],
+      [UserStatus.Offline, PowerIcon, ButtonType.black],
+    ])(
+      'shows the right icon and action button colour for %s, followed by Cancel',
+      (status, expectedIcon, expectedButtonType) => {
+        const { UNSAFE_getAllByType } = render(
+          <StatusPopup
+            type={status}
+            onAccept={jest.fn()}
+            onCancel={jest.fn()}
+          />,
+        );
+
+        const icons = UNSAFE_getAllByType(Icon);
+        expect(icons[0].props.icon).toBe(expectedIcon);
+
+        const buttons = UNSAFE_getAllByType(Button);
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0].props.type).toBe(expectedButtonType);
+        expect(buttons[1].props.type).toBe(ButtonType.white);
       },
     );
   });

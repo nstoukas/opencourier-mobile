@@ -278,8 +278,8 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       // Total money
       expect(screen.getByText('€7.50')).toBeTruthy();
 
-      // Drop offs and work time note
-      expect(screen.getByText(/1 drop off · 5h00 worked/)).toBeTruthy();
+      // Drop offs and work time note (spec 0084, AC-4)
+      expect(screen.getByText(/1 drop off · 5 h 0 min worked/)).toBeTruthy();
 
       // Per hour worked
       const perHour = screen.getByTestId('figure-per-hour');
@@ -302,10 +302,11 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       expect(screen.getByText('1 min')).toBeTruthy();
       expect(screen.getByText(/typical pickup wait, of 1 wait/i)).toBeTruthy();
 
-      // Time split
+      // Time split (spec 0084, AC-4)
       expect(
-        screen.getAllByText(/Jobs 2h00 · Paid waiting 5 min · Unpaid 2h55/)
-          .length,
+        screen.getAllByText(
+          /Jobs 2 h 0 min · Paid waiting 5 min · Unpaid 2 h 55 min/,
+        ).length,
       ).toBeGreaterThanOrEqual(1);
 
       // noJobMoneyCents shows apart when > 0
@@ -375,17 +376,17 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
         expect(card.queryByText(/\d+ min/)).toBeNull();
       });
 
-      it('in Greek, times from an hour keep "5h00", "2h00", "2h55"', async () => {
+      it('in Greek, times from an hour read "5 ώρ. 0 λ.", "2 ώρ. 0 λ.", "2 ώρ. 55 λ." (spec 0084, AC-4)', async () => {
         await act(async () => {
           await i18n.changeLanguage('el');
         });
         showDay(sampleDay);
         const card = within(screen.getByTestId('earnings-figures'));
 
-        expect(card.getByText(/1 παράδοση · 5h00 εργασίας/)).toBeTruthy();
+        expect(card.getByText(/1 παράδοση · 5 ώρ\. 0 λ\. εργασίας/)).toBeTruthy();
         expect(
           card.getByText(
-            'Παραγγελίες 2h00 · Αμειβόμενη αναμονή 5 λ. · Χωρίς αμοιβή 2h55',
+            'Παραγγελίες 2 ώρ. 0 λ. · Αμειβόμενη αναμονή 5 λ. · Χωρίς αμοιβή 2 ώρ. 55 λ.',
           ),
         ).toBeTruthy();
       });

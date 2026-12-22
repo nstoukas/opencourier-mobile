@@ -278,17 +278,17 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     expect(screen.queryByTestId('taken-away-card')).toBeNull();
     expect(tree.UNSAFE_queryAllByType('Modal' as any)).toHaveLength(1);
 
-    // Rider sets the cancelled card aside with Later -> taken away card now takes its turn.
+    // Rider sets the cancelled card aside with Later -> notice appears and taken away card takes its turn.
     fireEvent.press(screen.getByText('Later'));
     await flushMicrotasks();
 
     expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
-    expect(screen.getByTestId('cancelled-job-banner')).toBeTruthy();
+    expect(screen.getByTestId('notice-job-cancelled')).toBeTruthy();
     expect(screen.getByTestId('taken-away-card')).toBeTruthy();
     expect(tree.UNSAFE_queryAllByType('Modal' as any)).toHaveLength(1);
 
-    // Reopening the cancelled banner hides the taken away card again -> still only one modal.
-    fireEvent.press(screen.getByTestId('cancelled-job-banner'));
+    // Tapping the cancelled notice brings the cancelled card back and hides the taken away card -> still only one modal.
+    fireEvent.press(screen.getByTestId('notice-job-cancelled-body'));
     await flushMicrotasks();
 
     expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
@@ -308,12 +308,12 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
 
     expect(screen.getByTestId('taken-away-card')).toBeTruthy();
 
-    // Rider taps Later -> taken away card steps aside behind its banner.
+    // Rider taps Later -> taken away card steps aside behind its notice.
     fireEvent.press(screen.getByText('Later'));
     await flushMicrotasks();
 
     expect(screen.queryByTestId('taken-away-card')).toBeNull();
-    expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+    expect(screen.getByTestId('notice-job-taken-away')).toBeTruthy();
 
     // A pre-pickup cancelled job now arrives and covers the screen.
     (useCancelledJobs as jest.Mock).mockReturnValue({
@@ -329,7 +329,7 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     await flushMicrotasks();
 
     expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
-    expect(screen.queryByTestId('taken-away-banner')).toBeNull();
+    expect(screen.queryByTestId('notice-job-taken-away')).toBeNull();
 
     // Rider closes the cancelled job with OK.
     await act(async () => {
@@ -338,13 +338,13 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     });
     await flushMicrotasks();
 
-    // Taken away card must stay behind its banner (Later NOT forgotten, modal does NOT pop back up).
+    // Taken away card must stay behind its notice (Later NOT forgotten, modal does NOT pop back up).
     expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
     expect(screen.queryByTestId('taken-away-card')).toBeNull();
-    expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+    expect(screen.getByTestId('notice-job-taken-away')).toBeTruthy();
 
-    // And the card is not lost for good: tapping the banner reopens it.
-    fireEvent.press(screen.getByTestId('taken-away-banner'));
+    // And the card is not lost for good: tapping the notice reopens it.
+    fireEvent.press(screen.getByTestId('notice-job-taken-away-body'));
     expect(screen.getByTestId('taken-away-card')).toBeTruthy();
   });
 
@@ -367,6 +367,6 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     // Must not pass delivery/order params (server refuses chat tagged with a job no longer held).
     expect(mockNav.navigate.mock.calls[0]).toHaveLength(1);
     expect(screen.queryByTestId('taken-away-card')).toBeNull();
-    expect(screen.getByTestId('taken-away-banner')).toBeTruthy();
+    expect(screen.getByTestId('notice-job-taken-away')).toBeTruthy();
   });
 });

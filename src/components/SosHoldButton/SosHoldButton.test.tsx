@@ -119,16 +119,16 @@ describe('SosHoldButton (spec 0022, AC-2, row 134 Clause 4)', () => {
     expect(onHeld).not.toHaveBeenCalled();
   });
 
-  describe('Round siren and screen reader accessibility (Clause 4)', () => {
-    it('is a round 48x48 button with NO visible text words', () => {
+  describe('Round siren and screen reader accessibility (spec 0084 AC-6, Clause 4)', () => {
+    it('is a round 56x56 red button with a siren and NO visible text words', () => {
       const { getByTestId, UNSAFE_queryByType } = render(
         <SosHoldButton onHeld={jest.fn()} />,
       );
       const button = getByTestId('sos-hold-button');
       const flatStyle = StyleSheet.flatten(button.props.style);
 
-      expect(flatStyle.width).toBe(48);
-      expect(flatStyle.height).toBe(48);
+      expect(flatStyle.width).toBe(56);
+      expect(flatStyle.height).toBe(56);
       expect(flatStyle.borderRadius).toBe(radius.full);
 
       // Shows NO visible words

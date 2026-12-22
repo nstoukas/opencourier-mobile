@@ -1,4 +1,5 @@
 import React from 'react';
+import { StatusBar } from 'react-native';
 import { render, screen, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient } from '@tanstack/react-query';
@@ -154,10 +155,12 @@ describe('App smoke tests', () => {
 
     mockGetUser.mockResolvedValue(mockCourierUser);
 
-    render(<App />);
+    const { UNSAFE_getByType } = render(<App />);
 
     const home = await screen.findByTestId('home-screen');
     expect(home).toBeTruthy();
+    // Row 309: dark status bar icons over the grey map and light screens.
+    expect(UNSAFE_getByType(StatusBar).props.barStyle).toBe('dark-content');
     expect(mockGetUser).toHaveBeenCalled();
     expect(mockCreateCourierSocket).toHaveBeenCalledWith(socketUrl, fakeToken);
   });

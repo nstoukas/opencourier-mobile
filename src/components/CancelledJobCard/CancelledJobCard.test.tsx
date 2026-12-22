@@ -8,9 +8,11 @@ import {
   act,
   cleanup,
   within,
+  renderHook,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CancelledJobCard } from './CancelledJobCard';
+import { useSetAsideJobs } from '@app/services/setAsideJobs';
 import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
 import {
   acknowledgeJob,
@@ -397,11 +399,12 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
     });
   });
 
-  describe('Decision 32.16 (96eebae): Later button and Android back button', () => {
-    it('sets picked up card aside with Later button, shows banner on Home, and tapping banner reopens card without sending', async () => {
+  describe('Decision 32.16 (96eebae) + spec 0084 AC-18: Later button and Android back button', () => {
+    it('sets picked up card aside with Later button, reports it to setAsideJobs, and calling open() reopens card without sending', async () => {
       (useCancelledJobs as jest.Mock).mockReturnValue({
         data: [samplePickedUpJob],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       render(<CancelledJobCard />, { wrapper: createWrapper() });
 
@@ -415,28 +418,37 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       );
       fireEvent.press(laterButton);
 
-      // Card modal is gone, banner is shown instead
+      // Card modal is gone; setAsideJobs now holds the notice for Home's MapNotices.
       expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
-      const banner = screen.getByTestId('cancelled-job-banner');
-      expect(banner).toBeTruthy();
-      expect(
-        screen.getByText('Bring the food back to Ouzeri Volos, then tap here.'),
-      ).toBeTruthy();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-cancelled',
+      );
+      expect(entry).toBeDefined();
+      expect(entry?.id).toBe('del-picked-up-1');
+      expect(entry?.title).toBe(i18n.t('translations:cancelled_title'));
+      expect(entry?.line).toBe(
+        'Bring the food back to Ouzeri Volos, then tap here.',
+      );
 
       // Later records nothing (no POST, no acknowledge)
       expect(sendFoodOutcome).not.toHaveBeenCalled();
       expect(acknowledgeJob).not.toHaveBeenCalled();
 
-      // Tap banner to bring card back
-      fireEvent.press(banner);
+      // Opening the notice brings the full screen card back and clears the set-aside entry.
+      act(() => {
+        entry!.open();
+      });
       expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
-      expect(screen.queryByTestId('cancelled-job-banner')).toBeNull();
+      expect(
+        setAsideReader.result.current.find(j => j.kind === 'job-cancelled'),
+      ).toBeUndefined();
     });
 
-    it('Android back button (Modal onRequestClose) also sets card aside with banner', async () => {
+    it('Android back button (Modal onRequestClose) also sets card aside in setAsideJobs', async () => {
       (useCancelledJobs as jest.Mock).mockReturnValue({
         data: [sampleNotPickedUpJob],
       });
+      const setAsideReader = renderHook(() => useSetAsideJobs());
 
       const { UNSAFE_getByType } = render(<CancelledJobCard />, {
         wrapper: createWrapper(),
@@ -453,9 +465,11 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       });
 
       expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
-      const banner = screen.getByTestId('cancelled-job-banner');
-      expect(banner).toBeTruthy();
-      expect(screen.getByText('Tap here to see it.')).toBeTruthy();
+      const entry = setAsideReader.result.current.find(
+        j => j.kind === 'job-cancelled',
+      );
+      expect(entry).toBeDefined();
+      expect(entry?.line).toBe('Tap here to see it.');
 
       expect(acknowledgeJob).not.toHaveBeenCalled();
     });
