@@ -383,6 +383,81 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
       );
     });
 
+    it('spec 0081 (row 324): defines the 7 food-outcome server sentences and both rider notice strings in English and Greek', () => {
+      const serverEnErrors = serverEn.server.error as Record<string, string>;
+      const serverElErrors = serverEl.server.error as Record<string, string>;
+      const enMap = en as Record<string, string>;
+      const elMap = el as Record<string, string>;
+
+      // Rider notice wording (AC-13, decision 324.8)
+      expect(enMap.food_outcome_returned).toBe(
+        'Dispatch recorded food returned, #{{code}}',
+      );
+      expect(enMap.food_outcome_not_returned).toBe(
+        'Dispatch recorded food not returned, #{{code}}',
+      );
+      expect(elMap.food_outcome_returned).toBe(
+        'Η διανομή κατέγραψε επιστροφή φαγητού, #{{code}}',
+      );
+      expect(elMap.food_outcome_not_returned).toBe(
+        'Η διανομή κατέγραψε μη επιστροφή φαγητού, #{{code}}',
+      );
+
+      // Event message codes and params (AC-2)
+      expect(EVENT_MESSAGE_CODES.FOOD_RETURNED_BY_ADMIN).toEqual([
+        'admin',
+        'note',
+      ]);
+      expect(EVENT_MESSAGE_CODES.FOOD_NOT_RETURNED_BY_ADMIN).toEqual([
+        'admin',
+        'note',
+      ]);
+
+      // Two copied event sentences (spec 0081 Words table)
+      expect(serverEnEvents.FOOD_RETURNED_BY_ADMIN).toBe(
+        '{{admin}} marked the food returned: {{note}}',
+      );
+      expect(serverElEvents.FOOD_RETURNED_BY_ADMIN).toBe(
+        '{{admin}} σημείωσε ότι το φαγητό επιστράφηκε: {{note}}',
+      );
+      expect(serverEnEvents.FOOD_NOT_RETURNED_BY_ADMIN).toBe(
+        '{{admin}} marked the food not returned: {{note}}',
+      );
+      expect(serverElEvents.FOOD_NOT_RETURNED_BY_ADMIN).toBe(
+        '{{admin}} σημείωσε ότι το φαγητό δεν επιστράφηκε: {{note}}',
+      );
+
+      // Five copied refusal sentences (spec 0081 Words table)
+      expect(serverEnErrors.FOOD_TIME_OUT_OF_RANGE).toBe(
+        'The time must be from the cancellation to 24 hours after it, and not in the future.',
+      );
+      expect(serverElErrors.FOOD_TIME_OUT_OF_RANGE).toBe(
+        'Η ώρα πρέπει να είναι από την ακύρωση έως 24 ώρες μετά, και όχι στο μέλλον.',
+      );
+      expect(serverEnErrors.FOOD_NOT_AFTER_PICKUP).toBe(
+        'This delivery was not cancelled after pickup.',
+      );
+      expect(serverElErrors.FOOD_NOT_AFTER_PICKUP).toBe(
+        'Η παραγγελία δεν ακυρώθηκε μετά την παραλαβή.',
+      );
+      expect(serverEnErrors.FOOD_NO_RIDER).toBe('This delivery has no rider.');
+      expect(serverElErrors.FOOD_NO_RIDER).toBe(
+        'Η παραγγελία δεν έχει διανομέα.',
+      );
+      expect(serverEnErrors.FOOD_ALREADY_RECORDED).toBe(
+        'What happened to the food is already recorded.',
+      );
+      expect(serverElErrors.FOOD_ALREADY_RECORDED).toBe(
+        'Έχει ήδη καταγραφεί τι έγινε το φαγητό.',
+      );
+      expect(serverEnErrors.FOOD_NOTHING_TO_CORRECT).toBe(
+        'Nothing is recorded yet to correct.',
+      );
+      expect(serverElErrors.FOOD_NOTHING_TO_CORRECT).toBe(
+        'Δεν υπάρχει ακόμη καταγραφή για διόρθωση.',
+      );
+    });
+
     const backendPaths = getBackendPaths();
     if (backendPaths.shouldSkip) {
       warnBackendAbsentOnce(backendPaths.backendDir, 'server copy checks');
