@@ -10,6 +10,7 @@
 // (`orderService.acceptOrder` and `declineOrder`). The rider's own tap is the
 // only thing that answers: nothing here answers on a timer or by itself.
 
+import { clearAnswerProblemOf } from '@app/services/offerAnswerResult';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import i18next from 'i18next';
@@ -50,6 +51,8 @@ export const answerOffer = async (
   // button or from a tap in the app (the server is the real guarantee).
   await loadAnsweredOffers();
   const key = offerKeyOf(offer.deliveryId, offer.offeredAt);
+  // The app may still show why an earlier answer to this offer failed (spec 0085, AC-9).
+  clearAnswerProblemOf([key]);
   if (!markOfferAnswered(key)) {
     return 'already-answered';
   }

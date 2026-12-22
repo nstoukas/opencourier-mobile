@@ -5,11 +5,18 @@ import { Icon } from '@app/components/Icon/Icon';
 import { AnswerProblem } from '@app/services/offerAnswerResult';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
+// The problem a screen reader last heard, so paging away and back does not say it again.
+let lastSaid: AnswerProblem | null = null;
+
 // Spec 0085 (AC-9): why the rider's answer did not count, on the offer itself. A phone pop up would cover
 // the offer while its seconds run.
 export const OfferAnswerError = ({ problem }: { problem: AnswerProblem }) => {
   // Read out once, when it appears; a new failure is a new object, so it is read out again.
   useEffect(() => {
+    if (lastSaid === problem) {
+      return;
+    }
+    lastSaid = problem;
     AccessibilityInfo.announceForAccessibility(
       problem.line ? `${problem.title}. ${problem.line}` : problem.title,
     );

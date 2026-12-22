@@ -28,7 +28,10 @@ import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { useHomeOrders } from '@app/hooks/useHomeOrders';
 import { useChangeStatus } from '@app/hooks/useChangeStatus';
-import { useAnswerProblem } from '@app/services/offerAnswerResult';
+import {
+  AnswerProblem,
+  useAnswerProblem,
+} from '@app/services/offerAnswerResult';
 import { offerKeyOf } from '@app/services/offerPush/answeredOffers';
 import { offerPayOf } from '@app/utilities/offerPay';
 import { OfferAnswerError } from '@app/components/OfferPanel/OfferAnswerError';
@@ -124,6 +127,13 @@ const pointOf = (location?: {
 
 // Spec 0018: home is a full screen map with one card at the bottom holding
 // what the rider deals with now, and the bar with its notices on top.
+// Whether a failed answer is about this card (spec 0085, AC-9).
+const isAbout = (problem: AnswerProblem | null, item: CardItem): boolean =>
+  item.kind === 'offer' &&
+  !!problem?.offerKeys.includes(
+    offerKeyOf(item.order.id, item.order.offeredAt),
+  );
+
 export const HomeScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const { user, isLoading, updateStatus } = useUser();
@@ -280,6 +290,17 @@ export const HomeScreen = ({ navigation }: Props) => {
     .join('|');
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [listKey]);
+  // Spec 0085 (AC-9): a failed answer puts its offer back in the list, which has just sent the pager to the
+  // first card. Go to the offer the rider answered, so they see why. It must stay after the effect above.
+  const problem = useAnswerProblem();
+  useEffect(() => {
+    const answered = items.findIndex(item => isAbout(problem, item));
+    if (answered >= 0) {
+      setIndex(answered);
+    }
+    // `listKey` stands for `items`, a new array on many draws.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problem, listKey]);
   const shown: CardItem | undefined = items[Math.min(index, items.length - 1)];
   // Spec 0035: true while a removal request for the shown job is on its way,
   // even if the rider left the Request removal screen meanwhile.
@@ -374,9 +395,10 @@ export const HomeScreen = ({ navigation }: Props) => {
     sosActive,
     holdsJob,
     routeMissingFor: routeMissing && shown ? shown.kind : null,
-    orderIds: [...dataSourceNew, ...dataSourceInProgress].map(
-      order => order.id,
-    ),
+    orderKeys: [
+      ...dataSourceNew.map(order => offerKeyOf(order.id, order.offeredAt)),
+      ...dataSourceInProgress.map(order => order.id),
+    ],
   });
   const [noticesOpen, setNoticesOpen] = useState(false);
   // The bar and its notices as drawn now. Only the closed list counts for the map's fit (AC-13); the
@@ -643,15 +665,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     );
   };
   // Spec 0085 (AC-9): only on the offer the rider answered, never on another card of the pager.
-  const problem = useAnswerProblem();
-  const shownProblem =
-    problem &&
-    shown?.kind === 'offer' &&
-    problem.offerKeys.includes(
-      offerKeyOf(shown.order.id, shown.order.offeredAt),
-    )
-      ? problem
-      : null;
+  const shownProblem = shown && isAbout(problem, shown) ? problem : null;
 
   const cardMode = (): HomeCardMode => {
     if (shown?.kind === 'offer') {

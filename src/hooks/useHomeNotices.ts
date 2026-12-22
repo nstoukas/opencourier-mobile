@@ -54,8 +54,8 @@ type Input = {
   holdsJob: boolean;
   // What is shown without its route; null when the route is there, loading or not needed.
   routeMissingFor: 'offer' | 'job' | null;
-  // The offers and jobs on the phone, so the "offer has ended" notice goes when a new one comes.
-  orderIds: string[];
+  // The offers (by key) and jobs (by id) on the phone, so the "offer has ended" notice goes when a new one comes.
+  orderKeys: string[];
 };
 
 // The first refused step of each delivery: the later ones were refused with it (spec 0009, AC-6).
@@ -78,7 +78,7 @@ export const useHomeNotices = ({
   sosActive,
   holdsJob,
   routeMissingFor,
-  orderIds,
+  orderKeys,
 }: Input): HomeNotice[] => {
   const { t } = useTranslation();
   const mySteps = useOutboxItems().filter(item => item.courierId === courierId);
@@ -89,7 +89,7 @@ export const useHomeNotices = ({
   const { data: dispatch } = useDispatchState(inFront);
   const shift = useShiftNow(inFront);
   const dismissed = useDismissedNotices();
-  const endedOffer = useEndedOfferNotice(orderIds);
+  const endedOffer = useEndedOfferNotice(orderKeys);
 
   const accuracy = useLatestFix()?.accuracyMetres ?? null;
   const [signalWeak, setSignalWeak] = useState(false);

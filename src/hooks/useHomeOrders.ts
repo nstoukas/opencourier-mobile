@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { OrderSetting } from '@app/types/enums';
 import { inProgressOrdersAsShown } from '@app/utilities/inProgressListFilter';
 import { useOutboxItems } from './useJobStepOutbox';
-import { answerFailureOf } from '@app/utilities/answerFailure';
+import { answerFailureOf, gotNoAnswer } from '@app/utilities/answerFailure';
 import {
   AnswerProblem,
+  clearAnswerProblemOf,
   setAnswerProblem,
   setEndedOffer,
   useAnswerProblem,
@@ -190,7 +191,7 @@ export const useHomeOrders = () => {
     );
     refetchNewRef.current();
     // Said as a notice on Home, since its card is gone (spec 0085, AC-10).
-    setAnswerProblem(null);
+    clearAnswerProblemOf(ids.map(answeredKeyOf));
     setEndedOffer({
       id: orderId,
       title: i18next.t('translations:offer_has_ended'),
@@ -208,6 +209,13 @@ export const useHomeOrders = () => {
       ...words,
     });
 
+  // The answer may have landed although no reply came back: read the offers and the jobs again, so the rider
+  // sees what is true (decision 130.3; spec 0085, AC-10).
+  const readBothAgain = () => {
+    refetchNewRef.current();
+    queryClient.invalidateQueries({ queryKey: [QueryKeys.inProgressOrders] });
+  };
+
   // Spec 0048 (AC-5): a stack's answer was refused because one of its two
   // orders changed first. Nothing was
   // accepted or declined: both come back to the rider, the server's own
@@ -221,7 +229,11 @@ export const useHomeOrders = () => {
     tellProblem([orderId, partnerId], answerFailureOf(error, automatic));
     releaseOffer(orderId);
     releaseOffer(partnerId);
-    refetchNewRef.current();
+    if (automatic || gotNoAnswer(error)) {
+      readBothAgain();
+    } else {
+      refetchNewRef.current();
+    }
   };
 
   // Spec 0048: the other offer of the same stack in the fetched list, if any.
@@ -302,11 +314,9 @@ export const useHomeOrders = () => {
       // took it (a 10 s timeout), or because the offer changed. Fetch both
       // lists again, so the rider sees the job, or the offer as it is now,
       // rather than an old card. Not retried: the phone still tries once.
-      if (automatic) {
-        refetchNewRef.current();
-        queryClient.invalidateQueries({
-          queryKey: [QueryKeys.inProgressOrders],
-        });
+      // The same for a held Accept that got no reply.
+      if (automatic || gotNoAnswer(error)) {
+        readBothAgain();
       }
     },
   });
@@ -334,6 +344,9 @@ export const useHomeOrders = () => {
       }
       tellProblem([orderId], answerFailureOf(error, false));
       releaseOffer(orderId);
+      if (gotNoAnswer(error)) {
+        refetchNewRef.current();
+      }
     },
   });
 
@@ -418,6 +431,7 @@ export const useHomeOrders = () => {
     if (sosSharingRef.current) {
       tellProblem([orderId, stackPartnerIdOf(orderId)], {
         title: i18next.t('translations:sos_no_accept'),
+        cause: 'sos',
       });
       return;
     }
@@ -436,6 +450,7 @@ export const useHomeOrders = () => {
         refetchNewRef.current();
         tellProblem([orderId, partnerId], {
           title: i18next.t('translations:stack_still_loading'),
+          cause: 'loading',
         });
         return;
       }
@@ -444,8 +459,9 @@ export const useHomeOrders = () => {
     if (!claimOffer(orderId, partnerId)) {
       return;
     }
-    // A new answer: what the last one ran into is over.
-    setAnswerProblem(null);
+    clearAnswerProblemOf(
+      (partnerId ? [orderId, partnerId] : [orderId]).map(answeredKeyOf),
+    );
     answerHere(orderId);
     if (partnerId) {
       answerHere(partnerId);
@@ -462,8 +478,9 @@ export const useHomeOrders = () => {
     if (!claimOffer(orderId, partnerId)) {
       return;
     }
-    // A new answer: what the last one ran into is over.
-    setAnswerProblem(null);
+    clearAnswerProblemOf(
+      (partnerId ? [orderId, partnerId] : [orderId]).map(answeredKeyOf),
+    );
     answerHere(orderId);
     if (partnerId) {
       answerHere(partnerId);
@@ -481,20 +498,38 @@ export const useHomeOrders = () => {
     if (!problem || !newOrders) {
       return;
     }
-    const isListed = newOrders.some(offer =>
+    // Offline by the rider's own choice: the offers left with it, nothing to explain.
+    if (isOffline) {
+      setAnswerProblem(null);
+      return;
+    }
+    const listed = newOrders.find(offer =>
       problem.offerKeys.includes(offerKeyOf(offer.id, offer.offeredAt)),
     );
-    if (isListed) {
+    if (listed) {
+      const partner = newOrders.find(
+        offer =>
+          offer.id !== listed.id &&
+          !!listed.offerGroupId &&
+          offer.offerGroupId === listed.offerGroupId,
+      );
+      const isOver =
+        (problem.cause === 'sos' && !sosSharing) ||
+        // The pair is whole now, or the server split it into a single offer.
+        (problem.cause === 'loading' &&
+          (!listed.offerGroupId || stackStopsOf(listed, partner) !== null));
+      if (isOver) {
+        setAnswerProblem(null);
+      }
       return;
     }
     setAnswerProblem(null);
     if (problem.sentence) {
-      setEndedOffer({
-        id: problem.offerKeys[0] ?? '',
-        title: problem.sentence,
-      });
+      // An offer's key is its delivery id, '@' and when it was offered.
+      const [deliveryId = ''] = (problem.offerKeys[0] ?? '').split('@');
+      setEndedOffer({ id: deliveryId, title: problem.sentence });
     }
-  }, [problem, newOrders]);
+  }, [problem, newOrders, isOffline, sosSharing]);
 
   const autoAccept = user?.deliverySetting === OrderSetting.auto_accept;
 
