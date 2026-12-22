@@ -155,6 +155,9 @@ const ButtonSwipe: FunctionComponent<Props> = ({
           {/* Centred on the whole button, with the knob's room kept free on both
               sides. A long label wraps and the button grows, so it is never cut. */}
           <Animated.Text
+            // The one word labels ("Παραλήφθηκε") would break in the middle past this, on a narrow
+            // phone. At 1.6 they are still 32 px (seen on the emulator, 360 wide).
+            maxFontSizeMultiplier={1.6}
             style={[
               styles.title,
               !enabled && styles.titleOff,

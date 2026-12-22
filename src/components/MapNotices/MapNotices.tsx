@@ -96,6 +96,8 @@ export const MapNotices = ({
           style={styles.more}
           onPress={() => onOpenChange(false)}
           accessibilityRole="button"
+          // Said out loud on purpose: Android reuses the "+N" button here and kept its old label.
+          accessibilityLabel={t('translations:notices_less')}
           testID="notices-less">
           <Text style={styles.moreText}>{t('translations:notices_less')}</Text>
         </Pressable>
