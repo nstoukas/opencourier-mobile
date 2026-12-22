@@ -387,7 +387,9 @@ describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
       );
 
       expect(queryByTestId('route-unavailable')).toBeNull();
-      expect(queryByText(i18n.t('translations:route_not_available'))).toBeNull();
+      expect(
+        queryByText(i18n.t('translations:route_not_available')),
+      ).toBeNull();
     });
   });
 

@@ -14,20 +14,17 @@ describe('setAsideJobs store (spec 0084, AC-18)', () => {
     const reader = renderHook(() => useSetAsideJobs());
     expect(reader.result.current).toEqual([]);
 
-    const reporter = renderHook(
-      ({ job }) => useReportSetAsideJob(job),
-      {
-        initialProps: {
-          job: {
-            kind: 'job-cancelled' as const,
-            id: 'del-1',
-            title: 'Job cancelled',
-            line: 'Bring the food back to Ouzeri, then tap here.',
-            open,
-          } as Parameters<typeof useReportSetAsideJob>[0],
-        },
+    const reporter = renderHook(({ job }) => useReportSetAsideJob(job), {
+      initialProps: {
+        job: {
+          kind: 'job-cancelled' as const,
+          id: 'del-1',
+          title: 'Job cancelled',
+          line: 'Bring the food back to Ouzeri, then tap here.',
+          open,
+        } as Parameters<typeof useReportSetAsideJob>[0],
       },
-    );
+    });
 
     expect(reader.result.current).toHaveLength(1);
     expect(reader.result.current[0]).toMatchObject({

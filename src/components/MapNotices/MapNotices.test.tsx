@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  AccessibilityInfo,
-  Alert,
-  Dimensions,
-  StyleSheet,
-} from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -256,7 +251,9 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
         );
       };
 
-      const { getByTestId, queryByTestId, getByText } = render(<StatefulHost />);
+      const { getByTestId, queryByTestId, getByText } = render(
+        <StatefulHost />,
+      );
 
       // Closed: first two shown, remaining six hidden behind "+6".
       expect(getByTestId('notice-sos')).toBeTruthy();

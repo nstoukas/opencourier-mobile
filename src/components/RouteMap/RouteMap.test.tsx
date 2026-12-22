@@ -1,7 +1,13 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { AppState, AppStateStatus, Dimensions, Platform, StyleSheet } from 'react-native';
+import {
+  AppState,
+  AppStateStatus,
+  Dimensions,
+  Platform,
+  StyleSheet,
+} from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import MapView, { Marker } from 'react-native-maps';
 import '@app/localization/i18n';
@@ -1551,9 +1557,7 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       expect(riderLeg.props.strokeWidth).toBe(6);
       expect(riderLeg.props.strokeColor).toBe(color.route);
 
-      const laterLeg = getByTestId(
-        `route-leg-${RouteLegKind.PickupToDropoff}`,
-      );
+      const laterLeg = getByTestId(`route-leg-${RouteLegKind.PickupToDropoff}`);
       expect(laterLeg.props.strokeWidth).toBe(4);
       expect(laterLeg.props.strokeColor).toBe(color['muted-foreground']);
     });

@@ -383,7 +383,9 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
         showDay(sampleDay);
         const card = within(screen.getByTestId('earnings-figures'));
 
-        expect(card.getByText(/1 παράδοση · 5 ώρ\. 0 λ\. εργασίας/)).toBeTruthy();
+        expect(
+          card.getByText(/1 παράδοση · 5 ώρ\. 0 λ\. εργασίας/),
+        ).toBeTruthy();
         expect(
           card.getByText(
             'Παραγγελίες 2 ώρ. 0 λ. · Αμειβόμενη αναμονή 5 λ. · Χωρίς αμοιβή 2 ώρ. 55 λ.',

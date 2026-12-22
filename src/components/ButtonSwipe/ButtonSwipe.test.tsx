@@ -261,7 +261,10 @@ describe('ButtonSwipe (spec 0084 AC-8, spec 0018, row 217)', () => {
       // 80% of the NEW range bounces back.
       withTimingSpy.mockClear();
       onSwipedMock.mockClear();
-      capturedHandlers.onActive({ translationX: expectedSwipeRange * 0.8 }, ctx);
+      capturedHandlers.onActive(
+        { translationX: expectedSwipeRange * 0.8 },
+        ctx,
+      );
       capturedHandlers.onEnd();
       expect(onSwipedMock).toHaveBeenCalledWith(false);
       expect(withTimingSpy).toHaveBeenCalledWith(0);
@@ -269,7 +272,10 @@ describe('ButtonSwipe (spec 0084 AC-8, spec 0018, row 217)', () => {
       // 86% of the NEW range counts and snaps to the NEW swipeRange.
       withTimingSpy.mockClear();
       onSwipedMock.mockClear();
-      capturedHandlers.onActive({ translationX: expectedSwipeRange * 0.86 }, ctx);
+      capturedHandlers.onActive(
+        { translationX: expectedSwipeRange * 0.86 },
+        ctx,
+      );
       capturedHandlers.onEnd();
       expect(onSwipedMock).toHaveBeenCalledWith(true);
       expect(withTimingSpy).toHaveBeenCalledWith(expectedSwipeRange);

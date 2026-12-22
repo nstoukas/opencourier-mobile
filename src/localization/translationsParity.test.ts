@@ -255,9 +255,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
         '{{count}} βήματα θα σταλούν μόνα τους',
       );
       expect(enMap.route_navigation_works).toBe('Navigation still works');
-      expect(elMap.route_navigation_works).toBe(
-        'Η πλοήγηση δουλεύει κανονικά',
-      );
+      expect(elMap.route_navigation_works).toBe('Η πλοήγηση δουλεύει κανονικά');
       expect(enMap.notices_less).toBe('Less');
       expect(elMap.notices_less).toBe('Λιγότερα');
       expect(enMap.shift_banner_on).toBe('On shift until {{time}}');

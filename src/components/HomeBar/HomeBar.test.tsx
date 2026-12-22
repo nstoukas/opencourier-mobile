@@ -1,6 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { useCurrentTimeWorked } from '@app/hooks/useTimeWorked';
 import { CounterView } from '@app/utilities/timeWorked';
@@ -75,10 +81,7 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
       return null;
     };
 
-    const bar = findAncestor(
-      menuBtn,
-      s => s.backgroundColor === color.popover,
-    );
+    const bar = findAncestor(menuBtn, s => s.backgroundColor === color.popover);
     expect(bar).not.toBeNull();
     expect(bar!.style.minHeight).toBeGreaterThanOrEqual(56);
 

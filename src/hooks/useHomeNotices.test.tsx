@@ -1,6 +1,12 @@
 import React from 'react';
 import { AppState, Text } from 'react-native';
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import notifee from '@notifee/react-native';
@@ -203,7 +209,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
     it('Critical scenario (AC-15): fixes of 60, 40, 30 and 40 m -> shown ("60 m off"), still shown ("40 m off"), gone, still gone', () => {
       const { result } = renderHook(() => useHomeNotices(baseInput));
 
-      expect(result.current.find(n => n.kind === 'weak-signal')).toBeUndefined();
+      expect(
+        result.current.find(n => n.kind === 'weak-signal'),
+      ).toBeUndefined();
 
       act(() => {
         setLatestFix({
@@ -236,7 +244,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
           at: Date.now(),
         });
       });
-      expect(result.current.find(n => n.kind === 'weak-signal')).toBeUndefined();
+      expect(
+        result.current.find(n => n.kind === 'weak-signal'),
+      ).toBeUndefined();
 
       act(() => {
         setLatestFix({
@@ -246,7 +256,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
           at: Date.now(),
         });
       });
-      expect(result.current.find(n => n.kind === 'weak-signal')).toBeUndefined();
+      expect(
+        result.current.find(n => n.kind === 'weak-signal'),
+      ).toBeUndefined();
     });
 
     it('rounds the accuracy up to the next 10 m (72 m -> "You may be 80 m off") and hides when locationOff is true', () => {
@@ -268,7 +280,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       act(() => {
         setLocationOff(true);
       });
-      expect(result.current.find(n => n.kind === 'weak-signal')).toBeUndefined();
+      expect(
+        result.current.find(n => n.kind === 'weak-signal'),
+      ).toBeUndefined();
       expect(result.current.find(n => n.kind === 'location-off')).toBeDefined();
     });
 
@@ -290,7 +304,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
         { initialProps: { holdsJob: false } },
       );
 
-      expect(result.current.find(n => n.kind === 'weak-signal')).toBeUndefined();
+      expect(
+        result.current.find(n => n.kind === 'weak-signal'),
+      ).toBeUndefined();
 
       rerender({ holdsJob: true });
       expect(result.current.find(n => n.kind === 'weak-signal')?.line).toBe(
@@ -703,7 +719,9 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
         (useDispatchState as jest.Mock).mockReturnValue({
           data: { current: codedCurrent, next: nextStop },
         });
-        const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
+        const { result, rerender } = renderHook(() =>
+          useHomeNotices(baseInput),
+        );
         expect(
           result.current.find(n => n.kind === 'dispatch-stopped')?.line,
         ).toBe(
