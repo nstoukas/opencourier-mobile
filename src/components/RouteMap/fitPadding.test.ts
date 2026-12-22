@@ -156,4 +156,55 @@ describe('fitPadding (row 215: map fit keeps pins clear of top slot and leaves a
       }
     }
   });
+
+  describe('with dropoff street label (spec 0083, AC-6)', () => {
+    it('gives 88 dp at the sides and 48 dp more at the bottom when hasLabel is true, and leaves every figure unchanged when false or omitted', () => {
+      // Without a label: identical whether hasLabel is omitted or false.
+      const withoutOmitted = fitPadding(915, 118, 300);
+      const withoutFalse = fitPadding(915, 118, 300, false);
+      expect(withoutOmitted).toEqual({
+        top: 166,
+        right: 48,
+        bottom: 348,
+        left: 48,
+      });
+      expect(withoutFalse).toEqual(withoutOmitted);
+
+      // With a label: sides widen to 88, bottom grows by 48 (348 + 48 = 396), top stays 166.
+      const withLabel = fitPadding(915, 118, 300, true);
+      expect(withLabel).toEqual({
+        top: 166,
+        right: 88,
+        bottom: 396,
+        left: 88,
+      });
+    });
+
+    it('still preserves the 120 dp minimum band when the extra 48 dp bottom room pushes past mapHeight', () => {
+      // Short 640 dp screen: room = 520.
+      // Wanted top = 200 + 48 = 248, wanted bottom = 320 + 48 + 48 = 416 (sum = 664 > 520).
+      // Top shrinks to 520 - 416 = 104 (>= 96), bottom keeps full 416, sides stay 88.
+      const result = fitPadding(640, 200, 320, true);
+      expect(result).toEqual({
+        top: 104,
+        right: 88,
+        bottom: 416,
+        left: 88,
+      });
+      expect(640 - result.top - result.bottom).toBe(MIN_BAND);
+
+      // Landscape 411 dp screen with tall card: room = 291.
+      // Top caps at 96, bottom = 310 + 48 + 48 = 406 -> scaled by 291 / 502.
+      const landscape = fitPadding(411, 118, 310, true);
+      expect(landscape).toEqual({
+        top: Math.floor((96 * 291) / 502),
+        right: 88,
+        bottom: Math.floor((406 * 291) / 502),
+        left: 88,
+      });
+      expect(411 - landscape.top - landscape.bottom).toBeGreaterThanOrEqual(
+        MIN_BAND,
+      );
+    });
+  });
 });

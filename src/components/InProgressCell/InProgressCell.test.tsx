@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
@@ -519,6 +519,132 @@ describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
         expect(flatStyle.borderWidth).toBe(2);
         expect(flatStyle.borderColor).toBe('#8f8d88');
       }
+    });
+  });
+
+  describe('Drop off place line during the hand back minute (spec 0083, AC-8, AC-10)', () => {
+    const orderWithPlace: Order = {
+      ...baseOrder,
+      status: OrderStatus.dispatched,
+      dropoffArea: 'Center',
+      dropoffLocation: {
+        street: 'Κωνσταντά',
+        houseNumber: '112',
+      },
+      dropoffName: 'Maria Papadopoulou',
+      dropoffPhoneNumber: '+306912345678',
+      dropoffFloor: '3rd',
+      dropoffDoorbell: 'Papadopoulou Bell',
+    } as unknown as Order;
+
+    afterEach(async () => {
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it('shows "Drop off: <area>, <street>" with no line limit inside the hand back minute, and hides customer name, phone, floor and doorbell (AC-8, AC-10)', async () => {
+      const orderInWindow: Order = {
+        ...orderWithPlace,
+        handBackUntilOnPhone: Date.now() + 60_000,
+      };
+
+      const { getByTestId, queryByTestId, toJSON, rerender } = render(
+        <InProgressCell order={orderInWindow} {...noopProps} />,
+      );
+
+      const line = getByTestId('job-dropoff-place');
+      expect(line.props.children).toBe('Drop off: Center, Κωνσταντά 112');
+      // Never cut short.
+      expect(line.props.numberOfLines).toBeUndefined();
+
+      // AC-10: customer name, phone, floor and doorbell are absent inside the minute.
+      expect(queryByTestId('job-first-name')).toBeNull();
+      const rendered = JSON.stringify(toJSON());
+      expect(rendered).not.toContain('Maria');
+      expect(rendered).not.toContain('Papadopoulou');
+      expect(rendered).not.toContain('+306912345678');
+      expect(rendered).not.toContain('3rd');
+      expect(rendered).not.toContain('Papadopoulou Bell');
+
+      // Greek wording matches spec AC-8.
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      rerender(
+        <InProgressCell
+          order={{ ...orderInWindow, dropoffArea: 'Κέντρο' }}
+          {...noopProps}
+        />,
+      );
+      expect(getByTestId('job-dropoff-place').props.children).toBe(
+        'Παράδοση: Κέντρο, Κωνσταντά 112',
+      );
+    });
+
+    it('hides the drop off line and reveals the customer first name once the hand back minute ends (AC-8)', () => {
+      const expiredOrder: Order = {
+        ...orderWithPlace,
+        handBackUntilOnPhone: Date.now() - 1_000,
+      };
+
+      const { queryByTestId, getByTestId } = render(
+        <InProgressCell order={expiredOrder} {...noopProps} />,
+      );
+
+      expect(queryByTestId('job-dropoff-place')).toBeNull();
+      expect(getByTestId('job-first-name').props.children).toBe('for Maria');
+    });
+
+    it('hides the drop off line and reveals the customer first name once the rider has arrived at the restaurant, even inside the minute (AC-8)', () => {
+      const arrivedOrder: Order = {
+        ...orderWithPlace,
+        status: OrderStatus.courier_arrived_at_pickup_location,
+        handBackUntilOnPhone: Date.now() + 60_000,
+      };
+
+      const { queryByTestId, getByTestId } = render(
+        <InProgressCell order={arrivedOrder} {...noopProps} />,
+      );
+
+      expect(queryByTestId('job-dropoff-place')).toBeNull();
+      expect(getByTestId('job-first-name').props.children).toBe('for Maria');
+    });
+
+    it('leaves the drop off line out when isOneOfTwo is true inside the hand back minute (AC-8)', () => {
+      const orderInWindow: Order = {
+        ...orderWithPlace,
+        handBackUntilOnPhone: Date.now() + 60_000,
+      };
+
+      const { queryByTestId } = render(
+        <InProgressCell
+          order={orderInWindow}
+          {...noopProps}
+          isOneOfTwo={true}
+        />,
+      );
+
+      expect(queryByTestId('job-dropoff-place')).toBeNull();
+      // Customer name is still hidden during the minute.
+      expect(queryByTestId('job-first-name')).toBeNull();
+    });
+
+    it('omits the drop off line when both area and street are missing even inside the minute (AC-3, AC-8)', () => {
+      const noPlaceOrder: Order = {
+        ...orderWithPlace,
+        dropoffArea: '',
+        dropoffLocation: undefined as unknown as Order['dropoffLocation'],
+        handBackUntilOnPhone: Date.now() + 60_000,
+      };
+
+      const { queryByTestId } = render(
+        <InProgressCell order={noPlaceOrder} {...noopProps} />,
+      );
+
+      expect(queryByTestId('job-dropoff-place')).toBeNull();
     });
   });
 });

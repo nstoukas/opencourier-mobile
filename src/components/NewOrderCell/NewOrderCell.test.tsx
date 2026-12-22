@@ -205,15 +205,24 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     });
   });
 
-  it('shows in order: total, waiting line, distances, minutes, restaurant name, dropoffArea; and hides customer name, items, full address, copy button, €/km, mi (Pin 2, spec 0019, AC-3)', () => {
+  it('shows in order: total, waiting line, distances, minutes, restaurant name, dropoff area and street; and hides customer name, phone, floor, doorbell, items, formatted addresses, copy button, €/km, mi (spec 0019 AC-3, spec 0083 AC-1, AC-10)', () => {
     const fullOrder: Order = {
       ...dummyOrder,
       totalCompensation: 550, // €5.50
       pickupBusinessName: 'Pizza Roma',
       dropoffArea: 'Downtown Area',
+      dropoffLocation: {
+        latitude: 39.37,
+        longitude: 22.95,
+        street: 'Κωνσταντά',
+        houseNumber: '112',
+      },
       dropoffName: 'Secret Customer',
+      dropoffPhoneNumber: '+306912345678',
+      dropoffFloor: '4th floor',
+      dropoffDoorbell: 'Papadopoulos',
       pickupLocationFormattedAddress: '123 Restaurant Street',
-      dropoffLocationFormattedAddress: '456 Customer Avenue',
+      dropoffLocationFormattedAddress: '456 Formatted Address Avenue',
       orderItems: [
         { name: 'Secret Pizza Item', quantity: 2, price: 1000 },
       ] as any,
@@ -242,7 +251,7 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     const rootJson = JSON.stringify(component!.toJSON());
 
     // 1. Shows exactly in this order:
-    // Total (€5.50) -> Waiting line -> Distances -> Minutes -> Restaurant name -> Dropoff area
+    // Total (€5.50) -> Waiting line -> Distances -> Minutes -> Restaurant name -> Dropoff area and street
     const totalIndex = rootJson.indexOf('€5.50');
     const waitingIndex = rootJson.indexOf('Waiting less than 1 min');
     const distancesIndex = rootJson.indexOf(
@@ -250,14 +259,14 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
     );
     const minutesIndex = rootJson.indexOf('About 9 min');
     const restaurantIndex = rootJson.indexOf('Pizza Roma');
-    const areaIndex = rootJson.indexOf('Downtown Area');
+    const placeIndex = rootJson.indexOf('Downtown Area, Κωνσταντά 112');
 
     expect(totalIndex).toBeGreaterThan(-1);
     expect(waitingIndex).toBeGreaterThan(totalIndex);
     expect(distancesIndex).toBeGreaterThan(waitingIndex);
     expect(minutesIndex).toBeGreaterThan(distancesIndex);
     expect(restaurantIndex).toBeGreaterThan(minutesIndex);
-    expect(areaIndex).toBeGreaterThan(restaurantIndex);
+    expect(placeIndex).toBeGreaterThan(restaurantIndex);
 
     // 2. Also assert by testIDs
     expect(
@@ -275,19 +284,24 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
       component!.root.findByProps({ testID: 'offer-restaurant' }).props
         .children,
     ).toBe('Pizza Roma');
-    expect(
-      component!.root.findByProps({ testID: 'offer-dropoff-area' }).props
-        .children,
-    ).toBe('Downtown Area');
+    const dropoffNode = component!.root.findByProps({
+      testID: 'offer-dropoff-area',
+    });
+    expect(dropoffNode.props.children).toBe('Downtown Area, Κωνσταντά 112');
+    // AC-1: a long line wraps and is never cut.
+    expect(dropoffNode.props.numberOfLines).toBeUndefined();
 
-    // 3. Does NOT show:
-    // Customer name (dropoffName)
+    // 3. Does NOT show (AC-10):
+    // Customer name, phone, floor, doorbell
     expect(rootJson).not.toContain('Secret Customer');
+    expect(rootJson).not.toContain('+306912345678');
+    expect(rootJson).not.toContain('4th floor');
+    expect(rootJson).not.toContain('Papadopoulos');
     // Any order item
     expect(rootJson).not.toContain('Secret Pizza Item');
-    // Full pickup or drop off address
+    // Formatted addresses
     expect(rootJson).not.toContain('123 Restaurant Street');
-    expect(rootJson).not.toContain('456 Customer Avenue');
+    expect(rootJson).not.toContain('456 Formatted Address Avenue');
     // Copy buttons
     expect(rootJson).not.toContain('copy');
     expect(rootJson).not.toContain('Copy');
@@ -300,6 +314,118 @@ describe('NewOrderCell (spec 0002, spec 0018, spec 0019, AC-3, AC-5, AC-7, AC-8,
 
     act(() => {
       component.unmount();
+    });
+  });
+
+  describe('drop off area and street line (spec 0083, AC-1 to AC-4, AC-10)', () => {
+    it('shows area alone when street is empty, street alone when area is empty, and omits the line when both are empty (AC-3)', () => {
+      const renderPlace = (order: Order) => {
+        let component: renderer.ReactTestRenderer;
+        act(() => {
+          component = renderer.create(
+            <NewOrderCell
+              order={order}
+              autoAcceptOrders={false}
+              onAccept={jest.fn()}
+              onDecline={jest.fn()}
+              millisRemaining={null}
+              totalMillis={null}
+              millisWaited={1000}
+            />,
+          );
+        });
+        const nodes = component!.root.findAllByProps({
+          testID: 'offer-dropoff-area',
+        });
+        const text = nodes.length > 0 ? nodes[0].props.children : null;
+        act(() => {
+          component.unmount();
+        });
+        return text;
+      };
+
+      // Area alone (no street)
+      expect(
+        renderPlace({
+          ...dummyOrder,
+          dropoffArea: 'Κέντρο',
+          dropoffLocation: { latitude: 39.37, longitude: 22.95 } as any,
+        }),
+      ).toBe('Κέντρο');
+
+      // Street alone (no area)
+      expect(
+        renderPlace({
+          ...dummyOrder,
+          dropoffArea: '',
+          dropoffLocation: {
+            latitude: 39.37,
+            longitude: 22.95,
+            street: 'Κωνσταντά',
+            houseNumber: '112',
+          } as any,
+        }),
+      ).toBe('Κωνσταντά 112');
+
+      // Neither area nor street (missing location) -> line left out
+      expect(
+        renderPlace({
+          ...dummyOrder,
+          dropoffArea: undefined,
+          dropoffLocation: undefined as any,
+        }),
+      ).toBeNull();
+
+      // Only whitespace -> line left out
+      expect(
+        renderPlace({
+          ...dummyOrder,
+          dropoffArea: '   ',
+          dropoffLocation: {
+            latitude: 39.37,
+            longitude: 22.95,
+            street: ' \n ',
+            houseNumber: ' ',
+          } as any,
+        }),
+      ).toBeNull();
+    });
+
+    it('keeps a repeated number and collapses line breaks while keeping Greek street verbatim beside a Latin area (AC-2, AC-4)', () => {
+      const order: Order = {
+        ...dummyOrder,
+        dropoffArea: 'Center',
+        dropoffLocation: {
+          latitude: 39.37,
+          longitude: 22.95,
+          street: 'Ιάσονος  50\n',
+          houseNumber: '50',
+        },
+      } as unknown as Order;
+
+      let component: renderer.ReactTestRenderer;
+      act(() => {
+        component = renderer.create(
+          <NewOrderCell
+            order={order}
+            autoAcceptOrders={false}
+            onAccept={jest.fn()}
+            onDecline={jest.fn()}
+            millisRemaining={null}
+            totalMillis={null}
+            millisWaited={1000}
+          />,
+        );
+      });
+
+      const node = component!.root.findByProps({
+        testID: 'offer-dropoff-area',
+      });
+      expect(node.props.children).toBe('Center, Ιάσονος 50 50');
+
+      act(() => {
+        component.unmount();
+      });
     });
   });
 

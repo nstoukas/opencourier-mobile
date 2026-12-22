@@ -1,6 +1,7 @@
 import {
   fromNotificationData,
   OFFER_ENDED_PUSH_KEYS,
+  OFFER_PUSH_KEYS,
   OfferAlertData,
   parseOfferMessage,
   toNotificationData,
@@ -682,6 +683,77 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
           offeredAt: '',
         }),
       ).toBeNull();
+    });
+  });
+
+  describe('spec 0083 (AC-9): offer push keeps area only and OFFER_CARD_PAYLOAD_KEYS is unchanged', () => {
+    it('keeps OFFER_PUSH_KEYS (copy of backend OFFER_CARD_PAYLOAD_KEYS) unchanged with dropoffArea and no street or house number key', () => {
+      expect([...OFFER_PUSH_KEYS]).toEqual([
+        'deliveryId',
+        'offeredAt',
+        'offerExpiresAt',
+        'serverNow',
+        'payTotal',
+        'currencyCode',
+        'restaurantName',
+        'dropoffArea',
+        'distanceKm',
+        'toPickupMetres',
+        'toDropoffMetres',
+        'minutes',
+        'insistent',
+        'boxSize',
+        'legNumber',
+        'legCount',
+        'offerGroupId',
+        'partnerDeliveryId',
+        'addOn',
+        'calm',
+      ]);
+      expect(OFFER_PUSH_KEYS).toContain('dropoffArea');
+      for (const forbidden of [
+        'street',
+        'dropoffStreet',
+        'houseNumber',
+        'dropoffHouseNumber',
+        'dropoffPlace',
+        'dropoffAddress',
+        'dropoffLocation',
+      ]) {
+        expect(OFFER_PUSH_KEYS).not.toContain(forbidden);
+      }
+    });
+
+    it('drops any street or house number fields when parsing an offer push and roundtripping notification data', () => {
+      const parsed = parseOfferMessage({
+        ...validData,
+        dropoffArea: 'Κέντρο',
+        street: 'Κωνσταντά',
+        dropoffStreet: 'Κωνσταντά 112',
+        houseNumber: '112',
+        dropoffPlace: 'Κέντρο, Κωνσταντά 112',
+      });
+
+      expect(parsed?.kind).toBe('offer');
+      if (parsed?.kind !== 'offer') {
+        return;
+      }
+      expect(parsed.offer.dropoffArea).toBe('Κέντρο');
+      expect(JSON.stringify(parsed.offer)).not.toContain('Κωνσταντά');
+      expect(JSON.stringify(parsed.offer)).not.toContain('112');
+
+      const stored = toNotificationData(parsed.offer, 1700000000000);
+      expect(stored.dropoffArea).toBe('Κέντρο');
+      expect(JSON.stringify(stored)).not.toContain('Κωνσταντά');
+      expect(JSON.stringify(stored)).not.toContain('112');
+
+      const restored = fromNotificationData({
+        ...stored,
+        street: 'Κωνσταντά',
+        dropoffStreet: 'Κωνσταντά 112',
+      });
+      expect(restored?.dropoffArea).toBe('Κέντρο');
+      expect(JSON.stringify(restored)).not.toContain('Κωνσταντά');
     });
   });
 });

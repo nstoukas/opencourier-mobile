@@ -784,15 +784,18 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       ]);
     });
 
-    it("never shows €/km, items, the customer's name or the quote's km", async () => {
+    it("never shows €/km, items, the customer's name, street, house number, or the quote's km (spec 0083, AC-9)", async () => {
       const texts = await screenTexts({
         ...toNotificationData(offer, null),
-        // Things the card never shows, even if they reached the alert's data.
+        // Things the card/alert never shows, even if they reached the alert's data.
         distanceKm: '3.7',
         customerName: 'Secret Customer',
         orderItems: '2x Souvlaki',
         items: '2x Souvlaki',
         customerNotes: 'Door code 1234',
+        street: 'Κωνσταντά',
+        dropoffStreet: 'Κωνσταντά 112',
+        houseNumber: '112',
       });
 
       const all = texts.join('\n');
@@ -801,6 +804,10 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       expect(all).not.toContain('Secret Customer');
       expect(all).not.toContain('Souvlaki');
       expect(all).not.toContain('Door code');
+      expect(all).not.toContain('Κωνσταντά');
+      expect(all).not.toContain('112');
+      // Still shows area only.
+      expect(all).toContain('Pizza Roma to Iasonos');
       // The total is the only money on the screen.
       expect(texts.filter(text => text.includes('€'))).toEqual(['€6.50']);
     });

@@ -585,6 +585,39 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       }
     });
 
+    it('keeps the area alone and never puts a street into a lock screen notification or full screen alert data (spec 0083, AC-9)', async () => {
+      const parsed = parseOfferMessage({
+        type: 'NEW_DELIVERY_OFFER',
+        deliveryId: 'del-ac9-1',
+        offeredAt: '2026-12-22T10:00:00.000Z',
+        offerExpiresAt: '',
+        serverNow: '',
+        payTotal: '550',
+        currencyCode: 'EUR',
+        restaurantName: 'Pizza Roma',
+        dropoffArea: 'Κέντρο',
+        street: 'Κωνσταντά',
+        dropoffStreet: 'Κωνσταντά 112',
+        houseNumber: '112',
+        toPickupMetres: '1834',
+        toDropoffMetres: '1012',
+        minutes: '6',
+        insistent: '0',
+      });
+      if (parsed?.kind !== 'offer') {
+        throw new Error('expected offer message');
+      }
+
+      await showOfferAlert(parsed.offer, Date.now(), 'full-screen');
+
+      const call = (notifee.displayNotification as jest.Mock).mock.calls[0][0];
+      expect(call.body).toContain('Pizza Roma to Κέντρο');
+      expect(call.android.style.text).toContain('Pizza Roma to Κέντρο');
+      const serialized = JSON.stringify(call);
+      expect(serialized).not.toContain('Κωνσταντά');
+      expect(serialized).not.toContain('112');
+    });
+
     // Row 100 review: one ordered list of the alert's lines, read by the
     // notification body, the expanded notification and the full screen.
     describe('offerAlertLineList, the one source of the order', () => {

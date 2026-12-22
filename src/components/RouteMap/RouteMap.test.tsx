@@ -1222,4 +1222,165 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       );
     });
   });
+
+  describe('dropoff street label on the map (spec 0083, AC-6, AC-7)', () => {
+    it('draws DropoffLabel with the street under the dropoff pin and widens fitPadding (88 sides, +48 bottom) for one order', () => {
+      const { getByTestId, getByText } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          dropoffLabel="Κωνσταντά 112"
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      const labelMarker = getByTestId('dropoff-label');
+      expect(labelMarker.props.coordinate).toEqual(dropoffPos);
+      expect(labelMarker.props.anchor).toEqual({ x: 0.5, y: 0 });
+      expect(labelMarker.props.zIndex).toBe(-1);
+
+      const labelText = getByText('Κωνσταντά 112');
+      expect(labelText.props.numberOfLines).toBeUndefined();
+
+      // fitPadding with label: sides 88, bottom = 100 + 48 + 48 = 196.
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 88, bottom: 196, left: 88 },
+        }),
+      );
+    });
+
+    it('draws no label and keeps normal fitPadding when dropoffLabel is empty or omitted (AC-6)', () => {
+      const { queryByTestId } = render(
+        <RouteMap
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          dropoffLabel=""
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(queryByTestId('dropoff-label')).toBeNull();
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+    });
+
+    it('draws no label when dropoff is absent (e.g. after delivery is dropped off) even if dropoffLabel has text (AC-6)', () => {
+      const { queryByTestId } = render(
+        <RouteMap
+          legs={[]}
+          pickup={undefined}
+          dropoff={undefined}
+          dropoffLabel="Κωνσταντά 112"
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-DROPPED_OFF"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(queryByTestId('dropoff-pin')).toBeNull();
+      expect(queryByTestId('dropoff-label')).toBeNull();
+    });
+
+    it('draws no label and keeps normal fitPadding when numbered stops are present for two orders (AC-7)', () => {
+      const stops = [
+        {
+          number: 1,
+          deliveryId: 'deliv-1',
+          stop: 'PICKUP' as const,
+          latitude: 39.362,
+          longitude: 22.942,
+          done: false,
+        },
+        {
+          number: 2,
+          deliveryId: 'deliv-2',
+          stop: 'DROPOFF' as const,
+          latitude: 39.37,
+          longitude: 22.95,
+          done: false,
+        },
+      ];
+
+      const { queryByTestId } = render(
+        <RouteMap
+          legs={[]}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          dropoffLabel="Κωνσταντά 112"
+          stops={stops}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="stack-1-ACCEPTED"
+          bottomInset={100}
+          topInset={118}
+        />,
+      );
+
+      expect(queryByTestId('dropoff-label')).toBeNull();
+      expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          edgePadding: { top: 166, right: 48, bottom: 148, left: 48 },
+        }),
+      );
+    });
+
+    it('tracks view changes on dropoff-label briefly when first drawn and stops after TRACK_FOR_MS', () => {
+      jest.useFakeTimers();
+      try {
+        const { getByTestId } = render(
+          <RouteMap
+            legs={sampleLegs}
+            pickup={pickupPos}
+            dropoff={dropoffPos}
+            dropoffLabel="Κωνσταντά 112"
+            ownPosition={ownPos}
+            restaurantLayerOn={false}
+            pickupPoints={[]}
+            onToggleRestaurantLayer={jest.fn()}
+            fitKey="order-1-ACCEPTED"
+            bottomInset={100}
+          />,
+        );
+
+        expect(getByTestId('dropoff-label').props.tracksViewChanges).toBe(true);
+
+        act(() => {
+          jest.advanceTimersByTime(TRACK_FOR_MS);
+        });
+
+        expect(getByTestId('dropoff-label').props.tracksViewChanges).toBe(
+          false,
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
 });
