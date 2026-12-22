@@ -598,6 +598,37 @@ describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
       expect(getByTestId('job-first-name').props.children).toBe('for Maria');
     });
 
+    it('removes the drop off line and reveals the customer first name on an open card once the hand back minute ends (AC-8)', () => {
+      // Fake timers freeze Date.now() and setInterval so we can move the clock forward.
+      jest.useFakeTimers();
+      try {
+        const orderInWindow: Order = {
+          ...orderWithPlace,
+          handBackUntilOnPhone: Date.now() + 5_000,
+        };
+
+        const { getByTestId, queryByTestId, unmount } = render(
+          <InProgressCell order={orderInWindow} {...noopProps} />,
+        );
+
+        expect(getByTestId('job-dropoff-place').props.children).toBe(
+          'Drop off: Center, Κωνσταντά 112',
+        );
+        expect(queryByTestId('job-first-name')).toBeNull();
+
+        // Advance the clock past the end of the minute without re-rendering from outside.
+        act(() => {
+          jest.advanceTimersByTime(6_000);
+        });
+
+        expect(queryByTestId('job-dropoff-place')).toBeNull();
+        expect(getByTestId('job-first-name').props.children).toBe('for Maria');
+        unmount();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('hides the drop off line and reveals the customer first name once the rider has arrived at the restaurant, even inside the minute (AC-8)', () => {
       const arrivedOrder: Order = {
         ...orderWithPlace,
