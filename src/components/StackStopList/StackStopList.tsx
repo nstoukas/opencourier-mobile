@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Order, StackStop } from '@app/types/types';
 import { Icon } from '@app/components/Icon/Icon';
+import { HouseLineIcon } from 'phosphor-react-native/src/icons/HouseLine';
+import { StorefrontIcon } from 'phosphor-react-native/src/icons/Storefront';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 import { isStopDone } from '@app/utilities/stack';
@@ -95,6 +97,13 @@ export const StackStopList = ({
                 </Text>
               )}
             </View>
+            <View style={styles.kind}>
+              <Icon
+                icon={stop.stop === 'PICKUP' ? StorefrontIcon : HouseLineIcon}
+                size={20}
+                tone={isDone ? 'muted-foreground' : 'foreground'}
+              />
+            </View>
             <Text
               style={[styles.text, isDone && styles.textDone]}
               // A drop off wraps, so its street is never cut (spec 0083, AC-5).
@@ -116,7 +125,7 @@ const styles = StyleSheet.create({
     paddingTop: space['2'],
   },
   list: {
-    gap: space['2'],
+    gap: space['3'],
     marginBottom: space['3'],
   },
   row: {
@@ -125,9 +134,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space['2'],
   },
+  // Centres the 20 px icon on the number.
+  kind: {
+    height: 28,
+    justifyContent: 'center',
+  },
   number: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: color.border,
@@ -153,8 +167,8 @@ const styles = StyleSheet.create({
     ...typeScale['body-sm'],
     color: color.foreground,
     flexShrink: 1,
-    // Half of what the 24 px number has over a 20 px line: a one line row looks centred.
-    marginTop: space['0.5'],
+    // Half of what the 28 px number has over a 20 px line: a one line row looks centred.
+    marginTop: space['1'],
   },
   textDone: {
     color: color['muted-foreground'],

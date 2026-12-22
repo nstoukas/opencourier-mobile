@@ -17,6 +17,8 @@ import { XCircleIcon } from 'phosphor-react-native/src/icons/XCircle';
 import { useDispatchState } from '@app/hooks/useDispatchState';
 import { useOutboxItems } from '@app/hooks/useJobStepOutbox';
 import { useConnectionTrouble } from '@app/hooks/useConnectionTrouble';
+import { useEndedOfferNotice } from '@app/hooks/useEndedOfferNotice';
+import { setEndedOffer } from '@app/services/offerAnswerResult';
 import { useShiftNow } from '@app/hooks/useShiftNow';
 import { openSosScreen } from '@app/hooks/useSos';
 import {
@@ -52,6 +54,8 @@ type Input = {
   holdsJob: boolean;
   // What is shown without its route; null when the route is there, loading or not needed.
   routeMissingFor: 'offer' | 'job' | null;
+  // The offers and jobs on the phone, so the "offer has ended" notice goes when a new one comes.
+  orderIds: string[];
 };
 
 // The first refused step of each delivery: the later ones were refused with it (spec 0009, AC-6).
@@ -74,6 +78,7 @@ export const useHomeNotices = ({
   sosActive,
   holdsJob,
   routeMissingFor,
+  orderIds,
 }: Input): HomeNotice[] => {
   const { t } = useTranslation();
   const mySteps = useOutboxItems().filter(item => item.courierId === courierId);
@@ -84,6 +89,7 @@ export const useHomeNotices = ({
   const { data: dispatch } = useDispatchState(inFront);
   const shift = useShiftNow(inFront);
   const dismissed = useDismissedNotices();
+  const endedOffer = useEndedOfferNotice(orderIds);
 
   const accuracy = useLatestFix()?.accuracyMetres ?? null;
   const [signalWeak, setSignalWeak] = useState(false);
@@ -239,6 +245,18 @@ export const useHomeNotices = ({
         routeMissingFor === 'job'
           ? t('translations:route_navigation_works')
           : undefined,
+    });
+  }
+
+  // Spec 0085 (AC-10). Its cross clears the store itself: `dismissNotice` would hide the next one too.
+  if (endedOffer) {
+    notices.push({
+      id: `offer-ended-${endedOffer.id}`,
+      kind: 'offer-ended',
+      tone: 'blue',
+      icon: ClockIcon,
+      title: endedOffer.title,
+      onDismiss: () => setEndedOffer(null),
     });
   }
 

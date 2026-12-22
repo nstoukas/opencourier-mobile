@@ -8,6 +8,7 @@ import {
   Text,
   Vibration,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 // `import type`: a TypeScript type only, removed when the app is built.
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
@@ -28,6 +29,8 @@ type Props = {
   // A short word under the glyph ("Accept", "Decline"), so a new rider knows
   // what the button does before pressing it (operator, 23 Nov).
   label: string;
+  // A smaller word under the label ("Hold"), for the eye only: a screen reader has its own hint.
+  hint?: string;
   // The button's colour, a design system name (spec 0007): success or destructive.
   tone: 'success' | 'destructive';
   // What a screen reader says the button is, and how to use it.
@@ -47,6 +50,7 @@ export const HoldButton = ({
   onHeld,
   icon,
   label,
+  hint,
   tone,
   accessibilityLabel,
   accessibilityHint,
@@ -55,6 +59,8 @@ export const HoldButton = ({
 }: Props) => {
   // The button's drawn width, so the fill can grow to exactly that.
   const [width, setWidth] = useState(0);
+  // With large letters only the word stays, so it fits (spec 0085, AC-8).
+  const wordOnly = useWindowDimensions().fontScale > 1.3;
 
   const fire = () => {
     Vibration.vibrate(BUZZ_MS);
@@ -107,7 +113,9 @@ export const HoldButton = ({
           },
         ]}
       />
-      <Icon icon={icon} size={32} weight="bold" tone={foreground} />
+      {!wordOnly && (
+        <Icon icon={icon} size={32} weight="bold" tone={foreground} />
+      )}
       <Text
         style={[styles.label, { color: color[foreground] }]}
         numberOfLines={1}
@@ -117,6 +125,9 @@ export const HoldButton = ({
         minimumFontScale={0.5}>
         {label}
       </Text>
+      {hint && !wordOnly ? (
+        <Text style={[styles.hint, { color: color[foreground] }]}>{hint}</Text>
+      ) : null}
     </Pressable>
   );
 };
@@ -133,6 +144,9 @@ const styles = StyleSheet.create({
     ...typeScale['button-lg'],
     marginTop: space['1'],
     paddingHorizontal: space['2'],
+  },
+  hint: {
+    ...typeScale.caption,
   },
   // The lighter sweep over the button's colour.
   fill: {

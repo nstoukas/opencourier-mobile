@@ -67,6 +67,16 @@ const translations: typeof en = {
   online: 'Σε σύνδεση',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'Αυτή η βάρδια: {{money}}, {{time}}',
+  // Spec 0085: the offer panel.
+  offer_ends_in_seconds: 'Λήγει σε {{seconds}} δευτ.',
+  offer_ends_in_minutes: 'Λήγει σε {{minutes}} λεπτά',
+  accept_hold_word: 'Κρατήστε',
+  offer_answer_not_sent: 'Η απάντηση δεν στάλθηκε',
+  offer_answer_hold_again: 'Κρατήστε ξανά το κουμπί.',
+  offer_answer_not_accepted: 'Η απάντηση δεν έγινε δεκτή',
+  offer_auto_accept_failed: 'Η αυτόματη αποδοχή δεν έγινε',
+  offer_auto_accept_by_hand: 'Κρατήστε την Αποδοχή για να την πάρετε.',
+  offer_alert_new: 'Νέα πρόταση',
   // Spec 0084: Home's notices.
   connection_retrying: 'Γίνεται νέα προσπάθεια',
   connection_reopen: 'Ανοίξτε ξανά την εφαρμογή',
@@ -469,8 +479,6 @@ const translations: typeof en = {
   logout_confirm_button: 'Αποσύνδεση',
   yes: 'Ναι',
   change_failed_title: 'Η αλλαγή δεν έγινε',
-  accept_failed_title: 'Η αποδοχή δεν έγινε',
-  decline_failed_title: 'Η απόρριψη δεν έγινε',
   cancel: 'Άκυρο',
   order_items: 'Προϊόντα παραγγελίας',
   ensure_all_collected: 'Βεβαιωθείτε ότι παραλάβατε όλα τα προϊόντα.',
@@ -693,7 +701,6 @@ const translations: typeof en = {
   shift_reminder_channel: 'Υπενθυμίσεις βαρδιών',
   offer_alert_open_app: 'Άνοιγμα εφαρμογής',
   offer_alert_close: 'Κλείσιμο',
-  offer_alert_time_left: 'Απομένουν {{seconds}} δευτ.',
   offer_alert_no_deadline: 'Περιμένει την απάντησή σας',
   offer_alert_answer_failed:
     'Η απάντησή σας δεν στάλθηκε. Ανοίξτε την εφαρμογή για να δοκιμάσετε ξανά.',

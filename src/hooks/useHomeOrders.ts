@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { OrderSetting } from '@app/types/enums';
 import { inProgressOrdersAsShown } from '@app/utilities/inProgressListFilter';
 import { useOutboxItems } from './useJobStepOutbox';
-import { Alert } from 'react-native';
-import { serverMessage } from './useMoveDropoffPin';
+import { answerFailureOf } from '@app/utilities/answerFailure';
+import {
+  AnswerProblem,
+  setAnswerProblem,
+  setEndedOffer,
+  useAnswerProblem,
+} from '@app/services/offerAnswerResult';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import useUser from './useUser';
 import { OfferCountdowns, OfferTiming } from '@app/utilities/offerCountdowns';
-import {
-  isOfferEndedError,
-  serverSentenceOf,
-} from '@app/services/orderService';
+import { isOfferEndedError } from '@app/services/orderService';
 import {
   cancelOfferReminder,
   remindRiderOfOffer,
@@ -187,8 +189,24 @@ export const useHomeOrders = () => {
       current.filter(order => !ids.includes(order.id)),
     );
     refetchNewRef.current();
-    Alert.alert(i18next.t('translations:offer_has_ended'));
+    // Said as a notice on Home, since its card is gone (spec 0085, AC-10).
+    setAnswerProblem(null);
+    setEndedOffer({
+      id: orderId,
+      title: i18next.t('translations:offer_has_ended'),
+    });
   };
+
+  // Spec 0085 (AC-9): says on the offer's own card why the answer did not count.
+  // `offeredAt` is in the key, so the same order offered again starts clean.
+  const tellProblem = (
+    orderIds: (string | undefined)[],
+    words: Omit<AnswerProblem, 'offerKeys'>,
+  ) =>
+    setAnswerProblem({
+      offerKeys: orderIds.flatMap(id => (id ? [answeredKeyOf(id)] : [])),
+      ...words,
+    });
 
   // Spec 0048 (AC-5): a stack's answer was refused because one of its two
   // orders changed first. Nothing was
@@ -198,17 +216,12 @@ export const useHomeOrders = () => {
     orderId: string,
     partnerId: string,
     error: Error,
-    title: string,
+    automatic: boolean,
   ) => {
+    tellProblem([orderId, partnerId], answerFailureOf(error, automatic));
     releaseOffer(orderId);
     releaseOffer(partnerId);
     refetchNewRef.current();
-    const sentence = serverSentenceOf(error);
-    // With no refusal from the server, a plain sentence, never axios's own English ("Network Error").
-    Alert.alert(
-      sentence ?? title,
-      sentence ? undefined : i18next.t('translations:auth_error_other'),
-    );
   };
 
   // Spec 0048: the other offer of the same stack in the fetched list, if any.
@@ -273,12 +286,7 @@ export const useHomeOrders = () => {
         if (automatic) {
           leaveToRider([orderId, partnerId]);
         }
-        refusedStackAnswer(
-          orderId,
-          partnerId,
-          error,
-          i18next.t('translations:accept_failed_title'),
-        );
+        refusedStackAnswer(orderId, partnerId, error, automatic);
         return;
       }
       // Row 130: a single order the phone could not take by itself goes to
@@ -288,6 +296,7 @@ export const useHomeOrders = () => {
       if (automatic) {
         leaveToRider([orderId]);
       }
+      tellProblem([orderId], answerFailureOf(error, automatic));
       releaseOffer(orderId);
       // Decision 130.3: the phone's own accept can fail after the server
       // took it (a 10 s timeout), or because the offer changed. Fetch both
@@ -299,11 +308,6 @@ export const useHomeOrders = () => {
           queryKey: [QueryKeys.inProgressOrders],
         });
       }
-      // In the rider's language (spec 0054): the refusal's words when the server sent one.
-      Alert.alert(
-        i18next.t('translations:accept_failed_title'),
-        serverMessage(error) ?? i18next.t('translations:auth_error_other'),
-      );
     },
   });
 
@@ -325,19 +329,11 @@ export const useHomeOrders = () => {
         return;
       }
       if (partnerId) {
-        refusedStackAnswer(
-          orderId,
-          partnerId,
-          error,
-          i18next.t('translations:decline_failed_title'),
-        );
+        refusedStackAnswer(orderId, partnerId, error, false);
         return;
       }
+      tellProblem([orderId], answerFailureOf(error, false));
       releaseOffer(orderId);
-      Alert.alert(
-        i18next.t('translations:decline_failed_title'),
-        serverMessage(error) ?? i18next.t('translations:auth_error_other'),
-      );
     },
   });
 
@@ -420,7 +416,9 @@ export const useHomeOrders = () => {
 
   const acceptOrderFn = (orderId: string) => {
     if (sosSharingRef.current) {
-      Alert.alert(i18next.t('translations:sos_no_accept'));
+      tellProblem([orderId, stackPartnerIdOf(orderId)], {
+        title: i18next.t('translations:sos_no_accept'),
+      });
       return;
     }
     // A stack is accepted as a pair, by one call (spec 0048, AC-5).
@@ -436,7 +434,9 @@ export const useHomeOrders = () => {
       const partner = offers.find(candidate => candidate.id === partnerId);
       if (!partner || !stackStopsOf(offer, partner)) {
         refetchNewRef.current();
-        Alert.alert(i18next.t('translations:stack_still_loading'));
+        tellProblem([orderId, partnerId], {
+          title: i18next.t('translations:stack_still_loading'),
+        });
         return;
       }
     }
@@ -444,6 +444,8 @@ export const useHomeOrders = () => {
     if (!claimOffer(orderId, partnerId)) {
       return;
     }
+    // A new answer: what the last one ran into is over.
+    setAnswerProblem(null);
     answerHere(orderId);
     if (partnerId) {
       answerHere(partnerId);
@@ -460,6 +462,8 @@ export const useHomeOrders = () => {
     if (!claimOffer(orderId, partnerId)) {
       return;
     }
+    // A new answer: what the last one ran into is over.
+    setAnswerProblem(null);
     answerHere(orderId);
     if (partnerId) {
       answerHere(partnerId);
@@ -469,6 +473,28 @@ export const useHomeOrders = () => {
       current.filter(order => order.id !== orderId && order.id !== partnerId),
     );
   };
+
+  // Spec 0085 (AC-10): the offer a problem is about left the server's list. What the server said becomes a
+  // notice; with no sentence nothing is said, since the answer may have landed after all.
+  const problem = useAnswerProblem();
+  useEffect(() => {
+    if (!problem || !newOrders) {
+      return;
+    }
+    const isListed = newOrders.some(offer =>
+      problem.offerKeys.includes(offerKeyOf(offer.id, offer.offeredAt)),
+    );
+    if (isListed) {
+      return;
+    }
+    setAnswerProblem(null);
+    if (problem.sentence) {
+      setEndedOffer({
+        id: problem.offerKeys[0] ?? '',
+        title: problem.sentence,
+      });
+    }
+  }, [problem, newOrders]);
 
   const autoAccept = user?.deliverySetting === OrderSetting.auto_accept;
 

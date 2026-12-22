@@ -28,6 +28,12 @@ import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { useHomeOrders } from '@app/hooks/useHomeOrders';
 import { useChangeStatus } from '@app/hooks/useChangeStatus';
+import { useAnswerProblem } from '@app/services/offerAnswerResult';
+import { offerKeyOf } from '@app/services/offerPush/answeredOffers';
+import { offerPayOf } from '@app/utilities/offerPay';
+import { OfferAnswerError } from '@app/components/OfferPanel/OfferAnswerError';
+import { OfferPay } from '@app/components/OfferPanel/OfferPay';
+import { OfferTimer } from '@app/components/OfferPanel/OfferTimer';
 import { useHomeNotices } from '@app/hooks/useHomeNotices';
 import useUser from '@app/hooks/useUser';
 import { useIsDispatchStopped } from '@app/hooks/useDispatchState';
@@ -368,6 +374,9 @@ export const HomeScreen = ({ navigation }: Props) => {
     sosActive,
     holdsJob,
     routeMissingFor: routeMissing && shown ? shown.kind : null,
+    orderIds: [...dataSourceNew, ...dataSourceInProgress].map(
+      order => order.id,
+    ),
   });
   const [noticesOpen, setNoticesOpen] = useState(false);
   // The bar and its notices as drawn now. Only the closed list counts for the map's fit (AC-13); the
@@ -484,12 +493,6 @@ export const HomeScreen = ({ navigation }: Props) => {
           job={shown.partner}
           stops={stackStops ?? []}
           calm={isCalmAddOn(order, dataSourceInProgress)}
-          millisRemaining={timeLeftForOffer(order.id)}
-          totalMillis={totalTimeForOffer(order.id)}
-          millisWaited={waitedTimeForOffer(order.id)}
-          onAccept={offer => acceptOrderFn(offer.id)}
-          onDecline={offer => declineOrderFn(offer.id)}
-          answersBelow
         />
       );
     }
@@ -502,12 +505,6 @@ export const HomeScreen = ({ navigation }: Props) => {
           partner={shown.partner}
           stops={stackStops ?? []}
           ride={rideOf(allLegs)}
-          millisRemaining={timeLeftForOffer(order.id)}
-          totalMillis={totalTimeForOffer(order.id)}
-          millisWaited={waitedTimeForOffer(order.id)}
-          onAccept={offer => acceptOrderFn(offer.id)}
-          onDecline={offer => declineOrderFn(offer.id)}
-          answersBelow
         />
       );
     }
@@ -515,17 +512,7 @@ export const HomeScreen = ({ navigation }: Props) => {
       return (
         <NewOrderCell
           key={`${order.id}-${order.offeredAt ?? ''}`}
-          millisRemaining={timeLeftForOffer(order.id)}
-          totalMillis={totalTimeForOffer(order.id)}
-          millisWaited={waitedTimeForOffer(order.id)}
-          // Decision 130.3: a card on Home is always answered by hand (an
-          // auto accept rider sees one only when the phone could not take
-          // it), so it shows its countdown, as the pair and add on cards do.
-          autoAcceptOrders={false}
           order={order}
-          onAccept={offer => acceptOrderFn(offer.id)}
-          onDecline={offer => declineOrderFn(offer.id)}
-          answersBelow
         />
       );
     }
@@ -621,7 +608,6 @@ export const HomeScreen = ({ navigation }: Props) => {
           acceptHint={t(`translations:${hint}`)}
           onAccept={answered => acceptOrderFn(answered.id)}
           onDecline={answered => declineOrderFn(answered.id)}
-          pinned
         />
       );
     }
@@ -637,6 +623,35 @@ export const HomeScreen = ({ navigation }: Props) => {
       />
     );
   };
+
+  // Spec 0085 (AC-1): an offer's time and pay, fixed above its details. An auto accept rider sees a card
+  // only when the phone could not take the offer, so it always counts down (decision 130.3).
+  const renderHeader = () => {
+    if (shown?.kind !== 'offer') {
+      return null;
+    }
+    const offer = shown.order;
+    return (
+      <React.Fragment key={`${offer.id}-${offer.offeredAt ?? ''}`}>
+        <OfferTimer
+          millisRemaining={timeLeftForOffer(offer.id)}
+          totalMillis={totalTimeForOffer(offer.id)}
+          millisWaited={waitedTimeForOffer(offer.id)}
+        />
+        <OfferPay {...offerPayOf(offer, shown.partner, stackStops ?? [], t)} />
+      </React.Fragment>
+    );
+  };
+  // Spec 0085 (AC-9): only on the offer the rider answered, never on another card of the pager.
+  const problem = useAnswerProblem();
+  const shownProblem =
+    problem &&
+    shown?.kind === 'offer' &&
+    problem.offerKeys.includes(
+      offerKeyOf(shown.order.id, shown.order.offeredAt),
+    )
+      ? problem
+      : null;
 
   const cardMode = (): HomeCardMode => {
     if (shown?.kind === 'offer') {
@@ -734,7 +749,10 @@ export const HomeScreen = ({ navigation }: Props) => {
         onGoOffline={() => changeStatus(UserStatus.Offline)}
         onHeight={setCardHeight}
         dispatchStopped={dispatchStopped}
+        header={renderHeader()}
+        scrollToTopKey={shownProblem}
         footer={renderFooter()}>
+        {shownProblem ? <OfferAnswerError problem={shownProblem} /> : null}
         {renderShown()}
       </HomeCard>
     </View>

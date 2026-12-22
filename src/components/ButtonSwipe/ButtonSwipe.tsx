@@ -22,18 +22,6 @@ import { CaretDoubleRightIcon } from 'phosphor-react-native/src/icons/CaretDoubl
 import { color, radius, space, typeScale } from '@app/styles/theme';
 import { Icon } from '@app/components/Icon/Icon';
 
-// The width the offer's held buttons keep until row 311 redraws them (row 217: from the window's
-// current width, never a width read once at start).
-export function swipeWidthFor(windowWidth: number): number {
-  return windowWidth / 1.2;
-}
-
-// A hook: `useWindowDimensions` draws the component again whenever the
-// window's size changes, so the width it returns is always the current one.
-export function useSwipeWidth(): number {
-  return swipeWidthFor(useWindowDimensions().width);
-}
-
 // Spec 0084 (AC-8). Kept here because the native theme has no size of its own for the swipe.
 const SWIPE_HEIGHT = 64;
 const KNOB_WIDTH = 56;

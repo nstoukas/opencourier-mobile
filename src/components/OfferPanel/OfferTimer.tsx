@@ -1,0 +1,124 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { color, radius, space, typeScale } from '@app/styles/theme';
+
+type Props = {
+  // Time left when this first draws; null when the offer has no deadline.
+  millisRemaining: number | null;
+  // The whole countdown length, for the share of the bar still left.
+  totalMillis: number | null;
+  // How long the offer has waited, said when there is no deadline (spec 0002, AC-4).
+  millisWaited?: number | null;
+};
+
+const MINUTES_FROM_SECONDS = 120;
+const URGENT_FROM_SECONDS = 15;
+
+// Spec 0085 (AC-2): "Ends in 56 s" over a bar that shrinks to nothing at the deadline. At zero it only
+// waits: the server ends the offer, the phone never answers by itself. Give it a `key` per offer.
+export const OfferTimer = ({
+  millisRemaining,
+  totalMillis,
+  millisWaited = null,
+}: Props) => {
+  const { t } = useTranslation();
+  // A function given to `useState` runs once, so the end stays put however often the card is drawn.
+  const [endsAt] = useState(() =>
+    millisRemaining === null ? null : Date.now() + millisRemaining,
+  );
+  const [now, setNow] = useState(Date.now());
+  const share = useRef(
+    new Animated.Value(
+      totalMillis && millisRemaining !== null
+        ? Math.min(Math.max(millisRemaining / totalMillis, 0), 1)
+        : 0,
+    ),
+  ).current;
+
+  useEffect(() => {
+    if (endsAt === null) {
+      return;
+    }
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    // An even pace (spec 0019, AC-6): the share of the bar left is the share of the time left.
+    const animation = Animated.timing(share, {
+      toValue: 0,
+      duration: Math.max(endsAt - Date.now(), 0),
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => {
+      clearInterval(timer);
+      animation.stop();
+    };
+  }, [endsAt, share]);
+
+  if (endsAt === null) {
+    if (millisWaited === null) {
+      return null;
+    }
+    const minutes = Math.floor(millisWaited / 60000);
+    return (
+      <Text
+        style={styles.words}
+        maxFontSizeMultiplier={1.6}
+        testID="offer-waiting">
+        {minutes < 1
+          ? t('translations:offer_waiting_just_now')
+          : t('translations:offer_waiting_minutes', { minutes })}
+      </Text>
+    );
+  }
+
+  const seconds = Math.max(Math.ceil((endsAt - now) / 1000), 0);
+  return (
+    <View style={styles.box} testID="offer-timer">
+      <Text style={styles.words} maxFontSizeMultiplier={1.6}>
+        {seconds >= MINUTES_FROM_SECONDS
+          ? t('translations:offer_ends_in_minutes', {
+              minutes: Math.ceil(seconds / 60),
+            })
+          : t('translations:offer_ends_in_seconds', { seconds })}
+      </Text>
+      <View style={styles.track}>
+        <Animated.View
+          testID="offer-timer-bar"
+          style={[
+            styles.bar,
+            {
+              backgroundColor:
+                color[seconds <= URGENT_FROM_SECONDS ? 'warning' : 'success'],
+              width: share.interpolate({
+                inputRange: [0, 1],
+                outputRange: ['0%', '100%'],
+              }),
+            },
+          ]}
+        />
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  box: {
+    gap: space['1'],
+  },
+  words: {
+    ...typeScale.h4,
+    fontVariant: ['tabular-nums'],
+    color: color.foreground,
+  },
+  track: {
+    height: 8,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    backgroundColor: color.muted,
+  },
+  bar: {
+    height: 8,
+    borderRadius: radius.full,
+  },
+});

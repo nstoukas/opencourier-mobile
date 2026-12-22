@@ -56,6 +56,16 @@ export default {
   online: 'Online',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'This shift: {{money}}, {{time}}',
+  // Spec 0085: the offer panel.
+  offer_ends_in_seconds: 'Ends in {{seconds}} s',
+  offer_ends_in_minutes: 'Ends in {{minutes}} min',
+  accept_hold_word: 'Hold',
+  offer_answer_not_sent: 'Your answer was not sent',
+  offer_answer_hold_again: 'Hold the button again.',
+  offer_answer_not_accepted: 'Your answer was not accepted',
+  offer_auto_accept_failed: 'Automatic accept did not work',
+  offer_auto_accept_by_hand: 'Hold Accept to take it.',
+  offer_alert_new: 'New offer',
   // Spec 0084: Home's notices.
   connection_retrying: 'Trying again',
   connection_reopen: 'Open the app again',
@@ -444,8 +454,6 @@ export default {
   logout_confirm_button: 'Log out',
   yes: 'Yes',
   change_failed_title: "That didn't go through",
-  accept_failed_title: 'Error accepting order',
-  decline_failed_title: 'Error declining order',
   cancel: 'Cancel',
   order_items: 'Order items',
   ensure_all_collected: 'Ensure all items are collected.',
@@ -665,7 +673,6 @@ export default {
   shift_reminder_channel: 'Shift reminders',
   offer_alert_open_app: 'Open the app',
   offer_alert_close: 'Close',
-  offer_alert_time_left: '{{seconds}} s left',
   offer_alert_no_deadline: 'Waiting for your answer',
   offer_alert_answer_failed:
     'Could not send your answer. Open the app to try again.',

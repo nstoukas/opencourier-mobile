@@ -169,3 +169,10 @@ export const isCalmAddOn = (offer: Order, jobs: Order[]): boolean => {
   const job = jobs.find(candidate => candidate.id === jobId);
   return !job || PAST_PICKUP.includes(job.status);
 };
+
+// The two orders of a pair in the order of their first stop, so "1" is the first named.
+export const inStopOrder = (orders: Order[], stops: StackStop[]): Order[] => {
+  const firstStopOf = (order: Order) =>
+    stops.findIndex(stop => stop.deliveryId === order.id);
+  return [...orders].sort((a, b) => firstStopOf(a) - firstStopOf(b));
+};

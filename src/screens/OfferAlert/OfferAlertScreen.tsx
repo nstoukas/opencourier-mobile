@@ -9,17 +9,12 @@
 // buttons, so an offer is answered at most once from this phone.
 
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, ButtonType } from '@app/components/Button/Button';
+import { OfferTimer } from '@app/components/OfferPanel/OfferTimer';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import notifee from '@notifee/react-native';
 import { useTranslation } from 'react-i18next';
-import { Colors } from '@app/styles/colors';
 import { queryClient } from '@app/services/queryClient';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import {
@@ -37,7 +32,7 @@ import {
   onAlertScreenReopened,
   openAppFromAlert,
 } from '@app/services/offerPush/phone';
-import { control, radius, typeScale } from '@app/styles/theme';
+import { color, space, typeScale } from '@app/styles/theme';
 
 // Which offer to show: the alert that reopened this screen (by its id), or
 // the alert notifee says opened it, or else the newest offer alert on display.
@@ -70,7 +65,7 @@ const findOffer = async (
   return opened ?? displayed[displayed.length - 1] ?? null;
 };
 
-// How often the screen redraws its countdown and checks the alert is still up.
+// How often the screen checks the alert is still up.
 const TICK_MS = 1000;
 
 export const OfferAlertScreen = () => {
@@ -79,7 +74,6 @@ export const OfferAlertScreen = () => {
   const [offer, setOffer] = useState<StoredOfferAlert | null | undefined>(
     undefined,
   );
-  const [now, setNow] = useState(Date.now());
   const [sending, setSending] = useState(false);
   // Read inside the timer below, which keeps its first render's values.
   const offerRef = useRef<StoredOfferAlert | null | undefined>(undefined);
@@ -102,11 +96,10 @@ export const OfferAlertScreen = () => {
     return onAlertScreenReopened(show);
   }, []);
 
-  // Every second: redraw the countdown, and notice when the alert is gone
+  // Every second: notice when the alert is gone
   // (the offer ended, or was answered from the app or another phone).
   useEffect(() => {
     const timer = setInterval(async () => {
-      setNow(Date.now());
       const shown = offerRef.current;
       // While an answer is on its way its alert is already gone (the ring
       // stops at the tap); that is not the offer ending.
@@ -138,70 +131,84 @@ export const OfferAlertScreen = () => {
 
   if (offer === null) {
     return (
-      <ScreenSafeArea style={styles.container}>
-        <View style={styles.card}>
+      <ScreenSafeArea
+        style={styles.container}
+        edges={['top', 'right', 'bottom', 'left']}>
+        <View style={styles.center}>
           <Text style={styles.title}>{t('translations:offer_has_ended')}</Text>
         </View>
-        <TouchableOpacity style={styles.secondary} onPress={closeAlertScreen}>
-          <Text style={styles.secondaryText}>
-            {t('translations:offer_alert_close')}
-          </Text>
-        </TouchableOpacity>
+        <Button
+          type={ButtonType.white}
+          title={t('translations:offer_alert_close')}
+          onPress={closeAlertScreen}
+        />
       </ScreenSafeArea>
     );
   }
 
-  const lines = offerAlertLineList(offer);
-  const secondsLeft =
+  const millisLeft =
     offer.deadlineAt === null
       ? null
-      : Math.max(0, Math.ceil((offer.deadlineAt - now) / 1000));
+      : Math.max(0, offer.deadlineAt - Date.now());
 
   return (
     // Every edge: at a large font the buttons reach the bottom, where Android's own bar is.
     <ScreenSafeArea
       style={styles.container}
       edges={['top', 'right', 'bottom', 'left']}>
-      {/* Row 287: at a large font the offer's facts scroll inside their card, so Accept and Decline
-          stay on the screen without scrolling. The bar stays drawn while there is more to read:
-          Android otherwise hides it, and a cut card looks complete. */}
+      {/* Row 287: at a large font the offer's facts scroll, so Accept and Decline stay on the screen
+          without scrolling. The bar stays drawn while there is more to read: Android otherwise hides
+          it, and cut words look complete. */}
       <ScrollView
-        style={styles.offerCard}
+        style={styles.facts}
         persistentScrollbar
-        contentContainerStyle={styles.offerCardContent}
+        contentContainerStyle={styles.center}
         testID="offer-alert-card">
-        <Text style={styles.pay}>{payText(offer)}</Text>
+        <Text style={styles.kicker}>{t('translations:offer_alert_new')}</Text>
+        <Text style={styles.pay} maxFontSizeMultiplier={1.6}>
+          {payText(offer)}
+        </Text>
         {/* The card's lines in the card's order (row 100); unknown ones left out. */}
-        {lines.map(line => (
+        {offerAlertLineList(offer).map(line => (
           <Text key={line} style={styles.summary}>
             {line}
           </Text>
         ))}
-        <Text style={styles.time}>
-          {secondsLeft === null
-            ? t('translations:offer_alert_no_deadline')
-            : t('translations:offer_alert_time_left', {
-                seconds: secondsLeft,
-              })}
-        </Text>
       </ScrollView>
-      <TouchableOpacity
-        style={[styles.button, styles.accept]}
-        disabled={sending}
-        onPress={() => answer('accept')}>
-        <Text style={styles.buttonText}>{t('translations:accept')}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[styles.button, styles.decline]}
-        disabled={sending}
-        onPress={() => answer('decline')}>
-        <Text style={styles.buttonText}>{t('translations:decline')}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.secondary} onPress={openAppFromAlert}>
-        <Text style={styles.secondaryText}>
-          {t('translations:offer_alert_open_app')}
-        </Text>
-      </TouchableOpacity>
+      <View style={styles.answers}>
+        {millisLeft === null ? (
+          <Text style={styles.waiting}>
+            {t('translations:offer_alert_no_deadline')}
+          </Text>
+        ) : (
+          // The alert does not carry the whole countdown, so the bar starts full. The `key` starts it
+          // again when Android reuses this screen for the next offer (spec 0085, AC-12).
+          <OfferTimer
+            key={`${offer.deliveryId}-${offer.deadlineAt}`}
+            millisRemaining={millisLeft}
+            totalMillis={millisLeft}
+          />
+        )}
+        <Button
+          type={ButtonType.green}
+          title={t('translations:accept')}
+          disabled={sending}
+          style={styles.answer}
+          onPress={() => answer('accept')}
+        />
+        <Button
+          type={ButtonType.red}
+          title={t('translations:decline')}
+          disabled={sending}
+          style={styles.answer}
+          onPress={() => answer('decline')}
+        />
+        <Button
+          type={ButtonType.white}
+          title={t('translations:offer_alert_open_app')}
+          onPress={openAppFromAlert}
+        />
+      </View>
     </ScreenSafeArea>
   );
 };
@@ -209,77 +216,47 @@ export const OfferAlertScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.black6,
+    backgroundColor: color.background,
+    padding: space['4'],
+  },
+  facts: {
+    flex: 1,
+  },
+  // `flexGrow` lets short words stand in the middle and long ones scroll.
+  center: {
+    flexGrow: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    gap: space['3'],
   },
-  card: {
-    backgroundColor: Colors.white,
-    borderRadius: radius['2xl'],
-    padding: 24,
-    marginBottom: 32,
-  },
-  // The same card, as tall as its words and no taller (`flexGrow: 0`), and it gives way to the
-  // buttons below when there is no room for both (`flexShrink: 1`).
-  offerCard: {
-    backgroundColor: Colors.white,
-    borderRadius: radius['2xl'],
-    marginBottom: 32,
-    flexGrow: 0,
-    flexShrink: 1,
-  },
-  offerCardContent: {
-    padding: 24,
+  kicker: {
+    ...typeScale.h3,
+    color: color['muted-foreground'],
   },
   pay: {
-    fontSize: typeScale.amount.fontSize,
-    fontWeight: '700',
-    color: Colors.black6,
+    ...typeScale.amount,
+    color: color.foreground,
   },
   title: {
-    fontSize: typeScale.h2.fontSize,
-    fontWeight: '600',
-    color: Colors.black6,
+    ...typeScale.h2,
+    textAlign: 'center',
+    color: color.foreground,
   },
   summary: {
-    fontSize: typeScale.h3.fontSize,
-    marginTop: 12,
-    color: Colors.black1,
-  },
-  time: {
-    fontSize: typeScale.h3.fontSize,
-    marginTop: 16,
-    color: Colors.gray13,
-  },
-  button: {
-    // The offer's Accept and Decline: the design system's offer size (spec 0007).
-    height: control.offer,
-    borderRadius: radius.full,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  accept: {
-    backgroundColor: Colors.green2,
-  },
-  decline: {
-    backgroundColor: Colors.red7,
-  },
-  buttonText: {
-    color: Colors.white,
-    fontSize: typeScale.h2.fontSize,
-    fontWeight: '700',
-  },
-  secondary: {
-    // At least a thumb's height, and taller when large letters take two lines.
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  secondaryText: {
-    color: Colors.white,
-    fontSize: typeScale.h3.fontSize,
-    textDecorationLine: 'underline',
+    ...typeScale.h3,
     textAlign: 'center',
+    color: color.foreground,
+  },
+  answers: {
+    gap: space['3'],
+    paddingTop: space['3'],
+  },
+  waiting: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+  // Tall for a thumb on a phone that just rang. Not the offer panel's 100: three buttons share this.
+  answer: {
+    minHeight: 64,
   },
 });

@@ -15,28 +15,33 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 // The card's two lines (AC-3): "1.2 km to the restaurant · 2.9 km to the
 // customer" and "About 9 min". A part whose figure is unknown is left out; a
-// line with nothing in it is ''.
+// line with nothing in it is ''. The offer's card says the two distances on a line each (spec 0085).
 export const offerTripLines = (
   trip: OfferTrip | undefined,
   t: Translate,
-): { distances: string; minutes: string } => {
-  const parts: string[] = [];
-  if (trip?.toPickupMetres != null) {
-    parts.push(
-      t('translations:offer_km_to_restaurant', {
-        km: kmText(trip.toPickupMetres),
-      }),
-    );
-  }
-  if (trip?.toDropoffMetres != null) {
-    parts.push(
-      t('translations:offer_km_to_customer', {
-        km: kmText(trip.toDropoffMetres),
-      }),
-    );
-  }
+): {
+  distances: string;
+  minutes: string;
+  toRestaurant: string;
+  toCustomer: string;
+} => {
+  const toRestaurant =
+    trip?.toPickupMetres != null
+      ? t('translations:offer_km_to_restaurant', {
+          km: kmText(trip.toPickupMetres),
+        })
+      : '';
+  const toCustomer =
+    trip?.toDropoffMetres != null
+      ? t('translations:offer_km_to_customer', {
+          km: kmText(trip.toDropoffMetres),
+        })
+      : '';
   return {
-    distances: parts.join(' · '),
+    toRestaurant,
+    toCustomer,
+    // `filter(Boolean)` drops an empty one, so no lone dot is left.
+    distances: [toRestaurant, toCustomer].filter(Boolean).join(' · '),
     minutes:
       trip?.minutes != null
         ? t('translations:offer_about_minutes', { minutes: trip.minutes })

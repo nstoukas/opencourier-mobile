@@ -78,18 +78,6 @@ export type AcceptOrderParams = {
   partnerId?: string;
 };
 
-// Spec 0048: the server's own sentence on a refused answer to a stack (a 409
-// whose message says what happened, such as one order of the pair changed
-// first). null when there is none.
-export const serverSentenceOf = (error: unknown): string | null => {
-  if (!axios.isAxiosError(error) || error.response?.status !== 409) {
-    return null;
-  }
-  const result = error.response.data?.result;
-  // In the rider's language when the app knows the refusal's code (spec 0054, AC-6).
-  return (Array.isArray(result) ? refusalText(result[0]) : undefined) ?? null;
-};
-
 export interface OrderService {
   // The list of offers (the `data` array of the paginated response), each
   // with its offer times moved onto the phone's clock (`phoneClock`).

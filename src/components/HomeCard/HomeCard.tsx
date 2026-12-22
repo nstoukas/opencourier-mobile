@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useEffect, useRef } from 'react';
 import {
   StyleProp,
   StyleSheet,
@@ -39,6 +39,9 @@ export enum HomeCardMode {
   Job = 'job',
 }
 
+// Spec 0085 (AC-1): the most of the screen an offer's panel takes (the design's sheet height).
+const OFFER_MAX_SHARE = 0.78;
+
 type Pager = {
   index: number;
   count: number;
@@ -50,6 +53,10 @@ type Props = {
   mode: HomeCardMode;
   // The offer or job cell, for those two modes.
   children?: ReactNode;
+  // Spec 0085 (AC-1): drawn above the part that scrolls: an offer's time and pay.
+  header?: ReactNode;
+  // Changes when something new stands at the top of the scrolling part, which then goes back there.
+  scrollToTopKey?: unknown;
   // Spec 0021 (AC-9): drawn below the part that scrolls, so a job's swipe is
   // always in the same place and never scrolls away.
   footer?: ReactNode;
@@ -74,6 +81,8 @@ type Props = {
 export const HomeCard = ({
   mode,
   children,
+  header,
+  scrollToTopKey,
   footer,
   pager,
   isLoading,
@@ -87,6 +96,14 @@ export const HomeCard = ({
 }: Props) => {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  // `useRef` holds the scrolling part itself, so the code can move it.
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (scrollToTopKey) {
+      scrollRef.current?.scrollTo({ y: 0 });
+    }
+  }, [scrollToTopKey]);
+  const isOffer = mode === HomeCardMode.Offer;
   // Row 217: the window's current height, so the cap follows a resize.
   const { height: windowHeight, width, fontScale } = useWindowDimensions();
 
@@ -175,7 +192,11 @@ export const HomeCard = ({
 
   return (
     <View
-      style={[styles.card, { paddingBottom: bottom + space['3'] }]}
+      style={[
+        styles.card,
+        { paddingBottom: bottom + space['3'] },
+        isOffer && { maxHeight: windowHeight * OFFER_MAX_SHARE },
+      ]}
       testID={`home-card-${mode}`}
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
       {pager && pager.count > 1 && (
@@ -206,9 +227,15 @@ export const HomeCard = ({
       )}
       {mode === HomeCardMode.Offer || mode === HomeCardMode.Job ? (
         <>
-          {/* Half the screen at most; the content scrolls inside (AC-8). */}
+          {header ? <View style={styles.header}>{header}</View> : null}
+          {/* A job: half the screen at most (spec 0018, AC-8). An offer: what the fixed parts leave of
+              the panel's own limit. The content scrolls inside. */}
           <ScrollView
-            style={{ maxHeight: windowHeight / 2 }}
+            ref={scrollRef}
+            testID="home-card-scroll"
+            style={
+              isOffer ? styles.offerScroll : { maxHeight: windowHeight / 2 }
+            }
             nestedScrollEnabled>
             {children}
           </ScrollView>
@@ -250,6 +277,17 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius['2xl'],
     paddingTop: space['3'],
     ...shadow.up,
+  },
+  header: {
+    paddingHorizontal: space['4'],
+    paddingBottom: space['3'],
+    gap: space['2'],
+  },
+  // `flexShrink` makes this the part that gives way when the panel is at its limit.
+  offerScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 48,
   },
   idle: {
     paddingTop: space['1'],

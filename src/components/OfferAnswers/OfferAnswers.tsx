@@ -1,11 +1,10 @@
 import React from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { Order } from '@app/types/types';
 import { HoldButton } from '../HoldButton/HoldButton';
-import { useSwipeWidth } from '../ButtonSwipe/ButtonSwipe';
 import { color, control, space } from '@app/styles/theme';
 
 // How long each answer must be held (row 135, operator 23 Nov). Accept is
@@ -22,32 +21,25 @@ type Props = {
   acceptHint: string;
   onAccept: (order: Order) => void;
   onDecline: (order: Order) => void;
-  // True when drawn in the home card's pinned footer, below the offer's
-  // details: it then gets the footer's top line and padding.
-  pinned?: boolean;
-  style?: StyleProp<ViewStyle>;
 };
 
 // The two answers to an offer, side by side (row 135): Decline on the left,
 // red with a white X and its word, held 1 s; Accept on the right, green with
-// a white tick and its word, twice as wide, held 0.2 s. Used inside the three
-// offer cards, and on Home in the card's footer, outside its scrolling part,
-// so both are always on screen without scrolling (row 134).
+// a white tick and its word, twice as wide, held 0.2 s. Home draws
+// them in the panel's footer, outside its scrolling part, so both are always on
+// screen without scrolling (row 134).
 export const OfferAnswers = ({
   order,
   acceptLabel,
   acceptHint,
   onAccept,
   onDecline,
-  pinned = false,
-  style,
 }: Props) => {
   const { t } = useTranslation();
-  const swipeWidth = useSwipeWidth();
 
   return (
-    <View style={[pinned && styles.pinned, style]} testID="offer-answers">
-      <View style={[styles.row, { width: swipeWidth }]}>
+    <View style={styles.pinned} testID="offer-answers">
+      <View style={styles.row}>
         <HoldButton
           holdMs={DECLINE_HOLD_MS}
           onHeld={() => onDecline(order)}
@@ -64,6 +56,7 @@ export const OfferAnswers = ({
           onHeld={() => onAccept(order)}
           icon={CheckIcon}
           label={acceptLabel}
+          hint={t('translations:accept_hold_word')}
           tone="success"
           accessibilityLabel={acceptLabel}
           accessibilityHint={acceptHint}
@@ -78,15 +71,13 @@ export const OfferAnswers = ({
 const styles = StyleSheet.create({
   pinned: {
     paddingTop: space['3'],
+    paddingHorizontal: space['4'],
     borderTopWidth: 1,
     borderTopColor: color.border,
   },
-  // As wide as the job's swipe (its width is set where it is drawn) and
-  // centred, so the footer keeps one width.
   row: {
     flexDirection: 'row',
-    alignSelf: 'center',
-    gap: space['3'],
+    gap: space['2'],
   },
   // Both as tall as a thumb sized target (100 px): row 135, the height kept
   // from spec 0019.
