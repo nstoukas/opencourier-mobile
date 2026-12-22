@@ -1,3 +1,4 @@
+import { StatusBar } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { Router } from '@app/navigation/router';
 import { NavigationContainer } from '@react-navigation/native';
@@ -53,6 +54,8 @@ const App = () => {
         userLongitude,
         setUserLongitude,
       }}>
+      {/* Every screen is light, the grey map too, so the phone's own clock and battery are dark. */}
+      <StatusBar barStyle="dark-content" />
       {/* Like QueryClientProvider, and it also keeps the rider's deliveries
           and earnings on the phone for 24 h, readable with no signal (spec 0009). */}
       <PersistQueryClientProvider
