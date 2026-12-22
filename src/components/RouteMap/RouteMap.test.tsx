@@ -1609,5 +1609,50 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       expect(queryByTestId('map-layers-button')).toBeNull();
       expect(queryByTestId('map-recentre-button')).toBeNull();
     });
+
+    it('hides both map buttons when buttonsHidden is true even with plenty of free map room', () => {
+      act(() => {
+        Dimensions.set({
+          window: { width: 390, height: 800, scale: 2, fontScale: 1 },
+          screen: { width: 390, height: 800, scale: 2, fontScale: 1 },
+        });
+      });
+
+      // Free height = 800 - 100 - 200 = 500 (>= 136): buttons show when buttonsHidden is false.
+      const { getByTestId, queryByTestId, rerender } = render(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          topInset={100}
+          bottomInset={200}
+          buttonsHidden={false}
+        />,
+      );
+
+      expect(getByTestId('map-layers-button')).toBeTruthy();
+      expect(getByTestId('map-recentre-button')).toBeTruthy();
+
+      // With buttonsHidden={true}, both map buttons hide so they never sit under the opened notice list.
+      rerender(
+        <RouteMap
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={false}
+          pickupPoints={[]}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none"
+          topInset={100}
+          bottomInset={200}
+          buttonsHidden={true}
+        />,
+      );
+
+      expect(queryByTestId('map-layers-button')).toBeNull();
+      expect(queryByTestId('map-recentre-button')).toBeNull();
+    });
   });
 });

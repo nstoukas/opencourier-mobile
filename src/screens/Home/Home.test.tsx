@@ -1,6 +1,6 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import {
   render,
   act,
@@ -28,9 +28,6 @@ import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
-import { CancelledJobCard } from '@app/components/CancelledJobCard/CancelledJobCard';
-import { useDispatchState } from '@app/hooks/useDispatchState';
-import { useJobContact } from '@app/hooks/useJobContact';
 import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
 import { DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
@@ -72,7 +69,7 @@ let mockDispatchState: any = {
 };
 
 jest.mock('@app/hooks/useDispatchState', () => ({
-  useDispatchState: jest.fn((inFront: boolean = true) => ({
+  useDispatchState: jest.fn(() => ({
     data: mockDispatchState,
     isLoading: false,
     refetch: jest.fn(),
@@ -1524,6 +1521,101 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
         nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 150 } },
       });
       expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(150);
+
+      unmount();
+    });
+
+    it('passes buttonsHidden={true} to RouteMap while the notice list is open and false when closed', async () => {
+      mockDispatchState = {
+        current: {
+          reason: 'HEAT',
+          startsAt: '2026-11-01T10:00:00Z',
+          endsAt: '2026-11-01T15:00:00Z',
+          message: 'Dispatch stopped.',
+        },
+        next: null,
+      };
+      getDeliveryRouteSpy.mockRejectedValue(new Error('503'));
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [mockJob];
+
+      const component = renderHome();
+      const { getByTestId, queryByTestId, unmount } = component;
+
+      for (let i = 0; i < 5; i++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      // Closed list -> buttonsHidden is false and map buttons are drawn.
+      expect(component.UNSAFE_getByType(RouteMap).props.buttonsHidden).toBe(
+        false,
+      );
+      expect(getByTestId('map-layers-button')).toBeTruthy();
+      expect(getByTestId('map-recentre-button')).toBeTruthy();
+
+      // Open the list -> buttonsHidden becomes true and both map buttons hide.
+      fireEvent.press(getByTestId('notices-more'));
+      expect(component.UNSAFE_getByType(RouteMap).props.buttonsHidden).toBe(
+        true,
+      );
+      expect(queryByTestId('map-layers-button')).toBeNull();
+      expect(queryByTestId('map-recentre-button')).toBeNull();
+
+      // Close the list -> buttonsHidden returns to false and map buttons return.
+      fireEvent.press(getByTestId('notices-less'));
+      expect(component.UNSAFE_getByType(RouteMap).props.buttonsHidden).toBe(
+        false,
+      );
+      expect(getByTestId('map-layers-button')).toBeTruthy();
+      expect(getByTestId('map-recentre-button')).toBeTruthy();
+
+      unmount();
+    });
+
+    it('applies a bar height that arrived while the notice list was open as RouteMap topInset once the list closes', async () => {
+      mockDispatchState = {
+        current: {
+          reason: 'HEAT',
+          startsAt: '2026-11-01T10:00:00Z',
+          endsAt: '2026-11-01T15:00:00Z',
+          message: 'Dispatch stopped.',
+        },
+        next: null,
+      };
+      getDeliveryRouteSpy.mockRejectedValue(new Error('503'));
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [mockJob];
+
+      const component = renderHome();
+      const { getByTestId, unmount } = component;
+
+      for (let i = 0; i < 5; i++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+
+      // Closed stack height reported as 140 -> RouteMap gets topInset 140.
+      fireEvent(getByTestId('home-bar'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 140 } },
+      });
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(140);
+
+      // Open the list; a layout height of 110 arrives while the list is still open.
+      // While open, topInset stays frozen at 140.
+      fireEvent.press(getByTestId('notices-more'));
+      fireEvent(getByTestId('home-bar'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 412, height: 110 } },
+      });
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(140);
+
+      // Close the list with NO further layout event -> topInset immediately uses 110.
+      fireEvent.press(getByTestId('notices-less'));
+      expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(110);
 
       unmount();
     });

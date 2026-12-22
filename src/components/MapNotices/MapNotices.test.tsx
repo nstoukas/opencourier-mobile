@@ -1,5 +1,11 @@
 import React from 'react';
-import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  Dimensions,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -195,6 +201,70 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       fireEvent.press(getByTestId('notice-removal-answered-dismiss'));
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
+
+    it('renders a notice with no tap as a plain view (not disabled and no button role)', () => {
+      // Plain notice: no onOpen, no tapToRead, no onDismiss.
+      const plainView = render(
+        <MapNotice
+          notice={makeNotice('connection', {
+            tone: 'yellow',
+            icon: CloudSlashIcon,
+            title: 'No connection',
+            line: 'Trying again',
+          })}
+        />,
+      );
+
+      const plainBody = plainView.getByTestId('notice-connection-body');
+      expect(plainBody.props.accessible).toBe(true);
+      expect(plainBody.props.accessibilityRole).toBe('text');
+      expect(plainBody.props.accessibilityRole).not.toBe('button');
+      expect(plainBody.props.disabled).toBeUndefined();
+      expect(plainBody.props.accessibilityState?.disabled).not.toBe(true);
+      expect(plainBody.props.accessibilityLabel).toBe(
+        'No connection. Trying again',
+      );
+      expect(plainView.UNSAFE_queryAllByType(Pressable)).toHaveLength(0);
+      plainView.unmount();
+
+      // Dismissible notice with no tap on its words (shift notice): body is still not a disabled button.
+      const shiftView = render(
+        <MapNotice
+          notice={makeNotice('shift', {
+            tone: 'blue',
+            icon: CalendarBlankIcon,
+            title: 'Free, no shift',
+            line: undefined,
+            onDismiss: jest.fn(),
+          })}
+        />,
+      );
+
+      const shiftBody = shiftView.getByTestId('notice-shift-body');
+      expect(shiftBody.props.accessible).toBe(true);
+      expect(shiftBody.props.accessibilityRole).toBe('text');
+      expect(shiftBody.props.accessibilityRole).not.toBe('button');
+      expect(shiftBody.props.disabled).toBeUndefined();
+      expect(shiftBody.props.accessibilityState?.disabled).not.toBe(true);
+      shiftView.unmount();
+
+      // Tappable notice (with onOpen) DOES keep the button role.
+      const tappableView = render(
+        <MapNotice
+          notice={makeNotice('location-off', {
+            tone: 'red',
+            icon: GpsSlashIcon,
+            title: 'Location is off',
+            line: 'Tap to turn it on',
+            onOpen: jest.fn(),
+          })}
+        />,
+      );
+
+      const tappableBody = tappableView.getByTestId('notice-location-off-body');
+      expect(tappableBody.props.accessibilityRole).toBe('button');
+      tappableView.unmount();
+    });
   });
 
   describe('MapNotices stack, "+N" button, and Less button (AC-13)', () => {
@@ -245,6 +315,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
             notices={eightNotices}
             offerId={null}
             inFront={true}
+            panelHeight={160}
             open={open}
             onOpenChange={setOpen}
           />
@@ -302,6 +373,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={fourNotices}
           offerId="offer-1"
           inFront={true}
+          panelHeight={400}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -324,6 +396,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={threeNotices}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -337,6 +410,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={threeNotices}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -369,6 +443,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={notices}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -390,6 +465,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={eightNotices}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={true}
           onOpenChange={onOpenChange}
         />,
@@ -402,6 +478,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={eightNotices}
           offerId="offer-99"
           inFront={true}
+          panelHeight={160}
           open={true}
           onOpenChange={onOpenChange}
         />,
@@ -415,11 +492,76 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={eightNotices}
           offerId="offer-99"
           inFront={false}
+          panelHeight={160}
           open={true}
           onOpenChange={onOpenChange}
         />,
       );
       expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('caps the opened list maxHeight at the smaller of half the window and free room above the panel, floored at 48', () => {
+      // Window 800 high -> half window is 400.
+      setWindow(390, 800, 1);
+
+      const { getByTestId, rerender } = render(
+        <MapNotices
+          notices={eightNotices}
+          offerId={null}
+          inFront={true}
+          panelHeight={150}
+          open={true}
+          onOpenChange={jest.fn()}
+        />,
+      );
+
+      // Fire onLayout on notices-list to report listTop = 80.
+      fireEvent(getByTestId('notices-list'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 80, width: 374, height: 300 } },
+      });
+
+      // Plenty of room: 800 - 80 - 150 - 48 - 16 = 506 > 400 -> capped at half the window (400).
+      expect(
+        StyleSheet.flatten(getByTestId('notices-list').props.style).maxHeight,
+      ).toBe(400);
+
+      // Tall panel (e.g. offer card at 460): 800 - 80 - 460 - 48 - 16 = 196 < 400 -> 196.
+      rerender(
+        <MapNotices
+          notices={eightNotices}
+          offerId={null}
+          inFront={true}
+          panelHeight={460}
+          open={true}
+          onOpenChange={jest.fn()}
+        />,
+      );
+      expect(
+        StyleSheet.flatten(getByTestId('notices-list').props.style).maxHeight,
+      ).toBe(196);
+
+      // List starts lower (listTop = 120): 800 - 120 - 460 - 48 - 16 = 156.
+      fireEvent(getByTestId('notices-list'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 120, width: 374, height: 156 } },
+      });
+      expect(
+        StyleSheet.flatten(getByTestId('notices-list').props.style).maxHeight,
+      ).toBe(156);
+
+      // Very tall panel leaving negative free room (800 - 120 - 700 - 48 - 16 = -84): floored at 48.
+      rerender(
+        <MapNotices
+          notices={eightNotices}
+          offerId={null}
+          inFront={true}
+          panelHeight={700}
+          open={true}
+          onOpenChange={jest.fn()}
+        />,
+      );
+      expect(
+        StyleSheet.flatten(getByTestId('notices-list').props.style).maxHeight,
+      ).toBe(48);
     });
   });
 
@@ -447,6 +589,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={[weak80]}
           offerId={null}
           inFront={false}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -459,6 +602,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={[weak80]}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -475,6 +619,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={[weak60]}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -492,12 +637,92 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           notices={[weak60, routeNotice]}
           offerId={null}
           inFront={true}
+          panelHeight={160}
           open={false}
           onOpenChange={jest.fn()}
         />,
       );
       expect(announceSpy).toHaveBeenCalledTimes(1);
       expect(announceSpy).toHaveBeenCalledWith('Route not available');
+    });
+
+    it('combines several newly appearing notices into ONE announceForAccessibility call, most urgent first (AC-20)', () => {
+      const announceSpy = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+
+      const stopped = makeNotice('dispatch-stopped', {
+        id: 'dispatch-stopped',
+        tone: 'yellow',
+        icon: ProhibitIcon,
+        title: 'Dispatch stopped',
+        line: 'Heat until 17:00',
+        isAlert: true,
+      });
+      const weak = makeNotice('weak-signal', {
+        id: 'weak-signal',
+        tone: 'yellow',
+        icon: CellSignalFullIcon,
+        title: 'Weak GPS signal',
+        line: 'You may be 80 m off',
+      });
+      const shift = makeNotice('shift', {
+        id: 'shift',
+        tone: 'blue',
+        icon: CalendarBlankIcon,
+        title: 'On shift until 23:00',
+        line: undefined,
+      });
+
+      const { rerender } = render(
+        <MapNotices
+          notices={[stopped, weak, shift]}
+          offerId={null}
+          inFront={true}
+          panelHeight={160}
+          open={false}
+          onOpenChange={jest.fn()}
+        />,
+      );
+
+      // All three new notices are read in a single call, most urgent first.
+      expect(announceSpy).toHaveBeenCalledTimes(1);
+      expect(announceSpy).toHaveBeenCalledWith(
+        'Dispatch stopped. Heat until 17:00. Weak GPS signal. You may be 80 m off. On shift until 23:00',
+      );
+
+      // Two more notices appear together later -> one call with only the two new ones, most urgent first.
+      announceSpy.mockClear();
+      const sos = makeNotice('sos', {
+        id: 'sos',
+        tone: 'sos',
+        icon: SirenIcon,
+        title: 'SOS active',
+        line: 'Location shared with co-op',
+      });
+      const route = makeNotice('route', {
+        id: 'route',
+        tone: 'yellow',
+        icon: PathIcon,
+        title: 'Route not available',
+        line: undefined,
+      });
+      rerender(
+        <MapNotices
+          notices={[sos, stopped, weak, route, shift]}
+          offerId={null}
+          inFront={true}
+          panelHeight={160}
+          open={false}
+          onOpenChange={jest.fn()}
+        />,
+      );
+
+      expect(announceSpy).toHaveBeenCalledTimes(1);
+      expect(announceSpy).toHaveBeenCalledWith(
+        'SOS active. Location shared with co-op. Route not available',
+      );
     });
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   act,
   cleanup,
@@ -251,6 +251,33 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
       });
       rerender(<ShiftFigures inFront={true} />);
       expect(screen.getByText('Διάλειμμα 12 λ.')).toBeTruthy();
+    });
+
+    it('has an accessibilityLabel naming this shift with money and time in English and Greek', async () => {
+      mockView({
+        kind: 'working',
+        workSeconds: 11520, // 3 h 12 min / 3 ώρ. 12 λ.
+        moneyCents: 3850, // €38.50
+        centsPerHour: 1203,
+        currencyCode: 'EUR',
+      });
+
+      const { rerender } = render(<ShiftFigures inFront={true} />);
+      const enBox = screen.getByTestId('shift-figures');
+      expect(enBox.props.accessible).toBe(true);
+      expect(enBox.props.accessibilityLabel).toBe(
+        'This shift: €38.50, 3 h 12 min',
+      );
+
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      rerender(<ShiftFigures inFront={true} />);
+      const elBox = screen.getByTestId('shift-figures');
+      expect(elBox.props.accessible).toBe(true);
+      expect(elBox.props.accessibilityLabel).toBe(
+        'Αυτή η βάρδια: €38.50, 3 ώρ. 12 λ.',
+      );
     });
 
     it('passes inFront to useCurrentTimeWorked', () => {

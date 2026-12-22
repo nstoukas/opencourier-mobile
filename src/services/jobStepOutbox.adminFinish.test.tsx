@@ -40,6 +40,7 @@ const RefusedNoticesProbe = ({ courierId }: { courierId: string }) => {
       notices={notices}
       offerId={null}
       inFront={true}
+      panelHeight={0}
       open={false}
       onOpenChange={jest.fn()}
     />

@@ -50,8 +50,8 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
       expect(getByText('Slide to go online')).toBeTruthy();
     });
 
-    it('renders Online mode with "Waiting for offers", yellow Last call and outline Go offline side by side', () => {
-      setWindow(390, 844, 1);
+    it('renders Online mode with "Waiting for offers", yellow Last call and outline Go offline side by side on a 411 wide phone at fontScale 1.0', () => {
+      setWindow(411, 844, 1);
       const { getByTestId, getByText, UNSAFE_getAllByType } = render(
         <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
       );
@@ -65,7 +65,7 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
       expect(buttons[0].props.type).toBe(ButtonType.yellow);
       expect(buttons[1].props.type).toBe(ButtonType.white);
 
-      // Side by side at normal font scale.
+      // Side by side when fontScale <= 1.3 and width / fontScale >= 400 (411 / 1.0 = 411).
       const rowStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
       expect(rowStyle.flexDirection).toBe('row');
 
@@ -76,27 +76,33 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
       expect(defaultProps.onGoOffline).toHaveBeenCalledTimes(1);
     });
 
-    it('stacks Online buttons vertically when fontScale is over 1.3 (AC-7)', () => {
-      setWindow(390, 844, 1.31);
-      const { UNSAFE_getAllByType } = render(
-        <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
-      );
+    it.each([
+      { width: 411, fontScale: 1.0, expected: 'row', label: 'side by side' },
+      { width: 360, fontScale: 1.0, expected: 'column', label: 'stacked' },
+      { width: 411, fontScale: 1.1, expected: 'column', label: 'stacked' },
+      { width: 800, fontScale: 1.31, expected: 'column', label: 'stacked' },
+      { width: 800, fontScale: 1.3, expected: 'row', label: 'side by side' },
+    ])(
+      'lays out Online buttons $label at width $width and fontScale $fontScale (fontScale > 1.3 or width / fontScale < 400 stacks)',
+      ({ width, fontScale, expected }) => {
+        setWindow(width, 844, fontScale);
+        const { UNSAFE_getAllByType } = render(
+          <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
+        );
 
-      const buttons = UNSAFE_getAllByType(Button);
-      const containerStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
-      expect(containerStyle.flexDirection).toBe('column');
-    });
-
-    it('keeps Online buttons side by side at fontScale exactly 1.3 (AC-7)', () => {
-      setWindow(390, 844, 1.3);
-      const { UNSAFE_getAllByType } = render(
-        <HomeCard {...defaultProps} mode={HomeCardMode.Online} />,
-      );
-
-      const buttons = UNSAFE_getAllByType(Button);
-      const containerStyle = StyleSheet.flatten(buttons[0].parent!.props.style);
-      expect(containerStyle.flexDirection).toBe('row');
-    });
+        const buttons = UNSAFE_getAllByType(Button);
+        const containerStyle = StyleSheet.flatten(
+          buttons[0].parent!.props.style,
+        );
+        expect(containerStyle.flexDirection).toBe(expected);
+        const firstButtonStyle = StyleSheet.flatten(buttons[0].props.style);
+        if (expected === 'row') {
+          expect(firstButtonStyle?.flex).toBe(1);
+        } else {
+          expect(firstButtonStyle?.flex).toBeUndefined();
+        }
+      },
+    );
 
     // Row 237 (item 14) + AC-7: under a dispatch stop, "Waiting for offers" is left out.
     it('leaves out "Waiting for offers" in Online mode when dispatchStopped is true, and shows it when false', () => {
