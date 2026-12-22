@@ -104,10 +104,8 @@ export const StackStopList = ({
                 tone={isDone ? 'muted-foreground' : 'foreground'}
               />
             </View>
-            <Text
-              style={[styles.text, isDone && styles.textDone]}
-              // A drop off wraps, so its street is never cut (spec 0083, AC-5).
-              numberOfLines={stop.stop === 'PICKUP' ? 1 : undefined}>
+            {/* Wraps, so a street or a restaurant's name is never cut (spec 0083, AC-5; spec 0085, AC-14). */}
+            <Text style={[styles.text, isDone && styles.textDone]}>
               {wordsOf(stop)}
             </Text>
           </View>

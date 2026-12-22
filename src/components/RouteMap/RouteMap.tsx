@@ -30,6 +30,9 @@ import { StillMarker } from '@app/components/RouteMap/StillMarker';
 import { DropoffLabel } from '@app/components/RouteMap/DropoffLabel';
 import { fitPadding } from '@app/components/RouteMap/fitPadding';
 
+// How long after a new card its height still counts as that card settling.
+const CARD_SETTLES_MS = 1000;
+
 type Props = {
   // The legs to draw, already filtered by `visibleLegs` (spec 0018, AC-6).
   legs: RouteLeg[];
@@ -158,7 +161,7 @@ export const RouteMap = ({
   // needs more room), or (with no job) the restaurants (Fable's review). Each of
   // these is checked as "known yet or not", so the fit runs a few times at most
   // per delivery and status; a later change in a height (a banner, the card
-  // growing) does not fit again by itself.
+  // growing) does not fit again by itself, except right after a new card (below).
   const [mapReady, setMapReady] = useState(false);
   const hasOwnPosition = ownPosition !== null;
   const hasLegs = legs.length > 0;
@@ -181,6 +184,21 @@ export const RouteMap = ({
     hasPickupPoints,
     hasLabel,
   ]);
+
+  // Row 311: the fit above runs before the new card is measured, so it leaves the room the old card
+  // needed. A height that arrives within a moment of a new card fits again; a later one never does, so
+  // the rider keeps their own zoom.
+  const newCardAt = useRef(0);
+  useEffect(() => {
+    newCardAt.current = Date.now();
+  }, [fitKey]);
+  useEffect(() => {
+    if (mapReady && Date.now() - newCardAt.current < CARD_SETTLES_MS) {
+      frame();
+    }
+    // As above: only a new height should move the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bottomInset]);
 
   return (
     <View style={StyleSheet.absoluteFill} testID="route-map">
