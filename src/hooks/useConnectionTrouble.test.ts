@@ -142,6 +142,48 @@ describe('useConnectionTrouble (spec 0084, AC-16)', () => {
     expect(result.current).toBe('lost');
   });
 
+  it('does not start a second timer on a second disconnect before reconnecting', () => {
+    // Disconnected at 0 s starts the 5 s timer.
+    mockStatus = 'disconnected';
+    const { result, rerender } = renderHook(() => useConnectionTrouble());
+    expect(result.current).toBe('none');
+
+    // Retrying (`connecting`) at 1 s leaves the original timer running.
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    mockStatus = 'connecting';
+    rerender({});
+    expect(result.current).toBe('none');
+
+    // Disconnected again at 2 s must keep the original timer, not overwrite it and orphan the first.
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    mockStatus = 'disconnected';
+    rerender({});
+    expect(result.current).toBe('none');
+
+    // Connected at 4 s cancels the single pending timer.
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    mockStatus = 'connected';
+    rerender({});
+    expect(result.current).toBe('none');
+
+    // Advance to 5 s and then to 20 s total: no orphaned timer may fire after reconnect.
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(result.current).toBe('none');
+
+    act(() => {
+      jest.advanceTimersByTime(15000);
+    });
+    expect(result.current).toBe('none');
+  });
+
   it('cleans up pending timer on unmount', () => {
     mockStatus = 'disconnected';
     const { unmount } = renderHook(() => useConnectionTrouble());
