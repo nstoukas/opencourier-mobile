@@ -290,4 +290,45 @@ describe('AC-5, AC-6, AC-7: Button component', () => {
       expect(node.props.children.charCodeAt(0)).not.toBe(0x200a);
     });
   });
+
+  // Spec 0082 (AC-7, row 306): outline button has a 2 px edge in the input colour (#8f8d88).
+  describe('outline button edge (spec 0082, AC-7)', () => {
+    it('renders the white outline button with a 2 px input-coloured (#8f8d88) edge', () => {
+      const { UNSAFE_getByType } = render(
+        <Button title="Cancel" type={ButtonType.white} onPress={() => {}} />,
+      );
+      const flatStyle = StyleSheet.flatten(
+        UNSAFE_getByType(TouchableOpacity).props.style,
+      );
+      expect(flatStyle.borderWidth).toBe(2);
+      expect(flatStyle.borderColor).toBe('#8f8d88');
+    });
+
+    it('keeps the 2 px input-coloured edge when the white button is disabled', () => {
+      const { UNSAFE_getByType } = render(
+        <Button
+          title="Cancel"
+          type={ButtonType.white}
+          disabled
+          onPress={() => {}}
+        />,
+      );
+      const flatStyle = StyleSheet.flatten(
+        UNSAFE_getByType(TouchableOpacity).props.style,
+      );
+      expect(flatStyle.borderWidth).toBe(2);
+      expect(flatStyle.borderColor).toBe('#8f8d88');
+      expect(flatStyle.opacity).toBe(0.5);
+    });
+
+    it('does not give a solid primary button a 2 px outline edge', () => {
+      const { UNSAFE_getByType } = render(
+        <Button title="Continue" type={ButtonType.black} onPress={() => {}} />,
+      );
+      const flatStyle = StyleSheet.flatten(
+        UNSAFE_getByType(TouchableOpacity).props.style,
+      );
+      expect(flatStyle.borderWidth).toBe(0);
+    });
+  });
 });

@@ -930,4 +930,23 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       expect(queryByText(/Dispatch/)).toBeNull();
     });
   });
+
+  // Spec 0082 (AC-7, row 306): ready-made quick reply chips are outline buttons with a 2 px input edge.
+  describe('ready-made message outline edges (spec 0082, AC-7)', () => {
+    it('renders each ready-made message button with a 2 px input (#8f8d88) edge', async () => {
+      const replies = ['On my way', 'Waiting at pickup'];
+      (services.chatService.getQuickReplies as jest.Mock).mockResolvedValue(
+        replies,
+      );
+
+      const { findByTestId } = renderChat();
+
+      for (const reply of replies) {
+        const preset = await findByTestId(`chat-preset-${reply}`);
+        const flatStyle = StyleSheet.flatten(preset.props.style);
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    });
+  });
 });

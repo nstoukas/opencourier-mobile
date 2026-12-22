@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import {
   act,
   cleanup,
@@ -318,5 +319,20 @@ describe('StatementsSection (spec 0050, AC-8)', () => {
     await screen.findByTestId('statement-2026-10');
     const text = JSON.stringify(screen.toJSON());
     expect(text).not.toMatch(/€|average|other riders|rank/i);
+  });
+
+  // Spec 0082 (AC-7, row 306): PDF and CSV outline buttons take a 2 px input (#8f8d88) edge.
+  it('renders every month PDF and CSV button with a 2 px input (#8f8d88) edge (spec 0082, AC-7)', async () => {
+    renderSection();
+
+    await screen.findByTestId('statement-2026-10');
+    for (const month of ['2026-10', '2026-09']) {
+      for (const format of ['pdf', 'csv']) {
+        const button = screen.getByTestId(`statement-${month}-${format}`);
+        const flatStyle = StyleSheet.flatten(button.props.style);
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    }
   });
 });

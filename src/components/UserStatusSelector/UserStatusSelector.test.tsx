@@ -221,4 +221,123 @@ describe('UserStatusSelector', () => {
       });
     });
   });
+
+  // Spec 0082 (AC-7, row 306): 2 px input-coloured edge on unselected parts, chosen part's edge
+  // matches its fill colour, and touching parts never draw a 4 px seam.
+  describe('outline edges and seams (spec 0082, AC-7)', () => {
+    // Expected token values from design-system-new/opencourier/tokens.json.
+    const INPUT_COLOR = '#8f8d88';
+    const EXPECTED_FILL: Record<UserStatus, string> = {
+      [UserStatus.Online]: '#458155', // success
+      [UserStatus.LastCall]: '#fae48e', // warning
+      [UserStatus.Offline]: '#c8453e', // destructive
+    };
+    const STATUS_ORDER = [
+      UserStatus.Online,
+      UserStatus.LastCall,
+      UserStatus.Offline,
+    ] as const;
+
+    // Reads the flattened style of each of the three rendered segment boxes (left, middle, right).
+    const readPartStyles = (selected: UserStatus) => {
+      const component = renderer.create(
+        <UserStatusSelector selected={selected} onPress={jest.fn()} />,
+      );
+      const tree = component.toJSON() as any;
+      return STATUS_ORDER.map((status, index) => ({
+        status,
+        style: StyleSheet.flatten(tree.children[index].children[0].props.style),
+      }));
+    };
+
+    // Effective edge width on one side: side-specific override if set, otherwise borderWidth.
+    const sideWidth = (
+      style: Record<string, any>,
+      side: 'Left' | 'Right' | 'Top' | 'Bottom',
+    ): number => {
+      const specific = style[`border${side}Width`];
+      return specific !== undefined ? specific : style.borderWidth ?? 0;
+    };
+
+    it.each(STATUS_ORDER)(
+      'when %s is chosen, its edge matches its fill colour and the other two parts have a 2 px input (#8f8d88) edge',
+      selected => {
+        const parts = readPartStyles(selected);
+
+        for (const { status, style } of parts) {
+          expect(style.borderWidth).toBe(2);
+          if (status === selected) {
+            expect(style.backgroundColor).toBe(EXPECTED_FILL[selected]);
+            expect(style.borderColor).toBe(EXPECTED_FILL[selected]);
+            expect(style.borderColor).toBe(style.backgroundColor);
+          } else {
+            expect(style.backgroundColor).toBe('transparent');
+            expect(style.borderColor).toBe(INPUT_COLOR);
+          }
+        }
+      },
+    );
+
+    it('updates the chosen edge colour in place when selected changes', () => {
+      let component: renderer.ReactTestRenderer;
+      act(() => {
+        component = renderer.create(
+          <UserStatusSelector
+            selected={UserStatus.Online}
+            onPress={jest.fn()}
+          />,
+        );
+      });
+
+      const borderColors = () => {
+        const tree = component.toJSON() as any;
+        return [0, 1, 2].map(
+          i =>
+            StyleSheet.flatten(tree.children[i].children[0].props.style)
+              .borderColor,
+        );
+      };
+
+      expect(borderColors()).toEqual([
+        EXPECTED_FILL[UserStatus.Online],
+        INPUT_COLOR,
+        INPUT_COLOR,
+      ]);
+
+      act(() => {
+        component.update(
+          <UserStatusSelector
+            selected={UserStatus.Offline}
+            onPress={jest.fn()}
+          />,
+        );
+      });
+
+      expect(borderColors()).toEqual([
+        INPUT_COLOR,
+        INPUT_COLOR,
+        EXPECTED_FILL[UserStatus.Offline],
+      ]);
+    });
+
+    it('draws a 2 px seam (never 4 px) where touching parts meet, while keeping a 2 px outer frame', () => {
+      const [left, middle, right] = readPartStyles(UserStatus.Online).map(
+        part => part.style,
+      );
+
+      // Outer frame: 2 px all around.
+      expect(sideWidth(left, 'Left')).toBe(2);
+      expect(sideWidth(right, 'Right')).toBe(2);
+      for (const part of [left, middle, right]) {
+        expect(sideWidth(part, 'Top')).toBe(2);
+        expect(sideWidth(part, 'Bottom')).toBe(2);
+      }
+
+      // Touching seams: left's right edge + middle's left edge, and middle's right + right's left.
+      expect(sideWidth(left, 'Right') + sideWidth(middle, 'Left')).toBe(2);
+      expect(sideWidth(middle, 'Right') + sideWidth(right, 'Left')).toBe(2);
+      expect(sideWidth(middle, 'Left')).toBe(0);
+      expect(sideWidth(right, 'Left')).toBe(0);
+    });
+  });
 });

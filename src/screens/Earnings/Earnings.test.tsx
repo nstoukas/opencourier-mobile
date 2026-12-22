@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshControl } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import {
   render,
   screen,
@@ -10,6 +10,7 @@ import {
 import { AxiosError } from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
+import { Icon } from '@app/components/Icon/Icon';
 import { Earnings } from './Earnings';
 import { useEarningsMonth, useEarningsMonths } from '@app/hooks/useEarnings';
 import { useCoopTotals } from '@app/hooks/useTimeWorked';
@@ -1370,6 +1371,69 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       // The picked day stays on Thu 19 Nov (does not move to Today, Sat 21 Nov)
       expect(screen.getByText('Thu 19 Nov')).toBeTruthy();
       expect(screen.queryByText('Today, Sat 21 Nov')).toBeNull();
+    });
+  });
+
+  // Spec 0082 (row 306): disabled period navigation arrows are muted-foreground (#62615f)
+  // at half strength (opacity 0.5), never the `input` edge token.
+  describe('disabled period arrows (spec 0082, row 306)', () => {
+    const MUTED_FOREGROUND = '#62615f';
+    const FOREGROUND = '#393938';
+
+    const readArrowIcon = (testID: string) => {
+      const arrow = screen.getByTestId(testID);
+      const icon = arrow.findByType(Icon);
+      const wrapperView = icon.findAllByType(View)[0];
+      const wrapperStyle = StyleSheet.flatten(wrapperView.props.style) ?? {};
+      const svgNode = icon.find(
+        node =>
+          node.props.svgElement === 'Svg' ||
+          node.props.testID?.startsWith('phosphor-'),
+      );
+      return {
+        tone: icon.props.tone,
+        glyphColor: svgNode.props.color,
+        opacity: wrapperStyle.opacity,
+      };
+    };
+
+    it('renders the disabled forward arrow on today as muted (#62615f) at half strength and the enabled back arrow as foreground', () => {
+      render(<Earnings {...defaultProps} />);
+
+      const next = readArrowIcon('earnings-next');
+      expect(next.tone).toBe('muted-foreground');
+      expect(next.glyphColor).toBe(MUTED_FOREGROUND);
+      expect(next.opacity).toBe(0.5);
+
+      const prev = readArrowIcon('earnings-previous');
+      expect(prev.tone).toBe('foreground');
+      expect(prev.glyphColor).toBe(FOREGROUND);
+      expect(prev.opacity).toBeUndefined();
+    });
+
+    it('renders the disabled back arrow at the reach limit as muted (#62615f) at half strength', () => {
+      // reachFrom equals today (2026-11-20), so the rider cannot step back any further.
+      const atReachMonth: EarningsMonth = {
+        ...sampleMonthData,
+        reachFrom: '2026-11-20',
+      };
+      (useEarningsMonths as jest.Mock).mockReturnValue([
+        {
+          data: atReachMonth,
+          isLoading: false,
+          isError: false,
+          isRefetching: false,
+          refetch: jest.fn(),
+          dataUpdatedAt: Date.parse('2026-11-20T11:46:00.000Z'),
+        },
+      ]);
+
+      render(<Earnings {...defaultProps} />);
+
+      const prev = readArrowIcon('earnings-previous');
+      expect(prev.tone).toBe('muted-foreground');
+      expect(prev.glyphColor).toBe(MUTED_FOREGROUND);
+      expect(prev.opacity).toBe(0.5);
     });
   });
 });

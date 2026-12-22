@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
+import { Icon } from '@app/components/Icon/Icon';
 import { MonthCalendar } from './MonthCalendar';
 
 describe('MonthCalendar (spec 0042, AC-7)', () => {
@@ -146,5 +147,89 @@ describe('MonthCalendar (spec 0042, AC-7)', () => {
 
     expect(unmarkedDotStyle.backgroundColor).toBe('transparent');
     expect(markedDotStyle.backgroundColor).not.toBe('transparent');
+  });
+
+  // Spec 0082 (row 306): `input` is never a text or disabled-arrow colour; disabled arrows and
+  // disabled day numbers use muted-foreground (#62615f) at half strength (opacity 0.5).
+  describe('disabled arrows and day labels (spec 0082, row 306)', () => {
+    const MUTED_FOREGROUND = '#62615f';
+    const FOREGROUND = '#393938';
+
+    // Reads the Icon tone, its rendered SVG colour, and its flattened wrapper opacity inside an arrow button.
+    const readArrowIcon = (testID: string) => {
+      const arrow = screen.getByTestId(testID);
+      const icon = arrow.findByType(Icon);
+      const wrapperView = icon.findAllByType(View)[0];
+      const wrapperStyle = StyleSheet.flatten(wrapperView.props.style) ?? {};
+      const svgNode = icon.find(
+        node =>
+          node.props.svgElement === 'Svg' ||
+          node.props.testID?.startsWith('phosphor-'),
+      );
+      return {
+        tone: icon.props.tone,
+        glyphColor: svgNode.props.color,
+        opacity: wrapperStyle.opacity,
+      };
+    };
+
+    it('renders a disabled forward arrow muted (#62615f) at half strength and an enabled back arrow foreground at full strength', () => {
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month="2026-11"
+          minDate="2026-09-20"
+          maxDate="2026-11-20"
+        />,
+      );
+
+      const next = readArrowIcon('calendar-next');
+      expect(next.tone).toBe('muted-foreground');
+      expect(next.glyphColor).toBe(MUTED_FOREGROUND);
+      expect(next.opacity).toBe(0.5);
+
+      const prev = readArrowIcon('calendar-previous');
+      expect(prev.tone).toBe('foreground');
+      expect(prev.glyphColor).toBe(FOREGROUND);
+      expect(prev.opacity).toBeUndefined();
+    });
+
+    it('renders a disabled backward arrow muted (#62615f) at half strength and an enabled forward arrow foreground at full strength', () => {
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month="2026-09"
+          minDate="2026-09-20"
+          maxDate="2026-11-20"
+        />,
+      );
+
+      const prev = readArrowIcon('calendar-previous');
+      expect(prev.tone).toBe('muted-foreground');
+      expect(prev.glyphColor).toBe(MUTED_FOREGROUND);
+      expect(prev.opacity).toBe(0.5);
+
+      const next = readArrowIcon('calendar-next');
+      expect(next.tone).toBe('foreground');
+      expect(next.glyphColor).toBe(FOREGROUND);
+      expect(next.opacity).toBeUndefined();
+    });
+
+    it('renders disabled day numbers in muted-foreground (#62615f) at half strength, never input (#8f8d88)', () => {
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month="2026-11"
+          maxDate="2026-11-20"
+        />,
+      );
+
+      const disabledDay = screen.getByTestId('calendar-day-2026-11-21');
+      const disabledText = disabledDay.findByType(Text);
+      const flatStyle = StyleSheet.flatten(disabledText.props.style);
+
+      expect(flatStyle.color).toBe(MUTED_FOREGROUND);
+      expect(flatStyle.opacity).toBe(0.5);
+    });
   });
 });

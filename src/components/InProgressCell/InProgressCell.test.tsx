@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -483,5 +484,41 @@ describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
         unmount();
       },
     );
+  });
+
+  // Spec 0082 (AC-7, row 306): round outline action buttons on the job card have a 2 px input edge.
+  describe('round job card button edges (spec 0082, AC-7)', () => {
+    it('gives pickup round buttons (call restaurant, navigate) a 2 px input (#8f8d88) edge', () => {
+      const { getByTestId } = render(
+        <InProgressCell order={baseOrder} {...noopProps} />,
+      );
+
+      for (const testID of ['job-call-restaurant', 'job-navigate']) {
+        const flatStyle = StyleSheet.flatten(getByTestId(testID).props.style);
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    });
+
+    it('gives dropoff round buttons (call customer, text customer, navigate, call restaurant) a 2 px input (#8f8d88) edge', () => {
+      const dropoffOrder = {
+        ...baseOrder,
+        status: OrderStatus.on_the_way,
+      } as unknown as Order;
+      const { getByTestId } = render(
+        <InProgressCell order={dropoffOrder} {...noopProps} />,
+      );
+
+      for (const testID of [
+        'job-call-customer',
+        'job-text-customer',
+        'job-navigate',
+        'job-call-restaurant',
+      ]) {
+        const flatStyle = StyleSheet.flatten(getByTestId(testID).props.style);
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    });
   });
 });

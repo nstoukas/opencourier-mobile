@@ -236,4 +236,46 @@ describe('RequestSplit screen (spec 0047, AC-1)', () => {
       expect(flattened.paddingBottom).toBe(0);
     });
   });
+
+  // Spec 0082 (AC-7, row 306): unselected choice pills take a 2 px edge in the input colour (#8f8d88).
+  describe('choice pill outline edges (spec 0082, AC-7)', () => {
+    it('gives unselected box-count and box-size pills a 2 px input (#8f8d88) edge', () => {
+      render(<RequestSplit {...props} />);
+
+      const unselectedIds = [
+        'split-count-3',
+        'split-count-4',
+        'split-box-1-SMALL',
+        'split-box-1-MEDIUM',
+        'split-box-1-LARGE',
+        'split-box-2-SMALL',
+      ];
+
+      for (const testID of unselectedIds) {
+        const flatStyle = StyleSheet.flatten(
+          screen.getByTestId(testID).props.style,
+        );
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    });
+
+    it('keeps a 2 px edge on the selected pill and switches its colour to foreground (#393938)', () => {
+      render(<RequestSplit {...props} />);
+
+      const chosenCountStyle = StyleSheet.flatten(
+        screen.getByTestId('split-count-2').props.style,
+      );
+      expect(chosenCountStyle.borderWidth).toBe(2);
+      expect(chosenCountStyle.borderColor).toBe('#393938');
+
+      // Selecting another count returns count-2 to the unselected 2 px input edge.
+      fireEvent.press(screen.getByTestId('split-count-3'));
+      const unselectedCountStyle = StyleSheet.flatten(
+        screen.getByTestId('split-count-2').props.style,
+      );
+      expect(unselectedCountStyle.borderWidth).toBe(2);
+      expect(unselectedCountStyle.borderColor).toBe('#8f8d88');
+    });
+  });
 });

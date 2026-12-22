@@ -7,6 +7,7 @@ import {
   KeyboardEventListener,
   Platform,
   ScrollView,
+  StyleSheet,
 } from 'react-native';
 import { AxiosError } from 'axios';
 import {
@@ -859,6 +860,49 @@ describe('ReportProduct screen (spec 0032, row 234)', () => {
       } finally {
         Platform.OS = originalOS;
       }
+    });
+  });
+
+  // Spec 0082 (AC-7, row 306): unselected choice chips take a 2 px edge in the input colour (#8f8d88).
+  describe('choice chip outline edges (spec 0082, AC-7)', () => {
+    it('gives unselected problem-kind and product choice chips a 2 px input (#8f8d88) edge', () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      const chipLabels = [
+        i18n.t('translations:report_product_wrong'),
+        i18n.t('translations:report_product_missing'),
+        'Pork Gyros Pita',
+        'Greek Salad',
+        i18n.t('translations:report_product_something_else'),
+      ];
+
+      for (const label of chipLabels) {
+        const chip = screen.getByRole('radio', { name: label });
+        const flatStyle = StyleSheet.flatten(chip.props.style);
+        expect(flatStyle.borderWidth).toBe(2);
+        expect(flatStyle.borderColor).toBe('#8f8d88');
+      }
+    });
+
+    it('keeps a 2 px edge on a chosen chip and switches its colour to foreground (#393938)', async () => {
+      render(<ReportProduct {...buildProps()} />);
+
+      const wrongLabel = i18n.t('translations:report_product_wrong');
+      const missingLabel = i18n.t('translations:report_product_missing');
+      await pressChip(wrongLabel);
+
+      const chosenStyle = StyleSheet.flatten(
+        screen.getByRole('radio', { name: wrongLabel }).props.style,
+      );
+      expect(chosenStyle.borderWidth).toBe(2);
+      expect(chosenStyle.borderColor).toBe('#393938');
+
+      // The other choice stays at the 2 px input edge.
+      const unselectedStyle = StyleSheet.flatten(
+        screen.getByRole('radio', { name: missingLabel }).props.style,
+      );
+      expect(unselectedStyle.borderWidth).toBe(2);
+      expect(unselectedStyle.borderColor).toBe('#8f8d88');
     });
   });
 });

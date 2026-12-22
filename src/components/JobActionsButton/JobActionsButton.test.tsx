@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Text, TouchableOpacity } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -101,6 +101,16 @@ describe('JobActionsButton (row 138)', () => {
       expect(
         view.getByLabelText(i18n.t('translations:job_actions_button')),
       ).toBeTruthy();
+    });
+
+    // Spec 0082 (AC-7, row 306): round outline button has a 2 px edge in the input colour (#8f8d88).
+    it('renders the round actions button with a 2 px input (#8f8d88) edge', () => {
+      const view = draw(job());
+      const flatStyle = StyleSheet.flatten(
+        view.getByTestId('job-actions-button').props.style,
+      );
+      expect(flatStyle.borderWidth).toBe(2);
+      expect(flatStyle.borderColor).toBe('#8f8d88');
     });
 
     // Row 138 review: with the dot, the name says which of the two it is.
