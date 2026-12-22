@@ -427,6 +427,18 @@ export const useHomeOrders = () => {
     return true;
   };
 
+  // One answer by the rider's own hand, Accept or Decline. False when it was already answered.
+  const startAnswer = (orderId: string, partnerId: string | undefined) => {
+    if (!claimOffer(orderId, partnerId)) {
+      return false;
+    }
+    const ids = partnerId ? [orderId, partnerId] : [orderId];
+    // What the last answer to this offer ran into is over.
+    clearAnswerProblemOf(ids.map(answeredKeyOf));
+    ids.forEach(answerHere);
+    return true;
+  };
+
   const acceptOrderFn = (orderId: string) => {
     if (sosSharingRef.current) {
       tellProblem([orderId, stackPartnerIdOf(orderId)], {
@@ -456,15 +468,8 @@ export const useHomeOrders = () => {
       }
     }
     // Only the first accept or decline for an offer is sent.
-    if (!claimOffer(orderId, partnerId)) {
+    if (!startAnswer(orderId, partnerId)) {
       return;
-    }
-    clearAnswerProblemOf(
-      (partnerId ? [orderId, partnerId] : [orderId]).map(answeredKeyOf),
-    );
-    answerHere(orderId);
-    if (partnerId) {
-      answerHere(partnerId);
     }
     // The rider's own tap: never `automatic` (spec 0020, AC-11).
     acceptOrder({ id: orderId, automatic: false, partnerId });
@@ -475,15 +480,8 @@ export const useHomeOrders = () => {
 
   const declineOrderFn = (orderId: string) => {
     const partnerId = stackPartnerIdOf(orderId);
-    if (!claimOffer(orderId, partnerId)) {
+    if (!startAnswer(orderId, partnerId)) {
       return;
-    }
-    clearAnswerProblemOf(
-      (partnerId ? [orderId, partnerId] : [orderId]).map(answeredKeyOf),
-    );
-    answerHere(orderId);
-    if (partnerId) {
-      answerHere(partnerId);
     }
     declineOrder({ id: orderId, partnerId });
     setDataSourceNew(current =>
