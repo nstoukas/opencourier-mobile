@@ -7,7 +7,7 @@ import {
 
 // `endTime` is the server's text, never the phone's own formatting. `key` changes with each shift
 // start or end, so a dismissed notice comes back then (spec 0084, AC-17).
-export type ShiftNow = { key: string; endTime: string | null };
+type ShiftNow = { key: string; endTime: string | null };
 
 // Spec 0027 (AC-8): on shift until when, or free. Null with shifts off, or not read yet: nothing is said
 // rather than a "free" that may be wrong (row 78 review). It draws again at the next shift start or end

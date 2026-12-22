@@ -39,7 +39,7 @@ const SWIPE_HEIGHT = 64;
 const KNOB_WIDTH = 56;
 const PADDING = space['1'];
 // How much of the knob's travel must be done for the swipe to count.
-export const SWIPE_DONE_SHARE = 0.85;
+const SWIPE_DONE_SHARE = 0.85;
 
 interface Props {
   isSwiped: boolean;

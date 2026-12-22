@@ -250,11 +250,7 @@ export const SideMenu = ({ navigation }: Props) => {
     <DrawerContentScrollView>
       <View style={styles.container}>
         <View style={styles.containerProfile}>
-          <ProfileBadge
-            discreteStatusIndicator
-            userStatus={status as UserStatus}
-            onPress={() => undefined}
-          />
+          <ProfileBadge userStatus={status as UserStatus | undefined} />
           {/* Logout clears the user while this menu is still drawn, for a moment
               before the login screen replaces it, so the name may be missing.
               Reading it with `!` threw there and left a blank screen (row 116). */}

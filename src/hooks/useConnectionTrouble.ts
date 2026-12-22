@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConnectionStatus } from '@app/services/socket';
 
-export const CONNECTION_LOST_AFTER_MS = 5000;
+const CONNECTION_LOST_AFTER_MS = 5000;
 
-export type ConnectionTrouble = 'none' | 'lost' | 'refused';
+type ConnectionTrouble = 'none' | 'lost' | 'refused';
 
 // Spec 0084 (AC-16): the live connection in trouble. "Lost" only after 5 seconds, so a lift or a tunnel
 // doesn't flash a warning, counted from the moment it was lost: `connecting` (a retry, or coming back to

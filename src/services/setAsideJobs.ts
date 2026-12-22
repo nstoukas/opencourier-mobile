@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 // Spec 0084: a cancelled job or one taken away that the rider set aside with Later. The full screen
 // card says so here, and Home's notices read it. The card keeps everything else to itself.
-export type SetAsideJob = {
+type SetAsideJob = {
   kind: 'job-cancelled' | 'job-taken-away';
   id: string;
   title: string;

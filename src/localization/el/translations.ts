@@ -417,7 +417,6 @@ const translations: typeof en = {
   confirm_last_call: 'Επιβεβαίωση τελευταίας παραγγελίας',
   later_stay_offline: 'Αργότερα, παραμονή εκτός σύνδεσης',
   stay_online: 'Παραμονή σε σύνδεση',
-  menu_button_a11y: 'Μενού, {{status}}',
   menu_button_a11y_plain: 'Μενού',
   continue_orders: 'Συνέχεια παραγγελιών',
   decline: 'Απόρριψη',

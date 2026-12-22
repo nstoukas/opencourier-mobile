@@ -392,7 +392,6 @@ export default {
   confirm_last_call: 'Confirm Last Call',
   later_stay_offline: 'Later & Stay Offline',
   stay_online: 'Stay Online',
-  menu_button_a11y: 'Menu, {{status}}',
   menu_button_a11y_plain: 'Menu',
   continue_orders: 'Continue Orders',
   decline: 'Decline',

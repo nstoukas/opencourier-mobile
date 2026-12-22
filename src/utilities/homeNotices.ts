@@ -2,7 +2,7 @@
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 
 // Spec 0084: Home's notices, the most urgent first. The place in this list is the order on screen.
-export const NOTICE_ORDER = [
+const NOTICE_ORDER = [
   'sos',
   'step-refused',
   'job-cancelled',
@@ -18,7 +18,7 @@ export const NOTICE_ORDER = [
 ] as const;
 
 // One of the words above. `typeof X[number]` makes a type from the list, so the two can't differ.
-export type NoticeKind = (typeof NOTICE_ORDER)[number];
+type NoticeKind = (typeof NOTICE_ORDER)[number];
 
 export type NoticeTone = 'sos' | 'red' | 'yellow' | 'blue' | 'green';
 
