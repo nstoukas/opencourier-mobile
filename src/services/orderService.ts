@@ -1,5 +1,4 @@
 import { DeliveryIssueReason } from '@app/types/enums';
-import { refusalText } from '@app/localization/serverText';
 import axios from 'axios';
 import { UClient } from './Client';
 import { OrderServiceReponse } from './types';

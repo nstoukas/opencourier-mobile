@@ -6,7 +6,7 @@ import { inStopOrder } from '@app/utilities/stack';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export type OfferPayWords = {
+type OfferPayWords = {
   title?: string;
   pay: string;
   beside?: string;
