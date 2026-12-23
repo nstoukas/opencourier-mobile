@@ -27,9 +27,6 @@ jest.mock('@app/hooks/useReviewRequests', () => ({
 jest.mock('@app/services/reviewSeen', () => ({
   useReviewSeen: jest.fn(() => []),
 }));
-jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
-  StatementsSection: () => null,
-}));
 
 // Spec 0078 (AC-5): a past job whose customer was erased, in the list of jobs: its row keeps the
 // neighbourhood, the pay, the km and the minutes. Only the job's details say the customer was erased: the
@@ -147,9 +144,8 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
       showJobs([{ ...job, customerErasedAt: erasedAt }], place);
 
       expect(rowTexts()).toEqual([
-        '10:00',
         'Souvlaki House → Νέα Ιωνία',
-        distanceAndTime,
+        `10:00 · ${distanceAndTime}`,
         pay,
       ]);
     },
@@ -164,8 +160,8 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
       },
     ]);
 
-    expect(rowTexts()[2]).toBe(
-      `2.5 km · 20 min · ${i18n.t(
+    expect(rowTexts()[1]).toBe(
+      `10:00 · 2.5 km · 20 min · ${i18n.t(
         'translations:earnings_end_cancelled_after_pickup',
       )}`,
     );
@@ -176,8 +172,8 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
       { ...job, customerErasedAt: erasedAt, dropoffArea: null, paidKm: null },
     ]);
 
-    expect(rowTexts()[1]).toBe('Souvlaki House → —');
-    expect(rowTexts()[2]).toBe('— · 20 min');
+    expect(rowTexts()[0]).toBe('Souvlaki House → —');
+    expect(rowTexts()[1]).toBe('10:00 · — · 20 min');
   });
 
   it('the row still opens the delivery, whose pay and record are kept', () => {
@@ -198,9 +194,8 @@ describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
     showJobs([{ ...job, ...field }]);
 
     expect(rowTexts()).toEqual([
-      '10:00',
       'Souvlaki House → Νέα Ιωνία',
-      '2.5 km · 20 min',
+      '10:00 · 2.5 km · 20 min',
       '€4.00',
     ]);
   });

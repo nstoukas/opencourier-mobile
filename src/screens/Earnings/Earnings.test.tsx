@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet } from 'react-native';
 import {
   render,
   screen,
@@ -11,7 +11,6 @@ import {
 import { AxiosError } from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
-import { Icon } from '@app/components/Icon/Icon';
 import { Earnings } from './Earnings';
 import { useEarningsMonth, useEarningsMonths } from '@app/hooks/useEarnings';
 import { useCoopTotals } from '@app/hooks/useTimeWorked';
@@ -39,18 +38,6 @@ jest.mock('@app/hooks/useEarnings', () => {
 jest.mock('@app/hooks/useTimeWorked');
 jest.mock('@app/hooks/useReviewRequests');
 jest.mock('@app/services/reviewSeen');
-// Spec 0050 (AC-8): Statements reads its months with its own query and has its own test
-// (StatementsSection.test.tsx). Here a stand in takes its place, so this screen's tests need no query
-// provider; one test below checks the screen really shows it.
-jest.mock('@app/components/StatementsSection/StatementsSection', () => {
-  const ReactLocal = require('react');
-  const { View } = require('react-native');
-  return {
-    StatementsSection: () =>
-      ReactLocal.createElement(View, { testID: 'statements' }),
-  };
-});
-
 describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () => {
   let focusCallback: (() => void) | undefined;
   const mockNavigation: any = {
@@ -227,46 +214,38 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
     jest.useRealTimers();
   });
 
-  describe('Spec 0050 AC-8: Statements', () => {
-    it('the Earnings screen shows Statements, once, below the figures', () => {
-      render(<Earnings {...defaultProps} />);
+  describe('spec 0090 AC-8: the two rows at the end', () => {
+    it.each([
+      ['earnings-statements', 'Monthly statements', MainScreens.Statements],
+      ['how-it-works-link', 'How offers and pay work', MainScreens.HowItWorks],
+    ])(
+      '%s is one row, "%s", below the figures, and opens its screen',
+      (id, title, screenName) => {
+        render(<Earnings {...defaultProps} />);
 
-      expect(screen.getAllByTestId('statements')).toHaveLength(1);
-      // Every testID on the screen, in the order it is drawn.
-      const ids: string[] = [];
-      const walk = (node: any) => {
-        if (Array.isArray(node)) {
-          node.forEach(walk);
-        } else if (node && typeof node === 'object') {
-          if (typeof node.props?.testID === 'string') {
-            ids.push(node.props.testID);
+        expect(screen.getAllByTestId(id)).toHaveLength(1);
+        expect(screen.getByText(title)).toBeTruthy();
+        // Every testID on the screen, in the order it is drawn.
+        const ids: string[] = [];
+        const walk = (node: any) => {
+          if (Array.isArray(node)) {
+            node.forEach(walk);
+          } else if (node && typeof node === 'object') {
+            if (typeof node.props?.testID === 'string') {
+              ids.push(node.props.testID);
+            }
+            walk(node.children);
           }
-          walk(node.children);
-        }
-      };
-      walk(screen.toJSON());
-      expect(ids).toContain('earnings-figures');
-      expect(ids.indexOf('statements')).toBeGreaterThan(
-        ids.indexOf('earnings-figures'),
-      );
-    });
+        };
+        walk(screen.toJSON());
+        expect(ids.indexOf(id)).toBeGreaterThan(
+          ids.indexOf('earnings-figures'),
+        );
 
-    it('Statements is there even when the month cannot be loaded (a statement does not depend on the screen reach)', () => {
-      (useEarningsMonths as jest.Mock).mockReturnValue([
-        {
-          data: undefined,
-          isLoading: false,
-          isError: true,
-          isRefetching: false,
-          refetch: jest.fn(),
-          dataUpdatedAt: 0,
-        },
-      ]);
-
-      render(<Earnings {...defaultProps} />);
-
-      expect(screen.getAllByTestId('statements')).toHaveLength(1);
-    });
+        fireEvent.press(screen.getByTestId(id));
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(screenName);
+      },
+    );
   });
 
   describe('AC-1: Figures card', () => {
@@ -492,42 +471,35 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       const jobRows = screen.getAllByTestId('earnings-job');
       expect(jobRows.length).toBe(2);
 
-      // Job 1: accepted at 12:00 UTC -> 14:00 Athens
-      expect(screen.getByText('14:00')).toBeTruthy();
+      // Job 1: accepted at 12:00 UTC -> 14:00 Athens. A delivered job says nothing about how it ended.
       expect(screen.getByText('Souvlaki House → Center Area')).toBeTruthy();
-      expect(screen.getByText(/2.5 km/)).toBeTruthy();
-      expect(screen.getByText(/20 min/)).toBeTruthy();
+      expect(screen.getByText('14:00 · 2.5 km · 20 min')).toBeTruthy();
       expect(screen.getByText('€4.50')).toBeTruthy(); // 400 + 50 cents
 
-      // Job 2: accepted at 13:00 UTC -> 15:00 Athens
-      expect(screen.getByText('15:00')).toBeTruthy();
-      expect(screen.getByText('Pizza Bistro → —')).toBeTruthy(); // null area shows "—"
-      expect(screen.getByText(/— · 10 min/)).toBeTruthy(); // null km shows "—"
-      expect(screen.getByText('€2.00')).toBeTruthy(); // 200 cents
+      // Job 2: accepted at 13:00 UTC -> 15:00 Athens. No area and no km show "—".
+      expect(screen.getByText('Pizza Bistro → —')).toBeTruthy();
       expect(
-        screen.getByText(
-          new RegExp(
-            i18n.t('translations:earnings_end_cancelled_after_pickup'),
-          ),
-        ),
+        screen.getByText('15:00 · — · 10 min · Cancelled after pickup'),
       ).toBeTruthy();
+      expect(screen.getByText('€2.00')).toBeTruthy(); // 200 cents
     });
 
     it('pressing a job navigates to EarningsDelivery with deliveryId', () => {
       render(<Earnings {...defaultProps} />);
 
       const jobRows = screen.getAllByTestId('earnings-job');
+      // Newest first (spec 0090, AC-5): the 15:00 job stands above the 14:00 one.
       fireEvent.press(jobRows[0]);
 
       expect(mockNavigation.navigate).toHaveBeenCalledWith(
         MainScreens.EarningsDelivery,
-        { deliveryId: 'del-job-1' },
+        { deliveryId: 'del-job-2' },
       );
     });
   });
 
   describe('AC-6: Day view and Week view grouping (decision 75.37)', () => {
-    it('shows "Continues from <day>" when a shift began the day before', () => {
+    it('a shift that began the day before has the day in front of its times, and no "Continues from"', () => {
       const shiftFromYesterday: EarningsShift = {
         ...sampleShift,
         startedAt: '2026-11-19T21:00:00.000Z', // Nov 19 23:00 Athens
@@ -552,12 +524,9 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       render(<Earnings {...defaultProps} />);
 
       expect(
-        screen.getByText(
-          i18n.t('translations:earnings_continues_from', {
-            day: 'Thu 19 Nov',
-          }),
-        ),
+        screen.getByText('Shift Thu 19 Nov 23:00 to Fri 20 Nov 05:00'),
       ).toBeTruthy();
+      expect(screen.queryByText(/Continues from/)).toBeNull();
     });
 
     it('groups jobs in no recorded shift under "Not in a recorded shift"', () => {
@@ -584,11 +553,20 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       expect(screen.getByText('Souvlaki House → Center Area')).toBeTruthy();
     });
 
-    it('shows "No work this day" when day has no shifts and no jobs', () => {
+    it('shows "No work this day" when the entry for the day is there and empty, with no shift or job', () => {
       (useEarningsMonths as jest.Mock).mockReturnValue([
         {
           data: {
             ...sampleMonthData,
+            days: [
+              {
+                ...sampleDay,
+                workSeconds: 0,
+                moneyCents: 0,
+                noJobMoneyCents: 0,
+                dropOffCount: 0,
+              },
+            ],
             shifts: [],
             jobsInNoShift: [],
           },
@@ -615,7 +593,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       // Now in week mode, shows week label and day headers
       expect(screen.getByText(/so far/i)).toBeTruthy();
-      expect(screen.getByText('Fri 20 Nov')).toBeTruthy();
+      expect(screen.getByText('Friday 20 Nov')).toBeTruthy();
     });
 
     it('shows "No work this week" when week has no days with work', () => {
@@ -624,6 +602,15 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
           data: {
             ...sampleMonthData,
             days: [],
+            weeks: [
+              {
+                ...sampleWeek,
+                workSeconds: 0,
+                moneyCents: 0,
+                noJobMoneyCents: 0,
+                dropOffCount: 0,
+              },
+            ],
             shifts: [],
             jobsInNoShift: [],
           },
@@ -688,8 +675,9 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       // Switch to Week view
       fireEvent.press(screen.getByTestId('earnings-mode-week'));
 
-      // The day 2026-11-18 is kept, and its job row is shown
-      expect(screen.getByText('Wed 18 Nov')).toBeTruthy();
+      // The day 2026-11-18 is kept. Its job is listed in Day, one tap away, not in Week.
+      expect(screen.queryByText(/No Shift Zero Resto/)).toBeNull();
+      fireEvent.press(screen.getByTestId('earnings-day-2026-11-18'));
       expect(screen.getByText(/No Shift Zero Resto/)).toBeTruthy();
     });
   });
@@ -845,7 +833,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
   });
 
   describe('AC-13: Offline, error, and cache invalidation', () => {
-    it('shows "No connection. As of <time>" when refetch fails over cached data', () => {
+    it('shows "No connection" and "As of <time>" when refetch fails over cached data', () => {
       const networkError = new AxiosError('Network Error', 'ERR_NETWORK');
       (useEarningsMonths as jest.Mock).mockReturnValue([
         {
@@ -862,12 +850,9 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       render(<Earnings {...defaultProps} />);
 
-      expect(screen.getByTestId('earnings-as-of')).toBeTruthy();
-      expect(
-        screen.getByText(
-          i18n.t('translations:earnings_as_of', { time: '13:46' }),
-        ),
-      ).toBeTruthy();
+      const box = within(screen.getByTestId('earnings-as-of'));
+      expect(box.getByText('No connection')).toBeTruthy();
+      expect(box.getByText('As of 13:46')).toBeTruthy();
     });
 
     it('shows "No connection. As of <time>." on first failed try (isError: false, failureCount: 1, network error)', () => {
@@ -887,12 +872,9 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       render(<Earnings {...defaultProps} />);
 
-      expect(screen.getByTestId('earnings-as-of')).toBeTruthy();
-      expect(
-        screen.getByText(
-          i18n.t('translations:earnings_as_of', { time: '13:46' }),
-        ),
-      ).toBeTruthy();
+      const box = within(screen.getByTestId('earnings-as-of'));
+      expect(box.getByText('No connection')).toBeTruthy();
+      expect(box.getByText('As of 13:46')).toBeTruthy();
     });
 
     it('shows "Could not refresh. As of <time>." when failureReason is 500 (isError: false, failureCount: 1)', () => {
@@ -918,14 +900,10 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       render(<Earnings {...defaultProps} />);
 
-      expect(screen.getByTestId('earnings-as-of')).toBeTruthy();
-      expect(
-        screen.getByText(
-          i18n.t('translations:earnings_refresh_failed_as_of', {
-            time: '13:46',
-          }),
-        ),
-      ).toBeTruthy();
+      const box = within(screen.getByTestId('earnings-as-of'));
+      expect(box.getByText('Could not refresh')).toBeTruthy();
+      expect(box.getByText('As of 13:46')).toBeTruthy();
+      expect(box.queryByText('No connection')).toBeNull();
     });
 
     it('shows no "As of" note when failureCount is 0 and isError is false', () => {
@@ -1140,7 +1118,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       render(<Earnings {...defaultProps} />);
 
       // Initially today: "Today, Fri 20 Nov"
-      expect(screen.getByText('Today, Fri 20 Nov')).toBeTruthy();
+      expect(screen.getByText('Today, Friday 20 Nov')).toBeTruthy();
       expect(screen.queryByTestId('earnings-calendar')).toBeNull();
 
       // Open calendar by tapping the period
@@ -1151,7 +1129,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       fireEvent.press(screen.getByTestId('calendar-day-2026-11-18'));
 
       // The period label shows that day (Wed 18 Nov) and not today
-      expect(screen.getByText('Wed 18 Nov')).toBeTruthy();
+      expect(screen.getByText('Wednesday 18 Nov')).toBeTruthy();
       expect(screen.queryByText(/Today/i)).toBeNull();
 
       // The calendar is closed
@@ -1337,7 +1315,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       // Period shows old today: Today, Fri 20 Nov
       expect(screen.getByTestId('earnings-period')).toBeTruthy();
-      expect(screen.getByText('Today, Fri 20 Nov')).toBeTruthy();
+      expect(screen.getByText('Today, Friday 20 Nov')).toBeTruthy();
 
       // Advance clock past Athens midnight to 01:00 on 2026-11-21 in Athens (23:00 UTC Nov 20)
       jest.setSystemTime(new Date('2026-11-20T23:00:00.000Z'));
@@ -1348,7 +1326,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       });
 
       // Period now shows new today: Today, Sat 21 Nov
-      expect(screen.getByText('Today, Sat 21 Nov')).toBeTruthy();
+      expect(screen.getByText('Today, Saturday 21 Nov')).toBeTruthy();
     });
 
     it('stays on the picked day on focus after midnight if the rider picked an earlier day before midnight', () => {
@@ -1357,11 +1335,11 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       render(<Earnings {...defaultProps} />);
 
-      expect(screen.getByText('Today, Fri 20 Nov')).toBeTruthy();
+      expect(screen.getByText('Today, Friday 20 Nov')).toBeTruthy();
 
       // Rider picks earlier day before midnight: taps previous arrow to go to Thu 19 Nov
       fireEvent.press(screen.getByTestId('earnings-previous'));
-      expect(screen.getByText('Thu 19 Nov')).toBeTruthy();
+      expect(screen.getByText('Thursday 19 Nov')).toBeTruthy();
 
       // Advance clock past Athens midnight to 01:00 on 2026-11-21 in Athens (23:00 UTC Nov 20)
       jest.setSystemTime(new Date('2026-11-20T23:00:00.000Z'));
@@ -1372,71 +1350,49 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       });
 
       // The picked day stays on Thu 19 Nov (does not move to Today, Sat 21 Nov)
-      expect(screen.getByText('Thu 19 Nov')).toBeTruthy();
-      expect(screen.queryByText('Today, Sat 21 Nov')).toBeNull();
+      expect(screen.getByText('Thursday 19 Nov')).toBeTruthy();
+      expect(screen.queryByText('Today, Saturday 21 Nov')).toBeNull();
     });
   });
 
-  // Spec 0082 (row 306): disabled period navigation arrows are muted-foreground (#62615f)
-  // at half strength (opacity 0.5), never the `input` edge token.
-  describe('disabled period arrows (spec 0082, row 306)', () => {
-    const MUTED_FOREGROUND = '#62615f';
-    const FOREGROUND = '#393938';
+  // Spec 0090 (AC-1): outline arrows of 48 by 48. One that leads nowhere fades to half strength, as a
+  // disabled button does (spec 0082); `input` stays the edge, never a text or icon colour.
+  describe('the period arrows (spec 0090, AC-1)', () => {
+    const arrowStyle = (testID: string) =>
+      StyleSheet.flatten(screen.getByTestId(testID).props.style);
 
-    const readArrowIcon = (testID: string) => {
-      const arrow = screen.getByTestId(testID);
-      const icon = arrow.findByType(Icon);
-      const wrapperView = icon.findAllByType(View)[0];
-      const wrapperStyle = StyleSheet.flatten(wrapperView.props.style) ?? {};
-      const svgNode = icon.find(
-        node =>
-          node.props.svgElement === 'Svg' ||
-          node.props.testID?.startsWith('phosphor-'),
-      );
-      return {
-        tone: icon.props.tone,
-        glyphColor: svgNode.props.color,
-        opacity: wrapperStyle.opacity,
-      };
-    };
-
-    it('renders the disabled forward arrow on today as muted (#62615f) at half strength and the enabled back arrow as foreground', () => {
+    it('are 48 by 48 with a 2 px input edge; the forward one at today is at half strength', () => {
       render(<Earnings {...defaultProps} />);
 
-      const next = readArrowIcon('earnings-next');
-      expect(next.tone).toBe('muted-foreground');
-      expect(next.glyphColor).toBe(MUTED_FOREGROUND);
-      expect(next.opacity).toBe(0.5);
-
-      const prev = readArrowIcon('earnings-previous');
-      expect(prev.tone).toBe('foreground');
-      expect(prev.glyphColor).toBe(FOREGROUND);
-      expect(prev.opacity).toBeUndefined();
+      for (const id of ['earnings-previous', 'earnings-next']) {
+        expect(arrowStyle(id)).toMatchObject({
+          width: 48,
+          height: 48,
+          borderWidth: 2,
+          borderColor: '#8f8d88',
+        });
+      }
+      expect(arrowStyle('earnings-next').opacity).toBe(0.5);
+      expect(arrowStyle('earnings-previous').opacity).toBeUndefined();
+      expect(screen.getByLabelText('Earlier')).toBeTruthy();
+      expect(screen.getByLabelText('Later')).toBeTruthy();
     });
 
-    it('renders the disabled back arrow at the reach limit as muted (#62615f) at half strength', () => {
-      // reachFrom equals today (2026-11-20), so the rider cannot step back any further.
-      const atReachMonth: EarningsMonth = {
-        ...sampleMonthData,
-        reachFrom: '2026-11-20',
-      };
+    it('the back one at the reach limit is at half strength', () => {
       (useEarningsMonths as jest.Mock).mockReturnValue([
         {
-          data: atReachMonth,
+          data: { ...sampleMonthData, reachFrom: '2026-11-20' },
           isLoading: false,
           isError: false,
           isRefetching: false,
           refetch: jest.fn(),
-          dataUpdatedAt: Date.parse('2026-11-20T11:46:00.000Z'),
+          dataUpdatedAt: Date.now(),
         },
       ]);
 
       render(<Earnings {...defaultProps} />);
 
-      const prev = readArrowIcon('earnings-previous');
-      expect(prev.tone).toBe('muted-foreground');
-      expect(prev.glyphColor).toBe(MUTED_FOREGROUND);
-      expect(prev.opacity).toBe(0.5);
+      expect(arrowStyle('earnings-previous').opacity).toBe(0.5);
     });
   });
 
@@ -1452,8 +1408,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
   it('has no Back button, being a tab (spec 0088, AC-10)', () => {
     render(<Earnings {...defaultProps} />);
     expect(screen.queryByTestId('earnings-previous')).toBeTruthy();
-    expect(
-      screen.queryByTestId('phosphor-react-native-arrow-left-bold'),
-    ).toBeNull();
+    expect(screen.queryByTestId('screen-back')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Earnings' })).toBeTruthy();
   });
 });

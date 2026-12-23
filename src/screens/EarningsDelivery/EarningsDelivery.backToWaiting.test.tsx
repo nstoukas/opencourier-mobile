@@ -11,7 +11,7 @@ jest.mock('@app/hooks/useEarnings', () => ({
   useEarningsDelivery: jest.fn(),
 }));
 jest.mock('@app/hooks/useReviewRequests', () => ({
-  useOpenReview: jest.fn(() => ({ data: null, isLoading: false })),
+  useReviewOf: jest.fn(() => ({ data: null, isLoading: false })),
   useWithdrawReviewRequest: jest.fn(() => ({
     confirmWithdraw: jest.fn(),
     isPending: false,
@@ -246,6 +246,15 @@ describe('EarningsDelivery, job end labels and backToWaiting (spec 0042 AC-8, ro
   );
 
   describe('pay day line and stillHeld are unchanged for a back-to-waiting job', () => {
+    // Spec 0090 (AC-13): the line is drawn only when there is more than one day to choose from, so the
+    // cases about it hold the order twice.
+    const earlier = {
+      acceptedAt: '2026-11-19T18:00:00.000Z',
+      endedAt: '2026-11-19T18:10:00.000Z',
+      endLabel: 'HANDED_BACK' as JobEndLabel,
+      minutes: 10,
+      pickupWaitSeconds: null,
+    };
     it('shows the same pay day line for a paid back-to-waiting job as for a plain ENDED job (not treated as stillHeld)', () => {
       const paidBreakdown = {
         baseFeeCents: null,
@@ -266,7 +275,7 @@ describe('EarningsDelivery, job end labels and backToWaiting (spec 0042 AC-8, ro
 
       show({
         ...baseDetail,
-        jobs: [{ ...baseDetail.jobs[0], endLabel: 'ENDED' }],
+        jobs: [earlier, { ...baseDetail.jobs[0], endLabel: 'ENDED' }],
         breakdown: paidBreakdown,
       });
       const plainEndedPayDay =
@@ -276,6 +285,7 @@ describe('EarningsDelivery, job end labels and backToWaiting (spec 0042 AC-8, ro
       show({
         ...baseDetail,
         jobs: [
+          earlier,
           { ...baseDetail.jobs[0], endLabel: 'ENDED', backToWaiting: true },
         ],
         breakdown: paidBreakdown,
@@ -293,6 +303,7 @@ describe('EarningsDelivery, job end labels and backToWaiting (spec 0042 AC-8, ro
       show({
         ...baseDetail,
         jobs: [
+          earlier,
           { ...baseDetail.jobs[0], endLabel: 'ENDED', backToWaiting: true },
         ],
         breakdown: {

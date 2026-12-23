@@ -1,9 +1,5 @@
 import { PagedList, ReviewRequest } from '@app/types/types';
-import {
-  OPEN_REVIEW_MAX_PAGES,
-  findOpenReview,
-  openReviewFor,
-} from './openReview';
+import { findReviewOf } from './openReview';
 
 // Helper to build a valid ReviewRequest while keeping each test focused on the fields it varies.
 const makeRequest = (
@@ -39,140 +35,62 @@ const makePage = (
   pagination: { currentPage, nextPage, totalItems: data.length },
 });
 
-describe('openReview utilities (scope row 229)', () => {
-  describe('openReviewFor', () => {
-    it('returns the OPEN review request that belongs to the given delivery', () => {
-      const target = makeRequest({
-        id: 'rev-target',
-        status: 'OPEN',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
+// Spec 0090 (AC-18): the job page shows the newest request about the delivery that the rider did not
+// withdraw, open or answered.
+describe('openReview utilities (row 229, spec 0090)', () => {
+  const find = (requests: ReviewRequest[]) =>
+    findReviewOf('del-1', async () => makePage(requests, 1, null));
 
-      expect(openReviewFor([target], 'del-target')).toEqual(target);
+  const about = (id: string) => ({
+    id,
+    pickupName: 'Souvlaki Bar',
+    createdAt: '2026-12-10T09:00:00.000Z',
+  });
+
+  describe('which request counts', () => {
+    it('returns the open request about the delivery', async () => {
+      const open = makeRequest({ id: 'rev-open' });
+      await expect(find([open])).resolves.toEqual(open);
     });
 
-    it('returns null for an empty list', () => {
-      expect(openReviewFor([], 'del-target')).toBeNull();
+    it('returns an answered one too', async () => {
+      const answered = makeRequest({ id: 'rev-answered', status: 'ANSWERED' });
+      await expect(find([answered])).resolves.toEqual(answered);
     });
 
-    it('ignores OPEN requests for another delivery and general requests (delivery: null)', () => {
-      const otherDelivery = makeRequest({
-        id: 'rev-other',
-        status: 'OPEN',
-        delivery: {
-          id: 'del-other',
-          pickupName: 'Other Shop',
-          createdAt: '2026-12-10T08:00:00.000Z',
-        },
-      });
-      const generalRequest = makeRequest({
-        id: 'rev-general',
-        status: 'OPEN',
-        delivery: null,
-      });
-
-      expect(
-        openReviewFor([otherDelivery, generalRequest], 'del-target'),
-      ).toBeNull();
+    it('takes the newest, which the server sends first', async () => {
+      const open = makeRequest({ id: 'rev-new-open' });
+      const old = makeRequest({ id: 'rev-old', status: 'ANSWERED' });
+      await expect(find([open, old])).resolves.toEqual(open);
     });
 
-    it('ignores ANSWERED and WITHDRAWN requests for this delivery', () => {
-      const answered = makeRequest({
-        id: 'rev-answered',
-        status: 'ANSWERED',
-        answeredAt: '2026-12-11T10:00:00.000Z',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
-      const withdrawn = makeRequest({
-        id: 'rev-withdrawn',
-        status: 'WITHDRAWN',
-        withdrawnAt: '2026-12-11T11:00:00.000Z',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
-
-      expect(openReviewFor([answered, withdrawn], 'del-target')).toBeNull();
+    it('passes over a withdrawn one, even a newer one', async () => {
+      const withdrawn = makeRequest({ id: 'rev-w', status: 'WITHDRAWN' });
+      const answered = makeRequest({ id: 'rev-a', status: 'ANSWERED' });
+      await expect(find([withdrawn, answered])).resolves.toEqual(answered);
+      await expect(find([withdrawn])).resolves.toBeNull();
     });
 
-    it('picks the OPEN request for this delivery when non-matching and closed requests come first', () => {
-      const withdrawnSameDelivery = makeRequest({
-        id: 'rev-old-withdrawn',
-        status: 'WITHDRAWN',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
-      const answeredSameDelivery = makeRequest({
-        id: 'rev-old-answered',
-        status: 'ANSWERED',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
-      const generalOpen = makeRequest({
-        id: 'rev-general',
-        status: 'OPEN',
-        delivery: null,
-      });
-      const otherDeliveryOpen = makeRequest({
-        id: 'rev-other',
-        status: 'OPEN',
-        delivery: {
-          id: 'del-other',
-          pickupName: 'Other Shop',
-          createdAt: '2026-12-10T08:00:00.000Z',
-        },
-      });
-      const openForTarget = makeRequest({
-        id: 'rev-open-target',
-        status: 'OPEN',
-        delivery: {
-          id: 'del-target',
-          pickupName: 'Gyro House',
-          createdAt: '2026-12-10T09:00:00.000Z',
-        },
-      });
+    it('passes over requests about another delivery and general ones', async () => {
+      await expect(
+        find([
+          makeRequest({ id: 'rev-other', delivery: about('del-other') }),
+          makeRequest({ id: 'rev-general', delivery: null }),
+        ]),
+      ).resolves.toBeNull();
+    });
 
-      const found = openReviewFor(
-        [
-          withdrawnSameDelivery,
-          answeredSameDelivery,
-          generalOpen,
-          otherDeliveryOpen,
-          openForTarget,
-        ],
-        'del-target',
-      );
-
-      expect(found).toEqual(openForTarget);
+    it('returns null for an empty list', async () => {
+      await expect(find([])).resolves.toBeNull();
     });
   });
 
-  describe('findOpenReview', () => {
-    it('caps pagination at 5 pages', () => {
-      expect(OPEN_REVIEW_MAX_PAGES).toBe(5);
-    });
-
+  describe('findReviewOf: paging', () => {
     it('returns a match on page 1 without fetching later pages even when nextPage exists', async () => {
       const match = makeRequest({ id: 'rev-page-1' });
       const getPage = jest.fn().mockResolvedValueOnce(makePage([match], 1, 2));
 
-      const result = await findOpenReview('del-1', getPage);
+      const result = await findReviewOf('del-1', getPage);
 
       expect(result).toEqual(match);
       expect(getPage).toHaveBeenCalledTimes(1);
@@ -213,7 +131,7 @@ describe('openReview utilities (scope row 229)', () => {
         .mockResolvedValueOnce(makePage([withdrawnSame], 2, 3))
         .mockResolvedValueOnce(makePage([matchOnPage3], 3, 4));
 
-      const result = await findOpenReview('del-target', getPage);
+      const result = await findReviewOf('del-target', getPage);
 
       expect(result).toEqual(matchOnPage3);
       expect(getPage.mock.calls).toEqual([[1], [2], [3]]);
@@ -234,7 +152,7 @@ describe('openReview utilities (scope row 229)', () => {
           : makePage([], page, page + 1),
       );
 
-      const result = await findOpenReview('del-target', getPage);
+      const result = await findReviewOf('del-target', getPage);
 
       expect(result).toEqual(matchOnPage5);
       expect(getPage.mock.calls).toEqual([[1], [2], [3], [4], [5]]);
@@ -246,7 +164,7 @@ describe('openReview utilities (scope row 229)', () => {
         .mockResolvedValueOnce(makePage([], 1, 2))
         .mockResolvedValueOnce(makePage([], 2, null));
 
-      const result = await findOpenReview('del-target', getPage);
+      const result = await findReviewOf('del-target', getPage);
 
       expect(result).toBeNull();
       expect(getPage.mock.calls).toEqual([[1], [2]]);
@@ -270,10 +188,10 @@ describe('openReview utilities (scope row 229)', () => {
         ),
       );
 
-      const result = await findOpenReview('del-missing', getPage);
+      const result = await findReviewOf('del-missing', getPage);
 
       expect(result).toBeNull();
-      expect(getPage).toHaveBeenCalledTimes(OPEN_REVIEW_MAX_PAGES);
+      expect(getPage).toHaveBeenCalledTimes(5);
       expect(getPage.mock.calls).toEqual([[1], [2], [3], [4], [5]]);
       expect(getPage).not.toHaveBeenCalledWith(6);
     });
@@ -285,7 +203,7 @@ describe('openReview utilities (scope row 229)', () => {
         .mockResolvedValueOnce(makePage([], 1, 2))
         .mockRejectedValueOnce(networkError);
 
-      await expect(findOpenReview('del-target', getPage)).rejects.toThrow(
+      await expect(findReviewOf('del-target', getPage)).rejects.toThrow(
         'Network down',
       );
       expect(getPage.mock.calls).toEqual([[1], [2]]);

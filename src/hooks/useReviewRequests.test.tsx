@@ -12,7 +12,7 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 import {
   useHasNewReviewAnswer,
   useHowItWorks,
-  useOpenReview,
+  useReviewOf,
   useReviewRequests,
   useSettingChanges,
   useSendReviewRequest,
@@ -200,8 +200,8 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
     });
   });
 
-  describe('useOpenReview (scope row 229)', () => {
-    // Spying on the underlying HTTP client verifies both useOpenReview and reviewService together.
+  describe('useReviewOf (scope row 229)', () => {
+    // Spying on the underlying HTTP client verifies both useReviewOf and reviewService together.
     let clientGetSpy: jest.SpyInstance;
 
     beforeEach(() => {
@@ -234,7 +234,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       ...overrides,
     });
 
-    it('reads GET review-requests with perPage 100 across pages until it finds the open request for this delivery', async () => {
+    it('reads GET review-requests with perPage 100 across pages until it finds the newest request about this delivery that was not withdrawn', async () => {
       const target = makeReview({ id: 'rev-found-p2' });
       clientGetSpy
         .mockResolvedValueOnce({
@@ -250,7 +250,6 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
                   },
                 }),
                 makeReview({ id: 'rev-general', delivery: null }),
-                makeReview({ id: 'rev-answered', status: 'ANSWERED' }),
                 makeReview({ id: 'rev-withdrawn', status: 'WITHDRAWN' }),
               ],
               pagination: { currentPage: 1, nextPage: 2, totalItems: 105 },
@@ -266,7 +265,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
           },
         });
 
-      const { result } = renderHook(() => useOpenReview('del-target'), {
+      const { result } = renderHook(() => useReviewOf('del-target'), {
         wrapper: createWrapper(),
       });
 
@@ -282,14 +281,14 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
 
       // Key starts with reviewRequests so withdraw/send invalidation refreshes it; staleTime is 0.
       const query = queryClient.getQueryCache().find({
-        queryKey: [QueryKeys.reviewRequests, 'openFor', 'del-target'],
+        queryKey: [QueryKeys.reviewRequests, 'about', 'del-target'],
         exact: true,
       });
       expect(query).toBeDefined();
       expect((query?.options as any)?.staleTime).toBe(0);
     });
 
-    it('stops after 5 pages (never asks for page 6) and returns null when no open request matches', async () => {
+    it('stops after 5 pages (never asks for page 6) and returns null when no request matches', async () => {
       clientGetSpy.mockImplementation(async (_path, config) => {
         const page = config?.params?.page ?? 1;
         return {
@@ -315,7 +314,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         };
       });
 
-      const { result } = renderHook(() => useOpenReview('del-missing'), {
+      const { result } = renderHook(() => useReviewOf('del-missing'), {
         wrapper: createWrapper(),
       });
 
@@ -357,7 +356,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       const wrapper = createWrapper();
       const { result, unmount } = renderHook(
         () => ({
-          open: useOpenReview('del-target'),
+          open: useReviewOf('del-target'),
           withdraw: useWithdrawReviewRequest(),
         }),
         { wrapper },
@@ -383,7 +382,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       withdrawSpy.mockRestore();
     });
 
-    // Leaves `retry` unset on the QueryClient so useOpenReview's own `retry: 1` decides the retry
+    // Leaves `retry` unset on the QueryClient so useReviewOf's own `retry: 1` decides the retry
     // count (instead of the test client overriding it). `retryDelay: 0` keeps the test fast.
     const createDefaultRetryWrapper = () => {
       queryClient = new QueryClient({
@@ -399,10 +398,34 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       );
     };
 
+    // Spec 0090 (AC-18): the job page shows an answered request too.
+    it('returns an answered request about this delivery, never a withdrawn one', async () => {
+      const answered = makeReview({ id: 'rev-answered', status: 'ANSWERED' });
+      clientGetSpy.mockResolvedValue({
+        data: {
+          result: {
+            data: [
+              makeReview({ id: 'rev-withdrawn', status: 'WITHDRAWN' }),
+              answered,
+            ],
+            pagination: { currentPage: 1, nextPage: null, totalItems: 2 },
+          },
+        },
+      });
+
+      const { result, unmount } = renderHook(() => useReviewOf('del-target'), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toEqual(answered);
+      unmount();
+    });
+
     it('reports an error and leaves data undefined when GET review-requests fails', async () => {
       clientGetSpy.mockRejectedValue(new Error('No connection'));
 
-      const { result } = renderHook(() => useOpenReview('del-target'), {
+      const { result } = renderHook(() => useReviewOf('del-target'), {
         wrapper: createWrapper(),
       });
 
@@ -413,12 +436,9 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
     it('retries a failed first read exactly once (2 calls, not 4) using its own retry: 1 setting', async () => {
       clientGetSpy.mockRejectedValue(new Error('No connection'));
 
-      const { result, unmount } = renderHook(
-        () => useOpenReview('del-target'),
-        {
-          wrapper: createDefaultRetryWrapper(),
-        },
-      );
+      const { result, unmount } = renderHook(() => useReviewOf('del-target'), {
+        wrapper: createDefaultRetryWrapper(),
+      });
 
       await waitFor(() => expect(result.current.isError).toBe(true));
       expect(result.current.data).toBeUndefined();
@@ -446,12 +466,9 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
           },
         });
 
-      const { result, unmount } = renderHook(
-        () => useOpenReview('del-target'),
-        {
-          wrapper: createDefaultRetryWrapper(),
-        },
-      );
+      const { result, unmount } = renderHook(() => useReviewOf('del-target'), {
+        wrapper: createDefaultRetryWrapper(),
+      });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toEqual(target);
@@ -484,7 +501,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       const wrapper = createWrapper();
       const { result, unmount } = renderHook(
         () => ({
-          open: useOpenReview('del-target'),
+          open: useReviewOf('del-target'),
           withdraw: useWithdrawReviewRequest(),
         }),
         { wrapper },
@@ -556,7 +573,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       const wrapper = createWrapper();
       const { result, unmount } = renderHook(
         () => ({
-          open: useOpenReview('del-target'),
+          open: useReviewOf('del-target'),
           withdraw: useWithdrawReviewRequest(),
         }),
         { wrapper },

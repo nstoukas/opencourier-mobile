@@ -1,47 +1,32 @@
 import React from 'react';
 import { RefreshControl } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import '@app/localization/i18n';
-import { Earnings } from './Earnings';
-import { useEarningsMonth, useEarningsMonths } from '@app/hooks/useEarnings';
-import { useCoopTotals } from '@app/hooks/useTimeWorked';
-import { useReviewRequests } from '@app/hooks/useReviewRequests';
-import { useReviewSeen } from '@app/services/reviewSeen';
+import { Statements } from './Statements';
 import { queryClient } from '@app/services/queryClient';
 import { fetchStatementMonths } from '@app/services/statements/statementsApi';
 
-// Spec 0050, review ruling of 2026-11-21 (row 76): when the statement months cannot be loaded the rider
-// reads "Could not load your statements. Pull to try again.", and pulling did nothing. Here the real
-// Statements section sits in the real Earnings screen, on the app's own query cache, and only the request
-// for the months is faked.
+// Spec 0050, review ruling of 2026-11-21 (row 76), and spec 0090 (AC-12): pulling Monthly statements down
+// reads the months again, also after they could not be loaded. The real screen sits on the app's own query
+// cache, and only the request for the months is faked.
 
-jest.mock('@app/hooks/useEarnings', () => {
-  const actual = jest.requireActual('@app/hooks/useEarnings');
-  return {
-    ...actual,
-    useEarningsMonth: jest.fn(),
-    useEarningsMonths: jest.fn(),
-  };
-});
-jest.mock('@app/hooks/useTimeWorked');
-jest.mock('@app/hooks/useReviewRequests');
-jest.mock('@app/services/reviewSeen');
 jest.mock('@app/services/statements/statementsApi', () => ({
   fetchStatementMonths: jest.fn(),
   openStatement: jest.fn(),
 }));
 
 const mockMonths = fetchStatementMonths as jest.Mock;
-const LOAD_FAILED = 'Could not load your statements. Pull to try again.';
+const LOAD_FAILED = 'Your statements did not load';
 
-describe('Earnings: the pull refreshes the statement months (spec 0050, review fix)', () => {
-  const navigation: any = {
-    navigate: jest.fn(),
-    addListener: jest.fn(() => jest.fn()),
-  };
-  const monthRefetch = jest.fn();
-  const coopRefetch = jest.fn();
+describe('Statements: the pull reads the months again (spec 0050 review fix, spec 0090 AC-12)', () => {
+  const navigation: any = { goBack: jest.fn(), navigate: jest.fn() };
   const defaults = queryClient.getDefaultOptions();
 
   // Lets the requests under way answer and the screen draw again.
@@ -58,7 +43,7 @@ describe('Earnings: the pull refreshes the statement months (spec 0050, review f
   const renderScreen = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <Earnings navigation={navigation} {...({} as any)} />
+        <Statements navigation={navigation} {...({} as any)} />
       </QueryClientProvider>,
     );
 
@@ -71,38 +56,16 @@ describe('Earnings: the pull refreshes the statement months (spec 0050, review f
     queryClient.setDefaultOptions({
       queries: { ...defaults.queries, retry: false },
     });
-    monthRefetch.mockResolvedValue(undefined);
-    coopRefetch.mockResolvedValue(undefined);
-    // The month itself is not what is tested: the screen has none to show.
-    (useEarningsMonths as jest.Mock).mockReturnValue([
-      {
-        data: undefined,
-        isLoading: false,
-        isError: true,
-        isRefetching: false,
-        refetch: monthRefetch,
-        dataUpdatedAt: 0,
-      },
-    ]);
-    (useEarningsMonth as jest.Mock).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-    });
-    (useCoopTotals as jest.Mock).mockReturnValue({
-      data: null,
-      refetch: coopRefetch,
-    });
-    (useReviewRequests as jest.Mock).mockReturnValue({ data: { pages: [] } });
-    (useReviewSeen as jest.Mock).mockReturnValue([]);
   });
 
   afterEach(() => {
+    cleanup();
     queryClient.clear();
     queryClient.setDefaultOptions(defaults);
     jest.useRealTimers();
   });
 
-  it('after "Could not load your statements. Pull to try again.", a pull asks again and the months appear', async () => {
+  it('after "Your statements did not load", a pull asks again and the months appear', async () => {
     mockMonths.mockRejectedValueOnce(new Error('Network Error'));
     mockMonths.mockResolvedValue(['2026-10', '2026-09']);
 
@@ -119,6 +82,18 @@ describe('Earnings: the pull refreshes the statement months (spec 0050, review f
     expect(screen.queryByText(LOAD_FAILED)).toBeNull();
     expect(screen.getByTestId('statement-2026-10')).toBeTruthy();
     expect(screen.getByTestId('statement-2026-09')).toBeTruthy();
+  });
+
+  it('Try again asks once more, like the pull', async () => {
+    mockMonths.mockRejectedValueOnce(new Error('Network Error'));
+    mockMonths.mockResolvedValue(['2026-10']);
+
+    renderScreen();
+    await settle();
+    fireEvent.press(screen.getByText('Try again'));
+    await settle();
+
+    expect(screen.getByTestId('statement-2026-10')).toBeTruthy();
   });
 
   it('a pull that fails again keeps the same line, and the next pull asks once more', async () => {
@@ -151,23 +126,6 @@ describe('Earnings: the pull refreshes the statement months (spec 0050, review f
     await settle();
 
     expect(screen.getByTestId('statement-2026-10')).toBeTruthy();
-  });
-
-  it("the pull asks for the query keyed ['statementMonths'], along with the month and the co-op card", async () => {
-    mockMonths.mockResolvedValue(['2026-10']);
-    const refetchQueries = jest.spyOn(queryClient, 'refetchQueries');
-
-    renderScreen();
-    await settle();
-    pull();
-    await settle();
-
-    expect(refetchQueries).toHaveBeenCalledWith({
-      queryKey: ['statementMonths'],
-    });
-    expect(monthRefetch).toHaveBeenCalledTimes(1);
-    expect(coopRefetch).toHaveBeenCalledTimes(1);
-    refetchQueries.mockRestore();
   });
 
   it('the spinner stops when the statement months fail to load again', async () => {

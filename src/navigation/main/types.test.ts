@@ -21,6 +21,8 @@ describe('MainScreens navigation routes (Row 18, spec 0021: no photos, trimmed s
     'ShiftAvailabilityScreen',
     // Spec 0088: the side menu's drawer is now the four tabs.
     'Drawer',
+    // Spec 0090 (AC-23): the payout screen, which nothing opened.
+    'PayoutActivity',
   ];
 
   const keptScreens = [
@@ -28,7 +30,7 @@ describe('MainScreens navigation routes (Row 18, spec 0021: no photos, trimmed s
     'Shifts',
     'Complaints',
     'Permissions',
-    'PayoutActivity',
+    'Statements',
     'Licences',
     'PrivacyNotice',
     'LanguageScreen',

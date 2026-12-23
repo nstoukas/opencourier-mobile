@@ -7,16 +7,13 @@ import {
 } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
-import { ShiftDetails, ShiftRow } from './TimeWorkedSection';
+import { ShiftJobs } from './ShiftJobs';
 import { WorkedShift } from '@app/types/timeWorked';
+import { EarningsShift } from '@app/types/earnings';
 
 // Row 231: a shift over midnight reads as one shift. Its head names both days, and its breaks and
 // status changes carry their day when it is not the shift's start day (the co-op's day, Europe/Athens,
 // UTC+2 in December). A shift inside one day reads exactly as before.
-
-// A plain string as an exact-start pattern (the head line goes on with " · 4h10 · €…").
-const startsWith = (text: string) =>
-  new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( · |$)`);
 
 // Every Text's whole string, in the order drawn.
 const textsOnScreen = (): string[] => {
@@ -134,12 +131,21 @@ const oneDay: WorkedShift = {
   ],
 };
 
+const show = (shift: WorkedShift) =>
+  render(<ShiftJobs shift={shift as EarningsShift}>{null}</ShiftJobs>);
+// The title tapped, where the breaks and status changes now are.
+const showOpened = (shift: WorkedShift) => {
+  const view = show(shift);
+  fireEvent.press(screen.getByTestId('time-worked-shift'));
+  return view;
+};
+
 const useGreek = async () => {
   await i18n.changeLanguage('el');
   setAppLocale('el');
 };
 
-describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)', () => {
+describe('Row 231: a shift spanning days reads as one shift (ShiftJobs, spec 0090 AC-5)', () => {
   afterEach(async () => {
     // Unmount first, so switching the language back redraws nothing outside act().
     cleanup();
@@ -149,34 +155,34 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
     setAppLocale('en');
   });
 
-  describe('ShiftRow head', () => {
+  describe('the shift title', () => {
     it('a shift over midnight names both days in its head (English)', () => {
-      render(<ShiftRow shift={spanning} />);
+      show(spanning);
       expect(
-        screen.getByText(startsWith('Wed 2 Dec 22:00 to Thu 3 Dec 02:10')),
+        screen.getByText('Shift Wed 2 Dec 22:00 to Thu 3 Dec 02:10'),
       ).toBeTruthy();
       // Never the old dayless "22:00 to 02:10".
-      expect(screen.queryByText(startsWith('22:00 to 02:10'))).toBeNull();
+      expect(screen.queryByText(/Shift 22:00/)).toBeNull();
     });
 
     it('a shift over midnight names both days in its head (Greek)', async () => {
       await useGreek();
-      render(<ShiftRow shift={spanning} />);
+      show(spanning);
       expect(
-        screen.getByText(startsWith('Τετ 2 Δεκ 22:00 – Πεμ 3 Δεκ 02:10')),
+        screen.getByText('Βάρδια Τετ 2 Δεκ 22:00 – Πεμ 3 Δεκ 02:10'),
       ).toBeTruthy();
-      expect(screen.queryByText(startsWith('22:00 – 02:10'))).toBeNull();
+      expect(screen.queryByText(/Βάρδια 22:00/)).toBeNull();
     });
 
     it('a shift inside one day keeps its two plain clock times, in both languages', async () => {
-      render(<ShiftRow shift={oneDay} />);
-      expect(screen.getByText(startsWith('12:00 to 16:00'))).toBeTruthy();
+      show(oneDay);
+      expect(screen.getByText('Shift 12:00 to 16:00')).toBeTruthy();
       expect(screen.queryByText(/Wed 2 Dec/)).toBeNull();
       screen.unmount();
 
       await useGreek();
-      render(<ShiftRow shift={oneDay} />);
-      expect(screen.getByText(startsWith('12:00 – 16:00'))).toBeTruthy();
+      show(oneDay);
+      expect(screen.getByText('Βάρδια 12:00 – 16:00')).toBeTruthy();
       expect(screen.queryByText(/Τετ 2 Δεκ/)).toBeNull();
     });
 
@@ -186,16 +192,16 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
       jest
         .spyOn(Date, 'now')
         .mockReturnValue(Date.parse('2026-12-03T08:00:00.000Z'));
-      render(<ShiftRow shift={open} />);
+      show(open);
       expect(
-        screen.getByText(startsWith('From Wed 2 Dec 22:00, still open')),
+        screen.getByText('Shift from Wed 2 Dec 22:00, so far'),
       ).toBeTruthy();
       screen.unmount();
 
       await useGreek();
-      render(<ShiftRow shift={open} />);
+      show(open);
       expect(
-        screen.getByText(startsWith('Έναρξη Τετ 2 Δεκ 22:00, ακόμη ανοιχτή')),
+        screen.getByText('Βάρδια από Τετ 2 Δεκ 22:00, μέχρι στιγμής'),
       ).toBeTruthy();
     });
 
@@ -205,17 +211,15 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
       jest
         .spyOn(Date, 'now')
         .mockReturnValue(Date.parse('2026-12-02T21:30:00.000Z'));
-      render(<ShiftRow shift={open} />);
-      expect(
-        screen.getByText(startsWith('From 22:00, still open')),
-      ).toBeTruthy();
+      show(open);
+      expect(screen.getByText('Shift from 22:00, so far')).toBeTruthy();
       expect(screen.queryByText(/Wed 2 Dec/)).toBeNull();
     });
   });
 
-  describe('ShiftRow breaks', () => {
+  describe('breaks', () => {
     it('a break on a later day carries its day; one on the start day does not (English)', () => {
-      render(<ShiftRow shift={spanning} />);
+      showOpened(spanning);
       expect(screen.getByText('Break 23:00 to 23:15')).toBeTruthy();
       expect(
         screen.getByText('Break Thu 3 Dec 01:00 to Thu 3 Dec 01:20'),
@@ -229,7 +233,7 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
 
     it('a break on a later day carries its day; one on the start day does not (Greek)', async () => {
       await useGreek();
-      render(<ShiftRow shift={spanning} />);
+      showOpened(spanning);
       expect(screen.getByText('Διάλειμμα 23:00 – 23:15')).toBeTruthy();
       expect(
         screen.getByText('Διάλειμμα Πεμ 3 Δεκ 01:00 – Πεμ 3 Δεκ 01:20'),
@@ -240,7 +244,7 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
     });
   });
 
-  describe('ShiftDetails status changes', () => {
+  describe('status changes', () => {
     const line = (time: string, from: string, to: string, cause: string) =>
       i18n.t('translations:time_worked_status_line', {
         time,
@@ -250,7 +254,7 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
       });
 
     it('a change on a later day carries its date, one on the start day does not (English)', () => {
-      render(<ShiftDetails shift={spanning} />);
+      showOpened(spanning);
       expect(screen.getByText('22:00 Offline to Online, by you')).toBeTruthy();
       expect(
         screen.getByText('Thu 3 Dec 01:00 Online to Offline, by you'),
@@ -263,7 +267,7 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
 
     it('a change on a later day carries its date, one on the start day does not (Greek)', async () => {
       await useGreek();
-      render(<ShiftDetails shift={spanning} />);
+      showOpened(spanning);
       expect(
         screen.getByText('22:00 Εκτός σύνδεσης → Σε σύνδεση, από εσάς'),
       ).toBeTruthy();
@@ -280,9 +284,10 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
     });
 
     it('lists the changes oldest first, each with its day where it differs', () => {
-      render(<ShiftDetails shift={spanning} />);
-      const shown = textsOnScreen().filter(
-        text => text !== i18n.t('translations:time_worked_details_status'),
+      showOpened(spanning);
+      const all = textsOnScreen();
+      const shown = all.slice(
+        all.indexOf(i18n.t('translations:time_worked_details_status')) + 1,
       );
       expect(shown).toEqual([
         line('22:00', 'OFFLINE', 'ONLINE', 'RIDER'),
@@ -293,14 +298,13 @@ describe('Row 231: a shift spanning days reads as one shift (TimeWorkedSection)'
     });
 
     it('a shift inside one day lists its changes with plain clock times', () => {
-      render(<ShiftDetails shift={oneDay} />);
+      showOpened(oneDay);
       expect(screen.getByText('12:00 Offline to Online, by you')).toBeTruthy();
       expect(screen.getByText('16:00 Online to Offline, by you')).toBeTruthy();
     });
 
-    it('the row opened shows the dated changes under the dated head', () => {
-      render(<ShiftRow shift={spanning} />);
-      fireEvent.press(screen.getByTestId('time-worked-shift'));
+    it('the shift opened shows the dated changes under the dated title', () => {
+      showOpened(spanning);
       expect(
         screen.getByText('Thu 3 Dec 01:20 Offline to Online, by you'),
       ).toBeTruthy();

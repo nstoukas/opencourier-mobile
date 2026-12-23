@@ -21,9 +21,6 @@ jest.mock('@app/hooks/useReviewRequests', () => ({
 jest.mock('@app/services/reviewSeen', () => ({
   useReviewSeen: jest.fn(() => []),
 }));
-jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
-  StatementsSection: () => null,
-}));
 
 // Row 299 & spec 0042 (AC-8): a job put back to waiting by a dispatch stop or a long wait arrives as
 // endLabel 'ENDED' with backToWaiting: true. The Earnings list row must say "Back to waiting"
@@ -135,10 +132,10 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
   });
 
   it.each([
-    ['in a shift', 'en', '2.5 km · 12 min · Back to waiting', '€3.07'],
-    ['in no shift', 'en', '2.5 km · 12 min · Back to waiting', '€3.07'],
-    ['in a shift', 'el', '2,5 km · 12 λ. · Ξανά σε αναμονή', '3,07 €'],
-    ['in no shift', 'el', '2,5 km · 12 λ. · Ξανά σε αναμονή', '3,07 €'],
+    ['in a shift', 'en', '10:00 · 2.5 km · 12 min · Back to waiting', '€3.07'],
+    ['in no shift', 'en', '10:00 · 2.5 km · 12 min · Back to waiting', '€3.07'],
+    ['in a shift', 'el', '10:00 · 2,5 km · 12 λ. · Ξανά σε αναμονή', '3,07 €'],
+    ['in no shift', 'el', '10:00 · 2,5 km · 12 λ. · Ξανά σε αναμονή', '3,07 €'],
   ] as const)(
     'shows "Back to waiting" / «Ξανά σε αναμονή» and the API pay for an ENDED + backToWaiting job %s (%s)',
     async (place, language, expectedMeta, expectedPay) => {
@@ -167,15 +164,15 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
       );
 
       const texts = rowTexts();
-      expect(texts[2]).toBe(expectedMeta);
-      expect(texts[3]).toBe(expectedPay);
-      expect(texts[2]).not.toMatch(/Ended|Τελείωσε|Reassigned|Ανατέθηκε αλλού/);
+      expect(texts[1]).toBe(expectedMeta);
+      expect(texts[2]).toBe(expectedPay);
+      expect(texts[1]).not.toMatch(/Ended|Τελείωσε|Reassigned|Ανατέθηκε αλλού/);
     },
   );
 
   it.each([
-    ['en', '2.5 km · 12 min · Reassigned'],
-    ['el', '2,5 km · 12 λ. · Ανατέθηκε αλλού'],
+    ['en', '10:00 · 2.5 km · 12 min · Reassigned'],
+    ['el', '10:00 · 2,5 km · 12 λ. · Ανατέθηκε αλλού'],
   ] as const)(
     'shows "Reassigned" / «Ανατέθηκε αλλού» for a real reassign (%s)',
     async (language, expectedMeta) => {
@@ -190,13 +187,13 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
         },
       ]);
 
-      expect(rowTexts()[2]).toBe(expectedMeta);
+      expect(rowTexts()[1]).toBe(expectedMeta);
     },
   );
 
   it.each([
-    ['en', '2.5 km · 12 min'],
-    ['el', '2,5 km · 12 λ.'],
+    ['en', '10:00 · 2.5 km · 12 min'],
+    ['el', '10:00 · 2,5 km · 12 λ.'],
   ] as const)(
     'shows no end label in the list for a delivered job (%s)',
     async (language, expectedMeta) => {
@@ -204,14 +201,14 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
       showJobs([{ ...baseJob, endLabel: null }]);
 
       const texts = rowTexts();
-      expect(texts[2]).toBe(expectedMeta);
-      expect(texts[2]).not.toMatch(/Delivered|Παραδόθηκε|undefined/);
+      expect(texts[1]).toBe(expectedMeta);
+      expect(texts[1]).not.toMatch(/Delivered|Παραδόθηκε|undefined/);
     },
   );
 
   it.each([
-    ['en', '2.5 km · 12 min · Back to waiting'],
-    ['el', '2,5 km · 12 λ. · Ξανά σε αναμονή'],
+    ['en', '10:00 · 2.5 km · 12 min · Back to waiting'],
+    ['el', '10:00 · 2,5 km · 12 λ. · Ξανά σε αναμονή'],
   ] as const)(
     'shows "Back to waiting" even if backToWaiting is true with endLabel null (%s)',
     async (language, expectedMeta) => {
@@ -219,7 +216,7 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
       await speak(language);
       showJobs([{ ...baseJob, endLabel: null, backToWaiting: true }]);
 
-      expect(rowTexts()[2]).toBe(expectedMeta);
+      expect(rowTexts()[1]).toBe(expectedMeta);
     },
   );
 
@@ -257,15 +254,16 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
 
     showJobs([olderReassigned, olderEnded, olderDelivered]);
 
-    expect(rowTexts(0)[2]).toBe('2.5 km · 12 min · Reassigned');
-    expect(rowTexts(1)[2]).toBe('2.5 km · 12 min · Ended');
-    expect(rowTexts(2)[2]).toBe('2.5 km · 12 min');
+    // Newest first (spec 0090, AC-5).
+    expect(rowTexts(0)[1]).toBe('12:00 · 2.5 km · 12 min');
+    expect(rowTexts(1)[1]).toBe('11:00 · 2.5 km · 12 min · Ended');
+    expect(rowTexts(2)[1]).toBe('10:00 · 2.5 km · 12 min · Reassigned');
     expect(allScreenText()).not.toMatch(/undefined/i);
   });
 
   it.each([
-    ['en', '2.5 km · 12 min · Ended'],
-    ['el', '2,5 km · 12 λ. · Τελείωσε'],
+    ['en', '10:00 · 2.5 km · 12 min · Ended'],
+    ['el', '10:00 · 2,5 km · 12 λ. · Τελείωσε'],
   ] as const)(
     'falls back to "Ended" / «Τελείωσε» with no "undefined" for an unknown label from a newer server (%s)',
     async (language, expectedMeta) => {
@@ -280,7 +278,7 @@ describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)',
         },
       ]);
 
-      expect(rowTexts()[2]).toBe(expectedMeta);
+      expect(rowTexts()[1]).toBe(expectedMeta);
       expect(allScreenText()).not.toMatch(/undefined/i);
     },
   );

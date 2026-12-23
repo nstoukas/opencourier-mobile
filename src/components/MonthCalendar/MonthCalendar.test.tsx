@@ -131,6 +131,23 @@ describe('MonthCalendar (spec 0042, AC-7)', () => {
     expect(unselectedBtn.props.accessibilityState.selected).toBe(false);
   });
 
+  it('fills every picked day with primary, a whole week too (spec 0090, AC-2)', () => {
+    render(
+      <MonthCalendar
+        {...defaultProps}
+        selected={['2026-11-16', '2026-11-17']}
+      />,
+    );
+
+    const fill = (date: string) =>
+      StyleSheet.flatten(screen.getByTestId(`calendar-day-${date}`).props.style)
+        .backgroundColor;
+    // `primary` of the light theme.
+    expect(fill('2026-11-16')).toBe(require('@app/styles/theme').color.primary);
+    expect(fill('2026-11-17')).toBe(require('@app/styles/theme').color.primary);
+    expect(fill('2026-11-18')).toBeUndefined();
+  });
+
   it('renders visible dot on marked days and hidden dot on unmarked days', () => {
     render(
       <MonthCalendar {...defaultProps} marked={new Set(['2026-11-20'])} />,

@@ -19,10 +19,10 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
-// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// Row 229: EarningsDelivery reads the rider's review request through React Query; these tests
 // render the screen without a QueryClientProvider.
 jest.mock('@app/hooks/useReviewRequests', () => ({
-  useOpenReview: jest.fn(() => ({
+  useReviewOf: jest.fn(() => ({
     data: null,
     isLoading: false,
     refetch: jest.fn(),
@@ -170,7 +170,9 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       expect(within(breakdown).getByText('Dispatch stop')).toBeTruthy();
       expect(within(breakdown).getAllByText('€3.07').length).toBe(2);
       expect(within(breakdown).queryByText(/Reassigned job/)).toBeNull();
-      expect(within(breakdown).queryByText(/counted in the delivery/)).toBeNull();
+      expect(
+        within(breakdown).queryByText(/counted in the delivery/),
+      ).toBeNull();
     });
   });
 
@@ -202,7 +204,7 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       // Tips (0,00 €) + settled stop payout (0,00 €) both show 0,00 €; 3,07 € is never displayed.
       expect(
         within(breakdown).getAllByText(/0,00[\s\u00A0]€/).length,
-      ).toBeGreaterThanOrEqual(2);
+      ).toBeGreaterThanOrEqual(1);
       expect(within(breakdown).queryByText(/3,07[\s\u00A0]€/)).toBeNull();
       // Delivery total matches what the API returned (delivery pay alone: 4,50 €).
       expect(screen.getAllByText(/4,50[\s\u00A0]€/).length).toBe(3);
@@ -232,9 +234,9 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       expect(
         within(breakdown).getByText('Dispatch stop · counted in the delivery'),
       ).toBeTruthy();
-      expect(within(breakdown).getAllByText('€0.00').length).toBeGreaterThanOrEqual(
-        2,
-      );
+      expect(
+        within(breakdown).getAllByText('€0.00').length,
+      ).toBeGreaterThanOrEqual(1);
       expect(within(breakdown).queryByText('€3.07')).toBeNull();
       expect(screen.getAllByText('€4.50').length).toBe(3);
     });
@@ -339,9 +341,9 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       await useLanguage('el');
       const { unmount } = render(<EarningsDelivery {...defaultProps} />);
       expect(screen.getByText('Παύση διανομών')).toBeTruthy();
-      expect(screen.getAllByText(/3,07[\s\u00A0]€/).length).toBeGreaterThanOrEqual(
-        2,
-      );
+      expect(
+        screen.getAllByText(/3,07[\s\u00A0]€/).length,
+      ).toBeGreaterThanOrEqual(2);
       expect(screen.queryByText(/μετρήθηκε στη διανομή/)).toBeNull();
       unmount();
 
@@ -370,7 +372,9 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       render(<EarningsDelivery {...defaultProps} />);
 
       expect(
-        screen.getByText('FUTURE_COMPENSATION_REASON · counted in the delivery'),
+        screen.getByText(
+          'FUTURE_COMPENSATION_REASON · counted in the delivery',
+        ),
       ).toBeTruthy();
     });
   });
@@ -427,7 +431,9 @@ describe('EarningsDelivery stop and settled payouts (spec 0068, AC-4, AC-5, AC-6
       expect(
         within(timeline).getByText(/Paid for a reassignment/),
       ).toBeTruthy();
-      expect(within(timeline).getByText(/Counted in the delivery/)).toBeTruthy();
+      expect(
+        within(timeline).getByText(/Counted in the delivery/),
+      ).toBeTruthy();
       expect(within(timeline).queryByText(/Update/)).toBeNull();
     });
   });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import {
   act,
   cleanup,
@@ -8,16 +9,23 @@ import {
 } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
-import {
-  CoopWeekCard,
-  CoopWeekLine,
-  REASON_KEYS,
-  ShiftDetails,
-  ShiftRow,
-} from './TimeWorkedSection';
-import { CoopTotals, WorkedShift } from '@app/types/timeWorked';
+import { ShiftJobs } from './ShiftJobs';
+import { WorkedShift } from '@app/types/timeWorked';
+import { EarningsShift } from '@app/types/earnings';
 
-describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', () => {
+// Spec 0090 (AC-5): a shift on Earnings is its title, which opens its figures, breaks and status changes,
+// with the jobs under it. These cases came from the old TimeWorkedSection tests.
+
+// The shift with no jobs under it; `open` taps the title, where the figures now are.
+const show = (shift: WorkedShift) =>
+  render(<ShiftJobs shift={shift as EarningsShift}>{null}</ShiftJobs>);
+const open = (shift: WorkedShift) => {
+  const view = show(shift);
+  fireEvent.press(screen.getByTestId('time-worked-shift'));
+  return view;
+};
+
+describe('ShiftJobs (specs 0040 AC-11, 0042 AC-6, 0090 AC-5)', () => {
   const sampleShift: WorkedShift = {
     startedAt: '2026-11-20T10:00:00.000Z',
     startedBeforeRange: false,
@@ -70,62 +78,30 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
     ],
   };
 
-  const sampleTotals: CoopTotals = {
-    thisWeek: {
-      weekStart: '2026-11-16',
-      tooFewRiders: false,
-      workSeconds: 152100, // 42h 15m
-      unpaidShare: 0.25, // 25%
-      centsPerHour: 1250, // €12.50/h
-    },
-    lastWeek: {
-      weekStart: '2026-11-09',
-      tooFewRiders: true,
-    },
-  };
+  describe('the title and what it opens', () => {
+    it('the title names the times and keeps the figures folded', () => {
+      show(sampleShift);
 
-  describe('REASON_KEYS', () => {
-    it('defines mapping for all compensation reasons', () => {
-      expect(REASON_KEYS.CANCELLATION).toBe('earnings_cancelled_job');
-      expect(REASON_KEYS.REASSIGNMENT).toBe('earnings_reassigned_job');
-      // Spec 0068 (AC-5): dispatch stop payouts use their own key, never the reassignment label.
-      expect(REASON_KEYS.DISPATCH_STOP).toBe('earnings_dispatch_stop');
-      expect(REASON_KEYS.DISPATCH_STOP).not.toBe(REASON_KEYS.REASSIGNMENT);
-      expect(REASON_KEYS.WAITING).toBe('earnings_waiting');
-      expect(REASON_KEYS.REMOVAL).toBe('earnings_removal');
-      expect(REASON_KEYS.RETURN_TRIP).toBe('earnings_return_trip');
-      expect(REASON_KEYS.REVIEW).toBe('earnings_review_correction');
+      expect(screen.getByText('Shift 12:00 to 15:12')).toBeTruthy();
+      expect(screen.queryByTestId('time-worked-shift-details')).toBeNull();
+      expect(screen.queryByText(/€38\.50/)).toBeNull();
+      expect(screen.queryByText(/Break/)).toBeNull();
     });
-  });
 
-  describe('ShiftRow (spec 0040 AC-11, spec 0042 AC-6)', () => {
-    it('renders closed shift with duration, money, rate, split, and break', () => {
-      render(<ShiftRow shift={sampleShift} />);
+    it('opened, it shows time, money, money per hour, the split and the break', () => {
+      open(sampleShift);
 
-      // Shift header exists
-      expect(screen.getByTestId('time-worked-shift')).toBeTruthy();
-
-      // Duration and money (spec 0084, AC-4)
-      expect(screen.getByText(/3 h 12 min/)).toBeTruthy();
-      expect(screen.getByText(/€38.50/)).toBeTruthy();
-      expect(screen.getByText(/€12.03\/h/)).toBeTruthy();
-
-      // Split line
+      expect(screen.getByText('3 h 12 min · €38.50 · €12.03/h')).toBeTruthy();
       expect(
         screen.getByText(
-          i18n.t('translations:time_worked_split', {
-            job: '2 h 0 min',
-            wait: '12 min',
-            unpaid: '1 h 0 min',
-          }),
+          'Jobs 2 h 0 min · Paid waiting 12 min · Unpaid 1 h 0 min',
         ),
       ).toBeTruthy();
-
-      // Break line
-      expect(screen.getByText(/Break/)).toBeTruthy();
+      expect(screen.getByText('Break 13:00 to 13:15')).toBeTruthy();
+      expect(screen.queryByText(/added later/)).toBeNull();
     });
 
-    it('renders open shift when endedAt is null and omits /h when centsPerHour is null', () => {
+    it('an open shift reads "so far" and leaves /h out when there is none', () => {
       const openShift: WorkedShift = {
         ...sampleShift,
         endedAt: null,
@@ -136,38 +112,63 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
       const now = jest
         .spyOn(Date, 'now')
         .mockReturnValue(Date.parse(openShift.startedAt) + 60 * 60 * 1000);
-      render(<ShiftRow shift={openShift} />);
+      open(openShift);
       now.mockRestore();
 
-      expect(
-        screen.getByText(
-          new RegExp(
-            i18n.t('translations:time_worked_shift_open', { start: '12:00' }),
-          ),
-        ),
-      ).toBeTruthy();
+      expect(screen.getByText('Shift from 12:00, so far')).toBeTruthy();
+      expect(screen.getByText('3 h 12 min · €38.50')).toBeTruthy();
       expect(screen.queryByText(/\/h/)).toBeNull();
     });
 
-    it('renders "Continues from <day>" when continuesFrom prop is provided (AC-6)', () => {
-      render(<ShiftRow shift={sampleShift} continuesFrom="2026-11-19" />);
+    it('in Greek the titles read «Βάρδια 12:00 – 15:12» and «Βάρδια από 12:00, μέχρι στιγμής»', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      show(sampleShift);
+      expect(screen.getByText('Βάρδια 12:00 – 15:12')).toBeTruthy();
+      screen.unmount();
 
-      expect(
-        screen.getByText(
-          i18n.t('translations:earnings_continues_from', {
-            day: 'Thu 19 Nov',
-          }),
-        ),
-      ).toBeTruthy();
+      jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse(sampleShift.startedAt) + 60 * 60 * 1000);
+      show({ ...sampleShift, endedAt: null });
+      expect(screen.getByText('Βάρδια από 12:00, μέχρι στιγμής')).toBeTruthy();
+      cleanup();
+      jest.restoreAllMocks();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
     });
 
-    it('renders "Started before recorded time" when startedBeforeRange is true', () => {
+    it('a screen reader hears the title as a button that is closed, then expanded', () => {
+      show(sampleShift);
+      const head = screen.getByRole('button');
+      expect(head.props.accessibilityState.expanded).toBe(false);
+      fireEvent.press(head);
+      expect(screen.getByRole('button').props.accessibilityState.expanded).toBe(
+        true,
+      );
+    });
+
+    it('draws the jobs it is given, with the title closed or open', () => {
+      render(
+        <ShiftJobs shift={sampleShift as EarningsShift}>
+          <Text>a job</Text>
+        </ShiftJobs>,
+      );
+      expect(screen.getByText('a job')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('time-worked-shift'));
+      expect(screen.getByText('a job')).toBeTruthy();
+    });
+
+    it('says "Started before these days" under the closed title when startedBeforeRange is true', () => {
       const earlierShift: WorkedShift = {
         ...sampleShift,
         startedBeforeRange: true,
       };
-      render(<ShiftRow shift={earlierShift} />);
+      show(earlierShift);
 
+      // Seen with the title closed.
       expect(
         screen.getByText(i18n.t('translations:time_worked_started_before')),
       ).toBeTruthy();
@@ -178,7 +179,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
         ...sampleShift,
         lateMoneyCents: 500,
       };
-      render(<ShiftRow shift={lateShift} />);
+      open(lateShift);
 
       expect(
         screen.getByText(
@@ -190,7 +191,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
     });
 
     it('toggles ShiftDetails on press', () => {
-      render(<ShiftRow shift={sampleShift} />);
+      show(sampleShift);
 
       expect(screen.queryByTestId('time-worked-shift-details')).toBeNull();
 
@@ -215,7 +216,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftWithShortBreak} />);
+        open(shiftWithShortBreak);
 
         // Europe/Athens is UTC+2 in November, so 11:35 UTC -> 13:35
         expect(screen.getByText('Break at 13:35, under a minute')).toBeTruthy();
@@ -234,7 +235,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftWithLongBreak} />);
+        open(shiftWithLongBreak);
 
         expect(screen.getByText('Break 13:00 to 13:15')).toBeTruthy();
         expect(screen.queryByText(/under a minute/)).toBeNull();
@@ -251,7 +252,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftWithShortBreak} />);
+        open(shiftWithShortBreak);
 
         // The old wording "Break 13:35 to 13:35" must not appear
         expect(screen.queryByText('Break 13:35 to 13:35')).toBeNull();
@@ -272,7 +273,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftWith60sBreak} />);
+        open(shiftWith60sBreak);
 
         expect(screen.getByText('Break 13:00 to 13:01')).toBeTruthy();
         expect(screen.queryByText('Break at 13:00, under a minute')).toBeNull();
@@ -290,7 +291,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shift59sBreak} />);
+        open(shift59sBreak);
 
         expect(screen.getByText('Break at 13:35, under a minute')).toBeTruthy();
         expect(screen.queryByText('Break 13:35 to 13:35')).toBeNull();
@@ -307,7 +308,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftCrossingMinute} />);
+        open(shiftCrossingMinute);
 
         expect(screen.getByText('Break at 13:35, under a minute')).toBeTruthy();
         expect(screen.queryByText('Break 13:35 to 13:36')).toBeNull();
@@ -324,7 +325,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftZeroLength} />);
+        open(shiftZeroLength);
 
         expect(screen.getByText('Break at 13:35, under a minute')).toBeTruthy();
         expect(screen.queryByText('Break 13:35 to 13:35')).toBeNull();
@@ -344,7 +345,7 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
             },
           ],
         };
-        render(<ShiftRow shift={shiftWithBoth} />);
+        open(shiftWithBoth);
 
         expect(screen.getByText('Break 13:00 to 13:15')).toBeTruthy();
         expect(screen.getByText('Break at 13:35, under a minute')).toBeTruthy();
@@ -352,9 +353,9 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
     });
   });
 
-  describe('ShiftDetails', () => {
+  describe('status changes', () => {
     it('renders status changes with time, from/to status, and cause', () => {
-      render(<ShiftDetails shift={sampleShift} />);
+      open(sampleShift);
 
       expect(
         screen.getByText(i18n.t('translations:time_worked_details_status')),
@@ -381,141 +382,6 @@ describe('TimeWorkedSection exports (spec 0040 AC-11, AC-12, spec 0042 AC-6)', (
           }),
         ),
       ).toBeTruthy();
-    });
-  });
-
-  describe('CoopWeekLine and CoopWeekCard (spec 0040 AC-12)', () => {
-    it('shows too few riders sentence when tooFewRiders is true', () => {
-      render(
-        <CoopWeekLine
-          label="Last week"
-          week={{ weekStart: '2026-11-09', tooFewRiders: true }}
-          currencyCode="EUR"
-        />,
-      );
-
-      expect(screen.getByText('Last week')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:time_worked_too_few')),
-      ).toBeTruthy();
-    });
-
-    it('shows hours, unpaid share, and hourly rate when figures are present', () => {
-      render(
-        <CoopWeekLine
-          label="This week"
-          week={{
-            weekStart: '2026-11-16',
-            tooFewRiders: false,
-            workSeconds: 152100,
-            unpaidShare: 0.25,
-            centsPerHour: 1250,
-          }}
-          currencyCode="EUR"
-        />,
-      );
-
-      expect(screen.getByText('This week')).toBeTruthy();
-      expect(
-        screen.getByText(
-          i18n.t('translations:time_worked_coop_line', {
-            hours: '42 h 15 min',
-            share: '25%',
-            rate: i18n.t('translations:time_worked_per_hour', {
-              amount: '€12.50',
-            }),
-          }),
-        ),
-      ).toBeTruthy();
-    });
-
-    it('shows "—" for rate when centsPerHour is null', () => {
-      render(
-        <CoopWeekLine
-          label="This week"
-          week={{
-            weekStart: '2026-11-16',
-            tooFewRiders: false,
-            workSeconds: 152100,
-            unpaidShare: 0.25,
-            centsPerHour: null,
-          }}
-          currencyCode="EUR"
-        />,
-      );
-
-      expect(
-        screen.getByText(
-          i18n.t('translations:time_worked_coop_line', {
-            hours: '42 h 15 min',
-            share: '25%',
-            rate: '—',
-          }),
-        ),
-      ).toBeTruthy();
-    });
-
-    it('CoopWeekCard renders both thisWeek and lastWeek', () => {
-      render(<CoopWeekCard totals={sampleTotals} currencyCode="EUR" />);
-
-      expect(screen.getByTestId('coop-week-card')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:time_worked_coop_title')),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:time_worked_this_week')),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:time_worked_last_week')),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:time_worked_too_few')),
-      ).toBeTruthy();
-    });
-  });
-
-  // Row 237 (item 2): open shift in Greek («Έναρξη …, ακόμη ανοιχτή») starts with Έ and gets U+200A.
-  describe('leading accent room on open shift (row 237, item 2)', () => {
-    afterEach(async () => {
-      jest.restoreAllMocks();
-      cleanup();
-      if (i18n.language !== 'en') {
-        await act(async () => {
-          await i18n.changeLanguage('en');
-        });
-      }
-    });
-
-    it('prepends U+200A to an open shift line in Greek and adds none in English', async () => {
-      // Still open on its start day, so the line keeps its plain clock time (row 231 adds the day only when
-      // an open shift has run into a later day).
-      jest
-        .spyOn(Date, 'now')
-        .mockReturnValue(Date.parse('2026-11-20T14:00:00.000Z'));
-      const openShift: WorkedShift = { ...sampleShift, endedAt: null };
-
-      const enView = render(<ShiftRow shift={openShift} />);
-      const enTextNode = enView.getByText(/From 12:00, still open/, {
-        normalizer: s => s,
-      });
-      const enFirstPart = Array.isArray(enTextNode.props.children)
-        ? String(enTextNode.props.children[0])
-        : String(enTextNode.props.children);
-      expect(enFirstPart.charCodeAt(0)).not.toBe(0x200a);
-      enView.unmount();
-
-      await act(async () => {
-        await i18n.changeLanguage('el');
-      });
-      const elView = render(<ShiftRow shift={openShift} />);
-      const elTextNode = elView.getByText(/\u200AΈναρξη 12:00, ακόμη ανοιχτή/, {
-        normalizer: s => s,
-      });
-      const elFirstPart = Array.isArray(elTextNode.props.children)
-        ? String(elTextNode.props.children[0])
-        : String(elTextNode.props.children);
-      expect(elFirstPart.charCodeAt(0)).toBe(0x200a);
-      expect(elFirstPart).toBe('\u200AΈναρξη 12:00, ακόμη ανοιχτή');
     });
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { AxiosError } from 'axios';
 import i18n from '@app/localization/i18n';
 import { Earnings } from './Earnings';
@@ -19,9 +19,6 @@ jest.mock('@app/hooks/useReviewRequests', () => ({
 }));
 jest.mock('@app/services/reviewSeen', () => ({
   useReviewSeen: jest.fn(() => []),
-}));
-jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
-  StatementsSection: () => null,
 }));
 
 // Spec 0078 (AC-9): time worked refuses days older than the co-op keeps, with TIME_WORKED_NOT_KEPT. The
@@ -70,9 +67,9 @@ describe('Earnings: days whose hours are no longer kept (spec 0078, AC-9)', () =
     failWith(refusal('TIME_WORKED_NOT_KEPT', NOT_KEPT.en));
     render(<Earnings navigation={navigation} {...({} as any)} />);
 
-    expect(screen.getByTestId('earnings-could-not-load').props.children).toBe(
-      NOT_KEPT.en,
-    );
+    const page = within(screen.getByTestId('earnings-could-not-load'));
+    expect(page.getByText(NOT_KEPT.en)).toBeTruthy();
+    expect(page.getByText('Try again')).toBeTruthy();
     expect(
       screen.queryByText(i18n.t('translations:earnings_could_not_load_days')),
     ).toBeNull();
@@ -85,18 +82,22 @@ describe('Earnings: days whose hours are no longer kept (spec 0078, AC-9)', () =
     failWith(refusal('TIME_WORKED_NOT_KEPT', NOT_KEPT.en));
     render(<Earnings navigation={navigation} {...({} as any)} />);
 
-    expect(screen.getByTestId('earnings-could-not-load').props.children).toBe(
-      NOT_KEPT.el,
-    );
+    expect(
+      within(screen.getByTestId('earnings-could-not-load')).getByText(
+        NOT_KEPT.el,
+      ),
+    ).toBeTruthy();
   });
 
   it('another refusal still reads "could not load" as before', () => {
     failWith(refusal('SOMETHING_ELSE', 'Something else went wrong.'));
     render(<Earnings navigation={navigation} {...({} as any)} />);
 
-    expect(screen.getByTestId('earnings-could-not-load').props.children).toBe(
-      i18n.t('translations:earnings_could_not_load_days'),
-    );
+    expect(
+      within(screen.getByTestId('earnings-could-not-load')).getByText(
+        i18n.t('translations:earnings_could_not_load_days'),
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText(NOT_KEPT.en)).toBeNull();
   });
 });

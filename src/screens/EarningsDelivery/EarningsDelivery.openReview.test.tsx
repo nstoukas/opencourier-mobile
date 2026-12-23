@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshControl } from 'react-native';
+import { RefreshControl, StyleSheet } from 'react-native';
 import {
   act,
   cleanup,
@@ -14,16 +14,21 @@ import i18n from '@app/localization/i18n';
 import enTranslations from '@app/localization/en/translations';
 import elTranslations from '@app/localization/el/translations';
 import { setAppLocale } from '@app/utilities/locale';
+import { color } from '@app/styles/theme';
 import { EarningsDelivery } from './EarningsDelivery';
 import { useEarningsDelivery } from '@app/hooks/useEarnings';
 import { client } from '@app/services/Client';
 import * as dialog from '@app/services/dialog';
+import * as reviewSeen from '@app/services/reviewSeen';
+import * as reviewNotice from '@app/services/reviewNotice';
 import { MainScreens } from '@app/navigation/main/types';
 import { EarningsDeliveryDetail } from '@app/types/earnings';
 import { PagedList, ReviewRequest } from '@app/types/types';
 
-// Only the job-detail hook is mocked here; useOpenReview, useWithdrawReviewRequest,
-// findOpenReview and reviewService all run for real against the spied HTTP client.
+// Spec 0090 (AC-18): the newest request about this order that was not withdrawn stands in a box above
+// everything, open or answered; "Ask for a review" is a row at the end.
+// Only the job-detail hook is mocked here; useReviewOf, useWithdrawReviewRequest,
+// findReviewOf and reviewService all run for real against the spied HTTP client.
 jest.mock('@app/hooks/useEarnings', () => {
   const actual = jest.requireActual('@app/hooks/useEarnings');
   return {
@@ -38,6 +43,8 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
   let clientPostSpy: jest.SpyInstance;
   let dialogSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
+  let seenSpy: jest.SpyInstance;
+  let clearNoticeSpy: jest.SpyInstance;
 
   const mockNavigation: any = {
     goBack: jest.fn(),
@@ -159,7 +166,16 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
     clientPostSpy = jest.spyOn(client, 'post');
     dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    seenSpy = jest.spyOn(reviewSeen, 'markReviewsSeen').mockResolvedValue();
+    clearNoticeSpy = jest
+      .spyOn(reviewNotice, 'clearReviewNotice')
+      .mockImplementation(async () => {});
   });
+
+  // The review box above everything, and the Ask row at the end.
+  const box = () => within(screen.getByTestId('earnings-review'));
+  const askRow = () => screen.getByTestId('earnings-review-ask');
+  const rowIsOff = () => askRow().props.accessibilityState.disabled === true;
 
   afterEach(async () => {
     // Unmount before clearing caches or changing language so hooks do not update outside act().
@@ -169,53 +185,70 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
     clientPostSpy.mockRestore();
     dialogSpy.mockRestore();
     consoleLogSpy.mockRestore();
+    seenSpy.mockRestore();
+    clearNoticeSpy.mockRestore();
     await useLanguage('en');
     jest.useRealTimers();
   });
 
   describe('showing an open review with due date or overdue (clause 1)', () => {
-    it('shows "Review request open", due date in Europe/Athens co-op time, and Withdraw; hides Ask', async () => {
+    it('shows "Review request open", the topic, the words, the due date in co-op time and Withdraw; hides Ask', async () => {
       clientGetSpy.mockResolvedValueOnce(makePageResponse([makeReview()]));
 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByText('Review request open')).toBeTruthy();
+      expect(box().getByText('Review request open')).toBeTruthy();
+      expect(box().getByText('Pay')).toBeTruthy();
+      expect(box().getByText('Wait time looks missing')).toBeTruthy();
       // 2026-12-12T22:30:00.000Z in Europe/Athens (UTC+2) is 13 Dec, 00:30 (not 12 Dec, 22:30 UTC).
       expect(
-        reviewCard.getByText('A representative answers by 13 Dec, 00:30'),
+        box().getByText('A representative answers by 13 December 2026, 00:30'),
       ).toBeTruthy();
-      expect(reviewCard.queryByText(/12 Dec, 22:30/)).toBeNull();
-      expect(reviewCard.getByText('Withdraw')).toBeTruthy();
-      expect(reviewCard.queryByText('Ask for a review')).toBeNull();
+      expect(box().getByText('Withdraw')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
+      expect(screen.queryByText('Ask for a review')).toBeNull();
       expect(
-        reviewCard.queryByText(i18n.t('translations:review_overdue')),
+        screen.queryByText(i18n.t('translations:review_overdue')),
       ).toBeNull();
       expect(clientGetSpy).toHaveBeenCalledWith('review-requests', {
         params: { page: 1, perPage: 100 },
       });
     });
 
-    it('shows the Greek heading (review_open_title), co-op time due date, and Withdraw in el', async () => {
+    it('stands above everything else on the page', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([makeReview()]));
+
+      renderScreen();
+      await settle();
+
+      const texts = screen
+        .getAllByText(/.*/s)
+        .map(node => [node.props.children].flat().join(''));
+      expect(texts.indexOf('Review request open')).toBeGreaterThan(-1);
+      // The total is the first thing of the job itself.
+      expect(texts.indexOf('Review request open')).toBeLessThan(
+        texts.indexOf('€3.50'),
+      );
+    });
+
+    it('shows the Greek heading, co-op time due date and Withdraw in el', async () => {
       await useLanguage('el');
       clientGetSpy.mockResolvedValueOnce(makePageResponse([makeReview()]));
 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByText('Ανοιχτό αίτημα επανεξέτασης')).toBeTruthy();
-      // Co-op wall clock is 13 <Greek Dec>, 00:30 regardless of the host machine's TZ.
+      expect(box().getByText('Ανοιχτό αίτημα επανεξέτασης')).toBeTruthy();
       expect(
-        reviewCard.getByText(/Ένας εκπρόσωπος απαντά έως 13 .+, 00:30/),
+        box().getByText(/Ένας εκπρόσωπος απαντά έως 13 .+, 00:30/),
       ).toBeTruthy();
-      expect(reviewCard.queryByText(/22:30/)).toBeNull();
-      expect(reviewCard.getByText('Ανάκληση')).toBeTruthy();
-      expect(reviewCard.queryByText('Αίτημα επανεξέτασης')).toBeNull();
+      expect(box().queryByText(/22:30/)).toBeNull();
+      expect(box().getByText('Ανάκληση')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
     });
 
-    it('shows the overdue text instead of the due date when overdue is true', async () => {
+    it('shows the overdue text, in red, instead of the due date when overdue is true', async () => {
       clientGetSpy.mockResolvedValueOnce(
         makePageResponse([makeReview({ overdue: true })]),
       );
@@ -223,14 +256,39 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByText('Review request open')).toBeTruthy();
-      expect(
-        reviewCard.getByText('Overdue. A representative has not answered yet.'),
-      ).toBeTruthy();
-      expect(reviewCard.queryByText(/A representative answers by/)).toBeNull();
-      expect(reviewCard.getByText('Withdraw')).toBeTruthy();
-      expect(reviewCard.queryByText('Ask for a review')).toBeNull();
+      const overdue = box().getByText(
+        'Overdue. A representative has not answered yet.',
+      );
+      expect(StyleSheet.flatten(overdue.props.style).color).toBe(
+        color.destructive,
+      );
+      expect(box().queryByText(/A representative answers by/)).toBeNull();
+      expect(box().getByText('Withdraw')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
+    });
+
+    it('says "(text erased)" where the words of an open request were erased', async () => {
+      clientGetSpy.mockResolvedValueOnce(
+        makePageResponse([
+          makeReview({ note: '', textErasedAt: '2026-12-11T00:00:00.000Z' }),
+        ]),
+      );
+
+      renderScreen();
+      await settle();
+
+      expect(box().getByText('(text erased)')).toBeTruthy();
+    });
+
+    it('marks nothing as read and clears no notice for an open one', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([makeReview()]));
+
+      renderScreen();
+      await settle();
+      screen.unmount();
+
+      expect(seenSpy).not.toHaveBeenCalled();
+      expect(clearNoticeSpy).not.toHaveBeenCalled();
     });
 
     it('finds an open review on a later page of GET review-requests using perPage 100', async () => {
@@ -261,10 +319,10 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
+      const reviewCard = box();
       expect(reviewCard.getByText('Review request open')).toBeTruthy();
       expect(
-        reviewCard.getByText('A representative answers by 13 Jul, 00:15'),
+        reviewCard.getByText('A representative answers by 13 July 2026, 00:15'),
       ).toBeTruthy();
       expect(reviewCard.queryByText('Ask for a review')).toBeNull();
       expect(clientGetSpy).toHaveBeenCalledTimes(2);
@@ -276,28 +334,18 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       });
     });
 
-    it('ignores requests for another delivery, general requests, and ANSWERED or WITHDRAWN requests for this delivery', async () => {
+    it('draws no box for another delivery, a general request or a withdrawn one, and draws Ask', async () => {
       clientGetSpy.mockResolvedValueOnce(
         makePageResponse([
           makeReview({
             id: 'rev-other-del',
-            status: 'OPEN',
             delivery: {
               id: 'del-other',
               pickupName: 'Other Shop',
               createdAt: '2026-12-10T08:00:00.000Z',
             },
           }),
-          makeReview({
-            id: 'rev-general',
-            status: 'OPEN',
-            delivery: null,
-          }),
-          makeReview({
-            id: 'rev-answered',
-            status: 'ANSWERED',
-            answeredAt: '2026-12-11T09:00:00.000Z',
-          }),
+          makeReview({ id: 'rev-general', delivery: null }),
           makeReview({
             id: 'rev-withdrawn',
             status: 'WITHDRAWN',
@@ -309,10 +357,9 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
-      expect(reviewCard.queryByText('Withdraw')).toBeNull();
-      expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
+      expect(screen.queryByText('Withdraw')).toBeNull();
+      expect(rowIsOff()).toBe(false);
     });
 
     it('stops reading after 5 pages (never asks for page 6) and shows Ask when not found', async () => {
@@ -337,9 +384,8 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
+      expect(rowIsOff()).toBe(false);
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
       expect(clientGetSpy).toHaveBeenCalledTimes(5);
       expect(clientGetSpy.mock.calls.map(c => c[1]?.params)).toEqual([
         { page: 1, perPage: 100 },
@@ -348,6 +394,91 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
         { page: 4, perPage: 100 },
         { page: 5, perPage: 100 },
       ]);
+    });
+  });
+
+  describe('an answered request (spec 0090, AC-18)', () => {
+    const answered = (overrides: Partial<ReviewRequest> = {}) =>
+      makeReview({
+        id: 'rev-answered',
+        status: 'ANSWERED',
+        outcome: 'CHANGED',
+        answer: 'We added the waiting time',
+        answeredAt: '2026-12-10T22:30:00.000Z',
+        correctionCents: 120,
+        correctionCurrency: 'EUR',
+        ...overrides,
+      });
+
+    it('shows the outcome, the answer, the correction and the day, keeps Ask and offers no Withdraw', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+
+      renderScreen();
+      await settle();
+
+      expect(box().getByText('Changed and put right')).toBeTruthy();
+      expect(box().getByText('We added the waiting time')).toBeTruthy();
+      expect(box().getByText('€1.20 added to your pay')).toBeTruthy();
+      // Co-op time: past midnight in Athens.
+      expect(box().getByText('Answered 11 December 2026, 00:30')).toBeTruthy();
+      expect(screen.queryByText('Withdraw')).toBeNull();
+      expect(rowIsOff()).toBe(false);
+    });
+
+    it('a decision that stands says so and names no correction', async () => {
+      clientGetSpy.mockResolvedValueOnce(
+        makePageResponse([
+          answered({ outcome: 'STANDS', correctionCents: null }),
+        ]),
+      );
+
+      renderScreen();
+      await settle();
+
+      expect(box().getByText('The decision stands')).toBeTruthy();
+      expect(box().queryByText(/added to your pay/)).toBeNull();
+    });
+
+    it('says "(text erased)" where the answer was erased', async () => {
+      clientGetSpy.mockResolvedValueOnce(
+        makePageResponse([
+          answered({ answer: '', textErasedAt: '2026-12-11T00:00:00.000Z' }),
+        ]),
+      );
+
+      renderScreen();
+      await settle();
+
+      expect(box().getByText('(text erased)')).toBeTruthy();
+    });
+
+    it('a newer withdrawn request does not hide the answered one', async () => {
+      clientGetSpy.mockResolvedValueOnce(
+        makePageResponse([
+          makeReview({ id: 'rev-w', status: 'WITHDRAWN' }),
+          answered(),
+        ]),
+      );
+
+      renderScreen();
+      await settle();
+
+      expect(box().getByText('Changed and put right')).toBeTruthy();
+    });
+
+    it('clears the notice on opening, and counts the answer as read only on leaving', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+
+      renderScreen();
+      await settle();
+
+      expect(clearNoticeSpy).toHaveBeenCalledTimes(1);
+      expect(seenSpy).not.toHaveBeenCalled();
+
+      screen.unmount();
+
+      expect(seenSpy).toHaveBeenCalledTimes(1);
+      expect(seenSpy).toHaveBeenCalledWith(['rev-answered']);
     });
   });
 
@@ -395,8 +526,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      fireEvent.press(reviewCard.getByText('Withdraw'));
+      fireEvent.press(box().getByText('Withdraw'));
 
       // Confirm dialog must open first; no network POST yet.
       expect(dialogSpy).toHaveBeenCalledTimes(1);
@@ -428,11 +558,10 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
       expect(clientGetSpy).toHaveBeenCalledTimes(2);
 
-      // Once the list shows no open request, Ask for a review returns.
-      const updatedCard = within(screen.getByTestId('earnings-review'));
-      expect(updatedCard.queryByText('Review request open')).toBeNull();
-      expect(updatedCard.queryByText('Withdraw')).toBeNull();
-      expect(updatedCard.getByText('Ask for a review')).toBeTruthy();
+      // Once the list shows no open request, the box goes and Ask returns.
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
+      expect(screen.queryByText('Withdraw')).toBeNull();
+      expect(screen.getByText('Ask for a review')).toBeTruthy();
     });
 
     it('does not withdraw if the rider taps Keep it instead of confirming', async () => {
@@ -443,14 +572,13 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      fireEvent.press(reviewCard.getByText('Withdraw'));
+      fireEvent.press(box().getByText('Withdraw'));
 
       expect(dialogSpy).toHaveBeenCalledTimes(1);
       // Cancel button has no onPress; nothing is sent and the open review stays shown.
       expect(clientPostSpy).not.toHaveBeenCalled();
-      expect(reviewCard.getByText('Review request open')).toBeTruthy();
-      expect(reviewCard.queryByText('Ask for a review')).toBeNull();
+      expect(box().getByText('Review request open')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
     });
 
     it('keeps showing the open review and alerts when withdrawing fails', async () => {
@@ -463,9 +591,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       renderScreen();
       await settle();
 
-      fireEvent.press(
-        within(screen.getByTestId('earnings-review')).getByText('Withdraw'),
-      );
+      fireEvent.press(box().getByText('Withdraw'));
       const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
         buttons![0].onPress!();
@@ -476,9 +602,8 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
         title: i18n.t('translations:review_withdraw_failed_title'),
         body: i18n.t('translations:review_send_no_connection'),
       });
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByText('Review request open')).toBeTruthy();
-      expect(reviewCard.queryByText('Ask for a review')).toBeNull();
+      expect(box().getByText('Review request open')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
     });
 
     it('keeps Withdraw disabled after withdraw is accepted until the reread resolves, preventing a second withdraw, then shows Ask', async () => {
@@ -559,16 +684,15 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
       await settle();
 
-      const updatedCard = within(screen.getByTestId('earnings-review'));
-      expect(updatedCard.queryByText('Review request open')).toBeNull();
-      expect(updatedCard.queryByText('Withdraw')).toBeNull();
-      expect(updatedCard.getByText('Ask for a review')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
+      expect(screen.queryByText('Withdraw')).toBeNull();
+      expect(screen.getByText('Ask for a review')).toBeTruthy();
       expect(clientPostSpy).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('never offering a second request (clause 3)', () => {
-    it('hides Ask for a review and shows a spinner while the open request is loading', async () => {
+    it('draws the row off while the requests are read, and no box', async () => {
       let resolveList!: (value: any) => void;
       clientGetSpy.mockReturnValueOnce(
         new Promise(resolve => {
@@ -578,35 +702,34 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
 
       renderScreen();
 
-      // Still loading: Ask button must stay hidden so it cannot flash and be tapped.
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.getByTestId('earnings-review-loading')).toBeTruthy();
-      expect(reviewCard.queryByText('Ask for a review')).toBeNull();
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
+      // Still loading: the row is there but off, so it cannot be tapped.
+      expect(rowIsOff()).toBe(true);
+      expect(screen.getByText('Checking for a review request')).toBeTruthy();
+      fireEvent.press(askRow());
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
 
-      // Now the list arrives with an open request: transitions straight to the open card.
+      // Now the list arrives with an open request: the row goes and the box comes.
       resolveList(makePageResponse([makeReview()]));
       await settle();
 
-      const loadedCard = within(screen.getByTestId('earnings-review'));
-      expect(loadedCard.queryByTestId('earnings-review-loading')).toBeNull();
-      expect(loadedCard.getByText('Review request open')).toBeTruthy();
-      expect(loadedCard.queryByText('Ask for a review')).toBeNull();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
+      expect(box().getByText('Review request open')).toBeTruthy();
     });
 
-    it('shows Ask for a review when there is no open request and navigates to RequestReview on press', async () => {
+    it('works when there is no request, and passes on the label and the pay day', async () => {
       clientGetSpy.mockResolvedValueOnce(makePageResponse([]));
 
       renderScreen();
       await settle();
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.queryByTestId('earnings-review-loading')).toBeNull();
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
-      const askButton = reviewCard.getByText('Ask for a review');
-      expect(askButton).toBeTruthy();
+      expect(rowIsOff()).toBe(false);
+      expect(screen.queryByText('Checking for a review request')).toBeNull();
+      expect(
+        screen.getByText('Something wrong with the offer or the pay?'),
+      ).toBeTruthy();
 
-      fireEvent.press(askButton);
+      fireEvent.press(askRow());
       expect(mockNavigation.navigate).toHaveBeenCalledWith(
         MainScreens.RequestReview,
         {
@@ -617,8 +740,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
     });
 
-    it('gives the loading spinner the review_open_loading accessibility label in en and el', async () => {
-      // Both translation files must define the screen-reader label for the loading spinner.
+    it('tells a screen reader it is checking, in en and el', async () => {
       expect(enTranslations.review_open_loading).toBe(
         'Checking for a review request',
       );
@@ -626,56 +748,39 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
         'Έλεγχος για αίτημα επανεξέτασης',
       );
 
-      // Keep the first read pending so the spinner stays visible.
       clientGetSpy.mockReturnValueOnce(new Promise(() => {}));
-
       renderScreen();
-
-      const enCard = within(screen.getByTestId('earnings-review'));
-      const enSpinner = enCard.getByTestId('earnings-review-loading');
-      expect(enSpinner.props.accessibilityLabel).toBe(
-        'Checking for a review request',
-      );
-      expect(enCard.getByLabelText('Checking for a review request')).toBe(
-        enSpinner,
+      expect(askRow().props.accessibilityLabel).toBe(
+        'Ask for a review, Checking for a review request',
       );
 
-      // Unmount and check the Greek label as well.
       cleanup();
       queryClient.clear();
       await useLanguage('el');
       clientGetSpy.mockReturnValueOnce(new Promise(() => {}));
-
       renderScreen();
-
-      const elCard = within(screen.getByTestId('earnings-review'));
-      const elSpinner = elCard.getByTestId('earnings-review-loading');
-      expect(elSpinner.props.accessibilityLabel).toBe(
-        'Έλεγχος για αίτημα επανεξέτασης',
-      );
-      expect(elCard.getByLabelText('Έλεγχος για αίτημα επανεξέτασης')).toBe(
-        elSpinner,
+      expect(askRow().props.accessibilityLabel).toBe(
+        'Αίτημα επανεξέτασης, Έλεγχος για αίτημα επανεξέτασης',
       );
     });
 
-    it('shows Ask for a review when GET review-requests fails (cannot be read)', async () => {
+    it('draws the row, and it works, when the requests cannot be read', async () => {
       clientGetSpy.mockRejectedValue(new Error('No connection'));
 
       renderScreen();
-      // Advance past useOpenReview's single 1 s retry delay so the failed read settles.
+      // Advance past useReviewOf's single 1 s retry delay so the failed read settles.
       await act(async () => {
         await jest.advanceTimersByTimeAsync(1500);
       });
 
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.queryByTestId('earnings-review-loading')).toBeNull();
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
-      expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
+      expect(rowIsOff()).toBe(false);
+      fireEvent.press(askRow());
+      expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
     });
 
-    it('retries a failed first read exactly once (2 calls, not 4), then hides the spinner and shows Ask', async () => {
-      // Do not set `retry` on the QueryClient defaults: useOpenReview's own `retry: 1` must decide
-      // the retry count. `retryDelay: 0` keeps the retry immediate under Jest.
+    it('retries a failed first read exactly once (2 calls, not 4)', async () => {
+      // Do not set `retry` on the QueryClient defaults: useReviewOf's own `retry: 1` must decide.
       const defaultRetryClient = new QueryClient({
         defaultOptions: {
           queries: { retryDelay: 0, gcTime: Infinity },
@@ -691,46 +796,29 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
       await settle();
 
-      // One initial try plus one retry for page 1, not React Query's default of four calls.
       expect(clientGetSpy).toHaveBeenCalledTimes(2);
-      expect(clientGetSpy).toHaveBeenNthCalledWith(1, 'review-requests', {
-        params: { page: 1, perPage: 100 },
-      });
-      expect(clientGetSpy).toHaveBeenNthCalledWith(2, 'review-requests', {
-        params: { page: 1, perPage: 100 },
-      });
-
-      const reviewCard = within(screen.getByTestId('earnings-review'));
-      expect(reviewCard.queryByTestId('earnings-review-loading')).toBeNull();
-      expect(reviewCard.queryByText('Review request open')).toBeNull();
-      expect(reviewCard.getByText('Ask for a review')).toBeTruthy();
+      expect(rowIsOff()).toBe(false);
 
       cleanup();
       defaultRetryClient.clear();
     });
 
-    it('refetches the open review request on pull-to-refresh', async () => {
+    it('refetches the review request on pull-to-refresh', async () => {
       clientGetSpy
         .mockResolvedValueOnce(makePageResponse([]))
         .mockResolvedValueOnce(makePageResponse([makeReview()]));
 
       renderScreen();
       await settle();
-
-      expect(
-        within(screen.getByTestId('earnings-review')).getByText(
-          'Ask for a review',
-        ),
-      ).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review')).toBeNull();
 
       act(() => {
         screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
       });
       await settle();
 
-      const refreshedCard = within(screen.getByTestId('earnings-review'));
-      expect(refreshedCard.getByText('Review request open')).toBeTruthy();
-      expect(refreshedCard.queryByText('Ask for a review')).toBeNull();
+      expect(box().getByText('Review request open')).toBeTruthy();
+      expect(screen.queryByTestId('earnings-review-ask')).toBeNull();
       expect(clientGetSpy).toHaveBeenCalledTimes(2);
     });
   });

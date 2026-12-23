@@ -8,12 +8,12 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
 import { client } from '@app/services/Client';
-import { StatementsSection } from './StatementsSection';
+import { Statements } from './Statements';
 
 // The real statementsApi runs here; only the server and the native download are stand ins, so these tests
 // see what a rider sees and whether a file was ever asked for.
@@ -32,12 +32,12 @@ const NOT_KEPT = {
   en: 'The hours of these days are no longer kept. Choose later days.',
   el: 'Οι ώρες αυτών των ημερών δεν κρατιούνται πια. Διαλέξτε μεταγενέστερες ημέρες.',
 } as const;
-const FAILED = 'The statement could not be opened. Try again.';
+const FAILED = 'The statement did not open';
 
-// Spec 0078 (AC-9), decision 46.62: Statements on the Earnings screen. A month the server no longer lists
+// Spec 0078 (AC-9), decision 46.62: the Statements screen (spec 0090, AC-12). A month the server no longer lists
 // (the co-op no longer keeps its hours) is never downloaded; the app says so in the server's words and
 // draws the list again without it.
-describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 46.62)', () => {
+describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)', () => {
   let queryClient: QueryClient;
   let share: jest.SpyInstance;
 
@@ -55,9 +55,16 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
   const renderSection = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <StatementsSection />
+        <Statements
+          navigation={{ goBack: jest.fn() } as any}
+          {...({} as any)}
+        />
       </QueryClientProvider>,
     );
+  const button = (month: string, format: 'PDF' | 'CSV') => {
+    const name = month === '2021-12' ? 'December 2021' : 'October 2026';
+    return screen.findByLabelText(`${format} statement for ${name}`);
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -89,7 +96,7 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
     listsThenDrops();
     renderSection();
 
-    fireEvent.press(await screen.findByTestId('statement-2021-12-pdf'));
+    fireEvent.press(await button('2021-12', 'PDF'));
 
     expect(await screen.findByText(NOT_KEPT.en)).toBeTruthy();
     expect(screen.queryByText(FAILED)).toBeNull();
@@ -111,7 +118,9 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
     listsThenDrops();
     renderSection();
 
-    fireEvent.press(await screen.findByTestId('statement-2021-12-csv'));
+    fireEvent.press(
+      await screen.findByLabelText(/Δεκεμβρίου 2021 σε CSV|2021 σε CSV/),
+    );
 
     expect(await screen.findByText(NOT_KEPT.el)).toBeTruthy();
     expect(mockFetch).not.toHaveBeenCalled();
@@ -135,7 +144,7 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
         .mockResolvedValue({ data });
       renderSection();
 
-      fireEvent.press(await screen.findByTestId('statement-2021-12-pdf'));
+      fireEvent.press(await button('2021-12', 'PDF'));
 
       expect(await screen.findByText(FAILED)).toBeTruthy();
       expect(screen.queryByText(NOT_KEPT.en)).toBeNull();
@@ -148,7 +157,7 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
     listsThenDrops();
     renderSection();
 
-    fireEvent.press(await screen.findByTestId('statement-2026-10-pdf'));
+    fireEvent.press(await button('2026-10', 'PDF'));
 
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
     expect(mockFetch.mock.calls[0][1]).toContain(
@@ -156,5 +165,68 @@ describe('StatementsSection: a month no longer kept (spec 0078, AC-9, decision 4
     );
     expect(screen.queryByText(NOT_KEPT.en)).toBeNull();
     expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  // Spec 0090 (AC-11): a download the rider leaves behind with Back opens nothing and says nothing. The real
+  // statementsApi runs, so this also shows the file does not stay on the phone.
+  describe('leaving during a download', () => {
+    const held = () => {
+      let resolve: (value: unknown) => void = () => undefined;
+      const promise = new Promise(yes => {
+        resolve = yes;
+      });
+      return { promise, resolve };
+    };
+
+    beforeEach(() => {
+      mockGet.mockResolvedValue({
+        data: { error: null, result: { months: ['2026-10'] } },
+      });
+    });
+
+    it.each([
+      ['ios', 200],
+      ['android', 200],
+      ['ios', 500],
+    ] as const)(
+      'on %s, a download answering %s after Back opens nothing, says nothing and leaves no file',
+      async (os, status) => {
+        const real = Platform.OS;
+        Platform.OS = os as typeof Platform.OS;
+        const errors = jest.spyOn(console, 'error');
+        const download = held();
+        mockFetch.mockReturnValue(download.promise);
+        const view = renderSection();
+
+        fireEvent.press(await button('2026-10', 'PDF'));
+        await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+        view.unmount();
+        await act(async () => {
+          download.resolve({
+            info: () => ({ status }),
+            path: () => '/cache/statement-2026-10.pdf',
+          });
+          await new Promise(resolve => setTimeout(resolve, 20));
+        });
+
+        expect(share).not.toHaveBeenCalled();
+        expect(blob.android.actionViewIntent).not.toHaveBeenCalled();
+        expect(blob.fs.unlink).toHaveBeenCalledWith(
+          '/cache/statement-2026-10.pdf',
+        );
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+        Platform.OS = real;
+      },
+    );
+
+    it('a download the rider waits for is opened and kept', async () => {
+      renderSection();
+
+      fireEvent.press(await button('2026-10', 'PDF'));
+
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      expect(blob.fs.unlink).not.toHaveBeenCalled();
+    });
   });
 });

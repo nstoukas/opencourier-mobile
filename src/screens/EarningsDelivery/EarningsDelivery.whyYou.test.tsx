@@ -24,10 +24,10 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
-// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// Row 229: EarningsDelivery reads the rider's review request through React Query; these tests
 // render the screen without a QueryClientProvider.
 jest.mock('@app/hooks/useReviewRequests', () => ({
-  useOpenReview: jest.fn(() => ({
+  useReviewOf: jest.fn(() => ({
     data: null,
     isLoading: false,
     refetch: jest.fn(),
@@ -166,7 +166,7 @@ describe('EarningsDelivery: why you got this (spec 0045, AC-2 to AC-4)', () => {
     expect(card.queryByText('Dispatch gave you this job')).toBeNull();
   });
 
-  it('puts the card under the pay breakdown and above the job details', () => {
+  it('puts it under the pay and above what happened', () => {
     renderWith({ ...savedBefore, whyYou: fairness });
 
     // Every piece of text on the page, in the order it is drawn.
@@ -175,7 +175,7 @@ describe('EarningsDelivery: why you got this (spec 0045, AC-2 to AC-4)', () => {
       .map(node => [node.props.children].flat().join(''));
     const breakdownEnd = texts.lastIndexOf('€4.50');
     const card = texts.indexOf('Why you got this');
-    const details = texts.indexOf(i18n.t('translations:picked_up_from'));
+    const details = texts.indexOf(i18n.t('translations:earnings_timeline'));
     expect(breakdownEnd).toBeGreaterThan(-1);
     expect(details).toBeGreaterThan(-1);
     expect(card).toBeGreaterThan(breakdownEnd);

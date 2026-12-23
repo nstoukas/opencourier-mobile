@@ -11,7 +11,7 @@ jest.mock('@app/hooks/useEarnings', () => ({
   useEarningsDelivery: jest.fn(),
 }));
 jest.mock('@app/hooks/useReviewRequests', () => ({
-  useOpenReview: jest.fn(() => ({ data: null, isLoading: false })),
+  useReviewOf: jest.fn(() => ({ data: null, isLoading: false })),
   useWithdrawReviewRequest: jest.fn(() => ({
     confirmWithdraw: jest.fn(),
     isPending: false,
@@ -94,30 +94,21 @@ describe('EarningsDelivery, the customer was erased (spec 0078, AC-5)', () => {
   });
 
   it.each([
-    ['en', 'Drop off area', 'Customer details erased', 'Paid km', '2.5 km'],
-    [
-      'el',
-      'Περιοχή παράδοσης',
-      'Τα στοιχεία του πελάτη διαγράφηκαν',
-      'Αμειβόμενα km',
-      '2,5 km',
-    ],
+    ['en', 'Customer details erased', 'Pay', 'Νέα Ιωνία'],
+    ['el', 'Τα στοιχεία του πελάτη διαγράφηκαν', 'Αμοιβή', 'Νέα Ιωνία'],
   ] as const)(
-    'in %s the neighbourhood stays, with the line under it, before the paid km',
-    async (language, areaLabel, erased, kmLabel, km) => {
+    'in %s the neighbourhood stays, and the line stands under the top, above the pay',
+    async (language, erased, payTitle, area) => {
       await speak(language);
       show({ ...detail, customerErasedAt: erasedAt });
 
       const texts = pageTexts();
-      const at = texts.indexOf(areaLabel);
-      expect(texts.slice(at, at + 5)).toEqual([
-        areaLabel,
-        'Νέα Ιωνία',
-        erased,
-        kmLabel,
-        km,
-      ]);
+      const places = texts.findIndex(text => text.endsWith(`→ ${area}`));
+      expect(places).toBeGreaterThan(-1);
+      expect(texts.indexOf(erased)).toBeGreaterThan(places);
+      expect(texts.indexOf(erased)).toBeLessThan(texts.indexOf(payTitle));
       expect(texts.filter(text => text === erased)).toHaveLength(1);
+      expect(screen.getByTestId('earnings-customer-erased')).toBeTruthy();
     },
   );
 
@@ -141,11 +132,8 @@ describe('EarningsDelivery, the customer was erased (spec 0078, AC-5)', () => {
     show({ ...detail, dropoffArea: null, customerErasedAt: erasedAt });
 
     const texts = pageTexts();
-    const at = texts.indexOf('Drop off area');
-    expect(texts.slice(at + 1, at + 3)).toEqual([
-      '—',
-      'Customer details erased',
-    ]);
+    expect(texts.some(text => text.endsWith('→ —'))).toBe(true);
+    expect(texts).toContain('Customer details erased');
     expect(texts.join('\n')).not.toMatch(/undefined|null/);
   });
 
@@ -153,12 +141,10 @@ describe('EarningsDelivery, the customer was erased (spec 0078, AC-5)', () => {
   it.each([
     ['customerErasedAt null', { customerErasedAt: null }],
     ['no customerErasedAt (older server)', {}],
-  ])('a delivery with %s looks as before', (_name, field) => {
+  ])('a delivery with %s has no such line', (_name, field) => {
     show({ ...detail, ...field });
 
-    const texts = pageTexts();
-    const at = texts.indexOf('Drop off area');
-    expect(texts.slice(at + 1, at + 3)).toEqual(['Νέα Ιωνία', 'Paid km']);
-    expect(texts).not.toContain('Customer details erased');
+    expect(pageTexts().some(text => text.endsWith('→ Νέα Ιωνία'))).toBe(true);
+    expect(screen.queryByTestId('earnings-customer-erased')).toBeNull();
   });
 });

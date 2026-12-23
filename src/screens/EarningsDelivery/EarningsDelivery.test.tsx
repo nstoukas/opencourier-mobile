@@ -1,6 +1,12 @@
 import React from 'react';
 import { RefreshControl } from 'react-native';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  within,
+} from '@testing-library/react-native';
 import { AxiosError } from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -19,10 +25,10 @@ jest.mock('@app/hooks/useEarnings', () => {
   };
 });
 
-// Row 229: EarningsDelivery reads the rider's open review request through React Query; these tests
+// Row 229: EarningsDelivery reads the rider's review request through React Query; these tests
 // render the screen without a QueryClientProvider and assume no open review is blocking Ask.
 jest.mock('@app/hooks/useReviewRequests', () => ({
-  useOpenReview: jest.fn(() => ({
+  useReviewOf: jest.fn(() => ({
     data: null,
     isLoading: false,
     refetch: jest.fn(),
@@ -140,6 +146,30 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
     ],
   };
 
+  // Every text inside one node, without the hair space a leading Greek accent gets (row 237).
+  const textsIn = (node: any): string[] =>
+    within(node)
+      .getAllByText(/.*/s)
+      .map(text =>
+        [text.props.children]
+          .flat()
+          .join('')
+          .replace(/\u200a/g, ''),
+      );
+
+  // Spec 0090 (AC-17): each timeline line as its day and time, and as "what · who".
+  const timeline = () =>
+    screen.getAllByTestId('earnings-timeline-line').map(line => {
+      const texts = textsIn(line);
+      const clock = texts.findIndex(text => /^\d\d:\d\d$/.test(text));
+      return {
+        when: texts.slice(0, clock + 1).join(', '),
+        words: texts.slice(clock + 1).join(' · '),
+      };
+    });
+  const said = () => timeline().map(line => line.words);
+  const times = () => timeline().map(line => line.when);
+
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-11-20T12:00:00.000Z'));
@@ -167,15 +197,11 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       ).toBeTruthy();
       expect(screen.getByText('€2.00')).toBeTruthy();
 
-      expect(
-        screen.getByText(i18n.t('translations:earnings_distance_fee')),
-      ).toBeTruthy();
+      expect(screen.getByText('Distance fee, 2.5 km')).toBeTruthy();
       expect(screen.getByText('€1.50')).toBeTruthy();
 
       // Does not show single Delivery pay line
-      expect(
-        screen.queryByText(i18n.t('translations:earnings_delivery_pay')),
-      ).toBeNull();
+      expect(screen.queryByText(/Delivery pay/)).toBeNull();
     });
 
     it('shows one "Delivery pay" line when baseFeeCents or distanceFeeCents is null', () => {
@@ -199,16 +225,12 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      expect(
-        screen.getByText(i18n.t('translations:earnings_delivery_pay')),
-      ).toBeTruthy();
+      expect(screen.getByText('Delivery pay, 2.5 km')).toBeTruthy();
       expect(screen.getByText('€3.50')).toBeTruthy();
       expect(
         screen.queryByText(i18n.t('translations:earnings_base_fee')),
       ).toBeNull();
-      expect(
-        screen.queryByText(i18n.t('translations:earnings_distance_fee')),
-      ).toBeNull();
+      expect(screen.queryByText(/Distance fee/)).toBeNull();
     });
 
     it('shows tips, compensations with minutes, and "added later on <day>" for late payments', () => {
@@ -250,12 +272,9 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       // Total money
       expect(
-        screen.getByText(i18n.t('translations:total_earned')),
-      ).toBeTruthy();
-      expect(
         screen.getByText(i18n.t('translations:earnings_total')),
       ).toBeTruthy();
-      expect(screen.getAllByText('€5.80')).toHaveLength(2); // In total card and in breakdown
+      expect(screen.getAllByText('€5.80')).toHaveLength(2); // The amount at the top and the total under Pay
     });
 
     it('shows order code (never full delivery id), pickup business, dropoff area ("—" if null), paid km, and rider job holds', () => {
@@ -269,14 +288,16 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      expect(screen.getByText('Order code')).toBeTruthy();
-      expect(screen.getByText('#el-123')).toBeTruthy();
-      expect(screen.queryByText('del-123')).toBeNull();
-      expect(screen.getByText('Souvlaki Bar')).toBeTruthy();
-      expect(screen.getByText('Dimitriadis')).toBeTruthy();
-      expect(screen.getByText('2.5 km')).toBeTruthy();
+      expect(
+        screen.getByRole('header', { name: 'Order #el-123' }),
+      ).toBeTruthy();
+      expect(screen.queryByText(/del-123/)).toBeNull();
+      expect(screen.getByText('Souvlaki Bar → Dimitriadis')).toBeTruthy();
+      // The paid km stands on the fee line.
+      expect(screen.getByText('Distance fee, 2.5 km')).toBeTruthy();
 
-      // Rider job line
+      // Each time the rider held it.
+      expect(screen.getByText('Friday 20 Nov, 14:00 to 14:20')).toBeTruthy();
       expect(
         screen.getByText('20 min · pickup wait 2 min · Delivered'),
       ).toBeTruthy();
@@ -298,7 +319,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      expect(screen.getByText('—')).toBeTruthy();
+      expect(screen.getByText('Souvlaki Bar → —')).toBeTruthy();
     });
   });
 
@@ -322,28 +343,24 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       expect(lines.length).toBe(sampleDelivery.timeline.length);
 
       // "You" actor
-      expect(screen.getByText('Accepted · You')).toBeTruthy();
+      expect(said()).toContain('Accepted · You');
 
       // "Restaurant" actor
-      expect(
-        screen.getByText('Restaurant marked the food ready · Restaurant'),
-      ).toBeTruthy();
+      expect(said()).toContain('Restaurant marked the food ready · Restaurant');
 
       // "Dispatch" actor
-      expect(screen.getByText('Update · Dispatch')).toBeTruthy();
+      expect(said()).toContain('Update · Dispatch');
 
       // "System" actor
-      expect(screen.getByText('Update · System')).toBeTruthy();
+      expect(said()).toContain('Update · System');
 
       // "Another rider took it"
-      expect(
-        screen.getByText(i18n.t('translations:earnings_event_another_rider')),
-      ).toBeTruthy();
+      expect(said()).toContain(
+        i18n.t('translations:earnings_event_another_rider'),
+      );
 
       // Unknown event type falls back to "Update"
-      expect(
-        screen.getByText(i18n.t('translations:earnings_event_update')),
-      ).toBeTruthy();
+      expect(said()).toContain(i18n.t('translations:earnings_event_update'));
     });
 
     it('words a BOX_OVER_CAPACITY_CONFIRMED line as "Given to you past a full box" (not the generic update text)', () => {
@@ -376,16 +393,14 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       render(<EarningsDelivery {...defaultProps} />);
 
       // Words "Given to you past a full box · Dispatch" when actor is DISPATCH
-      expect(
-        screen.getByText('Given to you past a full box · Dispatch'),
-      ).toBeTruthy();
+      expect(said()).toContain('Given to you past a full box · Dispatch');
 
       // Words "Given to you past a full box" when actor is null
-      expect(screen.getByText('Given to you past a full box')).toBeTruthy();
+      expect(said()).toContain('Given to you past a full box');
 
       // Never shows the fallback "Update" or "Update · Dispatch"
-      expect(screen.queryByText('Update · Dispatch')).toBeNull();
-      expect(screen.queryByText('Update')).toBeNull();
+      expect(said()).not.toContain('Update · Dispatch');
+      expect(said()).not.toContain('Update');
     });
 
     it('words an ADD_ON_JOINED line as "Another order added · System" (en) and never Update (row 146)', () => {
@@ -418,14 +433,14 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       render(<EarningsDelivery {...defaultProps} />);
 
       // Words "Another order added · System" when actor is SYSTEM
-      expect(screen.getByText('Another order added · System')).toBeTruthy();
+      expect(said()).toContain('Another order added · System');
 
       // Words "Another order added" when actor is null
-      expect(screen.getByText('Another order added')).toBeTruthy();
+      expect(said()).toContain('Another order added');
 
       // Never shows the fallback "Update · System" or "Update"
-      expect(screen.queryByText('Update · System')).toBeNull();
-      expect(screen.queryByText('Update')).toBeNull();
+      expect(said()).not.toContain('Update · System');
+      expect(said()).not.toContain('Update');
     });
 
     it('words an ADD_ON_JOINED line as "Προστέθηκε παραγγελία · Σύστημα" (el) and never Ενημέρωση (row 146)', async () => {
@@ -462,18 +477,16 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         const { unmount } = render(<EarningsDelivery {...defaultProps} />);
 
         // Words "Προστέθηκε παραγγελία · Σύστημα" when actor is SYSTEM
-        expect(
-          screen.getByText('Προστέθηκε παραγγελία · Σύστημα'),
-        ).toBeTruthy();
+        expect(said()).toContain('Προστέθηκε παραγγελία · Σύστημα');
 
         // Words "Προστέθηκε παραγγελία" when actor is null
-        expect(screen.getByText('Προστέθηκε παραγγελία')).toBeTruthy();
+        expect(said()).toContain('Προστέθηκε παραγγελία');
 
         // Never shows fallback "Ενημέρωση · Σύστημα" or "Ενημέρωση"
-        expect(screen.queryByText('Ενημέρωση · Σύστημα')).toBeNull();
-        expect(screen.queryByText('Ενημέρωση')).toBeNull();
-        expect(screen.queryByText('Update · System')).toBeNull();
-        expect(screen.queryByText('Update')).toBeNull();
+        expect(said()).not.toContain('Ενημέρωση · Σύστημα');
+        expect(said()).not.toContain('Ενημέρωση');
+        expect(said()).not.toContain('Update · System');
+        expect(said()).not.toContain('Update');
 
         unmount();
       } finally {
@@ -519,15 +532,15 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      expect(screen.getByText('Offer withdrawn · Dispatch')).toBeTruthy();
-      expect(screen.getByText('Offer withdrawn')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:earnings_event_another_rider')),
-      ).toBeTruthy();
+      expect(said()).toContain('Offer withdrawn · Dispatch');
+      expect(said()).toContain('Offer withdrawn');
+      expect(said()).toContain(
+        i18n.t('translations:earnings_event_another_rider'),
+      );
 
       // Never falls back to the generic Update label
-      expect(screen.queryByText('Update · Dispatch')).toBeNull();
-      expect(screen.queryByText('Update')).toBeNull();
+      expect(said()).not.toContain('Update · Dispatch');
+      expect(said()).not.toContain('Update');
     });
 
     it('Spec 0058 (AC-4, AC-10): words an OFFER_WITHDRAWN line as "Απόσυρση πρότασης · Συντονισμός" (el) and never Ενημέρωση', async () => {
@@ -563,16 +576,14 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       try {
         const { unmount } = render(<EarningsDelivery {...defaultProps} />);
 
-        expect(
-          screen.getByText('Απόσυρση πρότασης · Συντονισμός'),
-        ).toBeTruthy();
-        expect(screen.getByText('Απόσυρση πρότασης')).toBeTruthy();
+        expect(said()).toContain('Απόσυρση πρότασης · Συντονισμός');
+        expect(said()).toContain('Απόσυρση πρότασης');
 
         // Never falls back to the generic Greek or English update label
-        expect(screen.queryByText('Ενημέρωση · Συντονισμός')).toBeNull();
-        expect(screen.queryByText('Ενημέρωση')).toBeNull();
-        expect(screen.queryByText('Update · Dispatch')).toBeNull();
-        expect(screen.queryByText('Update')).toBeNull();
+        expect(said()).not.toContain('Ενημέρωση · Συντονισμός');
+        expect(said()).not.toContain('Ενημέρωση');
+        expect(said()).not.toContain('Update · Dispatch');
+        expect(said()).not.toContain('Update');
 
         unmount();
       } finally {
@@ -681,12 +692,12 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
           render(<EarningsDelivery {...defaultProps} />);
 
-          expect(screen.getByText(`${enLabel} · ${enActor}`)).toBeTruthy();
-          expect(screen.getByText(enLabel)).toBeTruthy();
+          expect(said()).toContain(`${enLabel} · ${enActor}`);
+          expect(said()).toContain(enLabel);
 
           // Never falls back to the generic "Update" label
-          expect(screen.queryByText(`Update · ${enActor}`)).toBeNull();
-          expect(screen.queryByText('Update')).toBeNull();
+          expect(said()).not.toContain(`Update · ${enActor}`);
+          expect(said()).not.toContain('Update');
         },
       );
 
@@ -726,14 +737,14 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
           try {
             const { unmount } = render(<EarningsDelivery {...defaultProps} />);
 
-            expect(screen.getByText(`${elLabel} · ${elActor}`)).toBeTruthy();
-            expect(screen.getByText(elLabel)).toBeTruthy();
+            expect(said()).toContain(`${elLabel} · ${elActor}`);
+            expect(said()).toContain(elLabel);
 
             // Never falls back to Greek or English generic update text
-            expect(screen.queryByText(`Ενημέρωση · ${elActor}`)).toBeNull();
-            expect(screen.queryByText('Ενημέρωση')).toBeNull();
-            expect(screen.queryByText(`Update · ${enActor}`)).toBeNull();
-            expect(screen.queryByText('Update')).toBeNull();
+            expect(said()).not.toContain(`Ενημέρωση · ${elActor}`);
+            expect(said()).not.toContain('Ενημέρωση');
+            expect(said()).not.toContain(`Update · ${enActor}`);
+            expect(said()).not.toContain('Update');
 
             unmount();
           } finally {
@@ -767,9 +778,9 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
         // English: shows generic another-rider text, never the split label or Update
         const firstRender = render(<EarningsDelivery {...defaultProps} />);
-        expect(screen.getByText('Another rider took it')).toBeTruthy();
-        expect(screen.queryByText('Split asked for')).toBeNull();
-        expect(screen.queryByText('Update')).toBeNull();
+        expect(said()).toContain('Another rider took it');
+        expect(said()).not.toContain('Split asked for');
+        expect(said()).not.toContain('Update');
         firstRender.unmount();
 
         // Greek: shows Greek another-rider text, never the split label or Ενημέρωση
@@ -778,9 +789,9 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         });
         try {
           const secondRender = render(<EarningsDelivery {...defaultProps} />);
-          expect(screen.getByText('Την πήρε άλλος διανομέας')).toBeTruthy();
-          expect(screen.queryByText('Αίτημα διαχωρισμού')).toBeNull();
-          expect(screen.queryByText('Ενημέρωση')).toBeNull();
+          expect(said()).toContain('Την πήρε άλλος διανομέας');
+          expect(said()).not.toContain('Αίτημα διαχωρισμού');
+          expect(said()).not.toContain('Ενημέρωση');
           secondRender.unmount();
         } finally {
           await act(async () => {
@@ -811,7 +822,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         });
 
         const firstRender = render(<EarningsDelivery {...defaultProps} />);
-        expect(screen.getByText('Update · Dispatch')).toBeTruthy();
+        expect(said()).toContain('Update · Dispatch');
         firstRender.unmount();
 
         await act(async () => {
@@ -819,7 +830,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         });
         try {
           const secondRender = render(<EarningsDelivery {...defaultProps} />);
-          expect(screen.getByText('Ενημέρωση · Συντονισμός')).toBeTruthy();
+          expect(said()).toContain('Ενημέρωση · Συντονισμός');
           secondRender.unmount();
         } finally {
           await act(async () => {
@@ -884,19 +895,8 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      // Line 0 (same day as accept): clock only
-      expect(screen.getByText('14:05')).toBeTruthy();
-      expect(screen.queryByText('20 Nov, 14:05')).toBeNull();
-
-      // Line 1 (same day as line 0): clock only
-      expect(screen.getByText('14:15')).toBeTruthy();
-
-      // Line 2 (another day than line 1): "D MMM, HH:mm"
-      expect(screen.getByText('23 Nov, 11:30')).toBeTruthy();
-
-      // Line 3 (same day as line 2): clock only
-      expect(screen.getByText('12:00')).toBeTruthy();
-      expect(screen.queryByText('23 Nov, 12:00')).toBeNull();
+      // The day stands with the time only when it is another than the line before.
+      expect(times()).toEqual(['14:05', '14:15', '23 Nov, 11:30', '12:00']);
     });
 
     it('first timeline line shows its day when it is not the first job accept day (AC-11)', () => {
@@ -933,8 +933,8 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      // First line differs from firstJob accept day (20 Nov vs 19 Nov): shows "D MMM, HH:mm"
-      expect(screen.getByText('20 Nov, 02:30')).toBeTruthy();
+      // First line differs from firstJob accept day (20 Nov vs 19 Nov): it says its day.
+      expect(times()).toEqual(['20 Nov, 02:30']);
     });
   });
 
@@ -1018,8 +1018,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
     it('shows "Order code" with "#" plus the last 6 chars and never the full internal id', () => {
       renderDelivery(multiJobDelivery);
 
-      expect(screen.getByText('Order code')).toBeTruthy();
-      expect(screen.getByText('#tz8n38')).toBeTruthy();
+      expect(screen.getByText('Order #tz8n38')).toBeTruthy();
       // The full internal id must never appear anywhere on the page.
       expect(screen.queryByText(fullDeliveryId)).toBeNull();
       expect(screen.queryByText(new RegExp(fullDeliveryId))).toBeNull();
@@ -1144,8 +1143,8 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       );
     });
 
-    it('shows the pay day line and passes payDay for a delivered job with total above 0', () => {
-      // Confirms hiding on zero total / IN_PROGRESS is conditional, not unconditional.
+    it('draws no pay day line for one job inside one day, and still passes its payDay (spec 0090, AC-13)', () => {
+      // There is only one day to choose from, so the page has no question to answer.
       renderDelivery({
         ...multiJobDelivery,
         jobs: [
@@ -1159,9 +1158,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
         ],
       });
 
-      expect(screen.getByTestId('earnings-pay-day').props.children).toBe(
-        'Pay counts on the day you accepted it: 4 Dec',
-      );
+      expect(screen.queryByTestId('earnings-pay-day')).toBeNull();
 
       fireEvent.press(screen.getByText(i18n.t('translations:review_ask')));
       expect(mockNavigation.navigate).toHaveBeenCalledWith(
@@ -1218,8 +1215,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       try {
         const { unmount } = renderDelivery(multiJobDelivery);
 
-        expect(screen.getByText('Κωδικός παραγγελίας')).toBeTruthy();
-        expect(screen.getByText('#tz8n38')).toBeTruthy();
+        expect(screen.getByText('Παραγγελία #tz8n38')).toBeTruthy();
         expect(screen.getByTestId('earnings-pay-day').props.children).toBe(
           'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 4 Δεκ',
         );
@@ -1238,6 +1234,14 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       const firstOfMonthDelivery: EarningsDeliveryDetail = {
         ...multiJobDelivery,
         jobs: [
+          {
+            // An earlier hold, handed back, so the page has two days to choose from.
+            acceptedAt: '2026-11-30T10:00:00.000Z',
+            endedAt: '2026-11-30T10:05:00.000Z',
+            endLabel: 'HANDED_BACK',
+            minutes: 5,
+            pickupWaitSeconds: null,
+          },
           {
             acceptedAt: '2026-11-30T22:30:00.000Z',
             endedAt: '2026-11-30T22:55:00.000Z',
@@ -1294,9 +1298,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
 
       render(<EarningsDelivery {...defaultProps} />);
 
-      const backNav = screen.getByTestId(
-        'phosphor-react-native-arrow-left-bold',
-      );
+      const backNav = screen.getByTestId('screen-back');
       fireEvent.press(backNav);
 
       expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
@@ -1357,7 +1359,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       ).toBeTruthy();
     });
 
-    it('shows "Could not load this job" and pull down to retry when server answers 500', () => {
+    it('shows "Could not load this job" with Try again when server answers 500', () => {
       const serverError = new AxiosError(
         'Internal Server Error',
         'ERR_BAD_RESPONSE',
@@ -1379,9 +1381,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       expect(
         screen.getByText(i18n.t('translations:earnings_detail_could_not_load')),
       ).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:earnings_pull_to_retry')),
-      ).toBeTruthy();
+      expect(screen.getByText('Try again')).toBeTruthy();
     });
 
     it('shows "No connection. As of <time>" when refetch fails over cached data', () => {
@@ -1407,7 +1407,7 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       ).toBeTruthy();
 
       // Screen still shows the cached delivery details!
-      expect(screen.getByText('Souvlaki Bar')).toBeTruthy();
+      expect(screen.getByText('Souvlaki Bar → Dimitriadis')).toBeTruthy();
       expect(screen.getAllByText('€5.80').length).toBeGreaterThanOrEqual(1);
     });
 
@@ -1460,13 +1460,8 @@ describe('EarningsDelivery (spec 0042, AC-10, AC-11, AC-13)', () => {
       render(<EarningsDelivery {...defaultProps} />);
 
       expect(screen.getByTestId('earnings-as-of')).toBeTruthy();
-      expect(
-        screen.getByText(
-          i18n.t('translations:earnings_refresh_failed_as_of', {
-            time: '13:46',
-          }),
-        ),
-      ).toBeTruthy();
+      expect(screen.getByText('Could not refresh')).toBeTruthy();
+      expect(screen.getByText('As of 13:46')).toBeTruthy();
     });
 
     it('shows no "As of" note when failureCount is 0 and isError is false', () => {

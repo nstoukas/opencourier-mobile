@@ -100,7 +100,7 @@ describe('Screen safe area guard (row 104)', () => {
     'screens/Licences/Licences.tsx',
     'screens/More/More.tsx',
     'screens/OfferAlert/OfferAlertScreen.tsx',
-    'screens/PayoutActivity/PayoutActivity.tsx',
+    'screens/Statements/Statements.tsx',
     'screens/ReportIssue/ReportIssue.tsx',
     'screens/Settings/Settings.tsx',
     'screens/SettingsStack/EmergencyContact/EmergencyContact.tsx',
