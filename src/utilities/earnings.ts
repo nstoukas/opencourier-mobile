@@ -52,7 +52,7 @@ export const monthsOfPeriod = (mode: EarningsMode, date: string): string[] => [
 
 const jobKey = (job: EarningsJob) => `${job.deliveryId}:${job.acceptedAt}`;
 
-export interface MergedMonths {
+interface MergedMonths {
   reachFrom: string | null;
   recordedFrom: string | null;
   currencyCode: string;
