@@ -248,6 +248,16 @@ describe('FileComplaint screen', () => {
       expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
     });
 
+    // Android's picker writes two files: all but the one kept are removed at once.
+    it("a good pick removes the picker's other copy and keeps this one", async () => {
+      open();
+      await about('RESTAURANT');
+      expect(tidy).not.toHaveBeenCalled();
+      await addPhoto();
+
+      expect(tidy.mock.calls).toEqual([[undefined, URI]]);
+    });
+
     it('shows the photo with "Photo attached" and "Remove photo"; removing deletes the copy', async () => {
       open();
       await about('RESTAURANT');
@@ -331,6 +341,21 @@ describe('FileComplaint screen', () => {
         }
       },
     );
+
+    it('a cancelled pick leaves the red box; a real pick takes it away', async () => {
+      open();
+      await fill();
+      await send();
+      await tick(() => settle.reject(new AxiosError('Network')));
+      const before = failureWords();
+
+      picker.mockResolvedValueOnce({ didCancel: true });
+      await button('complaint_add_photo');
+      expect(failureWords()).toBe(before);
+
+      await addPhoto();
+      expect(screen.queryByTestId('form-failure')).toBeNull();
+    });
 
     it('a picker that throws gets the same box, and trying again takes it away', async () => {
       open();

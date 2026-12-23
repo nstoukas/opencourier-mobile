@@ -450,6 +450,31 @@ describe('AddNote screen', () => {
       expect(screen.queryByTestId('form-failure')).toBeNull();
     });
 
+    // The server's 422 question would have nothing left to edit.
+    it("the server's personal data warning after the rider left: no Save anyway, only that it was not saved", async () => {
+      let reject!: (e: unknown) => void;
+      create.mockReturnValue(
+        new Promise((_resolve, rej) => {
+          reject = rej;
+        }),
+      );
+      const view = await open();
+      await type('words');
+      await save();
+      leave(view);
+      await act(async () => {
+        reject(warning());
+        await jest.advanceTimersByTimeAsync(1);
+      });
+
+      expect(screen.getByText(tr('address_note_failed_title'))).toBeTruthy();
+      expect(screen.getByText(tr('address_note_warning'))).toBeTruthy();
+      expect(screen.queryByText(tr('address_note_warning_title'))).toBeNull();
+      expect(screen.queryByText(tr('address_note_warning_save'))).toBeNull();
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
     it.each(['saved', 'not saved'])(
       '%s after the rider left: nothing goes back',
       async outcome => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Keyboard } from 'react-native';
+import { Alert, Keyboard, ScrollView } from 'react-native';
 import { AxiosError } from 'axios';
 import {
   act,
@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestRemoval } from './RequestRemoval';
@@ -281,6 +282,17 @@ describe('RequestRemoval screen', () => {
         fireEvent.press(screen.getByText(tr('removal_try_again')));
       });
       expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    // Large letters make this page taller than the screen.
+    it('did not load: the whole page scrolls, both buttons with it', () => {
+      answer(undefined, true);
+      open();
+
+      const page = screen.UNSAFE_getByType(ScrollView);
+      expect(within(page).getByText(tr('removal_try_again'))).toBeTruthy();
+      expect(within(page).getByText(tr('call_dispatch'))).toBeTruthy();
+      expect(page.props.contentContainerStyle).toEqual({ flexGrow: 1 });
     });
 
     it('did not load and no number is set: no Call dispatch', () => {

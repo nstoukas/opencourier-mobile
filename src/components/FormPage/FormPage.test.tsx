@@ -159,29 +159,43 @@ describe('FormPage', () => {
         <Text>Fields</Text>
       </FormPage>
     );
-    const growAndResize = () => {
-      const scroll = screen.UNSAFE_getByType(ScrollView);
-      scroll.props.onLayout();
-      scroll.props.onContentSizeChange();
-    };
+    // The keyboard coming up resizes the page; a note that gains a line makes its content taller.
+    const keyboardComes = () =>
+      screen.UNSAFE_getByType(ScrollView).props.onLayout();
+    const contentGrows = () =>
+      fireEvent(
+        screen.UNSAFE_getByType(ScrollView),
+        'contentSizeChange',
+        320,
+        900,
+      );
 
-    it('when the keyboard comes or the note grows, while writing', () => {
+    it('when the keyboard comes, while writing', () => {
       render(form(true));
-      growAndResize();
+      keyboardComes();
 
-      expect(scrollToEnd).toHaveBeenCalledTimes(2);
+      expect(scrollToEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it('not when the note grows, so a line added at its top stays in view', () => {
+      render(form(true));
+      contentGrows();
+
+      expect(scrollToEnd).not.toHaveBeenCalled();
     });
 
     it('not when the rider is not writing', () => {
       render(form(false));
-      growAndResize();
+      keyboardComes();
+      contentGrows();
 
       expect(scrollToEnd).not.toHaveBeenCalled();
     });
 
     it('never away from a message that has appeared', () => {
       render(form(true, <Text>Not sent</Text>));
-      growAndResize();
+      keyboardComes();
+      contentGrows();
 
       expect(scrollToEnd).not.toHaveBeenCalled();
     });
