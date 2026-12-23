@@ -28,8 +28,13 @@ export const fetchStatementAmounts = async (): Promise<
   const { data } = await client.get('earnings/statements/amounts');
   const amounts: ({ month: string } & StatementAmount)[] =
     data.result?.amounts ?? [];
+  // An entry without a real amount is dropped: it would show as 0.
   // `Object.fromEntries` makes an object from pairs of [key, value].
-  return Object.fromEntries(amounts.map(one => [one.month, one]));
+  return Object.fromEntries(
+    amounts
+      .filter(one => Number.isInteger(one.amountCents))
+      .map(one => [one.month, one]),
+  );
 };
 
 const MIME: Record<StatementFormat, string> = {
