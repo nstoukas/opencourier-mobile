@@ -23,6 +23,7 @@ import {
   loadAcknowledged,
   sendFoodOutcome,
 } from '@app/services/cancelledJobs/cancelledJobs';
+import { RoutePoint } from '@app/types/route';
 import { telUrl } from '@app/utilities/jobContact';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { orderCodeOf } from '@app/utilities/jobCard';
@@ -62,7 +63,6 @@ export const CancelledJobCard = ({
 }: Props) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const navigateTo = useNavigateTo();
   const { data: jobs } = useCancelledJobs(inFront);
   // null until read from the phone: nothing is shown before, so a job already acknowledged never
   // flashes on a restart (row 32 review).
@@ -292,33 +292,61 @@ export const CancelledJobCard = ({
           {t('translations:cancelled_food_none')}
         </Text>
       )}
+      <RestaurantButtons
+        backTo={backTo}
+        phoneNumber={job.pickupPhoneNumber}
+        disabled={sending}
+        // First out of the way (spec 0094, AC-5): the map is free on the way back, and the question which
+        // app to use never opens over this sheet. The notice on Home brings it back.
+        beforeNavigate={setAside}
+      />
+    </EndedJobSheet>
+  );
+};
+
+type RestaurantButtonsProps = {
+  // The restaurant's point when food goes back there (spec 0094); none, and there is no Navigate.
+  backTo: RoutePoint | null | undefined;
+  phoneNumber: string;
+  // While an answer about the food is being sent.
+  disabled: boolean;
+  beforeNavigate: () => void;
+};
+
+// Navigate to the restaurant and call it, each only when the job has what it needs.
+const RestaurantButtons = ({
+  backTo,
+  phoneNumber,
+  disabled,
+  beforeNavigate,
+}: RestaurantButtonsProps) => {
+  const { t } = useTranslation();
+  const navigateTo = useNavigateTo();
+  return (
+    <>
       {backTo ? (
         <Button
           type={ButtonType.white}
           icon={NavigationArrowIcon}
           title={t('translations:navigate')}
-          disabled={sending}
+          disabled={disabled}
           onPress={() => {
-            // First out of the way (spec 0094, AC-5): the map is free on the way back, and the question which
-            // app to use never opens over this sheet. The notice on Home brings it back.
-            setAside();
+            beforeNavigate();
             navigateTo(backTo);
           }}
         />
       ) : null}
-      {job.pickupPhoneNumber ? (
+      {phoneNumber ? (
         <Button
           type={ButtonType.white}
           icon={PhoneIcon}
           title={t('translations:call_restaurant')}
           onPress={() =>
-            Linking.openURL(telUrl(job.pickupPhoneNumber)).catch(
-              () => undefined,
-            )
+            Linking.openURL(telUrl(phoneNumber)).catch(() => undefined)
           }
         />
       ) : null}
-    </EndedJobSheet>
+    </>
   );
 };
 

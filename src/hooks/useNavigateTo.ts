@@ -10,13 +10,18 @@ import {
   setNavigationApp,
 } from '@app/services/mapPreferences';
 
+// Whether the phone can open this app. A question that fails counts as no, so the rider reads that there is no
+// navigation app instead of nothing at all (row 336's review).
+const isInstalled = (app: MapLinkingOptions): Promise<boolean> =>
+  Linking.canOpenURL(mapProbeUrl(app)).catch(() => false);
+
 // The navigation apps this phone has, in the usual order (row 66's probe).
 export const installedNavigationApps = async (): Promise<
   MapLinkingOptions[]
 > => {
   const installed: MapLinkingOptions[] = [];
   for (const app of mapAppsFor()) {
-    if (await Linking.canOpenURL(mapProbeUrl(app))) {
+    if (await isInstalled(app)) {
       installed.push(app);
     }
   }
@@ -54,7 +59,7 @@ export const useNavigateTo = () => {
   return useCallback(
     async (point: RoutePoint) => {
       const saved = await getNavigationApp();
-      if (saved !== null && (await Linking.canOpenURL(mapProbeUrl(saved)))) {
+      if (saved !== null && (await isInstalled(saved))) {
         open(saved, point);
         return;
       }
