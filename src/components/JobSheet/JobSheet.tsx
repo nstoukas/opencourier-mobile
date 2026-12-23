@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardShown } from '@app/hooks/useKeyboardShown';
 import { Icon } from '@app/components/Icon/Icon';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
@@ -56,6 +57,7 @@ export const JobSheet = ({
   const { top, bottom } = useSafeAreaInsets();
   // Row 217: the window's current height, so the cap follows a resize.
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardShown = useKeyboardShown();
   return (
     <Modal
       visible={visible}
@@ -80,7 +82,8 @@ export const JobSheet = ({
             styles.sheet,
             {
               maxHeight: windowHeight * SHEET_MAX_SHARE,
-              paddingBottom: bottom + space['4'],
+              // The keyboard covers the phone's own bottom strip.
+              paddingBottom: (keyboardShown ? 0 : bottom) + space['4'],
             },
           ]}
           testID={testID}>
@@ -101,7 +104,7 @@ export const JobSheet = ({
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.content}
-            // The first tap on Send presses it, rather than only closing the keyboard.
+            // With the keyboard open, a button in here answers the first tap.
             keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>

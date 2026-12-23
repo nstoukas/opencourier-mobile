@@ -86,17 +86,22 @@ export const useJobStepOutbox = (
       courierId,
       services.orderService.sendJobStep,
       (item, outcome) => {
+        // An answer that comes after a logout says nothing to whoever logs in next.
+        const sameRider = riderNow.current === courierId;
         if (outcome === 'sent' && item.step === 'delivered') {
           // Its row must not come back from a list fetched a moment too early.
           hideInProgressOrderAfterDelivery(item.deliveryId);
           [QueryKeys.earningsMonth, QueryKeys.earningsDelivery].forEach(key =>
             queryClient.invalidateQueries({ queryKey: [key] }),
           );
-          if (Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS) {
+          if (
+            sameRider &&
+            Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS
+          ) {
             sayDelivered(item.deliveryId);
           }
         }
-        if (outcome === 'sent' && item.step === 'picked_up') {
+        if (sameRider && outcome === 'sent' && item.step === 'picked_up') {
           // On to the next job: the last one's notice has been there long enough.
           clearDoneNotice();
         }

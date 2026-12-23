@@ -22,7 +22,7 @@ import { orderCodeOf } from '@app/utilities/jobCard';
 import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
 import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
 import { EndedJobSheet } from '@app/components/EndedJobSheet/EndedJobSheet';
-import { JobSheet } from '@app/components/JobSheet/JobSheet';
+import { useKeyboardShown } from '@app/hooks/useKeyboardShown';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import {
   borderWidth,
@@ -63,6 +63,8 @@ export const CancelledJobCard = ({
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const keyboardShown = useKeyboardShown();
 
   useEffect(() => {
     loadAcknowledged()
@@ -168,18 +170,15 @@ export const CancelledJobCard = ({
     return null;
   }
 
-  // The question about the food takes the whole sheet; Back, on the phone or the button, returns to the answers.
+  // The question about the food takes the whole sheet (the same EndedJobSheet, so nothing closes and opens again); Back, on the phone or the button, returns to the answers.
   if (job.pickedUp && writingNote) {
     const back = () => setWritingNote(false);
     return (
-      <JobSheet
-        visible
+      <EndedJobSheet
         title={t('translations:cancelled_food_not_returned')}
-        onClose={setAside}
+        onLater={setAside}
         onBack={back}
-        closeLabel={t('translations:cancelled_later')}
-        closeDisabled={sending}
-        closesOutside={false}
+        busy={sending}
         testID="cancelled-job-note"
         footer={
           <>
@@ -190,12 +189,15 @@ export const CancelledJobCard = ({
               isLoading={sending}
               onPress={() => recordOutcome('NOT_RETURNED')}
             />
-            <Button
-              type={ButtonType.white}
-              title={t('translations:cancelled_back')}
-              disabled={sending}
-              onPress={back}
-            />
+            {/* Gives its room to the text field while the rider types. */}
+            {keyboardShown ? null : (
+              <Button
+                type={ButtonType.white}
+                title={t('translations:cancelled_back')}
+                disabled={sending}
+                onPress={back}
+              />
+            )}
           </>
         }>
         <View style={styles.question}>
@@ -211,7 +213,7 @@ export const CancelledJobCard = ({
             accessibilityLabel={t('translations:cancelled_note_placeholder')}
           />
         </View>
-      </JobSheet>
+      </EndedJobSheet>
     );
   }
 
@@ -289,7 +291,6 @@ export const CancelledJobCard = ({
 
 const styles = StyleSheet.create({
   question: {
-    paddingTop: space['4'],
     gap: space['2'],
   },
   muted: {

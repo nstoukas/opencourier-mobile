@@ -8,12 +8,15 @@ import { color, space, typeScale } from '@app/styles/theme';
 type Props = {
   title: string;
   // The pay first, then which order it was and what else there is to know. Empty lines are left out.
-  pay: string;
-  lines: string[];
+  // No pay, no block: the question about the food asks and nothing else.
+  pay?: string;
+  lines?: string[];
   children?: ReactNode;
   footer: ReactNode;
   // The cross and Android's back: Later, never an answer.
   onLater: () => void;
+  // Android's back, when it only goes one step back inside the sheet.
+  onBack?: () => void;
   // While an answer is on its way.
   busy?: boolean;
   testID: string;
@@ -23,10 +26,11 @@ type Props = {
 export const EndedJobSheet = ({
   title,
   pay,
-  lines,
+  lines = [],
   children,
   footer,
   onLater,
+  onBack,
   busy = false,
   testID,
 }: Props) => {
@@ -36,6 +40,7 @@ export const EndedJobSheet = ({
       visible
       title={title}
       onClose={onLater}
+      onBack={onBack}
       closeLabel={t('translations:cancelled_later')}
       closeDisabled={busy}
       closesOutside={false}
@@ -43,14 +48,16 @@ export const EndedJobSheet = ({
       testID={testID}>
       <View style={styles.content}>
         {/* Read out as an alert when the sheet opens. */}
-        <View accessibilityRole="alert">
-          <Text style={styles.pay}>{withRoomForAccent(pay)}</Text>
-          {lines.filter(Boolean).map(line => (
-            <Text key={line} style={styles.line}>
-              {withRoomForAccent(line)}
-            </Text>
-          ))}
-        </View>
+        {pay ? (
+          <View accessibilityRole="alert">
+            <Text style={styles.pay}>{withRoomForAccent(pay)}</Text>
+            {lines.filter(Boolean).map(line => (
+              <Text key={line} style={styles.line}>
+                {withRoomForAccent(line)}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {children}
       </View>
     </JobSheet>
