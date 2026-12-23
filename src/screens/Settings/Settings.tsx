@@ -106,11 +106,7 @@ export const SettingsScreen = ({ navigation }: Props) => {
   // Spec 0089 (AC-9): who the co-op would call, or that nobody is set. Read again each time Settings opens.
   const { data: contact, refetch: readContact } = useEmergencyContact();
   useEffect(
-    () =>
-      navigation.addListener?.('focus', () =>
-        // The first time, the read of the opening screen is already on its way.
-        readContact({ cancelRefetch: false }),
-      ),
+    () => navigation.addListener?.('focus', () => readContact()),
     [navigation, readContact],
   );
 

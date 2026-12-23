@@ -12,6 +12,7 @@ import {
 import messaging from '@react-native-firebase/messaging';
 import i18n from '@app/localization/i18n';
 import { Button } from '@app/components/Button/Button';
+import * as dialog from '@app/services/dialog';
 import { changePassword } from '@app/services/account/accountApi';
 import { renderServerText } from '@app/localization/serverText';
 import { color } from '@app/styles/theme';
@@ -366,6 +367,61 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       });
       await done();
       expect(mockChangePassword).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the rider went back while it was saving', () => {
+    let dialogSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      dialogSpy.mockRestore();
+    });
+
+    const sendAndLeave = async () => {
+      let finish: () => void = () => {};
+      let fail: (error: unknown) => void = () => {};
+      mockChangePassword.mockImplementation(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            finish = resolve;
+            fail = reject;
+          }),
+      );
+      const view = renderScreen();
+      fill('current-password', 'a-new-password', 'a-new-password');
+      fireEvent(saveButton(), 'press');
+      await waitFor(() => expect(mockChangePassword).toHaveBeenCalled());
+      expect(dialogSpy).not.toHaveBeenCalled();
+      view.unmount();
+      return { finish: () => finish(), fail: (e: unknown) => fail(e) };
+    };
+
+    it('says in a dialog that the password changed', async () => {
+      const save = await sendAndLeave();
+
+      await act(async () => save.finish());
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Your password is changed',
+        body: 'Your other phones are signed out.',
+      });
+    });
+
+    it('says in a dialog that it was not changed, and why', async () => {
+      const save = await sendAndLeave();
+
+      await act(async () =>
+        save.fail(refusal('Your current password is not right.')),
+      );
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'The password could not be changed',
+        body: 'Your current password is not right.',
+      });
     });
   });
 });

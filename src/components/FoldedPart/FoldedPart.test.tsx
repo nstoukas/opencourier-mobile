@@ -5,8 +5,10 @@ import { FoldedPart } from './FoldedPart';
 
 // Spec 0089 (AC-19): a part folded until its title is tapped, and never hiding something new.
 describe('FoldedPart', () => {
-  const part = (news?: string) => (
-    <FoldedPart title="Requests" news={news} testID="part">
+  const part = (
+    props: { opensFor?: string; news?: string; note?: string } = {},
+  ) => (
+    <FoldedPart title="Requests" testID="part" {...props}>
       <Text>Inside</Text>
     </FoldedPart>
   );
@@ -28,26 +30,52 @@ describe('FoldedPart', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it('news opens it by itself, also when the news arrives later', () => {
+  it('opensFor opens it from the start, and also when it arrives later', () => {
+    const first = render(part({ opensFor: 'a1' }));
+    expect(isOpen()).toBe(true);
+    first.unmount();
+
     const view = render(part());
     expect(isOpen()).toBe(false);
-
-    view.rerender(part('New answer'));
-
+    view.rerender(part({ opensFor: 'a1' }));
     expect(isOpen()).toBe(true);
     expect(head().props.accessibilityState).toEqual({ expanded: true });
-    // Open, the words are inside: the title does not repeat them.
-    expect(screen.queryByText('New answer')).toBeNull();
   });
 
-  it('folded by hand it stays folded and keeps the news words on the title', () => {
-    const view = render(part('New answer'));
-
+  it('folded by hand it stays folded for the same value, and opens again for a new one', () => {
+    const view = render(part({ opensFor: 'a1' }));
     fireEvent.press(head());
 
+    view.rerender(part({ opensFor: 'a1' }));
+    expect(isOpen()).toBe(false);
+
+    view.rerender(part({ opensFor: 'a1,a2' }));
+    expect(isOpen()).toBe(true);
+  });
+
+  it('never folds by itself', () => {
+    const view = render(part({ opensFor: 'a1' }));
+
+    view.rerender(part());
+
+    expect(isOpen()).toBe(true);
+  });
+
+  it('news is words on the folded title only, and opens nothing', () => {
+    const view = render(part({ news: 'New answer' }));
     expect(isOpen()).toBe(false);
     expect(screen.getByText('New answer')).toBeTruthy();
-    view.rerender(part('New answer'));
-    expect(isOpen()).toBe(false);
+
+    fireEvent.press(head());
+    expect(screen.queryByText('New answer')).toBeNull();
+    view.unmount();
+  });
+
+  it('a note stands on the title, folded or open', () => {
+    render(part({ note: '18 Nov 2026' }));
+    expect(screen.getByText('18 Nov 2026')).toBeTruthy();
+
+    fireEvent.press(head());
+    expect(screen.getByText('18 Nov 2026')).toBeTruthy();
   });
 });

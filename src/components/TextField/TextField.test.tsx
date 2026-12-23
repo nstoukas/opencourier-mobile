@@ -159,7 +159,7 @@ describe('TextField edge colours (spec 0082, row 306)', () => {
     );
 
     expect(UNSAFE_getByType(TextInput).props.secureTextEntry).toBe(true);
-    fireEvent.press(getByLabelText('show'));
+    fireEvent.press(getByLabelText('Show password'));
     expect(UNSAFE_getByType(TextInput).props.secureTextEntry).toBe(false);
   });
 });
@@ -228,10 +228,10 @@ describe('TextField label, hint and error (spec 0089, AC-4)', () => {
     render(field({ secureTextEntry: true }));
     expect(input().props.secureTextEntry).toBe(true);
 
-    fireEvent.press(screen.getByLabelText('show'));
+    fireEvent.press(screen.getByLabelText('Show password'));
     expect(input().props.secureTextEntry).toBe(false);
 
-    fireEvent.press(screen.getByLabelText('hide'));
+    fireEvent.press(screen.getByLabelText('Hide password'));
     expect(input().props.secureTextEntry).toBe(true);
   });
 

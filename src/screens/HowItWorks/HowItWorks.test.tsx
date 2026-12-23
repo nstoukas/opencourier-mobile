@@ -1,11 +1,16 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  within,
+} from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { HowItWorks } from './HowItWorks';
 import {
-  useHasNewReviewAnswer,
   useHowItWorks,
   useReviewRequests,
   useSettingChanges,
@@ -17,7 +22,14 @@ import { color } from '@app/styles/theme';
 import { MainScreens } from '@app/navigation/main/types';
 import { ReviewRequest, SettingChangeLine } from '@app/types/types';
 
-jest.mock('@app/hooks/useReviewRequests');
+// The hooks are stand ins; `isNewAnswer`, a plain rule, stays the real one.
+jest.mock('@app/hooks/useReviewRequests', () => ({
+  useHowItWorks: jest.fn(),
+  useReviewRequests: jest.fn(),
+  useSettingChanges: jest.fn(),
+  useWithdrawReviewRequest: jest.fn(),
+  isNewAnswer: jest.requireActual('@app/hooks/useReviewRequests').isNewAnswer,
+}));
 jest.mock('@app/services/reviewSeen');
 jest.mock('@app/services/reviewNotice', () => ({
   clearReviewNotice: jest.fn(),
@@ -766,10 +778,6 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
     const expanded = (id: string) =>
       screen.getByTestId(id).props.accessibilityState.expanded;
 
-    beforeEach(() => {
-      (useHasNewReviewAnswer as jest.Mock).mockReturnValue(false);
-    });
-
     it('has every part of the old screen, each folded', () => {
       (useHowItWorks as jest.Mock).mockReturnValue({
         data: {
@@ -781,6 +789,8 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
         refetch: mockRefetchHow,
       });
       withRequests();
+      // The answer has been read, so nothing opens by itself.
+      (useReviewSeen as jest.Mock).mockReturnValue(['rev-a']);
       render(<HowItWorks {...defaultProps} />);
 
       const ids = [
@@ -811,16 +821,64 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
     });
 
     it('opens the requests by itself only when an answer is new', () => {
+      (useReviewSeen as jest.Mock).mockReturnValue(['rev-a']);
       withRequests();
       const view = render(<HowItWorks {...defaultProps} />);
       expect(expanded('how_your_reviews')).toBe(false);
+      view.unmount();
 
-      (useHasNewReviewAnswer as jest.Mock).mockReturnValue(true);
-      view.rerender(<HowItWorks {...defaultProps} />);
+      (useReviewSeen as jest.Mock).mockReturnValue([]);
+      render(<HowItWorks {...defaultProps} />);
 
       expect(expanded('how_your_reviews')).toBe(true);
       expect(screen.getByText('Decision stands.')).toBeTruthy();
       expect(expanded('how_offers')).toBe(false);
+    });
+
+    it('What changed carries the day of its newest change on the folded title', () => {
+      (useSettingChanges as jest.Mock).mockReturnValue({
+        data: {
+          pages: [
+            {
+              data: [
+                {
+                  at: '2026-11-18T12:00:00Z',
+                  label: 'Base fee',
+                  oldText: '1',
+                  newText: '2',
+                },
+                {
+                  at: '2026-10-02T12:00:00Z',
+                  label: 'Km fee',
+                  oldText: '1',
+                  newText: '2',
+                },
+              ],
+            },
+          ],
+        },
+        hasNextPage: false,
+      });
+      render(<HowItWorks {...defaultProps} />);
+
+      const title = within(screen.getByTestId('how_what_changed'));
+      expect(expanded('how_what_changed')).toBe(false);
+      expect(title.getByText('18 Nov 2026')).toBeTruthy();
+      expect(title.queryByText('2 Oct 2026')).toBeNull();
+    });
+
+    it('a list of changes that did not load opens its part and says so', () => {
+      (useSettingChanges as jest.Mock).mockReturnValue({
+        data: undefined,
+        isError: true,
+        hasNextPage: false,
+      });
+      render(<HowItWorks {...defaultProps} />);
+
+      expect(expanded('how_what_changed')).toBe(true);
+      expect(
+        screen.getByText(i18n.t('translations:how_changes_failed')),
+      ).toBeTruthy();
     });
 
     it('when the sentences did not load: one page with Try again, above the requests and the changes', () => {
@@ -857,7 +915,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       ).toBe(color['warning-soft']);
     });
 
-    it('a list of requests that failed still has its part', () => {
+    it('a list of requests that failed opens its part and says so', () => {
       (useReviewRequests as jest.Mock).mockReturnValue({
         data: undefined,
         isError: true,
@@ -865,7 +923,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
       render(<HowItWorks {...defaultProps} />);
 
-      fireEvent.press(screen.getByTestId('how_your_reviews'));
+      expect(expanded('how_your_reviews')).toBe(true);
       expect(
         screen.getByText(i18n.t('translations:review_list_failed')),
       ).toBeTruthy();

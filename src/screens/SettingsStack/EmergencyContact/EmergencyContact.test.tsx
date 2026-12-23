@@ -474,7 +474,10 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       },
     );
 
-    it.each([['only spaces', '   ', null]])(
+    it.each([
+      ['only spaces', '   ', null],
+      ['only dashes', ' - - ', '- -'],
+    ])(
       'replacing a stored phone with %s also says it was removed',
       async (_label, typed, expectedSent) => {
         renderScreen();
@@ -488,6 +491,8 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
           name: 'Maria Rider',
           phone: expectedSent,
         });
+        // The field shows the number as kept: none.
+        expect(phoneBox().props.value).toBe('');
       },
     );
 
@@ -630,6 +635,130 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       const line = phoneErrorLine();
       expect(line.props.accessibilityRole).toBe('alert');
       expect(line.props.accessibilityLiveRegion).toBe('polite');
+    });
+  });
+
+  describe('after a save (review of spec 0089)', () => {
+    it('the phone field shows the number as the co-op keeps it, with nothing left to save', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+      change(undefined, '+30 691 234 5678');
+
+      fireEvent(saveButton(), 'press');
+      await outcome('saved');
+
+      expect(phoneBox().props.value).toBe('+306912345678');
+      expect(saveButton().props.disabled).toBe(true);
+    });
+
+    it('but leaves what the rider typed on while it was saving', async () => {
+      let finish: () => void = () => {};
+      mockSave.mockImplementation(
+        () => new Promise<void>(resolve => (finish = resolve)),
+      );
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+      change(undefined, '+30 691 234 5678');
+      fireEvent(saveButton(), 'press');
+
+      change(undefined, '+30 691 234 56789');
+      await act(async () => finish());
+
+      expect(phoneBox().props.value).toBe('+30 691 234 56789');
+      expect(saveButton().props.disabled).toBe(false);
+    });
+
+    it("both fields refuse the phone's autofill: they hold another person's details", async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      for (const field of [nameBox(), phoneBox()]) {
+        expect(field.props.autoComplete).toBe('off');
+        expect(field.props.importantForAutofill).toBe('no');
+      }
+    });
+  });
+
+  describe('the rider went back while it was saving', () => {
+    const sendAndLeave = async (send: () => void) => {
+      let finish: () => void = () => {};
+      let fail: (error: unknown) => void = () => {};
+      mockSave.mockImplementation(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            finish = resolve;
+            fail = reject;
+          }),
+      );
+      const view = renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+      send();
+      await waitFor(() => expect(mockSave).toHaveBeenCalled());
+      dialogSpy.mockClear();
+      view.unmount();
+      return { finish: () => finish(), fail: (e: unknown) => fail(e) };
+    };
+    const rename = () => {
+      change('Eleni Rider');
+      fireEvent(saveButton(), 'press');
+    };
+
+    it('says in a dialog that it was saved', async () => {
+      const save = await sendAndLeave(rename);
+
+      await act(async () => save.finish());
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Saved',
+        body: 'The co-op can see it.',
+      });
+    });
+
+    it('says in a dialog that it was removed', async () => {
+      const save = await sendAndLeave(() => {
+        change(undefined, '');
+        fireEvent(saveButton(), 'press');
+      });
+
+      await act(async () => save.finish());
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Removed',
+        body: 'The co-op has no number to call.',
+      });
+    });
+
+    it('says in a dialog that it could not be saved', async () => {
+      const save = await sendAndLeave(rename);
+
+      await act(async () => save.fail(new Error('Network Error')));
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Could not save',
+        body: 'Try again.',
+      });
+    });
+
+    it("says the server's refusal of the phone in the dialog, since its field is gone", async () => {
+      const save = await sendAndLeave(rename);
+      const error = new AxiosError('Request failed');
+      error.response = {
+        status: 400,
+        statusText: '400',
+        headers: {},
+        config: {} as any,
+        data: {
+          error: true,
+          result: [{ code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL' }],
+        },
+      };
+
+      await act(async () => save.fail(error));
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Could not save',
+        body: expect.stringContaining('country code'),
+      });
     });
   });
 });

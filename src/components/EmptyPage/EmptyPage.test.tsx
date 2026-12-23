@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 import { EmptyPage } from './EmptyPage';
@@ -27,5 +28,21 @@ describe('EmptyPage', () => {
 
     expect(screen.getByText('Nothing here')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('is read out on iPhone, title and line', () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const say = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+
+    const view = render(
+      <EmptyPage icon={KeyIcon} title="Did not load" line="One line" />,
+    );
+    expect(say).toHaveBeenCalledWith('Did not load. One line');
+
+    view.rerender(<EmptyPage icon={KeyIcon} title="Nothing here" />);
+    expect(say).toHaveBeenLastCalledWith('Nothing here');
+    jest.restoreAllMocks();
   });
 });

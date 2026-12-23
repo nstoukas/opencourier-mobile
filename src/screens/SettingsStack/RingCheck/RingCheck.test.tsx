@@ -181,7 +181,7 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
       expect(soundLabel.props.children.charCodeAt(0)).not.toBe(0x200a);
     });
 
-    it('in Greek, prepends U+200A to the «Ήχος» row name', async () => {
+    it('in Greek, prepends U+200A to the «Ήχος» row name and the «Έλεγχος…» line', async () => {
       await act(async () => {
         await i18n.changeLanguage('el');
       });
@@ -196,6 +196,20 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
         normalizer: s => s,
       });
       expect(soundCardTitle.props.children.charCodeAt(0)).toBe(0x200a);
+      loadedView.unmount();
+
+      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
+        items: null,
+        recheck: jest.fn(),
+      });
+      const checkingView = render(
+        <RingCheck navigation={mockNavigation} route={{} as any} />,
+      );
+      const summary = checkingView.getByText(
+        `\u200A${i18n.t('translations:ring_check_checking')}`,
+        { normalizer: s => s },
+      );
+      expect(summary.props.children.charCodeAt(0)).toBe(0x200a);
     });
   });
 });

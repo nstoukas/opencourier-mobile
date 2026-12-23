@@ -12,7 +12,14 @@ import {
 import { markReviewsSeen, useReviewSeen } from '@app/services/reviewSeen';
 import { ReviewRequest } from '@app/types/types';
 
-jest.mock('@app/hooks/useReviewRequests');
+// The hooks are stand ins; `isNewAnswer`, a plain rule, stays the real one.
+jest.mock('@app/hooks/useReviewRequests', () => ({
+  useHowItWorks: jest.fn(),
+  useReviewRequests: jest.fn(),
+  useSettingChanges: jest.fn(),
+  useWithdrawReviewRequest: jest.fn(),
+  isNewAnswer: jest.requireActual('@app/hooks/useReviewRequests').isNewAnswer,
+}));
 jest.mock('@app/services/reviewSeen');
 jest.mock('@app/services/reviewNotice', () => ({
   clearReviewNotice: jest.fn(),

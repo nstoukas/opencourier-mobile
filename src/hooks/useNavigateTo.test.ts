@@ -170,7 +170,8 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
 
       expect(alertSpy).toHaveBeenCalledWith(
         i18n.t('translations:navigation_app_none'),
-        undefined,
+        // Spec 0089: the box also says what to install.
+        'Install Google Maps or Waze.',
       );
       expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(Linking.openURL).not.toHaveBeenCalled();
