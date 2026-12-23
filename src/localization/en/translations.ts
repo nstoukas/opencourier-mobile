@@ -256,21 +256,15 @@ export default {
   sos_title: 'SOS',
   sos_alerted: 'The co-op has been alerted',
   sos_alerting: 'Alerting the co-op…',
-  sos_no_signal: 'No signal: your position is saved and will be sent',
-  sos_sharing_note:
-    'Your position is shared with the co-op until you end this SOS.',
+  sos_sharing_note: 'Your position is shared with the co-op.',
   sos_no_location:
-    'Location is off for this app, so your position is not shared.',
+    'Without precise location the co-op cannot see where you are.',
   sos_call_112: 'Call 112',
   sos_call_112_hint: 'Opens the dialer with 112 typed. Tap call.',
   sos_im_safe: "I'm safe",
   sos_false_alarm: 'False alarm',
   sos_confirm_safe_title: "You're safe?",
-  sos_confirm_safe_body:
-    'Sharing your position stops now. The co-op sees that you are safe.',
   sos_confirm_false_alarm_title: 'False alarm?',
-  sos_confirm_false_alarm_body:
-    'Sharing your position stops now. The co-op sees it was a false alarm.',
   sos_confirm_yes: 'Yes, end SOS',
   sos_ended_by_coop: 'The co-op closed your SOS',
   ready_ready: 'Ready',
@@ -296,7 +290,6 @@ export default {
   job_edited_notes: 'notes',
   job_edited_times: 'times',
   sos_no_accept: "You can't take a job during an SOS. Tap I'm safe first.",
-  sos_dialer_failed: 'Could not open the dialer. Call 112 from your phone.',
   sos_logout_title: 'Your SOS is active',
   sos_logout_body:
     'If you log out, your position stops being shared. The co-op still sees your SOS until they close it.',
@@ -468,13 +461,6 @@ export default {
   address: 'Address',
   apple: 'Apple',
   google: 'Google',
-  enable_notifications: 'Enable\nNotifications',
-  items_bagged: 'Some Items May Be Bagged',
-  enable_location_services: 'Enable Location Services',
-  enable: 'ENABLE',
-  pickup_before_continue: 'Pick Up Each Order Before Continuing',
-  waiting_for_orders: 'Waiting For New Orders',
-  address_copied: 'Address Copied To Clipboard!',
   weight_order: 'Weight Order',
   select_weight_order: 'Select your preference of weight for orders',
   languages_i_know: 'Languages I know',
@@ -540,8 +526,6 @@ export default {
   report_incident_text:
     'To address any misconduct from restaurants or customers, please identify the incident by its date and time. For privacy, our system keeps customer details confidential.',
   report_order: 'Report this order',
-  get_closer_to_restaurant: 'Get Closer To Restaurant To Proceed',
-  item_may_be_bagged: 'Some Items May Be Bagged',
   report_issue: 'Report Issue',
   // Row 228: each Report issue row names a problem; a tap picks it, Send report sends it.
   wrong_address: 'Wrong address',
@@ -1083,28 +1067,17 @@ export default {
   login_title: 'Log in to start riding',
   build_without_address:
     "This app was built without the co-op's address. Tell the co-op.",
-  auth_error_title: "That didn't work",
-  auth_error_wrong_login:
-    "That email and password don't match. Try again, or reset your password.",
-  auth_error_too_many: 'Too many tries. Wait a minute and try again.',
-  auth_error_no_connection: 'No connection. Check your signal and try again.',
   auth_error_other: 'Something went wrong. Try again in a minute.',
-  auth_error_reset_off:
-    "Reset by email isn't set up yet. Ask the co-op to set a new password.",
-  auth_error_wrong_code:
-    'That code is wrong or has expired. Ask for a new one.',
   forgot_title: 'Reset your password',
-  forgot_body:
-    "Type your login email. We'll send you a 6 digit code to set a new password.",
+  forgot_body: "Type your login email. We'll send you a 6 digit code.",
   send_code: 'Send code',
   enter_code_title: 'Enter the code',
   enter_code_body:
-    "If {{email}} is a rider's login, a code is on its way. It works for 15 minutes. No mail after a few minutes? Ask the co-op.",
+    "If {{email}} is a rider's login, a code is on its way. It works for 15 minutes.",
   code_label: '6 digit code',
   new_password: 'New password',
   new_password_hint: '8 to 72 characters',
   set_password_and_log_in: 'Set password and log in',
-  reset_done_try_again: 'Password set. Tap to try logging in again',
   send_new_code: 'Send a new code',
   send_new_code_in: 'Send a new code in {{seconds}} s',
   code_sent_again: 'A new code is on its way.',
@@ -1112,14 +1085,12 @@ export default {
   // Row 17 (spec 0039, AC-15, AC-16): permissions after login, and no Online
   // without location.
   permissions_title: 'Before you ride',
-  permissions_body:
-    "Two things the app needs to work for you. You can change them later in your phone's settings.",
+  permissions_body: 'Two things the app needs.',
   permission_location_title: 'Location',
   permission_location_why:
-    'Dispatch offers you jobs near where you are. Your position is used only while you are Online, on a job or in an SOS, never to watch you.',
+    'For offers near you. Only while Online, on a job or in an SOS, never to watch you.',
   permission_notifications_title: 'Notifications',
-  permission_notifications_why:
-    'New offers ring and show on your screen, even when the app is closed.',
+  permission_notifications_why: 'New offers ring even when the app is closed.',
   location_off_title: "Can't go Online",
   location_off_online:
     "Location is off. Dispatch needs your position to offer you jobs, so you can't go Online without it.",
@@ -1356,4 +1327,34 @@ export default {
   complaint_state_withdrawn: 'Withdrawn',
   complaint_gone: 'This complaint is no longer here',
   complaint_all: 'See all complaints',
+  // Spec 0093: SOS and sign in.
+  sos_active_open: 'Tap to open',
+  sos_alerting_line: 'Do not close the app.',
+  sos_no_signal_title: 'No signal',
+  sos_no_signal_line: 'Your position is saved and will be sent.',
+  sos_no_signal_no_position: 'The alert is sent when signal returns.',
+  sos_112_no_internet: '112 works without internet too',
+  sos_finding_line: 'Finding your position…',
+  sos_turn_on_location: 'Turn on location',
+  sos_confirm_body: 'Your position stops being shared.',
+  sos_ended_line: 'Your position is no longer shared.',
+  sos_dialer_failed_title: 'The dialer did not open',
+  sos_dialer_failed_line: 'Call 112 from your phone.',
+  sos_start_failed_title: 'The co-op was not alerted',
+  sos_start_failed_line: 'Call 112, then the co-op.',
+  auth_no_connection: 'No connection',
+  auth_no_connection_line: 'Check your signal and try again.',
+  auth_too_many: 'Too many tries',
+  auth_too_many_line: 'Wait a minute and try again.',
+  auth_wrong_login: "That email and password don't match",
+  auth_wrong_login_line: 'Try again, or reset your password.',
+  auth_reset_off: "Reset by email isn't set up yet",
+  auth_reset_off_line: 'Ask the co-op to set a new password.',
+  auth_wrong_code: 'That code is wrong or has expired',
+  auth_wrong_code_line: 'Ask for a new one.',
+  auth_other: 'Something went wrong',
+  auth_other_line: 'Try again in a minute.',
+  code_no_mail: 'No mail? Ask the co-op.',
+  reset_done_title: 'Your new password is set',
+  reset_done_line: 'The login did not finish. Try again.',
 };

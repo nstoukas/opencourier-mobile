@@ -25,6 +25,7 @@ import {
   typeScale,
 } from '@app/styles/theme';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { spokenField } from '@app/utilities/spokenField';
 
 type Props = {
   // The co-op's ready answers.
@@ -126,7 +127,10 @@ export const ChatComposer = ({
           onChangeText={setText}
           placeholder={t('translations:chat_placeholder')}
           placeholderTextColor={color['muted-foreground']}
-          accessibilityLabel={t('translations:chat_placeholder')}
+          accessibilityLabel={spokenField(
+            t('translations:chat_placeholder'),
+            text,
+          )}
           multiline
           maxLength={CHAT_MESSAGE_MAX_LENGTH}
           testID="chat-input"

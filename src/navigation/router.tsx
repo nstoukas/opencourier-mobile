@@ -4,7 +4,6 @@ import { RootScreen, RootStackParamList } from '@app/navigation/types';
 import { LoadingScreen } from '@app/screens/Loading/Loading';
 import { AuthStack } from '@app/navigation/auth/AuthNavigation';
 import { MainStack } from './main/MainNavigation';
-import { StatusPopupScreen } from '@app/screens/StatusPopup/StatusPopupScreen';
 import { StatusSheetScreen } from '@app/screens/StatusSheet/StatusSheetScreen';
 import { useOfferPushRegistration } from '@app/services/offerPush/registration';
 import { AddNote } from '@app/screens/AddNote/AddNote';
@@ -20,7 +19,6 @@ import { useArrivalDetection } from '@app/hooks/useArrivalDetection';
 import { useClearPassedReadyNotices } from '@app/hooks/useClearPassedReadyNotices';
 import { useSos } from '@app/hooks/useSos';
 import { SosScreen } from '@app/screens/Sos/SosScreen';
-import { SessionEndedNotice } from '@app/components/SessionEndedNotice/SessionEndedNotice';
 import { PrivacyNoticeOnce } from '@app/components/PrivacyNoticeOnce/PrivacyNoticeOnce';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
@@ -68,8 +66,6 @@ export const Router = () => {
           location watch's fixes on the phone (spec 0021). Its own leaf, so
           each fix redraws only this, not the whole navigator (review nit). */}
       <ArrivalDetector courierId={user?.id} />
-      {/* Spec 0051 (AC-9): why the co-op ended the session, over the login screen. */}
-      <SessionEndedNotice />
       {/* Spec 0078 (AC-24): a newly approved privacy notice, once, at a calm moment. */}
       {user ? (
         <PrivacyNoticeOnce
@@ -97,11 +93,6 @@ export const Router = () => {
               name={RootScreen.Main}
               component={MainStack}
               options={DEFAULT_OPTIONS}
-            />
-            <RootStack.Screen
-              name={RootScreen.UserStatusModal}
-              component={StatusPopupScreen}
-              options={{ headerShown: false, presentation: 'transparentModal' }}
             />
             <RootStack.Screen
               name={RootScreen.StatusSheet}

@@ -7,14 +7,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { Icon } from '@app/components/Icon/Icon';
 import { StatusDot } from '@app/components/HomeBar/StatusDot';
-import { RootScreen } from '@app/navigation/types';
 import { UserStatus } from '@app/types/types';
 import useUser from '@app/hooks/useUser';
 import { canChangeStatus, useChangeStatus } from '@app/hooks/useChangeStatus';
@@ -37,12 +36,7 @@ export const StatusSheetScreen = () => {
   const navigation = useNavigation();
   const { user } = useUser();
   const current = user?.status ?? UserStatus.Offline;
-  // `replace` swaps this sheet for the confirm, so closing the confirm lands back on Home.
-  const changeStatus = useChangeStatus(status =>
-    navigation.dispatch(
-      StackActions.replace(RootScreen.UserStatusModal, { status }),
-    ),
-  );
+  const changeStatus = useChangeStatus();
   const close = () => navigation.goBack();
 
   return (
@@ -81,9 +75,13 @@ export const StatusSheetScreen = () => {
             <TouchableOpacity
               key={status}
               style={[styles.choice, status === current && styles.current]}
-              onPress={() =>
-                status === current ? close() : changeStatus(status)
-              }
+              onPress={() => {
+                // The sheet goes first, so the question lands on Home.
+                close();
+                if (status !== current) {
+                  changeStatus(status);
+                }
+              }}
               accessibilityRole="radio"
               accessibilityState={{ checked: status === current }}
               testID={`status-choice-${status}`}>

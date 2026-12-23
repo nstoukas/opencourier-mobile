@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { Icon } from '@app/components/Icon/Icon';
 import {
   DialogButton,
   dismissDialog,
@@ -26,6 +27,8 @@ const LOOK_OF: Record<NonNullable<DialogButton['tone']>, ButtonType> = {
   cancel: ButtonType.white,
   quiet: ButtonType.white,
   destructive: ButtonType.red,
+  online: ButtonType.green,
+  lastCall: ButtonType.yellow,
 };
 
 // Spec 0086 (AC-17, AC-18): draws the dialog `showDialog` asked for. Mounted once, in App. A `Modal`, so
@@ -43,7 +46,7 @@ export const DialogHost = () => {
   if (!dialog) {
     return null;
   }
-  const { title, body } = dialog;
+  const { icon, title, body } = dialog;
   const buttons = dialog.buttons ?? [{ text: t('translations:cancelled_ok') }];
   const tooSoon = () => Date.now() - shownAt.current < DIALOG_GUARD_MS;
   const dismiss = () => {
@@ -72,6 +75,7 @@ export const DialogHost = () => {
           accessibilityViewIsModal
           testID="dialog">
           <ScrollView style={styles.words}>
+            {icon ? <Icon icon={icon} size={32} style={styles.icon} /> : null}
             {title ? (
               <Text style={styles.title} accessibilityRole="header">
                 {withRoomForAccent(title)}
@@ -120,6 +124,10 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 1,
     marginBottom: space['2'],
+  },
+  icon: {
+    alignSelf: 'flex-start',
+    marginBottom: space['3'],
   },
   title: {
     ...typeScale.h3,

@@ -14,6 +14,7 @@ import { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
 import { EyeClosedIcon } from 'phosphor-react-native/src/icons/EyeClosed';
 import { Icon } from '@app/components/Icon/Icon';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { spokenField } from '@app/utilities/spokenField';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
 // `Omit<..., 'placeholder' | 'style'>`: everything a TextInput takes but these two. The label stands above
@@ -88,10 +89,12 @@ export const TextField = forwardRef<TextInput, Props>(
             multiline={multiline}
             secureTextEntry={hidden}
             autoCapitalize={autoCapitalize}
-            accessibilityLabel={
-              accessibilityLabel ??
-              [label, error ?? hint].filter(Boolean).join(', ')
-            }
+            accessibilityLabel={spokenField(
+              accessibilityLabel ?? label,
+              // Not a password, not even while it is shown: it would be said out loud.
+              secureTextEntry ? undefined : input.value,
+              accessibilityLabel ? undefined : error ?? hint,
+            )}
             onFocus={event => {
               setIsFocused(true);
               onFocus?.(event);

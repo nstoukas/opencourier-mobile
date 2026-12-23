@@ -142,7 +142,7 @@ export const useHomeNotices = ({
       tone: 'sos',
       icon: SirenIcon,
       title: t('translations:sos_active_banner'),
-      line: t('translations:sos_sharing_note'),
+      line: t('translations:sos_active_open'),
       onOpen: () => openSosScreen(),
     });
   }

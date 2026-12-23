@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { Alert, Linking } from 'react-native';
 import i18next from 'i18next';
 import { services } from '@app/services/service';
+import { showDialog } from '@app/services/dialog';
+import {
+  getSosClosedByCoop,
+  setSosClosedByCoop,
+} from '@app/services/sosClosed';
+import { dialEmergency } from '@app/services/sosDialer';
 import {
   SosRecord,
   getSosRecord,
@@ -29,11 +34,6 @@ export const SOS_SEND_EVERY_MS = 5000;
 // active SOS, when the launch check got no answer (no signal at launch).
 export const SOS_ACTIVE_CHECK_RETRY_MS = 15000;
 
-// The EU emergency number (decision 73.3). Android lets no app call an
-// emergency number itself, so the dialer opens with it typed and the rider
-// taps Call. `tel:` needs no permission.
-export const EMERGENCY_DIAL_URL = 'tel:112';
-
 // This rider's SOS on the phone, kept up to date. `useSyncExternalStore` is
 // React's hook for reading a store that lives outside React: the component
 // redraws whenever the store calls its listeners.
@@ -45,14 +45,6 @@ export const useSosRecord = (
 // How the last send round ended (the SOS screen's "No signal" line).
 export const useSosSendOutcome = (): SosSendOutcome =>
   useSyncExternalStore(subscribeSosOutcome, getLastSosOutcome);
-
-// Opens the phone's dialer with 112 typed (AC-3).
-export const dialEmergency = (): void => {
-  Linking.openURL(EMERGENCY_DIAL_URL).catch(error => {
-    console.log('Could not open the dialer', error);
-    Alert.alert(i18next.t('translations:sos_dialer_failed'));
-  });
-};
 
 // Opens the SOS screen from anywhere. Right after a launch the navigator may
 // not be ready yet, so it tries again for a few seconds.
@@ -83,12 +75,23 @@ export const beginSos = async (
   courierId: string,
   deliveryId: string | undefined,
 ): Promise<void> => {
-  await startSos(courierId, {
-    clientId: newSosClientId(),
-    heldAt: Date.now(),
-    ...(deliveryId ? { deliveryId } : {}),
-  });
-  openSosScreen();
+  setSosClosedByCoop(false);
+  try {
+    await startSos(courierId, {
+      clientId: newSosClientId(),
+      heldAt: Date.now(),
+      ...(deliveryId ? { deliveryId } : {}),
+    });
+    openSosScreen();
+  } catch (error) {
+    // The phone could not store it, so nothing will be sent, and the SOS screen would say otherwise.
+    console.log('Could not start the SOS', error);
+    showDialog({
+      title: i18next.t('translations:sos_start_failed_title'),
+      body: i18next.t('translations:sos_start_failed_line'),
+    });
+  }
+  // Whatever happened above: 112 matters most (spec 0093, AC-3).
   dialEmergency();
 };
 
@@ -113,8 +116,18 @@ export const useSos = (courierId: string | undefined): boolean => {
     }
     sendSos(courierId, services.sosService, () => riderNow.current)
       .then(outcome => {
-        if (outcome === 'endedByCoop') {
-          Alert.alert(i18next.t('translations:sos_ended_by_coop'));
+        // The SOS screen says it itself when it is in front (spec 0093, AC-6). The mark goes at once, so
+        // a second call that joined the same round says nothing.
+        if (
+          outcome === 'endedByCoop' &&
+          getSosClosedByCoop() &&
+          navigationRef.getCurrentRoute()?.name !== RootScreen.Sos
+        ) {
+          setSosClosedByCoop(false);
+          showDialog({
+            title: i18next.t('translations:sos_ended_by_coop'),
+            body: i18next.t('translations:sos_ended_line'),
+          });
         }
       })
       .catch(error => console.log('Could not send the SOS', error));

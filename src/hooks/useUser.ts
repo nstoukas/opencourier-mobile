@@ -21,10 +21,13 @@ const useUser = (enabled: boolean = true) => {
     refetch,
     isLoading,
     isError,
+    error,
   } = useQuery({
     queryFn: services.userService.getUser,
     queryKey: [QueryKeys.user],
     enabled: enabled,
+    // Once more and no longer: three tries with no signal kept the first screen spinning for 45 s.
+    retry: 1,
   });
 
   const { mutate: updateStatus } = useMutation({
@@ -57,6 +60,8 @@ const useUser = (enabled: boolean = true) => {
     isLoading,
     // True when loading the rider failed (and react-query's retries ran out).
     isUserError: isError,
+    // Why, or null.
+    userError: error,
     refetchUser: refetch,
     updateStatus,
     updateDeliverySettings,

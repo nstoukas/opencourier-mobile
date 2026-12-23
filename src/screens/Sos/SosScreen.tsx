@@ -1,75 +1,97 @@
 import React, { useEffect, useRef } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { SirenIcon } from 'phosphor-react-native/src/icons/Siren';
+import { CrosshairIcon } from 'phosphor-react-native/src/icons/Crosshair';
 import { PhoneCallIcon } from 'phosphor-react-native/src/icons/PhoneCall';
-import { ShieldCheckIcon } from 'phosphor-react-native/src/icons/ShieldCheck';
-import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
-import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
-import { Icon } from '@app/components/Icon/Icon';
+import { PhoneXIcon } from 'phosphor-react-native/src/icons/PhoneX';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { SosStateView } from '@app/components/SosStateView/SosStateView';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import useUser from '@app/hooks/useUser';
 import { useLocationPermission } from '@app/hooks/useLocationPermission';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { useSosRecord, useSosSendOutcome } from '@app/hooks/useSos';
+import { showDialog } from '@app/services/dialog';
+import { useLatestFix } from '@app/services/latestFix';
+import { useLocationOff } from '@app/services/locationOff';
 import {
-  dialEmergency,
-  useSosRecord,
-  useSosSendOutcome,
-} from '@app/hooks/useSos';
+  setSosClosedByCoop,
+  useSosClosedByCoop,
+} from '@app/services/sosClosed';
+import { dialEmergency, useDialerFailed } from '@app/services/sosDialer';
 import { SosEnd, endSos, isSharing } from '@app/services/sosStore';
-import { color, radius, space, typeScale } from '@app/styles/theme';
+import { pageStyles } from '@app/styles/page';
+import { color, space } from '@app/styles/theme';
+import { openLocationSettings } from '@app/utilities/locationSettings';
+import { sosStateOf } from '@app/utilities/sosState';
 
-// Spec 0022 (AC-3, AC-6): the rider's SOS. Opened by the 3 s hold, after a
-// restart while the SOS is active, or from Home's "SOS active" banner. It
-// says whether the co-op has the alert yet, offers 112 again, and ends the
-// sharing with "I'm safe" or "False alarm". Android Back just leaves it: the
-// SOS stays active and Home shows the banner.
+const CONFIRM_TITLE = {
+  safe: 'translations:sos_confirm_safe_title',
+  falseAlarm: 'translations:sos_confirm_false_alarm_title',
+} as const;
+
+// Specs 0022 (AC-3, AC-6) and 0093: the rider's SOS. Opened by the 3 s hold, after a restart while the
+// SOS is active, or from Home's "SOS active" notice. One line says what is happening, and 112 is always the
+// first button. Back only leaves the screen: the SOS stays active and Home shows the notice.
 export const SosScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation();
-  const { top, bottom } = useSafeAreaInsets();
+  const bottom = usePageBottom();
+  // With large letters three buttons would leave no room for the words: only 112 stays at the bottom.
+  const largeLetters = useWindowDimensions().fontScale > 1.3;
   const { user } = useUser();
   const courierId = user?.id;
   const record = useSosRecord(courierId);
   const outcome = useSosSendOutcome();
-  const { locationPermission } = useLocationPermission();
+  const dialerFailed = useDialerFailed();
+  const { locationPermission, requestLocationPermission } =
+    useLocationPermission();
+  const locationOff = useLocationOff();
+  const hasLocation = locationPermission && !locationOff;
+  const hasFix = useLatestFix() !== null;
   const sharing = isSharing(record);
 
-  // Close to Home once the SOS stops being shared here: the rider ended it, or
-  // the co-op closed it. Only after it was seen shared, so the screen does not
-  // close while the phone's storage is still being read at launch.
+  // The co-op closed it (AC-6): said here until the rider leaves, and not again after that.
+  const closed = useSosClosedByCoop() && !sharing;
+  useEffect(() => {
+    return () => setSosClosedByCoop(false);
+  }, []);
+
+  const leave = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  };
+  // Closes once the rider ended it. Only after it was seen shared, because at launch the phone's storage
+  // may still be being read.
   const seenSharing = useRef(false);
   useEffect(() => {
     if (sharing) {
       seenSharing.current = true;
-      return;
-    }
-    if (seenSharing.current && navigation.canGoBack()) {
+    } else if (seenSharing.current && !closed && navigation.canGoBack()) {
       navigation.goBack();
     }
-  }, [sharing, navigation]);
+  }, [sharing, closed, navigation]);
 
-  // "I'm safe" and "False alarm" ask once (AC-6), then stop the sharing at
-  // once on the phone; the sender tells the server after the start.
+  // "I'm safe" and "False alarm" ask once (AC-4), then stop the sharing at once on the phone; the sender
+  // tells the server after the start.
   const confirmEnd = (kind: SosEnd['kind']) => {
     if (!courierId) {
       return;
     }
-    const safe = kind === 'safe';
-    Alert.alert(
-      t(
-        safe
-          ? 'translations:sos_confirm_safe_title'
-          : 'translations:sos_confirm_false_alarm_title',
-      ),
-      t(
-        safe
-          ? 'translations:sos_confirm_safe_body'
-          : 'translations:sos_confirm_false_alarm_body',
-      ),
-      [
-        { text: t('translations:cancel'), style: 'cancel' },
+    showDialog({
+      title: t(CONFIRM_TITLE[kind]),
+      body: t('translations:sos_confirm_body'),
+      buttons: [
         {
           text: t('translations:sos_confirm_yes'),
           onPress: () => {
@@ -78,144 +100,110 @@ export const SosScreen = () => {
             );
           },
         },
+        { text: t('translations:cancel'), tone: 'cancel' },
       ],
-    );
+    });
   };
 
-  const alerted = !!record?.incidentId;
-  const waiting = !alerted || (record?.points.length ?? 0) > 0;
-  const noSignal = outcome === 'noSignal' && waiting;
+  const pointsWaiting = (record?.points.length ?? 0) > 0;
+  const state = sosStateOf({
+    closedByCoop: closed,
+    alerted: !!record?.incidentId,
+    noSignal: outcome === 'noSignal',
+    mustRetry: outcome === 'retry',
+    pointsWaiting,
+    hasLocation,
+    hasFix,
+  });
+
+  const endButtons = closed ? (
+    <Button title={t('translations:session_notice_ok')} onPress={leave} />
+  ) : (
+    <>
+      <Button
+        type={ButtonType.white}
+        title={t('translations:sos_im_safe')}
+        onPress={() => confirmEnd('safe')}
+        disabled={!sharing}
+      />
+      <Button
+        type={ButtonType.white}
+        title={t('translations:sos_false_alarm')}
+        onPress={() => confirmEnd('falseAlarm')}
+        disabled={!sharing}
+      />
+    </>
+  );
 
   return (
-    <View style={[styles.screen, { paddingTop: top, paddingBottom: bottom }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header} accessibilityRole="header">
-          <View style={styles.siren}>
-            <Icon
-              icon={SirenIcon}
-              size={40}
-              tone="destructive-foreground"
-              weight="fill"
-            />
-          </View>
-          <Text style={styles.title}>{t('translations:sos_title')}</Text>
-        </View>
-
-        <View style={styles.statusCard} accessibilityLiveRegion="polite">
-          <View style={styles.statusRow}>
-            <Icon
-              icon={alerted ? CheckCircleIcon : WarningCircleIcon}
-              size={22}
-              tone={alerted ? 'success' : 'destructive'}
-              weight="fill"
-            />
-            <Text style={styles.statusText} testID="sos-status">
-              {t(
-                alerted
-                  ? 'translations:sos_alerted'
-                  : 'translations:sos_alerting',
-              )}
-            </Text>
-          </View>
-          {noSignal && (
-            <Text style={styles.note} testID="sos-no-signal">
-              {t('translations:sos_no_signal')}
-            </Text>
-          )}
-          <Text style={styles.note}>
-            {t(
-              locationPermission
-                ? 'translations:sos_sharing_note'
-                : 'translations:sos_no_location',
-            )}
-          </Text>
-        </View>
-
-        <View style={styles.actions}>
-          <Button
-            title={t('translations:sos_call_112')}
-            type={ButtonType.red}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader title={t('translations:sos_title')} onBack={leave} />
+      <ScrollView contentContainerStyle={pageStyles.content}>
+        {dialerFailed ? (
+          <StatusBox
+            tone="red"
+            redWords
+            icon={PhoneXIcon}
+            title={t('translations:sos_dialer_failed_title')}
+            line={t('translations:sos_dialer_failed_line')}
+            announce
+            testID="sos-dialer-failed"
+          />
+        ) : null}
+        <SosStateView state={state} pointsWaiting={pointsWaiting} />
+        {state === 'noSignal' ? (
+          <StatusBox
+            tone="yellow"
             icon={PhoneCallIcon}
-            iconWeight="fill"
-            onPress={dialEmergency}
-            style={styles.callButton}
+            title={t('translations:sos_112_no_internet')}
           />
-          <Text style={styles.hint}>{t('translations:sos_call_112_hint')}</Text>
-          <Button
-            title={t('translations:sos_im_safe')}
-            type={ButtonType.green}
-            icon={ShieldCheckIcon}
-            onPress={() => confirmEnd('safe')}
-            disabled={!sharing}
-          />
-          <Button
-            title={t('translations:sos_false_alarm')}
-            type={ButtonType.gray}
-            onPress={() => confirmEnd('falseAlarm')}
-            disabled={!sharing}
-          />
-        </View>
+        ) : null}
+        {!hasLocation && !closed ? (
+          <>
+            {state === 'alertedNoLocation' ? null : (
+              <Text style={[pageStyles.body, styles.centred]}>
+                {t('translations:sos_no_location')}
+              </Text>
+            )}
+            <Button
+              type={ButtonType.white}
+              icon={CrosshairIcon}
+              title={t('translations:sos_turn_on_location')}
+              onPress={() =>
+                locationOff
+                  ? openLocationSettings()
+                  : requestLocationPermission({ openSettingsIfBlocked: true })
+              }
+            />
+          </>
+        ) : null}
+        {largeLetters ? endButtons : null}
       </ScrollView>
-    </View>
+      <View style={[styles.footer, { paddingBottom: bottom + space['3'] }]}>
+        <Button
+          type={ButtonType.red}
+          icon={PhoneCallIcon}
+          title={t('translations:sos_call_112')}
+          accessibilityLabel={`${t('translations:sos_call_112')}. ${t(
+            'translations:sos_call_112_hint',
+          )}`}
+          onPress={dialEmergency}
+        />
+        {largeLetters ? null : endButtons}
+      </View>
+    </ScreenSafeArea>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: color.background,
-  },
-  content: {
-    padding: space['6'],
-    gap: space['6'],
-  },
-  header: {
-    alignItems: 'center',
-    gap: space['3'],
-    paddingTop: space['8'],
-  },
-  siren: {
-    width: 88,
-    height: 88,
-    borderRadius: radius.full,
-    backgroundColor: color.destructive,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    ...typeScale.h1,
-    color: color.destructive,
-  },
-  statusCard: {
-    gap: space['2'],
-    padding: space['4'],
-    borderRadius: radius.lg,
-    backgroundColor: color['destructive-soft'],
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space['2'],
-  },
-  statusText: {
-    ...typeScale.lead,
-    fontWeight: '600',
-    color: color.foreground,
-    flex: 1,
-  },
-  note: {
-    ...typeScale.body,
-    color: color.foreground,
-  },
-  actions: {
-    gap: space['3'],
-  },
-  callButton: {
-    minHeight: 64,
-  },
-  hint: {
-    ...typeScale.caption,
-    color: color['muted-foreground'],
+  centred: {
     textAlign: 'center',
+  },
+  footer: {
+    gap: space['2'],
+    paddingTop: space['3'],
+    paddingHorizontal: space['4'],
+    borderTopWidth: 1,
+    borderTopColor: color.border,
   },
 });

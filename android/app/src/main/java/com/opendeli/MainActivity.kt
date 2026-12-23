@@ -18,6 +18,7 @@ class MainActivity : ReactActivity() {
    */
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+    reportKeyboardHeightChanges()
   }
 
   /** Row 286: a setting the manifest's `configChanges` names changed, and this screen stays up. */

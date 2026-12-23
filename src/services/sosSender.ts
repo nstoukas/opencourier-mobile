@@ -6,6 +6,7 @@ import {
   loadSosRecords,
   markSosStarted,
 } from './sosStore';
+import { setSosClosedByCoop } from './sosClosed';
 import { SOS_NOT_ACTIVE_CODE, SosAnswer, SosService } from './sosService';
 
 // Spec 0022. Sends what this rider's SOS still owes the server, in the only
@@ -160,6 +161,7 @@ const sendOne = async (
       // A retried start whose SOS an admin has since closed: nothing is
       // shared for it any more, unless the rider's own end still waits.
       if (incident.state !== 'ACTIVE' && !record.end) {
+        setSosClosedByCoop(true);
         await clearSos(courierId, clientId);
         return 'endedByCoop';
       }
@@ -209,7 +211,9 @@ const sendOne = async (
       (answer.httpStatus === 409 && answer.code === SOS_NOT_ACTIVE_CODE) ||
       answer.httpStatus === 404;
     if (notActive && !record.end) {
-      // Ended by the co-op (or gone): stop, drop what waits (AC-6).
+      // Ended by the co-op (or gone): stop, drop what waits (AC-6). Marked first, so the SOS screen
+      // knows why when the SOS goes away under it.
+      setSosClosedByCoop(true);
       await clearSos(courierId, clientId);
       return 'endedByCoop';
     }

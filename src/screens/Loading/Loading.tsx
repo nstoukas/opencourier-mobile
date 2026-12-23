@@ -1,18 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { View, Image } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { StackActions } from '@react-navigation/native';
 import { RootScreen, RootScreenProp } from '@app/navigation/types';
-import { Images } from '@app/utilities/images';
-import { styles } from './Loading.styles';
+import { AuthFailureBox } from '@app/components/AuthFailureBox/AuthFailureBox';
+import { Button, ButtonType } from '@app/components/Button/Button';
+import { CoopSign } from '@app/components/CoopSign/CoopSign';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { pageStyles } from '@app/styles/page';
+import { color, space } from '@app/styles/theme';
+import { authFailureOf } from '@app/utilities/authErrors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useUser from '@app/hooks/useUser';
 
 type Props = RootScreenProp<RootScreen.Loading>;
 
+// The first thing the app draws. With a saved login it reads the rider, and the router then opens the app;
+// without one it goes on to Log in (spec 0093, AC-7).
 export const LoadingScreen = ({ navigation }: Props) => {
+  const { t } = useTranslation();
   const [token, setToken] = useState<string>();
 
-  const { user } = useUser(token !== undefined);
+  const { userError, refetchUser } = useUser(token !== undefined);
 
   useEffect(() => {
     checkForToken();
@@ -33,8 +42,35 @@ export const LoadingScreen = ({ navigation }: Props) => {
   };
 
   return (
-    <View style={styles.container}>
-      <Image source={Images.Logo} />
-    </View>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <View style={styles.page}>
+        <CoopSign />
+        {userError ? (
+          <>
+            <AuthFailureBox failure={authFailureOf(userError, 'load')} />
+            <Button
+              type={ButtonType.white}
+              title={t('translations:removal_try_again')}
+              onPress={() => refetchUser()}
+            />
+          </>
+        ) : (
+          <>
+            <ActivityIndicator size="large" color={color['muted-foreground']} />
+            <Text style={pageStyles.note}>{t('translations:loading')}…</Text>
+          </>
+        )}
+      </View>
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space['4'],
+    padding: space['4'],
+  },
+});

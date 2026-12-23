@@ -436,17 +436,6 @@ export type Theme = {
   name: string;
 };
 
-export enum ToastMessage {
-  enableNotifications = 'enable_notifications',
-  itemsBagged = 'items_bagged',
-  enableLocationServices = 'enable_location_services',
-  pickupBeforeContinuing = 'pickup_before_continue',
-  waitingForNewOrders = 'waiting_for_orders',
-  addressCopied = 'address_copied',
-  get_closer = 'get_closer_to_restaurant',
-  item_may_be_bagged = 'item_may_be_bagged',
-}
-
 export type Vehicle = {
   id: string;
   name: string;

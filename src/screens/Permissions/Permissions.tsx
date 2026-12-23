@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, ScrollView, Text, View } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { StackActions } from '@react-navigation/native';
 import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
 import { BellRingingIcon } from 'phosphor-react-native/src/icons/BellRinging';
-import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { Icon } from '@app/components/Icon/Icon';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { PermissionBlock } from '@app/components/PermissionBlock/PermissionBlock';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { useLocationPermission } from '@app/hooks/useLocationPermission';
 import {
@@ -16,7 +16,7 @@ import {
   isNotificationsGranted,
   requestNotifications,
 } from '@app/utilities/permissions';
-import { styles } from './Permissions.styles';
+import { pageStyles } from '@app/styles/page';
 
 type Props = MainScreenProp<MainScreens.Permissions>;
 
@@ -91,7 +91,7 @@ export const Permissions = ({ navigation }: Props) => {
 
   if (!checked) {
     // Blank for the moment it takes to read the phone's answers.
-    return <ScreenSafeArea style={styles.safeArea} />;
+    return <ScreenSafeArea style={pageStyles.screen} />;
   }
 
   const allowLocation = async () => {
@@ -105,89 +105,32 @@ export const Permissions = ({ navigation }: Props) => {
   };
 
   return (
-    <ScreenSafeArea style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title} accessibilityRole="header">
-          {t('translations:permissions_title')}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader title={t('translations:permissions_title')} />
+      <FormPage button={{ title: t('translations:continue'), onPress: goHome }}>
+        <Text style={pageStyles.body}>
+          {t('translations:permissions_body')}
         </Text>
-        <Text style={styles.body}>{t('translations:permissions_body')}</Text>
-
-        <PermissionCard
+        <PermissionBlock
           icon={MapPinIcon}
           title={t('translations:permission_location_title')}
           why={t('translations:permission_location_why')}
-          granted={location === true}
-          note={
-            approximate && location !== true
-              ? t('translations:location_precise_needed')
-              : undefined
+          fix={
+            approximate ? t('translations:location_precise_needed') : undefined
           }
+          granted={location === true}
           onAllow={allowLocation}
-          allowLabel={t('translations:allow')}
-          allowedLabel={t('translations:allowed')}
+          testID="permission-location"
         />
-        <PermissionCard
+        <PermissionBlock
           icon={BellRingingIcon}
           title={t('translations:permission_notifications_title')}
           why={t('translations:permission_notifications_why')}
           granted={notifications === true}
           onAllow={allowNotifications}
-          allowLabel={t('translations:allow')}
-          allowedLabel={t('translations:allowed')}
+          testID="permission-notifications"
         />
-
-        <View style={styles.spacer} />
-        <Button
-          type={ButtonType.black}
-          title={t('translations:continue')}
-          onPress={goHome}
-        />
-      </ScrollView>
+      </FormPage>
     </ScreenSafeArea>
   );
 };
-
-type CardProps = {
-  icon: React.ComponentProps<typeof Icon>['icon'];
-  title: string;
-  why: string;
-  // One more line under the reason, when there is something to fix (approximate location).
-  note?: string;
-  granted: boolean;
-  onAllow: () => void;
-  allowLabel: string;
-  allowedLabel: string;
-};
-
-// One permission: what it is, why the app needs it, and Allow (or Allowed).
-const PermissionCard = ({
-  icon,
-  title,
-  why,
-  note,
-  granted,
-  onAllow,
-  allowLabel,
-  allowedLabel,
-}: CardProps) => (
-  <View style={styles.card}>
-    <View style={styles.cardHeader}>
-      <Icon icon={icon} size={24} />
-      <Text style={styles.cardTitle}>{title}</Text>
-    </View>
-    <Text style={styles.cardWhy}>{why}</Text>
-    {note !== undefined && (
-      <Text style={styles.cardNote} accessibilityLiveRegion="polite">
-        {note}
-      </Text>
-    )}
-    {granted ? (
-      <View style={styles.allowed} accessibilityLiveRegion="polite">
-        <Icon icon={CheckCircleIcon} weight="fill" size={20} tone="success" />
-        <Text style={styles.allowedText}>{allowedLabel}</Text>
-      </View>
-    ) : (
-      <Button type={ButtonType.white} title={allowLabel} onPress={onAllow} />
-    )}
-  </View>
-);

@@ -26,6 +26,7 @@ import {
 import { telUrl } from '@app/utilities/jobContact';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { orderCodeOf } from '@app/utilities/jobCard';
+import { spokenField } from '@app/utilities/spokenField';
 import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
 import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
 import { EndedJobSheet } from '@app/components/EndedJobSheet/EndedJobSheet';
@@ -221,7 +222,10 @@ export const CancelledJobCard = ({
             onChangeText={setNote}
             // Typing again: a failed send's message gives its room back to this field.
             onFocus={() => setErrorText(null)}
-            accessibilityLabel={t('translations:cancelled_note_placeholder')}
+            accessibilityLabel={spokenField(
+              t('translations:cancelled_note_placeholder'),
+              note,
+            )}
           />
         </View>
       </EndedJobSheet>

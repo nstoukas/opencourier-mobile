@@ -465,9 +465,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     };
   };
 
-  const changeStatus = useChangeStatus(newStatus =>
-    navigation.navigate(RootScreen.UserStatusModal, { status: newStatus }),
-  );
+  const changeStatus = useChangeStatus();
 
   // Changes after a refused swipe, so the Go Online knob springs back (a
   // ButtonSwipe only resets when its key changes).

@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+// `import type`: a TypeScript type only, removed when the app is built.
+import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 
 // Spec 0086 (AC-17 to AC-19): the app's own question box, called from anywhere like React Native's
 // `Alert.alert`. In memory only. `DialogHost` draws the oldest one; the others wait their turn.
@@ -7,10 +9,13 @@ export type DialogButton = {
   onPress?: () => void;
   // `cancel` is the way out: Android's back and a tap outside press it. `destructive` is drawn red. `quiet`
   // looks like the way out but is not: the thing the app would rather the rider did not pick.
-  tone?: 'cancel' | 'destructive' | 'quiet';
+  // `online` and `lastCall` are the green and the yellow of those two statuses.
+  tone?: 'cancel' | 'destructive' | 'quiet' | 'online' | 'lastCall';
 };
 
 export type Dialog = {
+  // Over the title.
+  icon?: PhosphorIcon;
   title?: string;
   body?: string;
   // Left out: one "OK" that only closes.

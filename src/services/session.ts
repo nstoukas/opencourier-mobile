@@ -1,5 +1,4 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { Alert } from 'react-native';
 import { clearPrivacySeen } from './privacyNotice';
 import { clearSavedQueries } from './queryPersistence';
 import { clearRemovalNotices } from './removalNotice/removalNotice';
@@ -10,7 +9,7 @@ import { clearFoodOutcomeNotices } from './foodOutcomeNotice/foodOutcomeNotice';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
 import { clearDismissedNotices } from './dismissedNotices';
-import { clearDialogs } from './dialog';
+import { clearDialogs, showDialog } from './dialog';
 import { clearDoneNotice } from './doneNotice';
 import { clearOfferAnswerResult } from './offerAnswerResult';
 import { clearChatSeen } from './chat/chatSeen';
@@ -35,11 +34,7 @@ import { clearDeclineFailed } from './offerPush/answeredOffers';
 import { StackActions } from '@react-navigation/native';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { RootScreen } from '@app/navigation/types';
-import {
-  SessionEndNotice,
-  noticeForRefusal,
-  setSessionEndNotice,
-} from './account/sessionEndNotice';
+import { SessionEndNotice, noticeForRefusal } from './account/sessionEndNotice';
 
 // Keeps a rider's login alive (row 66). The backend answers 401 when the access
 // token has expired; the app then asks for a new one with the refresh token it
@@ -83,6 +78,36 @@ export const subscribeTokensSaved = (listener: () => void): (() => void) => {
   };
 };
 
+// What the rider was already told about the session that ended, until the next login (spec 0093, AC-13).
+let toldEnded: 'plain' | 'why' | null = null;
+
+// Several requests can be refused one after the other, and only the first may know why. It is said once,
+// and a reason that comes later is still said.
+const tellSessionEnded = (notice: SessionEndNotice | null): void => {
+  const telling = notice ? 'why' : 'plain';
+  if (toldEnded === 'why' || toldEnded === telling) {
+    return;
+  }
+  toldEnded = telling;
+  if (notice?.kind === 'deactivated') {
+    showDialog({
+      title: i18n.t('translations:session_deactivated_title'),
+      // The server's words name how to reach the co-op.
+      body: notice.message ?? i18n.t('translations:session_deactivated_body'),
+    });
+  } else if (notice) {
+    showDialog({
+      title: i18n.t('translations:session_credentials_title'),
+      body: i18n.t('translations:session_credentials_body'),
+    });
+  } else {
+    showDialog({
+      title: i18n.t('translations:session_ended_title'),
+      body: i18n.t('translations:session_ended_body'),
+    });
+  }
+};
+
 export const saveSession = async (
   accessToken: string,
   refreshToken: string,
@@ -94,6 +119,7 @@ export const saveSession = async (
     ['refreshToken', refreshToken],
   ]);
   tokensSaved += 1;
+  toldEnded = null;
   tokenListeners.forEach(listener => listener());
 };
 
@@ -223,7 +249,7 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
 // makes (going Offline, removing this phone from push) cannot work without a
 // session; an offer left with this rider still ends at its deadline.
 // Spec 0051 (AC-9): `notice` says why when the server named the reason (a deactivated account, or the
-// password or login email changed); then a full screen notice replaces the generic alert.
+// password or login email changed).
 export const endExpiredSession = (
   http: UClient,
   notice: SessionEndNotice | null = null,
@@ -242,14 +268,7 @@ export const endExpiredSession = (
         // for a ref, which has no `replace` of its own.
         navigationRef.dispatch(StackActions.replace(RootScreen.Auth));
       }
-      if (notice) {
-        setSessionEndNotice(notice);
-      } else {
-        Alert.alert(
-          i18n.t('translations:session_ended_title'),
-          i18n.t('translations:session_ended_body'),
-        );
-      }
+      tellSessionEnded(notice);
     })().finally(() => {
       ending = null;
     });
