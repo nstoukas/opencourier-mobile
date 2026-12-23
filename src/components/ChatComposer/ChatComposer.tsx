@@ -36,6 +36,36 @@ type Props = {
   onSend: (text: string) => boolean;
 };
 
+// `Pick<Props, ...>`: only these two of the composer's own props.
+const ReadyAnswers = ({
+  answers,
+  oneRow,
+  onSend,
+}: Pick<Props, 'answers' | 'onSend'> & { oneRow: boolean }) => (
+  <ScrollView
+    // The phone cannot turn a sideways list into the other kind, so each is its own.
+    key={oneRow ? 'one-row' : 'rows'}
+    horizontal={oneRow}
+    showsHorizontalScrollIndicator={false}
+    persistentScrollbar
+    keyboardShouldPersistTaps="handled"
+    style={[styles.answers, !oneRow && styles.answersRows]}
+    contentContainerStyle={[styles.answersIn, !oneRow && styles.wrap]}
+    testID="chat-answers">
+    {answers.map((answer, index) => (
+      // AC-13 of spec 0034: one tap sends it. The index keeps two equal answers in the co-op's list apart.
+      <Pressable
+        key={`${index}-${answer}`}
+        style={[styles.answer, !oneRow && styles.answerWrapped]}
+        onPress={() => onSend(answer)}
+        accessibilityRole="button"
+        testID={`chat-preset-${answer}`}>
+        <Text style={styles.answerWords}>{withRoomForAccent(answer)}</Text>
+      </Pressable>
+    ))}
+  </ScrollView>
+);
+
 // Spec 0092 (AC-10 to AC-12): the ready answers, the order it is about, and the field, under the conversation.
 export const ChatComposer = ({
   answers,
@@ -62,30 +92,7 @@ export const ChatComposer = ({
         { paddingBottom: (keyboardShown ? 0 : bottom) + space['3'] },
       ]}>
       {showAnswers ? (
-        <ScrollView
-          // The phone cannot turn a sideways list into the other kind, so each is its own.
-          key={oneRow ? 'one-row' : 'rows'}
-          horizontal={oneRow}
-          showsHorizontalScrollIndicator={false}
-          persistentScrollbar
-          keyboardShouldPersistTaps="handled"
-          style={[styles.answers, !oneRow && styles.answersRows]}
-          contentContainerStyle={[styles.answersIn, !oneRow && styles.wrap]}
-          testID="chat-answers">
-          {answers.map((answer, index) => (
-            // AC-13 of spec 0034: one tap sends it. The index keeps two equal answers in the co-op's list apart.
-            <Pressable
-              key={`${index}-${answer}`}
-              style={[styles.answer, !oneRow && styles.answerWrapped]}
-              onPress={() => onSend(answer)}
-              accessibilityRole="button"
-              testID={`chat-preset-${answer}`}>
-              <Text style={styles.answerWords}>
-                {withRoomForAccent(answer)}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <ReadyAnswers answers={answers} oneRow={oneRow} onSend={onSend} />
       ) : null}
       {order ? (
         <View style={styles.order} testID="chat-order">

@@ -28,6 +28,7 @@ import {
 import { useConnectionStatus } from '@app/services/socket';
 import { markChatSeen } from '@app/services/chat/chatSeen';
 import { clearChatNotice } from '@app/services/chat/chatNotice';
+import type { OutgoingChat } from '@app/services/chat/chatOutgoing';
 import { dropStoredOutgoing } from '@app/services/chat/chatOutgoing';
 import { pageStyles } from '@app/styles/page';
 import { space } from '@app/styles/theme';
@@ -36,17 +37,8 @@ import { orderCodeOf } from '@app/utilities/jobCard';
 
 type Props = MainScreenProp<MainScreens.Chat>;
 
-// Spec 0034 (chat), AC-12: the rider's one conversation with dispatch. Opened from a job (its messages
-// are tagged with that delivery) or from More (no tag). Presets first and typing second, so
-// help is one tap away (AC-13). Nothing here tells dispatch whether the rider read anything (AC-6).
-export const Chat = ({ navigation, route }: Props) => {
-  const { t } = useTranslation();
-  // The order it was opened from, until the rider takes it off (spec 0092, AC-11).
-  const openedFrom = route.params?.deliveryId ?? null;
-  const [takenOff, setTakenOff] = useState<string | null>(null);
-  const deliveryId = openedFrom === takenOff ? null : openedFrom;
-  const orderReference =
-    route.params?.orderReference ?? (deliveryId && orderCodeOf(deliveryId));
+// The messages while the screen is open: asked again as needed, and marked seen on this phone.
+const useOpenChat = () => {
   const focused = useIsFocused();
   // Focus stays true while the app is in the background or the phone is locked, so the screen also
   // follows `AppState` (the app in front or not), as useDispatchState does. No TanStack focus manager
@@ -61,22 +53,6 @@ export const Chat = ({ navigation, route }: Props) => {
   const messages = useChatMessages({
     poll: onScreen && connection !== 'connected',
   });
-  const quickReplies = useChatQuickReplies();
-  const { outgoing, send, retry } = useChatSender();
-  const listRef = useRef<FlatList<ChatListRow>>(null);
-  // The height of all the rows together, and of the box they scroll in, as last laid out.
-  const contentHeight = useRef(0);
-  const listHeight = useRef(0);
-  // Shows the newest row whole, just above the presets and the box. FlatList's own scrollToEnd guesses
-  // where the last row ends from rows it has measured, so a row it has not measured yet (a new
-  // message, the send just made) left it about one row short (verify run, 2026-11-18). These two
-  // heights are the real ones, so the bottom is exact.
-  const showNewest = () =>
-    listRef.current?.scrollToOffset({
-      offset: Math.max(0, contentHeight.current - listHeight.current),
-      animated: false,
-    });
-
   // Back in front: fetch once, so what is marked seen below is what is really on screen now.
   const { refetch } = messages;
   useEffect(() => {
@@ -103,58 +79,111 @@ export const Chat = ({ navigation, route }: Props) => {
     dropStoredOutgoing(messages.data);
   }, [messages.data]);
 
+  return messages;
+};
+
+type ConversationProps = {
+  rows: ChatListRow[];
+  onRetry: (item: OutgoingChat) => void;
+  // Nothing could be read, so the rows are only the rider's own unsent words.
+  onReadAgain: (() => void) | null;
+};
+
+const Conversation = ({ rows, onRetry, onReadAgain }: ConversationProps) => {
+  const { t } = useTranslation();
+  const listRef = useRef<FlatList<ChatListRow>>(null);
+  // The height of all the rows together, and of the box they scroll in, as last laid out.
+  const contentHeight = useRef(0);
+  const listHeight = useRef(0);
+  // Shows the newest row whole, just above the presets and the box. FlatList's own scrollToEnd guesses
+  // where the last row ends from rows it has measured, so a row it has not measured yet (a new
+  // message, the send just made) left it about one row short (verify run, 2026-11-18). These two
+  // heights are the real ones, so the bottom is exact.
+  const showNewest = () =>
+    listRef.current?.scrollToOffset({
+      offset: Math.max(0, contentHeight.current - listHeight.current),
+      animated: false,
+    });
+
+  return (
+    <FlatList
+      ref={listRef}
+      style={styles.fill}
+      contentContainerStyle={styles.list}
+      data={rows}
+      keyExtractor={row => row.key}
+      renderItem={({ item }) => <ChatRow row={item} onRetry={onRetry} />}
+      keyboardShouldPersistTaps="handled"
+      // The rows changed height: a message came, was sent or drew.
+      onContentSizeChange={(_width, height) => {
+        contentHeight.current = height;
+        showNewest();
+      }}
+      // The box changed height: the ready answers appeared or the keyboard opened or closed.
+      onLayout={event => {
+        listHeight.current = event.nativeEvent.layout.height;
+        showNewest();
+      }}
+      ListHeaderComponent={
+        onReadAgain ? (
+          <View style={styles.failed}>
+            <StatusBox
+              tone="yellow"
+              icon={CloudSlashIcon}
+              title={t('translations:chat_load_failed')}
+            />
+            <Button
+              type={ButtonType.white}
+              title={t('translations:removal_try_again')}
+              onPress={onReadAgain}
+            />
+          </View>
+        ) : null
+      }
+      ListEmptyComponent={
+        <EmptyPage
+          icon={ChatCircleIcon}
+          title={t('translations:chat_empty_title')}
+          line={t('translations:chat_empty')}
+          testID="chat-empty"
+        />
+      }
+    />
+  );
+};
+
+// Spec 0034 (chat), AC-12: the rider's one conversation with dispatch. Opened from a job (its messages
+// are tagged with that delivery) or from More (no tag). Presets first and typing second, so
+// help is one tap away (AC-13). Nothing here tells dispatch whether the rider read anything (AC-6).
+export const Chat = ({ navigation, route }: Props) => {
+  const { t } = useTranslation();
+  // The order it was opened from, until the rider takes it off (spec 0092, AC-11).
+  const openedFrom = route.params?.deliveryId ?? null;
+  const [takenOff, setTakenOff] = useState<string | null>(null);
+  const deliveryId = openedFrom === takenOff ? null : openedFrom;
+  const orderReference =
+    route.params?.orderReference ?? (deliveryId && orderCodeOf(deliveryId));
+  const messages = useOpenChat();
+  const quickReplies = useChatQuickReplies();
+  const { outgoing, send, retry } = useChatSender();
   const rows = useMemo(
     () => chatRows(messages.data ?? [], outgoing, Date.now()),
     [messages.data, outgoing],
   );
   const failed = !messages.data && messages.isError;
 
-  const conversation = () => {
+  const readAgain = () => {
+    messages.refetch();
+  };
+
+  const body = () => {
     // The rider's own unsent words show even when nothing could be read.
     if (messages.data || rows.length > 0) {
       return (
-        <FlatList
-          ref={listRef}
-          style={styles.fill}
-          contentContainerStyle={styles.list}
-          data={rows}
-          keyExtractor={row => row.key}
-          renderItem={({ item }) => <ChatRow row={item} onRetry={retry} />}
-          keyboardShouldPersistTaps="handled"
-          // The rows changed height: a message came, was sent or drew.
-          onContentSizeChange={(_width, height) => {
-            contentHeight.current = height;
-            showNewest();
-          }}
-          // The box changed height: the ready answers appeared or the keyboard opened or closed.
-          onLayout={event => {
-            listHeight.current = event.nativeEvent.layout.height;
-            showNewest();
-          }}
-          ListHeaderComponent={
-            failed ? (
-              <View style={styles.failed}>
-                <StatusBox
-                  tone="yellow"
-                  icon={CloudSlashIcon}
-                  title={t('translations:chat_load_failed')}
-                />
-                <Button
-                  type={ButtonType.white}
-                  title={t('translations:removal_try_again')}
-                  onPress={() => messages.refetch()}
-                />
-              </View>
-            ) : null
-          }
-          ListEmptyComponent={
-            <EmptyPage
-              icon={ChatCircleIcon}
-              title={t('translations:chat_empty_title')}
-              line={t('translations:chat_empty')}
-              testID="chat-empty"
-            />
-          }
+        <Conversation
+          rows={rows}
+          onRetry={retry}
+          onReadAgain={failed ? readAgain : null}
         />
       );
     }
@@ -165,7 +194,7 @@ export const Chat = ({ navigation, route }: Props) => {
           title={t('translations:chat_load_failed')}
           button={{
             title: t('translations:removal_try_again'),
-            onPress: () => messages.refetch(),
+            onPress: readAgain,
           }}
           testID="chat-failed"
         />
@@ -184,7 +213,7 @@ export const Chat = ({ navigation, route }: Props) => {
       {/* Lifts the answers and the field above the keyboard, on both systems: from Android 15 apps draw edge to
           edge and adjustResize no longer does it (row 114). It pads only by how much the keyboard overlaps it. */}
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
-        <View style={styles.fill}>{conversation()}</View>
+        <View style={styles.fill}>{body()}</View>
         <ChatComposer
           answers={quickReplies.data ?? []}
           order={orderReference && deliveryId ? `#${orderReference}` : null}

@@ -77,7 +77,7 @@ export const complaintWhoKey = (complaint: Complaint): string => {
 export const complaintDay = (iso: string): string =>
   shortDayLabel(coopDate(Date.parse(iso)));
 
-export type ComplaintState = 'reply' | 'open' | 'decided' | 'withdrawn';
+type ComplaintState = 'reply' | 'open' | 'decided' | 'withdrawn';
 
 // Spec 0092 (AC-14): where a complaint stands, for the rider who reads it.
 export const complaintStateOf = (complaint: Complaint): ComplaintState => {
