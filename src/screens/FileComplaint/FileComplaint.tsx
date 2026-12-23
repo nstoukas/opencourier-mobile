@@ -124,6 +124,8 @@ export const FileComplaint = ({ navigation, route }: Props) => {
       tellFailure({ title: t('translations:complaint_photo_too_big') });
       return;
     }
+    // Android's picker writes two files; every one but the photo itself goes now.
+    tidyPickedPhotos(undefined, asset.uri);
     const isPng = asset.type === 'image/png';
     setPhoto({
       uri: asset.uri,

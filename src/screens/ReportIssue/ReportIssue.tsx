@@ -22,11 +22,11 @@ type Props = MainScreenProp<MainScreens.ReportIssue>;
 const NOTE_MAX_LENGTH = 500;
 
 const REASON_KEYS = {
-  [DeliveryIssueReason.WrongAddress]: 'wrong_address',
-  [DeliveryIssueReason.NoSignal]: 'no_signal',
-  [DeliveryIssueReason.OrderHanded]: 'order_handed',
-  [DeliveryIssueReason.FoodNotReady]: 'food_not_ready',
-  [DeliveryIssueReason.Other]: 'other',
+  [DeliveryIssueReason.WrongAddress]: 'translations:wrong_address',
+  [DeliveryIssueReason.NoSignal]: 'translations:no_signal',
+  [DeliveryIssueReason.OrderHanded]: 'translations:order_handed',
+  [DeliveryIssueReason.FoodNotReady]: 'translations:food_not_ready',
+  [DeliveryIssueReason.Other]: 'translations:other',
 } as const;
 
 // `keyof typeof` is the type "one of the keys of this object": the reasons a rider can pick here.
@@ -102,7 +102,7 @@ export const ReportIssue = ({ navigation, route }: Props) => {
             question={t('translations:report_what_wrong')}
             choices={reasons.map(value => ({
               value,
-              title: t(`translations:${REASON_KEYS[value]}`),
+              title: t(REASON_KEYS[value]),
             }))}
             chosen={reason}
             onChoose={value => {

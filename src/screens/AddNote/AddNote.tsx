@@ -100,7 +100,15 @@ export const AddNote = ({ navigation, route }: Props) => {
     } catch (error) {
       if (isPersonalDataWarning(error)) {
         // The server's copy of the check found something this phone's did not (an older app).
-        warn();
+        if (stillOpen()) {
+          warn();
+        } else {
+          // The rider left before the answer: nothing to edit any more, so it only says the note was not kept.
+          tellFailure({
+            title: t('translations:address_note_failed_title'),
+            line: t('translations:address_note_warning'),
+          });
+        }
       } else {
         // Row 82 review: a 404 is a job handed back or a note deleted meanwhile, not a connection problem.
         const key = noteFailureKey(

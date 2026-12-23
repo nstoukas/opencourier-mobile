@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { CallDispatch } from '@app/components/CallDispatch/CallDispatch';
@@ -143,17 +143,19 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
     }
     if (reasons.isError) {
       return (
-        <EmptyPage
-          icon={WarningCircleIcon}
-          title={t('translations:removal_reasons_failed')}
-          line={t('translations:removal_reasons_failed_line')}
-          button={{
-            title: t('translations:removal_try_again'),
-            onPress: () => reasons.refetch(),
-          }}
-          testID="removal-reasons-failed">
-          <CallDispatch />
-        </EmptyPage>
+        <ScrollView contentContainerStyle={styles.failed}>
+          <EmptyPage
+            icon={WarningCircleIcon}
+            title={t('translations:removal_reasons_failed')}
+            line={t('translations:removal_reasons_failed_line')}
+            button={{
+              title: t('translations:removal_try_again'),
+              onPress: () => reasons.refetch(),
+            }}
+            testID="removal-reasons-failed">
+            <CallDispatch />
+          </EmptyPage>
+        </ScrollView>
       );
     }
     return <LoadingBlocks />;
@@ -169,3 +171,10 @@ export const RequestRemoval = ({ navigation, route }: Props) => {
     </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  // In the middle, and in reach when large letters make it taller than the screen.
+  failed: {
+    flexGrow: 1,
+  },
+});

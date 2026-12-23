@@ -142,6 +142,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - Screens past the map draw from shared parts (spec 0089): `ScreenHeader`, `SettingRow`, `ChoiceRow`, `TextField` (label above, never a placeholder), `FormPage` (main
   button above the keyboard, `message` for what came of the last send), `EmptyPage`, `FoldedPart`, `StatusBox`, and `styles/page.ts`. `usePageBottom` is the room for the phone's
   bottom strip. A form whose request may outlive it asks `useStillOpen` and tells the result with `showDialog`.
+- A form (spec 0091) is `OrderLine`, `ChoiceGroup` or `ChoiceButtons`, `TextField multiline`, and `useFormOutcome` for what came of the send: `FormFailure` as
+  `FormPage`'s `message`, `SentPage` in the form's place, or the dialog when the rider left first. The hook that sends takes `tellFailure`; it never opens a
+  dialog itself. A field focused while a sheet is still closing gets no keyboard on Android: focus it after about half a second (`AddNote`).
 - The emergency contact is another person's data: only `useEmergencyContact` and its own screen read it, never a saved query, a log or the user query.
 - On the emulator, a `timeout` around `./devup.sh` kills the emulator with it and can leave a saved state that hangs at boot; start it once with `-no-snapshot-load`.
 
@@ -163,7 +166,7 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 
 - Removal requests (spec 0035): the reasons query uses `gcTime: 0`, because each reason says whether it pays and this app otherwise keeps answers 24 h. Logout clears removal notifications by the id prefix `removal-`, read from `getDisplayedNotifications`, because they outlive the app.
 
-- The app targets SDK 35, so on Android 15 it draws edge to edge and `adjustResize` no longer makes room for the keyboard: a `KeyboardAvoidingView` needs `behavior="padding"` on Android as well as iOS (Chat has it, and since row 114 so does every screen where a rider types; AddNote is still iOS only, but nothing opens it until notes come back with row 82). FlatList's `scrollToEnd` stops short while rows are unmeasured: Chat scrolls to the content height less the list height, from `onContentSizeChange` and `onLayout`.
+- The app targets SDK 35, so on Android 15 it draws edge to edge and `adjustResize` no longer makes room for the keyboard: a `KeyboardAvoidingView` needs `behavior="padding"` on Android as well as iOS (Chat has it, and since row 114 so does every screen where a rider types). FlatList's `scrollToEnd` stops short while rows are unmeasured: Chat scrolls to the content height less the list height, from `onContentSizeChange` and `onLayout`.
 
 - Chat (spec 0034): unsent messages live in the module store `services/chat/chatOutgoing.ts`, so leaving the screen keeps them; logout and `endExpiredSession` clear it, the chat notice and the seen mark. What the rider has seen is worked out on the phone only.
 

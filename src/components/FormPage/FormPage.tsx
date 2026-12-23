@@ -73,9 +73,9 @@ export const FormPage = ({
         contentContainerStyle={styles.content}
         // A tap on a button counts at once, and does not only close the keyboard.
         keyboardShouldPersistTaps="handled"
-        // The keyboard came, or the note grew by a line.
-        onLayout={showEnd}
-        onContentSizeChange={showEnd}>
+        // The keyboard came. Not when the note grows: the phone follows the caret itself, and a rider who
+        // adds a line at the top of a long note must not be thrown to its end.
+        onLayout={showEnd}>
         {message}
         {children}
         {buttonScrolls ? mainButton : null}
