@@ -19,7 +19,7 @@ import {
   within,
   renderHook,
 } from '@testing-library/react-native';
-import { Button } from '@app/components/Button/Button';
+import { Button, ButtonType } from '@app/components/Button/Button';
 import { clearDoneNotice, useDoneNotice } from '@app/services/doneNotice';
 import { orderCodeOf } from '@app/utilities/jobCard';
 import { setAppLocale } from '@app/utilities/locale';
@@ -37,8 +37,28 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { useFullScreenCardShowing } from '@app/services/fullScreenCards';
 import i18n from '@app/localization/i18n';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
+import { DialogHost } from '@app/components/DialogHost/DialogHost';
+import { useNavigateTo } from '@app/hooks/useNavigateTo';
+import { client } from '@app/services/Client';
+import {
+  clearDialogs,
+  Dialog,
+  pressDialogButton,
+  useOpenDialog,
+} from '@app/services/dialog';
+import * as dialogService from '@app/services/dialog';
+import { MapLinkingOptions } from '@app/types/types';
+import { mapRouteUrl } from '@app/utilities/mapLinks';
 
 jest.mock('@app/hooks/useCancelledJobs');
+
+// The real hook, wrapped in a jest.fn so that one test can put its own in its place.
+jest.mock('@app/hooks/useNavigateTo', () => {
+  const actual = jest.requireActual('@app/hooks/useNavigateTo');
+  return { ...actual, useNavigateTo: jest.fn(actual.useNavigateTo) };
+});
 
 jest.mock('@app/services/cancelledJobs/cancelledJobs', () => {
   const actual = jest.requireActual(
@@ -1028,6 +1048,256 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
         await i18n.changeLanguage('en');
       });
       setAppLocale('en');
+    });
+  });
+
+  describe('Navigate back with the food (spec 0094)', () => {
+    const point = { latitude: 39.3622, longitude: 22.9425 };
+    const job: CancelledJob = { ...samplePickedUpJob, pickupPoint: point };
+    const realUseNavigateTo = jest.requireActual(
+      '@app/hooks/useNavigateTo',
+    ).useNavigateTo;
+    const t = (key: string) => i18n.t(`translations:${key}`);
+    let navigate: jest.Mock;
+
+    const fakeNavigate = () => {
+      (useNavigateTo as jest.Mock).mockImplementation(() => navigate);
+    };
+    const showCard = async (shown: CancelledJob = job) => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({ data: [shown] });
+      const utils = render(
+        <>
+          <CancelledJobCard />
+          <DialogHost />
+        </>,
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+      return utils;
+    };
+    const tapNavigate = () =>
+      act(async () => {
+        fireEvent.press(screen.getByText(t('navigate')));
+      });
+    const buttonTitles = (utils: ReturnType<typeof render>) =>
+      utils.UNSAFE_getAllByType(Button).map(button => button.props.title);
+    const sheet = () => screen.queryByTestId('cancelled-job-card');
+
+    beforeEach(async () => {
+      navigate = jest.fn().mockResolvedValue(undefined);
+      await AsyncStorage.clear();
+    });
+
+    afterEach(async () => {
+      cleanup();
+      clearDialogs();
+      jest.restoreAllMocks();
+      (useNavigateTo as jest.Mock).mockImplementation(realUseNavigateTo);
+      await AsyncStorage.clear();
+    });
+
+    it('is an outline button with the arrow, under the address and above Call (AC-3)', async () => {
+      const utils = await showCard();
+
+      const button = utils
+        .UNSAFE_getAllByType(Button)
+        .find(b => b.props.title === t('navigate'))!;
+      expect(button.props.type).toBe(ButtonType.white);
+      expect(button.props.icon).toBe(NavigationArrowIcon);
+
+      // Every word on the sheet, top to bottom.
+      const words = utils
+        .UNSAFE_getAllByType(Text)
+        .map(node => [node.props.children].flat().join(''));
+      const order = [
+        job.pickupAddress,
+        t('navigate'),
+        t('call_restaurant'),
+      ].map(line => words.indexOf(line));
+      expect(order).not.toContain(-1);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it.each([
+      ['the point is null', { ...job, pickupPoint: null }],
+      ['an older server sends no point', samplePickedUpJob],
+      [
+        'the job was not picked up, though a point is there',
+        { ...sampleNotPickedUpJob, pickupPoint: point },
+      ],
+    ])('is not there when %s (AC-3)', async (_name, shown) => {
+      await showCard(shown);
+      expect(screen.queryByText(t('navigate'))).toBeNull();
+      expect(screen.getByText(t('call_restaurant'))).toBeTruthy();
+    });
+
+    it('is not on the page that asks what happened to the food (AC-3)', async () => {
+      await showCard();
+      fireEvent.press(screen.getByText(t('cancelled_food_not_returned')));
+      expect(screen.getByTestId('cancelled-job-note')).toBeTruthy();
+      expect(screen.queryByText(t('navigate'))).toBeNull();
+    });
+
+    it("asks for the route to the answer's very point (AC-4)", async () => {
+      fakeNavigate();
+      await showCard();
+      expect(navigate).not.toHaveBeenCalled();
+      await tapNavigate();
+      expect(navigate.mock.calls).toEqual([[point]]);
+    });
+
+    it('sets the sheet aside without waiting for the map app (AC-5)', async () => {
+      // A route that never finishes: the sheet must go all the same.
+      navigate.mockReturnValue(new Promise(() => {}));
+      fakeNavigate();
+      const setAsideReader = renderHook(() => useSetAsideJobs());
+      await showCard();
+      await tapNavigate();
+
+      expect(sheet()).toBeNull();
+      expect(setAsideReader.result.current.map(entry => entry.kind)).toEqual([
+        'job-cancelled',
+      ]);
+    });
+
+    it('brings the sheet back from the notice, and the food is still asked about (AC-5)', async () => {
+      fakeNavigate();
+      const setAsideReader = renderHook(() => useSetAsideJobs());
+      await showCard();
+      await tapNavigate();
+
+      act(() => {
+        setAsideReader.result.current[0].open();
+      });
+      expect(sheet()).toBeTruthy();
+      expect(screen.getByText(t('navigate'))).toBeTruthy();
+      expect(sendFoodOutcome).not.toHaveBeenCalled();
+      expect(acknowledgeJob).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(screen.getByText(t('cancelled_food_returned')));
+      });
+      expect(sendFoodOutcome).toHaveBeenCalledWith(
+        job.id,
+        'RETURNED',
+        undefined,
+      );
+    });
+
+    it('with the real hook and no saved app, asks which app only after the sheet has gone, then opens the way there (AC-4, AC-5)', async () => {
+      jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(true as any);
+      // Whether the sheet was still drawn at the moment the question was asked.
+      const sheetWhenAsked: boolean[] = [];
+      const realShowDialog = dialogService.showDialog;
+      jest
+        .spyOn(dialogService, 'showDialog')
+        .mockImplementation((shown: Dialog) => {
+          sheetWhenAsked.push(sheet() !== null);
+          realShowDialog(shown);
+        });
+      const open = renderHook(() => useOpenDialog());
+      await showCard();
+      await tapNavigate();
+
+      expect(sheetWhenAsked).toEqual([false]);
+      expect(sheet()).toBeNull();
+      expect(screen.getByText(t('navigation_app_title'))).toBeTruthy();
+      expect(openURL).not.toHaveBeenCalled();
+
+      const asked = open.result.current!;
+      const google = asked.buttons!.find(
+        button => button.text === t(MapLinkingOptions.google),
+      )!;
+      act(() => {
+        pressDialogButton(asked.id, google);
+      });
+      expect(openURL).toHaveBeenCalledWith(
+        mapRouteUrl(MapLinkingOptions.google, point),
+      );
+      expect(sheet()).toBeNull();
+    });
+
+    it.each([
+      ['picks no app', true, 'navigation_app_title', 'cancel'],
+      ['has no app', false, 'navigation_app_none', 'cancelled_ok'],
+    ])(
+      'leaves the sheet set aside behind its notice when the rider %s (AC-5)',
+      async (_name, installed, title, button) => {
+        jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(installed);
+        const openURL = jest.spyOn(Linking, 'openURL');
+        openURL.mockClear();
+        // DialogHost ignores a tap in a dialog's first moments; this clock is past them.
+        let now = 1000;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        const setAsideReader = renderHook(() => useSetAsideJobs());
+        await showCard();
+        await tapNavigate();
+        expect(screen.getByText(t(title))).toBeTruthy();
+
+        now += 1000;
+        fireEvent.press(screen.getByText(t(button)));
+
+        expect(screen.queryByText(t(title))).toBeNull();
+        expect(sheet()).toBeNull();
+        expect(setAsideReader.result.current).toHaveLength(1);
+        expect(openURL).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is off while an answer is being sent, and on again after it failed (AC-6)', async () => {
+      let fail!: (error: Error) => void;
+      (sendFoodOutcome as jest.Mock).mockReturnValue(
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      fakeNavigate();
+      const utils = await showCard();
+      fireEvent.press(screen.getByText(t('cancelled_food_returned')));
+
+      const button = () =>
+        utils
+          .UNSAFE_getAllByType(Button)
+          .find(b => b.props.title === t('navigate'))!;
+      expect(button().props.disabled).toBe(true);
+      await tapNavigate();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(sheet()).toBeTruthy();
+
+      await act(async () => {
+        fail(new Error('Network error'));
+      });
+      expect(button().props.disabled).toBe(false);
+      expect(buttonTitles(utils)).toContain(t('navigate'));
+    });
+
+    it('sends nothing on the tap (AC-7)', async () => {
+      // The adapter is what would put a request on the wire.
+      const adapter = jest.fn().mockRejectedValue(new Error('no network'));
+      const original = client.defaults.adapter;
+      client.defaults.adapter = adapter;
+      try {
+        fakeNavigate();
+        const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+        await showCard();
+        await tapNavigate();
+        // The token is read before a request leaves: give that its turn.
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+
+        expect(navigate).toHaveBeenCalled();
+        expect(adapter).not.toHaveBeenCalled();
+        expect(sendFoodOutcome).not.toHaveBeenCalled();
+        expect(acknowledgeJob).not.toHaveBeenCalled();
+        expect(invalidate).not.toHaveBeenCalled();
+      } finally {
+        client.defaults.adapter = original;
+      }
     });
   });
 });
