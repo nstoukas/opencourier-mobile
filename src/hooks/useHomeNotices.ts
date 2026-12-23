@@ -71,6 +71,25 @@ const DONE_TITLE_KEY: Record<DoneNotice['kind'], string> = {
   'food-note-sent': 'translations:food_note_sent',
 };
 
+// Spec 0087 (AC-11, AC-12): what the rider just finished. The cross clears the store, like the next one.
+const doneRow = (
+  { kind, deliveryId, pay }: DoneNotice,
+  t: (key: string) => string,
+): HomeNotice => {
+  const code = `#${orderCodeOf(deliveryId)}`;
+  return {
+    id: `job-done-${kind}-${deliveryId}`,
+    kind: 'job-done',
+    tone: 'blue',
+    icon: CheckCircleIcon,
+    title: t(DONE_TITLE_KEY[kind]),
+    line: pay
+      ? `${code} · +${formatCurrencyFromCents(pay.cents, pay.currencyCode)}`
+      : code,
+    onDismiss: clearDoneNotice,
+  };
+};
+
 // The first refused step of each delivery: the later ones were refused with it (spec 0009, AC-6).
 const firstRefusedOf = (items: OutboxItem[]): OutboxItem[] =>
   items.filter(
@@ -262,23 +281,8 @@ export const useHomeNotices = ({
     });
   }
 
-  // Spec 0087 (AC-11, AC-12): what the rider just finished. The cross clears the store, like the next one.
   if (done) {
-    const code = `#${orderCodeOf(done.deliveryId)}`;
-    notices.push({
-      id: `job-done-${done.kind}-${done.deliveryId}`,
-      kind: 'job-done',
-      tone: 'blue',
-      icon: CheckCircleIcon,
-      title: t(DONE_TITLE_KEY[done.kind]),
-      line: done.pay
-        ? `${code} · +${formatCurrencyFromCents(
-            done.pay.cents,
-            done.pay.currencyCode,
-          )}`
-        : code,
-      onDismiss: clearDoneNotice,
-    });
+    notices.push(doneRow(done, t));
   }
 
   // Spec 0085 (AC-10). Its cross clears the store itself: `dismissNotice` would hide the next one too.
