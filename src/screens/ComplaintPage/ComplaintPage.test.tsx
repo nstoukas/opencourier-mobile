@@ -19,7 +19,6 @@ import { clearComplaintNotice } from '@app/services/complaintNotice';
 import { MainScreens } from '@app/navigation/main/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { Complaint } from '@app/types/types';
-import * as complaintHooks from '@app/hooks/useComplaints';
 import { ComplaintPage } from './ComplaintPage';
 
 jest.mock('@app/services/service', () => ({

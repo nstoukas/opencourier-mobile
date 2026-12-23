@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Platform,
-  Text,
-} from 'react-native';
+import { AccessibilityInfo, Platform, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 import { EmptyPage } from './EmptyPage';

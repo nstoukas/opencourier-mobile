@@ -13,7 +13,6 @@ import { services } from '@app/services/service';
 import { clearComplaintNotice } from '@app/services/complaintNotice';
 import { MainScreens } from '@app/navigation/main/types';
 import { Complaint } from '@app/types/types';
-import * as complaintHooks from '@app/hooks/useComplaints';
 import { Complaints } from './Complaints';
 
 jest.mock('@app/services/service', () => ({
