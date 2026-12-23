@@ -1248,6 +1248,24 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       },
     );
 
+    it('with the real hook, when the phone cannot say which apps it has, sets the sheet aside and says there is none (AC-5)', async () => {
+      const probe = jest
+        .spyOn(Linking, 'canOpenURL')
+        .mockRejectedValue(new Error('probe failed'));
+      const openURL = jest.spyOn(Linking, 'openURL');
+      openURL.mockClear();
+      const setAsideReader = renderHook(() => useSetAsideJobs());
+      await showCard();
+      await tapNavigate();
+
+      expect(probe).toHaveBeenCalled();
+      expect(screen.getByText(t('navigation_app_none'))).toBeTruthy();
+      expect(screen.getByText(t('navigation_app_none_line'))).toBeTruthy();
+      expect(sheet()).toBeNull();
+      expect(setAsideReader.result.current).toHaveLength(1);
+      expect(openURL).not.toHaveBeenCalled();
+    });
+
     it('is off while an answer is being sent, and on again after it failed (AC-6)', async () => {
       let fail!: (error: Error) => void;
       (sendFoodOutcome as jest.Mock).mockReturnValue(

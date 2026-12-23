@@ -57,6 +57,26 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
       const installed = await installedNavigationApps();
       expect(installed).toEqual([MapLinkingOptions.google]);
     });
+
+    it('counts an app whose probe rejects as not installed, and still asks about the rest (row 336)', async () => {
+      // Google is asked first, so this also shows the list goes on after a failure.
+      canOpenURLSpy.mockImplementation((url: string) =>
+        url === mapProbeUrl(MapLinkingOptions.google)
+          ? Promise.reject(new Error('probe failed'))
+          : Promise.resolve(url === mapProbeUrl(MapLinkingOptions.waze)),
+      );
+
+      await expect(installedNavigationApps()).resolves.toEqual([
+        MapLinkingOptions.waze,
+      ]);
+    });
+
+    it('returns an empty list, not a rejection, when every probe rejects (row 336)', async () => {
+      canOpenURLSpy.mockRejectedValue(new Error('probe failed'));
+
+      await expect(installedNavigationApps()).resolves.toEqual([]);
+      expect(canOpenURLSpy).toHaveBeenCalled();
+    });
   });
 
   describe('useNavigateTo hook', () => {
@@ -175,6 +195,60 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
       );
       expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(Linking.openURL).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no app is saved', null],
+      ['the saved app cannot be asked about either', MapLinkingOptions.waze],
+    ])(
+      'says there is no navigation app when every probe rejects and %s (row 336)',
+      async (_name, saved) => {
+        getNavigationAppSpy.mockResolvedValue(saved);
+        canOpenURLSpy.mockRejectedValue(new Error('probe failed'));
+
+        const { result } = renderHook(() => useNavigateTo());
+
+        await act(async () => {
+          await expect(result.current(destPoint)).resolves.toBeUndefined();
+        });
+
+        expect(alertSpy.mock.calls).toEqual([
+          [
+            i18n.t('translations:navigation_app_none'),
+            i18n.t('translations:navigation_app_none_line'),
+          ],
+        ]);
+        expect(Linking.openURL).not.toHaveBeenCalled();
+        expect(setNavigationAppSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it("asks among the other installed apps when the saved app's probe rejects (row 336)", async () => {
+      getNavigationAppSpy.mockResolvedValue(MapLinkingOptions.waze);
+      canOpenURLSpy.mockImplementation((url: string) =>
+        url === mapProbeUrl(MapLinkingOptions.waze)
+          ? Promise.reject(new Error('probe failed'))
+          : Promise.resolve(url === mapProbeUrl(MapLinkingOptions.google)),
+      );
+
+      const { result } = renderHook(() => useNavigateTo());
+
+      await act(async () => {
+        await expect(result.current(destPoint)).resolves.toBeUndefined();
+      });
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const [title, , buttons] = alertSpy.mock.calls[0];
+      expect(title).toBe(i18n.t('translations:navigation_app_title'));
+      expect(buttons.map((button: dialog.DialogButton) => button.text)).toEqual(
+        [
+          i18n.t(`translations:${MapLinkingOptions.google}`),
+          i18n.t('translations:cancel'),
+        ],
+      );
+      // Nothing is opened or saved until the rider picks.
+      expect(Linking.openURL).not.toHaveBeenCalled();
+      expect(setNavigationAppSpy).not.toHaveBeenCalled();
     });
   });
 });
