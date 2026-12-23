@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshControl, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import {
   act,
   cleanup,
@@ -45,6 +45,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
   let consoleLogSpy: jest.SpyInstance;
   let seenSpy: jest.SpyInstance;
   let clearNoticeSpy: jest.SpyInstance;
+  let loadSeenSpy: jest.SpyInstance;
 
   const mockNavigation: any = {
     goBack: jest.fn(),
@@ -167,6 +168,9 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
     dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     seenSpy = jest.spyOn(reviewSeen, 'markReviewsSeen').mockResolvedValue();
+    loadSeenSpy = jest
+      .spyOn(reviewSeen, 'loadReviewSeen')
+      .mockResolvedValue([]);
     clearNoticeSpy = jest
       .spyOn(reviewNotice, 'clearReviewNotice')
       .mockImplementation(async () => {});
@@ -186,6 +190,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
     dialogSpy.mockRestore();
     consoleLogSpy.mockRestore();
     seenSpy.mockRestore();
+    loadSeenSpy.mockRestore();
     clearNoticeSpy.mockRestore();
     await useLanguage('en');
     jest.useRealTimers();
@@ -466,19 +471,112 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       expect(box().getByText('Changed and put right')).toBeTruthy();
     });
 
-    it('clears the notice on opening, and counts the answer as read only on leaving', async () => {
-      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+    // Spec 0090 (AC-18): read on leaving, and only an answer that was in view.
+    const scrollTo = (y: number) =>
+      act(async () => {
+        fireEvent.scroll(screen.UNSAFE_getByType(ScrollView), {
+          nativeEvent: { contentOffset: { y } },
+        });
+      });
+    const leave = async () => {
+      screen.unmount();
+      await settle();
+    };
+    // The requests are read only when the test says so.
+    const slow = () => {
+      let answer: () => void = () => undefined;
+      clientGetSpy.mockReturnValueOnce(
+        new Promise(resolve => {
+          answer = () => resolve(makePageResponse([answered()]));
+        }),
+      );
+      return async () => {
+        answer();
+        await settle();
+      };
+    };
+    const expectRead = () => {
+      expect(seenSpy).toHaveBeenCalledTimes(1);
+      expect(seenSpy).toHaveBeenCalledWith(['rev-answered']);
+      expect(clearNoticeSpy).toHaveBeenCalledTimes(1);
+    };
+    const expectNotRead = () => {
+      expect(seenSpy).not.toHaveBeenCalled();
+      expect(clearNoticeSpy).not.toHaveBeenCalled();
+    };
 
+    it('counts an answer in view as read, and clears its notice, only on leaving', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
       renderScreen();
       await settle();
 
-      expect(clearNoticeSpy).toHaveBeenCalledTimes(1);
-      expect(seenSpy).not.toHaveBeenCalled();
+      expectNotRead();
+      await leave();
 
-      screen.unmount();
+      expectRead();
+    });
 
-      expect(seenSpy).toHaveBeenCalledTimes(1);
-      expect(seenSpy).toHaveBeenCalledWith(['rev-answered']);
+    it('stays read when the rider scrolls down after seeing it', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+      renderScreen();
+      await settle();
+      await scrollTo(600);
+      await leave();
+
+      expectRead();
+    });
+
+    it('is not read when it arrives after the rider has scrolled down', async () => {
+      const arrive = slow();
+      renderScreen();
+      await scrollTo(600);
+      await arrive();
+      expect(screen.getByTestId('earnings-review')).toBeTruthy();
+      await leave();
+
+      expectNotRead();
+    });
+
+    it('is read when the rider then scrolls back up to it', async () => {
+      const arrive = slow();
+      renderScreen();
+      await scrollTo(600);
+      await arrive();
+      await scrollTo(0);
+      await leave();
+
+      expectRead();
+    });
+
+    it('an answer read before clears no notice and is not marked again', async () => {
+      loadSeenSpy.mockResolvedValue(['rev-answered']);
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+      renderScreen();
+      await settle();
+      await leave();
+
+      expectNotRead();
+    });
+
+    it('a new answer does, when only another one was read before', async () => {
+      loadSeenSpy.mockResolvedValue(['rev-old']);
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([answered()]));
+      renderScreen();
+      await settle();
+      await leave();
+
+      expectRead();
+    });
+
+    it('an open request never marks or clears, scrolled or not', async () => {
+      clientGetSpy.mockResolvedValueOnce(makePageResponse([makeReview()]));
+      renderScreen();
+      await settle();
+      await scrollTo(600);
+      await scrollTo(0);
+      await leave();
+
+      expectNotRead();
     });
   });
 

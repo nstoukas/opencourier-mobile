@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import i18n from '@app/localization/i18n';
 import '@app/localization/i18n';
 import { Icon } from '@app/components/Icon/Icon';
 import { MonthCalendar } from './MonthCalendar';
@@ -146,6 +147,34 @@ describe('MonthCalendar (spec 0042, AC-7)', () => {
     expect(fill('2026-11-16')).toBe(require('@app/styles/theme').color.primary);
     expect(fill('2026-11-17')).toBe(require('@app/styles/theme').color.primary);
     expect(fill('2026-11-18')).toBeUndefined();
+  });
+
+  it('says "work" to a screen reader on a day with a dot, and on no other (spec 0090, AC-2)', () => {
+    render(
+      <MonthCalendar {...defaultProps} marked={new Set(['2026-11-17'])} />,
+    );
+
+    const label = (date: string) =>
+      screen.getByTestId(`calendar-day-${date}`).props.accessibilityLabel;
+    expect(label('2026-11-17')).toBe('Tuesday 17 November, work');
+    expect(label('2026-11-18')).toBe('Wednesday 18 November');
+  });
+
+  it('says «εργασία» in Greek', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('el');
+    });
+    render(
+      <MonthCalendar {...defaultProps} marked={new Set(['2026-11-17'])} />,
+    );
+
+    const label = (date: string) =>
+      screen.getByTestId(`calendar-day-${date}`).props.accessibilityLabel;
+    expect(label('2026-11-17')).toMatch(/, εργασία$/);
+    expect(label('2026-11-18')).not.toMatch(/εργασία/);
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
   });
 
   it('renders visible dot on marked days and hidden dot on unmarked days', () => {

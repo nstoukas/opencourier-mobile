@@ -63,7 +63,7 @@ describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)',
     );
   const button = (month: string, format: 'PDF' | 'CSV') => {
     const name = month === '2021-12' ? 'December 2021' : 'October 2026';
-    return screen.findByLabelText(`${format} statement for ${name}`);
+    return screen.findByLabelText(`Statement, ${name}, ${format}`);
   };
 
   beforeEach(() => {
@@ -119,7 +119,9 @@ describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)',
     renderSection();
 
     fireEvent.press(
-      await screen.findByLabelText(/Δεκεμβρίου 2021 σε CSV|2021 σε CSV/),
+      await screen.findByLabelText(
+        /^Εκκαθάριση, Δεκεμβρίου 2021, CSV$|^Εκκαθάριση, .*2021, CSV$/,
+      ),
     );
 
     expect(await screen.findByText(NOT_KEPT.el)).toBeTruthy();
@@ -167,8 +169,8 @@ describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)',
     expect(screen.queryByText(FAILED)).toBeNull();
   });
 
-  // Spec 0090 (AC-11): a download the rider leaves behind with Back opens nothing and says nothing. The real
-  // statementsApi runs, so this also shows the file does not stay on the phone.
+  // Spec 0090 (AC-11): a download the rider leaves behind with Back opens nothing and says nothing; its file
+  // stays until logout, like an opened one. The real statementsApi runs.
   describe('leaving during a download', () => {
     const held = () => {
       let resolve: (value: unknown) => void = () => undefined;
@@ -185,11 +187,12 @@ describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)',
     });
 
     it.each([
-      ['ios', 200],
-      ['android', 200],
-      ['ios', 500],
+      ['ios', 200, 'its file stays'],
+      ['android', 200, 'its file stays'],
+      // An answer that is not the statement is never kept.
+      ['ios', 500, 'no file is left'],
     ] as const)(
-      'on %s, a download answering %s after Back opens nothing, says nothing and leaves no file',
+      'on %s, a download answering %s after Back opens nothing and says nothing: %s',
       async (os, status) => {
         const real = Platform.OS;
         Platform.OS = os as typeof Platform.OS;
@@ -211,9 +214,13 @@ describe('Statements: a month no longer kept (spec 0078, AC-9, decision 46.62)',
 
         expect(share).not.toHaveBeenCalled();
         expect(blob.android.actionViewIntent).not.toHaveBeenCalled();
-        expect(blob.fs.unlink).toHaveBeenCalledWith(
-          '/cache/statement-2026-10.pdf',
-        );
+        if (status === 200) {
+          expect(blob.fs.unlink).not.toHaveBeenCalled();
+        } else {
+          expect(blob.fs.unlink).toHaveBeenCalledWith(
+            '/cache/statement-2026-10.pdf',
+          );
+        }
         expect(errors).not.toHaveBeenCalled();
         errors.mockRestore();
         Platform.OS = real;

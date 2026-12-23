@@ -103,13 +103,29 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     ).toBeTruthy();
   });
 
+  it('the button that downloads says busy to a screen reader, and only it (AC-11)', async () => {
+    mockOpen.mockReturnValue(new Promise(() => undefined));
+    renderSection();
+
+    const pdf = 'Statement, October 2026, PDF';
+    const csv = 'Statement, October 2026, CSV';
+    await screen.findByLabelText(pdf);
+    const busy = (label: string) =>
+      screen.getByLabelText(label).props.accessibilityState?.busy;
+    expect(busy(pdf)).toBeFalsy();
+    fireEvent.press(screen.getByLabelText(pdf));
+
+    await waitFor(() => expect(busy(pdf)).toBe(true));
+    expect(busy(csv)).toBeFalsy();
+  });
+
   it('PDF and CSV are at least 48 high (AC-11)', async () => {
     renderSection();
 
     await screen.findByTestId('statement-2026-10');
     for (const format of ['PDF', 'CSV']) {
       const button = screen.getByLabelText(
-        `${format} statement for October 2026`,
+        `Statement, October 2026, ${format}`,
       );
       const flat = StyleSheet.flatten(button.props.style);
       expect(flat.minHeight ?? flat.height).toBeGreaterThanOrEqual(48);
@@ -131,8 +147,8 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     expect(screen.queryByText('2026-10')).toBeNull();
     expect(screen.queryByText('2026-09')).toBeNull();
     for (const month of ['October 2026', 'September 2026']) {
-      expect(screen.getByLabelText(`PDF statement for ${month}`)).toBeTruthy();
-      expect(screen.getByLabelText(`CSV statement for ${month}`)).toBeTruthy();
+      expect(screen.getByLabelText(`Statement, ${month}, PDF`)).toBeTruthy();
+      expect(screen.getByLabelText(`Statement, ${month}, CSV`)).toBeTruthy();
     }
     expect(screen.getAllByText('PDF')).toHaveLength(2);
     expect(screen.getAllByText('CSV')).toHaveLength(2);
@@ -142,11 +158,9 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     renderSection();
 
     await screen.findByTestId('statement-2026-10');
+    expect(screen.getByLabelText('Statement, October 2026, PDF')).toBeTruthy();
     expect(
-      screen.getByLabelText('PDF statement for October 2026'),
-    ).toBeTruthy();
-    expect(
-      screen.getByLabelText('CSV statement for September 2026'),
+      screen.getByLabelText('Statement, September 2026, CSV'),
     ).toBeTruthy();
   });
 
@@ -229,7 +243,7 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     renderSection();
 
     fireEvent.press(
-      await screen.findByLabelText('PDF statement for September 2026'),
+      await screen.findByLabelText('Statement, September 2026, PDF'),
     );
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));
     expect(mockOpen).toHaveBeenLastCalledWith(
@@ -241,11 +255,11 @@ describe('Statements screen (specs 0050 and 0090)', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByLabelText('CSV statement for October 2026').props
+        screen.getByLabelText('Statement, October 2026, CSV').props
           .accessibilityState?.disabled,
       ).toBeFalsy(),
     );
-    fireEvent.press(screen.getByLabelText('CSV statement for October 2026'));
+    fireEvent.press(screen.getByLabelText('Statement, October 2026, CSV'));
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(2));
     expect(mockOpen).toHaveBeenLastCalledWith(
       '2026-10',
@@ -295,7 +309,7 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     renderSection();
 
     fireEvent.press(
-      await screen.findByLabelText('PDF statement for October 2026'),
+      await screen.findByLabelText('Statement, October 2026, PDF'),
     );
 
     await waitFor(() =>
@@ -312,10 +326,10 @@ describe('Statements screen (specs 0050 and 0090)', () => {
   const off = (label: string) =>
     screen.getByLabelText(label).props.accessibilityState?.disabled === true;
   const BUTTONS = [
-    'PDF statement for October 2026',
-    'CSV statement for October 2026',
-    'PDF statement for September 2026',
-    'CSV statement for September 2026',
+    'Statement, October 2026, PDF',
+    'Statement, October 2026, CSV',
+    'Statement, September 2026, PDF',
+    'Statement, September 2026, CSV',
   ];
 
   it('while one download runs the tapped button spins and every button is off', async () => {
@@ -381,7 +395,7 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     renderSection();
 
     fireEvent.press(
-      await screen.findByLabelText('CSV statement for October 2026'),
+      await screen.findByLabelText('Statement, October 2026, CSV'),
     );
 
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));
@@ -419,9 +433,9 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     for (const month of ['2026-10', '2026-09']) {
       for (const format of ['pdf', 'csv']) {
         const button = screen.getByLabelText(
-          `${format.toUpperCase()} statement for ${
+          `Statement, ${
             month === '2026-10' ? 'October' : 'September'
-          } 2026`,
+          } 2026, ${format.toUpperCase()}`,
         );
         const flatStyle = StyleSheet.flatten(button.props.style);
         expect(flatStyle.borderWidth).toBe(2);

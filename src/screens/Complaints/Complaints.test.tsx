@@ -616,9 +616,31 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       expect(
         screen.getByText(i18n.t('translations:complaint_list_failed')),
       ).toBeTruthy();
+      // The words themselves: a missing key would draw its own name, and match itself.
+      expect(screen.getByText('Pull down to try again.')).toBeTruthy();
+    });
+
+    it('says it in Greek too', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      (useComplaints as jest.Mock).mockReturnValue({
+        data: null,
+        isLoading: false,
+        isError: true,
+        hasNextPage: false,
+        refetch: mockRefetch,
+        fetchNextPage: mockFetchNextPage,
+      });
+
+      render(<Complaints navigation={mockNavigation} route={{} as any} />);
+
       expect(
-        screen.getByText(i18n.t('translations:earnings_pull_to_retry')),
+        screen.getByText('Σύρετε προς τα κάτω για νέα προσπάθεια.'),
       ).toBeTruthy();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
     });
   });
 });

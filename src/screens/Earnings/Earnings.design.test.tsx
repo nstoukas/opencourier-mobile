@@ -16,6 +16,7 @@ import { useEarningsMonth, useEarningsMonths } from '@app/hooks/useEarnings';
 import { useCoopTotals } from '@app/hooks/useTimeWorked';
 import { useHasNewReviewAnswer } from '@app/hooks/useReviewRequests';
 import { queryClient } from '@app/services/queryClient';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import { MainScreens } from '@app/navigation/main/types';
 import {
   EarningsDay,
@@ -140,13 +141,21 @@ const query = (data: EarningsMonth | undefined, over: object = {}) => ({
   isFetching: false,
   isError: false,
   failureCount: 0,
+  errorUpdateCount: 0,
   refetch: jest.fn().mockResolvedValue(undefined),
   dataUpdatedAt: Date.parse('2026-11-20T11:46:00.000Z'),
   ...over,
 });
 const offline = () => new AxiosError('Network Error', 'ERR_NETWORK');
+// As React Query leaves a month whose read failed.
 const failed = (over: object = {}) =>
-  query(undefined, { isError: true, error: offline(), ...over });
+  query(undefined, {
+    isError: true,
+    error: offline(),
+    failureCount: 1,
+    errorUpdateCount: 1,
+    ...over,
+  });
 
 const serve = (...queries: object[]) =>
   (useEarningsMonths as jest.Mock).mockReturnValue(queries);
@@ -644,7 +653,7 @@ describe('AC-7: Week lists the days', () => {
       expect(
         box.getByText('Some days of this week could not be loaded'),
       ).toBeTruthy();
-      expect(box.getByText('The total counts them too.')).toBeTruthy();
+      expect(box.getByText('The total includes them.')).toBeTruthy();
       expect(screen.getByTestId('earnings-figures')).toBeTruthy();
       expect(rows().map(row => row[0])).toEqual(['Wednesday 2 Dec']);
       const all = texts();
@@ -670,6 +679,38 @@ describe('AC-7: Week lists the days', () => {
       expect(
         screen.getByText('Κάποιες ημέρες της εβδομάδας δεν φορτώθηκαν'),
       ).toBeTruthy();
+      expect(screen.getByText('Το σύνολο τις περιλαμβάνει.')).toBeTruthy();
+    });
+
+    // November is in the state given; December is there.
+    const oneMonth = (state: object) => {
+      (useEarningsMonths as jest.Mock).mockImplementation((months: string[]) =>
+        months.length === 2
+          ? [query(undefined, state), query(december())]
+          : [query(december())],
+      );
+      showWeek();
+    };
+
+    it.each([
+      [
+        'at the first failure, while it is being tried again',
+        { isFetching: true, isLoading: true, failureCount: 1 },
+      ],
+      [
+        'during a later refetch after it failed',
+        { isFetching: true, isLoading: true, errorUpdateCount: 1 },
+      ],
+    ])('the box is shown %s', (_name, state) => {
+      oneMonth(state);
+
+      expect(boxShown()).toBeTruthy();
+    });
+
+    it('the box is not shown while the month is only loading', () => {
+      oneMonth({ isFetching: true, isLoading: true });
+
+      expect(boxShown()).toBeNull();
     });
 
     it('is not drawn in Day', () => {
@@ -726,6 +767,58 @@ describe('AC-7: Week lists the days', () => {
     expect(all.indexOf('Co-op this week')).toBeGreaterThan(
       all.indexOf('Friday 20 Nov'),
     );
+  });
+});
+
+describe('AC-2: a day left on screen that falls out of reach', () => {
+  const previous = () => screen.getByTestId('earnings-previous');
+  const holding = (reachFrom: string) => {
+    const data = month({
+      reachFrom,
+      days: [
+        day('2026-11-17', { moneyCents: 1700 }),
+        day('2026-11-18', { moneyCents: 1800 }),
+        day('2026-11-20'),
+      ],
+    });
+    queryClient.setQueryData([QueryKeys.earningsMonth, '2026-11'], data);
+    serve(query(data));
+  };
+
+  it('becomes the earliest day in reach', () => {
+    holding('2026-11-16');
+    show();
+    for (let i = 0; i < 3; i++) {
+      fireEvent.press(previous());
+    }
+    expect(screen.getByText('Tuesday 17 Nov')).toBeTruthy();
+
+    holding('2026-11-18');
+    screen.rerender(<Earnings navigation={navigation} {...({} as any)} />);
+
+    expect(screen.getByText('Wednesday 18 Nov')).toBeTruthy();
+    expect(screen.queryByText('Tuesday 17 Nov')).toBeNull();
+    expect(screen.getByText('€18.00')).toBeTruthy();
+    expect(previous().props.accessibilityState.disabled).toBe(true);
+  });
+});
+
+describe("AC-7: the co-op's week is drawn only with the figures", () => {
+  it.each([
+    ['not loaded', () => failed()],
+    ['still being read', () => query(undefined, { isLoading: true })],
+  ])('not while the week is %s', (_name, make) => {
+    (useCoopTotals as jest.Mock).mockReturnValue({
+      data: {
+        thisWeek: { weekStart: '2026-11-16', tooFewRiders: true },
+        lastWeek: { weekStart: '2026-11-09', tooFewRiders: true },
+      },
+      refetch: jest.fn(),
+    });
+    serve(make());
+    showWeek();
+
+    expect(screen.queryByTestId('coop-week-card')).toBeNull();
   });
 });
 

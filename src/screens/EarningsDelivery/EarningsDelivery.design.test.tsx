@@ -169,7 +169,7 @@ describe('AC-13: the top', () => {
     );
   });
 
-  it('still held: only the start and "In progress", and no pay day, even held twice', () => {
+  it('still held: only the start and "In progress", no minutes and no pay day', () => {
     show(
       detail({
         jobs: [
@@ -185,7 +185,9 @@ describe('AC-13: the top', () => {
     );
 
     expect(screen.getByText('Tuesday 22 Dec, 21:00')).toBeTruthy();
-    expect(screen.getByText('12 min · In progress')).toBeTruthy();
+    expect(screen.getByText('In progress')).toBeTruthy();
+    // The one that ended keeps its minutes; the one still held has none.
+    expect(screen.getAllByText(/\d min/)).toHaveLength(1);
     expect(payDay()).toBeNull();
   });
 
