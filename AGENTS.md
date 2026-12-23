@@ -139,6 +139,12 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - Android gives a swipe nothing unless it sits inside `GestureHandlerRootView` (`App.tsx`), and Jest cannot tell: a `ButtonSwipe` in a `Modal` or in another
   root (`OfferAlert`) is dead with no error (guarded). After a change to navigation or `App.tsx`, swipe Go online, Picked up and Delivered on the emulator.
 
+- Screens past the map draw from shared parts (spec 0089): `ScreenHeader`, `SettingRow`, `ChoiceRow`, `TextField` (label above, never a placeholder), `FormPage` (main
+  button above the keyboard, `message` for what came of the last send), `EmptyPage`, `FoldedPart`, `StatusBox`, and `styles/page.ts`. `usePageBottom` is the room for the phone's
+  bottom strip. A form whose request may outlive it asks `useStillOpen` and tells the result with `showDialog`.
+- The emergency contact is another person's data: only `useEmergencyContact` and its own screen read it, never a saved query, a log or the user query.
+- On the emulator, a `timeout` around `./devup.sh` kills the emulator with it and can leave a saved state that hangs at boot; start it once with `-no-snapshot-load`.
+
 - The SOS store (`src/services/sosStore.ts`, spec 0022) keeps a list per rider, oldest first: at most the newest is shared,
   the others are ended and only wait to be sent. `sosSender` sends each one whole (start, points, end) before the next start,
   because the server answers a new start with the rider's still active SOS. Screens read the newest. Every age sent is capped
