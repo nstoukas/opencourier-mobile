@@ -5,8 +5,9 @@ import { useSyncExternalStore } from 'react';
 export type DialogButton = {
   text: string;
   onPress?: () => void;
-  // `cancel` is the way out: Android's back and a tap outside press it. `destructive` is drawn red.
-  tone?: 'cancel' | 'destructive';
+  // `cancel` is the way out: Android's back and a tap outside press it. `destructive` is drawn red. `quiet`
+  // looks like the way out but is not: the thing the app would rather the rider did not pick.
+  tone?: 'cancel' | 'destructive' | 'quiet';
 };
 
 export type Dialog = {

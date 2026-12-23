@@ -24,6 +24,7 @@ export const DIALOG_GUARD_MS = 300;
 
 const LOOK_OF: Record<NonNullable<DialogButton['tone']>, ButtonType> = {
   cancel: ButtonType.white,
+  quiet: ButtonType.white,
   destructive: ButtonType.red,
 };
 

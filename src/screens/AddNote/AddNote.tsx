@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { AddressNotesRules } from '@app/components/AddressNotesRules/AddressNotesRules';
@@ -23,6 +23,7 @@ import {
 import { showDialog } from '@app/services/dialog';
 import { services } from '@app/services/service';
 import { pageStyles } from '@app/styles/page';
+import { space } from '@app/styles/theme';
 import { looksLikePersonalData } from '@app/utilities/addressNotes/personalDataCheck';
 import { QueryKeys } from '@app/utilities/queryKeys';
 
@@ -30,6 +31,9 @@ type Props = RootScreenProp<RootScreen.AddNoteModal>;
 
 // The server's limit for a note (spec 0053, AC-2).
 export const ADDRESS_NOTE_MAX_LENGTH = 255;
+
+// A sheet takes about 0.3 s to slide away.
+const KEYBOARD_AFTER_SHEET_MS = 500;
 
 // Spec 0053: a rider's note about one stop of a job they hold (AC-2), or an edit of their own note.
 // Before sending, the app checks the text for a name, phone or email and asks Edit or Save anyway
@@ -129,6 +133,7 @@ export const AddNote = ({ navigation, route }: Props) => {
         { text: t('translations:address_note_warning_edit') },
         {
           text: t('translations:address_note_warning_save'),
+          tone: 'quiet',
           onPress: () => {
             send(true).catch(() => undefined);
           },
@@ -145,6 +150,20 @@ export const AddNote = ({ navigation, route }: Props) => {
   };
 
   const canSave = note.trim().length > 0 && !saving;
+
+  // Not `autoFocus`: the notes sheet this page is opened from is still closing then, and Android shows no
+  // keyboard for a box that took the focus meanwhile.
+  const noteRef = useRef<TextInput>(null);
+  useEffect(() => {
+    if (showRules !== false) {
+      return;
+    }
+    const timer = setTimeout(
+      () => noteRef.current?.focus(),
+      KEYBOARD_AFTER_SHEET_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [showRules]);
 
   const goBack = () => navigation.goBack();
   const rules = (
@@ -190,6 +209,7 @@ export const AddNote = ({ navigation, route }: Props) => {
           }}>
           {place ? <Text style={pageStyles.body}>{place}</Text> : null}
           <TextField
+            ref={noteRef}
             label={t('translations:address_note_label')}
             hint={t('translations:address_note_hint')}
             value={note}
@@ -199,19 +219,27 @@ export const AddNote = ({ navigation, route }: Props) => {
             }}
             editable={!saving}
             multiline
-            autoFocus
             autoCapitalize="sentences"
             maxLength={ADDRESS_NOTE_MAX_LENGTH}
             testID="address-note-input"
           />
           {/* In place, so reading them never costs the rider what they typed. */}
-          <FoldedPart
-            title={t('translations:address_note_rules_title')}
-            testID="address-note-rules-part">
-            {rules}
-          </FoldedPart>
+          <View style={styles.rules}>
+            <FoldedPart
+              title={t('translations:address_note_rules_title')}
+              testID="address-note-rules-part">
+              {rules}
+            </FoldedPart>
+          </View>
         </FormPage>
       ) : null}
     </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  // A folded part has its own side room: it runs from edge to edge of the page.
+  rules: {
+    marginHorizontal: -space['4'],
+  },
+});
