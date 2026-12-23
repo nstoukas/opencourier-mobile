@@ -985,6 +985,7 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
             notices={notices}
             offerId={null}
             inFront={true}
+            roomHeight={800}
             panelHeight={0}
             open={false}
             onOpenChange={jest.fn()}

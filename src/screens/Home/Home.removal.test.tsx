@@ -11,7 +11,7 @@ import {
   clearRemovalNotices,
   showRemovalDecision,
 } from '@app/services/removalNotice/removalNotice';
-import { DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import {
   useRemovalBusy,
@@ -125,12 +125,12 @@ jest.mock('@app/hooks/useHomeOrders', () => ({
 describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.25)', () => {
   const mockNav = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
+    setOptions: jest.fn(),
   } as any;
 
   const mockRoute = {
     key: 'home-key',
-    name: DrawerScreens.Home,
+    name: TabScreens.Home,
     params: undefined,
   } as any;
 

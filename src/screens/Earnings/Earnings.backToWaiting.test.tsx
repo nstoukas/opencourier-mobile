@@ -31,7 +31,6 @@ jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
 describe('Earnings, job end labels and backToWaiting (spec 0042 AC-8, row 299)', () => {
   const navigation: any = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
     addListener: jest.fn(() => jest.fn()),
   };
 

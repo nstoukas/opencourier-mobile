@@ -29,7 +29,6 @@ jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
 describe('Earnings: days whose hours are no longer kept (spec 0078, AC-9)', () => {
   const navigation: any = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
     addListener: jest.fn(() => jest.fn()),
   };
 

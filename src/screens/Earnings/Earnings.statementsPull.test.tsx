@@ -38,7 +38,6 @@ const LOAD_FAILED = 'Could not load your statements. Pull to try again.';
 describe('Earnings: the pull refreshes the statement months (spec 0050, review fix)', () => {
   const navigation: any = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
     addListener: jest.fn(() => jest.fn()),
   };
   const monthRefetch = jest.fn();

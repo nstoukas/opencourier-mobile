@@ -36,7 +36,6 @@ jest.mock('@app/components/StatementsSection/StatementsSection', () => ({
 describe('Earnings, a job whose customer was erased (spec 0078, AC-5)', () => {
   const navigation: any = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
     addListener: jest.fn(() => jest.fn()),
   };
 

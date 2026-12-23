@@ -67,6 +67,7 @@ describe('Home screen going Online gate (spec 0039, AC-16)', () => {
   let queryClient: QueryClient;
   const mockNavigation: any = {
     navigate: jest.fn(),
+    setOptions: jest.fn(),
     dispatch: jest.fn(),
   };
 

@@ -5,7 +5,6 @@ import { queryClient } from '@app/services/queryClient';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { MainScreens } from '@app/navigation/main/types';
-import { DrawerScreens } from '@app/navigation/drawer/types';
 import { RootScreen } from '@app/navigation/types';
 import { MESSAGES_CHANNEL_ID, ensureChannel } from './chat/chatNotice';
 import {
@@ -93,12 +92,12 @@ describe('complaintNotice (spec 0052, AC-4)', () => {
   });
 
   describe('openComplaintsFromNotice', () => {
-    it('immediately navigates to Drawer Complaints screen when navigator ready with Main stack', () => {
+    it('immediately navigates to the Complaints screen, keeping the tabs under it, when navigator ready with Main stack', () => {
       openComplaintsFromNotice();
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(RootScreen.Main, {
-        screen: MainScreens.Drawer,
-        params: { screen: DrawerScreens.Complaints },
+        screen: MainScreens.Complaints,
+        initial: false,
       });
     });
 
@@ -132,8 +131,8 @@ describe('complaintNotice (spec 0052, AC-4)', () => {
       stateListener?.();
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(RootScreen.Main, {
-        screen: MainScreens.Drawer,
-        params: { screen: DrawerScreens.Complaints },
+        screen: MainScreens.Complaints,
+        initial: false,
       });
     });
 

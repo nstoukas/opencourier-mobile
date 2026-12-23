@@ -7,7 +7,7 @@ import '@app/localization/i18n';
 import { HomeScreen } from './Home';
 import { User, UserStatus } from '@app/types/types';
 import { OrderSetting } from '@app/types/enums';
-import { DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { useCancelledJobs } from '@app/hooks/useCancelledJobs';
 import { useTakenAwayJobs } from '@app/hooks/useTakenAwayJobs';
@@ -179,12 +179,12 @@ const flushMicrotasks = async () => {
 describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3, AC-8, review fixes)', () => {
   const mockNav = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
+    setOptions: jest.fn(),
   } as any;
 
   const mockRoute = {
     key: 'home-key',
-    name: DrawerScreens.Home,
+    name: TabScreens.Home,
     params: undefined,
   } as any;
 

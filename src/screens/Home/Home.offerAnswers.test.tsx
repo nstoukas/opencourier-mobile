@@ -149,7 +149,7 @@ describe('Home offer answers pinned in footer (Clause 6)', () => {
       <QueryClientProvider client={queryClient}>
         <NavigationContainer>
           <HomeScreen
-            navigation={{ navigate: jest.fn(), toggleDrawer: jest.fn() } as any}
+            navigation={{ navigate: jest.fn(), setOptions: jest.fn() } as any}
             route={{ key: 'home', name: 'Home' } as any}
           />
         </NavigationContainer>
@@ -196,6 +196,10 @@ describe('Home offer answers pinned in footer (Clause 6)', () => {
     expectOutsideScroll(screen);
 
     // Holding Accept fires acceptOrderFn with the offer id
+    // Past the half second in which a touch does nothing (spec 0088, AC-2).
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
     const acceptBtn = getByTestId('offer-accept');
     fireEvent(acceptBtn, 'pressIn');
     act(() => {
@@ -263,6 +267,10 @@ describe('Home offer answers pinned in footer (Clause 6)', () => {
     expectOutsideScroll(screen);
 
     // Screen reader activate action on Accept calls acceptOrderFn with pair1.id
+    // Past the half second in which a touch does nothing (spec 0088, AC-2).
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
     const acceptBtn = getByTestId('offer-accept');
     fireEvent(acceptBtn, 'accessibilityAction', {
       nativeEvent: { actionName: 'activate' },
@@ -325,6 +333,10 @@ describe('Home offer answers pinned in footer (Clause 6)', () => {
     expectOutsideScroll(screen);
 
     // Holding Accept calls acceptOrderFn with addon id
+    // Past the half second in which a touch does nothing (spec 0088, AC-2).
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
     const acceptBtn = getByTestId('offer-accept');
     fireEvent(acceptBtn, 'pressIn');
     act(() => {
@@ -359,7 +371,7 @@ describe('Home offer answers pinned in footer (Clause 6)', () => {
       <QueryClientProvider client={queryClient}>
         <NavigationContainer>
           <HomeScreen
-            navigation={{ navigate: jest.fn(), toggleDrawer: jest.fn() } as any}
+            navigation={{ navigate: jest.fn(), setOptions: jest.fn() } as any}
             route={{ key: 'home', name: 'Home' } as any}
           />
         </NavigationContainer>

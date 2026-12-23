@@ -23,6 +23,7 @@ import i18n from '@app/localization/i18n';
 import { Icon } from '@app/components/Icon/Icon';
 import { HomeNotice } from '@app/utilities/homeNotices';
 import { MapNotice, NOTICE_LOOKS } from './MapNotice';
+import { WifiSlashIcon } from 'phosphor-react-native/src/icons/WifiSlash';
 import { MapNotices } from './MapNotices';
 
 const makeNotice = (
@@ -326,6 +327,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
         const [open, setOpen] = React.useState(false);
         return (
           <MapNotices
+            roomHeight={Dimensions.get('window').height}
             notices={eightNotices}
             offerId={null}
             inFront={true}
@@ -384,6 +386,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       const fourNotices = eightNotices.slice(0, 4);
       const { getByTestId, queryByTestId, getByText } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={fourNotices}
           offerId="offer-1"
           inFront={true}
@@ -407,6 +410,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       setWindow(390, 699, 1);
       const shortView = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={threeNotices}
           offerId={null}
           inFront={true}
@@ -421,6 +425,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       setWindow(390, 844, 1.35);
       const largeFontView = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={threeNotices}
           offerId={null}
           inFront={true}
@@ -454,6 +459,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
 
       const { getByText, queryByText, getByTestId } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={notices}
           offerId={null}
           inFront={true}
@@ -476,6 +482,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       const onOpenChange = jest.fn();
       const { rerender } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId={null}
           inFront={true}
@@ -489,6 +496,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // Offer arrives.
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId="offer-99"
           inFront={true}
@@ -503,6 +511,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // Home loses focus.
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId="offer-99"
           inFront={false}
@@ -520,6 +529,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
 
       const { getByTestId, rerender } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId={null}
           inFront={true}
@@ -542,6 +552,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // Tall panel (e.g. offer card at 460): 800 - 80 - 460 - 48 - 16 = 196 < 400 -> 196.
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId={null}
           inFront={true}
@@ -565,6 +576,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // Very tall panel leaving negative free room (800 - 120 - 700 - 48 - 16 = -84): floored at 48.
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={eightNotices}
           offerId={null}
           inFront={true}
@@ -600,6 +612,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // While not inFront: does not announce.
       const { rerender } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[weak80]}
           offerId={null}
           inFront={false}
@@ -613,6 +626,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       // Comes in front -> announces once.
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[weak80]}
           offerId={null}
           inFront={true}
@@ -630,6 +644,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       announceSpy.mockClear();
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[weak60]}
           offerId={null}
           inFront={true}
@@ -648,6 +663,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       });
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[weak60, routeNotice]}
           offerId={null}
           inFront={true}
@@ -691,6 +707,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
 
       const { rerender } = render(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[stopped, weak, shift]}
           offerId={null}
           inFront={true}
@@ -724,6 +741,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
       });
       rerender(
         <MapNotices
+          roomHeight={Dimensions.get('window').height}
           notices={[sos, stopped, weak, route, shift]}
           offerId={null}
           inFront={true}
@@ -738,5 +756,39 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
         'SOS active. Location shared with co-op. Route not available',
       );
     });
+  });
+
+  // Spec 0088 (AC-14): the tabs take room from the list, not a notice from the closed stack.
+  it('counts the notices by the window, and sizes the opened list by the room above the tabs', () => {
+    setWindow(390, 720, 1);
+    const notices = (['connection', 'route', 'shift'] as const).map(kind => ({
+      id: kind,
+      kind,
+      tone: 'blue' as const,
+      icon: WifiSlashIcon,
+      title: kind,
+    }));
+    const stack = (open: boolean) => (
+      <MapNotices
+        notices={notices}
+        offerId={null}
+        inFront={true}
+        roomHeight={600}
+        panelHeight={100}
+        open={open}
+        onOpenChange={jest.fn()}
+      />
+    );
+    const view = render(stack(true));
+    expect(
+      StyleSheet.flatten(view.getByTestId('notices-list').props.style)
+        .maxHeight,
+    ).toBe(300);
+
+    // 720 of window shows two; the 600 of room alone would show one.
+    view.rerender(stack(false));
+    expect(view.getByTestId('notice-connection')).toBeTruthy();
+    expect(view.getByTestId('notice-route')).toBeTruthy();
+    expect(view.queryByTestId('notice-shift')).toBeNull();
   });
 });

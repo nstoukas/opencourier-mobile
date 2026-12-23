@@ -30,7 +30,7 @@ function getSourceFiles(dir: string): string[] {
 }
 
 // Removes // and /* */ comments while leaving string literals intact so explanatory
-// comments about row 223 (like the note in SideMenu.tsx) never cause false positives.
+// comments about row 223 never cause false positives.
 export function stripComments(source: string): string {
   return source.replace(
     /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
@@ -107,8 +107,8 @@ const CARD_OR_PAYMENT_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'PaymentTabs symbol', regex: /\bPaymentTabs\b/ },
   { label: 'PaymentTabItem symbol', regex: /\bPaymentTabItem\b/ },
   {
-    label: 'SideMenuItem.Payout symbol',
-    regex: /\bSideMenuItem\s*\.\s*Payout\b/,
+    label: 'Payout route',
+    regex: /\b(?:TabScreens|MainScreens)\s*\.\s*Payout\b/,
   },
   // Hardcoded card-field placeholders or string literals (EN and EL).
   {
@@ -181,14 +181,17 @@ describe('Payout screen & card-fields guard (scope row 223)', () => {
     path.join(rootDir, 'App.tsx'),
   ];
 
-  it('scans a substantial number of source files including SideMenu, DrawerNavigation, and translations', () => {
+  it('scans a substantial number of source files including More, the tabs, and translations', () => {
     expect(sourceFiles.length).toBeGreaterThan(60);
-    expect(sourceFiles).toContain(
-      path.join(srcDir, 'screens/SideMenu/SideMenu.tsx'),
-    );
-    expect(sourceFiles).toContain(
-      path.join(srcDir, 'navigation/drawer/DrawerNavigation.tsx'),
-    );
+    for (const file of [
+      'screens/More/More.tsx',
+      'screens/More/MoreRow.tsx',
+      'components/TabBar/TabBar.tsx',
+      'navigation/tabs/TabNavigation.tsx',
+      'navigation/tabs/types.ts',
+    ]) {
+      expect(sourceFiles).toContain(path.join(srcDir, file));
+    }
     expect(sourceFiles).toContain(
       path.join(srcDir, 'localization/en/translations.ts'),
     );

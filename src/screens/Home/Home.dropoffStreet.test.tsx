@@ -146,7 +146,7 @@ describe('HomeScreen dropoff street on map and job card (spec 0083, AC-6, AC-7, 
       <QueryClientProvider client={queryClient}>
         <NavigationContainer>
           <HomeScreen
-            navigation={{ navigate: jest.fn(), toggleDrawer: jest.fn() } as any}
+            navigation={{ navigate: jest.fn(), setOptions: jest.fn() } as any}
             route={{ key: 'home', name: 'Home' } as any}
           />
         </NavigationContainer>

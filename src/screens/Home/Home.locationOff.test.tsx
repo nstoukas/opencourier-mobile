@@ -64,6 +64,7 @@ describe('HomeScreen LocationOffBanner integration (Row 156, Clause 1, 3)', () =
   let consoleErrorSpy: jest.SpyInstance;
   const mockNavigation: any = {
     navigate: jest.fn(),
+    setOptions: jest.fn(),
     dispatch: jest.fn(),
   };
 

@@ -163,7 +163,6 @@ const serve = (month: EarningsMonth) => {
 
 const navigation: any = {
   navigate: jest.fn(),
-  toggleDrawer: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
 };
 

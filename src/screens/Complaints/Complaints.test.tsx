@@ -26,7 +26,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
   let focusListener: (() => void) | undefined;
 
   const mockNavigation: any = {
-    toggleDrawer: jest.fn(),
+    goBack: jest.fn(),
     addListener: jest.fn((event: string, callback: () => void) => {
       if (event === 'focus') {
         focusListener = callback;
@@ -114,7 +114,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
   });
 
   describe('Focus and header navigation', () => {
-    it('tapping back button calls navigation.toggleDrawer', () => {
+    it('tapping back button goes back to More (spec 0088, AC-10)', () => {
       render(<Complaints navigation={mockNavigation} route={{} as any} />);
 
       const backNav = screen.getByTestId(
@@ -122,7 +122,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       );
       fireEvent.press(backNav);
 
-      expect(mockNavigation.toggleDrawer).toHaveBeenCalledTimes(1);
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     });
 
     it('clears complaint notice in shade and refetches list on screen focus', () => {
@@ -162,9 +162,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
 
       // Kicker: from restaurant
       expect(
-        screen.getByText(
-          i18n.t('translations:complaint_about_you_restaurant'),
-        ),
+        screen.getByText(i18n.t('translations:complaint_about_you_restaurant')),
       ).toBeTruthy();
 
       // Category
@@ -183,9 +181,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       ).toBeTruthy();
 
       // Full words of the complaint (AC-4)
-      expect(
-        screen.getByText('Courier arrived 40 minutes late.'),
-      ).toBeTruthy();
+      expect(screen.getByText('Courier arrived 40 minutes late.')).toBeTruthy();
     });
 
     it('renders complaint about rider from co-op with coop kicker and never an admin name (AC-4)', () => {
@@ -351,9 +347,7 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       expect(
         screen.queryByText(i18n.t('translations:complaint_needs_reply')),
       ).toBeNull();
-      expect(
-        screen.queryByTestId('complaint-reply-comp-filed-1'),
-      ).toBeNull();
+      expect(screen.queryByTestId('complaint-reply-comp-filed-1')).toBeNull();
     });
 
     it('confirms before sending reply and triggers reply mutation with trimmed text', () => {
@@ -421,7 +415,8 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       const complaintWithPhoneReply: Complaint = {
         ...sampleComplaintAboutYou,
         status: 'OPEN',
-        riderReply: 'Rider called in and explained delivery was delayed by flat tire.',
+        riderReply:
+          'Rider called in and explained delivery was delayed by flat tire.',
         replyEnteredForRider: true,
       };
 
@@ -532,14 +527,10 @@ describe('Complaints screen (spec 0052, AC-4, AC-5, AC-7)', () => {
       render(<Complaints navigation={mockNavigation} route={{} as any} />);
 
       expect(
-        screen.getByText(
-          i18n.t('translations:complaint_withdrawn_about_you'),
-        ),
+        screen.getByText(i18n.t('translations:complaint_withdrawn_about_you')),
       ).toBeTruthy();
       expect(
-        screen.getByText(
-          'Restaurant realized courier was not at fault.',
-        ),
+        screen.getByText('Restaurant realized courier was not at fault.'),
       ).toBeTruthy();
     });
 

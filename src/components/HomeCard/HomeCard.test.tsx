@@ -12,6 +12,12 @@ import { HomeCard, HomeCardMode } from './HomeCard';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import i18n from '@app/localization/i18n';
 
+// A phone with a strip of its own at the bottom.
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
+}));
+
 describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
   const initialWindow = Dimensions.get('window');
   const initialScreen = Dimensions.get('screen');
@@ -29,6 +35,8 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
     onLastCall: jest.fn(),
     onStayOnline: jest.fn(),
     onGoOffline: jest.fn(),
+    roomHeight: 844,
+    tabsShown: true,
   };
 
   beforeEach(() => {
@@ -279,24 +287,25 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
 
   // Spec 0086 (AC-1): a job's panel is capped as an offer's is, replacing half the screen (spec 0018).
   describe("a job's panel (spec 0086, AC-1)", () => {
-    const jobCard = () => (
+    const jobCard = (roomHeight = 844) => (
       <HomeCard
         {...defaultProps}
+        roomHeight={roomHeight}
         mode={HomeCardMode.Job}
         footer={<Text testID="job-foot">Swipe</Text>}>
         <Text testID="job-details">Details</Text>
       </HomeCard>
     );
 
-    it('takes at most 78% of the window height, live', () => {
+    it('takes at most 78% of the room above the tabs, live (spec 0088, AC-14)', () => {
       setWindow(360, 640);
-      const screen = render(jobCard());
+      const screen = render(jobCard(640));
       const maxHeight = () =>
         StyleSheet.flatten(screen.getByTestId('home-card-job').props.style)
           .maxHeight;
 
       expect(maxHeight()).toBeCloseTo(640 * 0.78);
-      setWindow(640, 360);
+      screen.rerender(jobCard(360));
       expect(maxHeight()).toBeCloseTo(360 * 0.78);
     });
 
@@ -348,16 +357,16 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
       expect(json.indexOf('Details')).toBeLessThan(json.indexOf('Answers'));
     });
 
-    it('takes at most 78% of the window height, live', () => {
+    it('takes at most 78% of the room above the tabs, live (spec 0088, AC-14)', () => {
       setWindow(360, 640);
-      const screen = render(offerCard());
+      const screen = render(offerCard({ roomHeight: 640 }));
       const maxHeight = () =>
         StyleSheet.flatten(screen.getByTestId('home-card-offer').props.style)
           .maxHeight;
 
       expect(maxHeight()).toBeCloseTo(640 * 0.78);
 
-      setWindow(640, 360);
+      screen.rerender(offerCard({ roomHeight: 360 }));
       expect(maxHeight()).toBeCloseTo(360 * 0.78);
     });
 
@@ -392,6 +401,58 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
 
       screen.rerender(offerCard({ scrollToTopKey: null }));
       expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('above the tabs (spec 0088, AC-14)', () => {
+    const card = (extra: Partial<React.ComponentProps<typeof HomeCard>>) => (
+      <HomeCard {...defaultProps} mode={HomeCardMode.Job} {...extra}>
+        <Text>Details</Text>
+      </HomeCard>
+    );
+    const styleOf = (screen: ReturnType<typeof render>, mode = 'job') =>
+      StyleSheet.flatten(screen.getByTestId(`home-card-${mode}`).props.style);
+
+    it('counts 78% of the room given, not of the window', () => {
+      setWindow(360, 900);
+      expect(styleOf(render(card({ roomHeight: 500 }))).maxHeight).toBeCloseTo(
+        390,
+      );
+    });
+
+    it.each([
+      [0, 390],
+      [100, 390],
+      [110, 382],
+      [200, 292],
+    ])(
+      'with the bar ending at %i of 500, is at most %i high',
+      (barBottom, expected) => {
+        const screen = render(card({ roomHeight: 500, barBottom }));
+        expect(styleOf(screen).maxHeight).toBeCloseTo(expected);
+        expect(styleOf(screen).maxHeight).toBeLessThanOrEqual(500 - barBottom);
+      },
+    );
+
+    it('caps the words at a third of the room', () => {
+      const screen = render(
+        <HomeCard
+          {...defaultProps}
+          mode={HomeCardMode.Online}
+          roomHeight={600}
+        />,
+      );
+      expect(
+        StyleSheet.flatten(screen.getByTestId('home-card-words').props.style)
+          .maxHeight,
+      ).toBe(200);
+    });
+
+    it("leaves the phone's strip to the tabs, and pads it itself when they are hidden", () => {
+      const shown = render(card({ tabsShown: true }));
+      expect(styleOf(shown).paddingBottom).toBe(12);
+      shown.rerender(card({ tabsShown: false }));
+      expect(styleOf(shown).paddingBottom).toBe(34 + 12);
     });
   });
 });

@@ -16,7 +16,6 @@ jest.mock('@app/hooks/useRingCheck');
 describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', () => {
   let focusListeners: Array<() => void> = [];
   const mockNavigation: any = {
-    toggleDrawer: jest.fn(),
     navigate: jest.fn(),
     addListener: jest.fn((event: string, callback: () => void) => {
       if (event === 'focus') {
@@ -199,13 +198,11 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       );
     });
 
-    it('toggles drawer when back navigation button is pressed', () => {
-      const { UNSAFE_getByType } = render(
+    it('has no back button, being a tab (spec 0088, AC-10)', () => {
+      const { UNSAFE_queryByType } = render(
         <SettingsScreen navigation={mockNavigation} route={{} as any} />,
       );
-      const backButton = UNSAFE_getByType(BackNavButton);
-      fireEvent.press(backButton);
-      expect(mockNavigation.toggleDrawer).toHaveBeenCalledTimes(1);
+      expect(UNSAFE_queryByType(BackNavButton)).toBeNull();
     });
   });
 

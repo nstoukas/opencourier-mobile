@@ -128,6 +128,10 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
 
       const acceptBtn = getByTestId('offer-accept');
       const declineBtn = getByTestId('offer-decline');
+      // Past the half second in which a touch does nothing (spec 0088, AC-2).
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
 
       // 1. Accept button:
       fireEvent(acceptBtn, 'pressIn');
@@ -181,6 +185,10 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
 
       const acceptBtn = getByTestId('offer-accept');
       const declineBtn = getByTestId('offer-decline');
+      // Past the dead half second, so only the early release stops the answer.
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
 
       // Accept early release
       fireEvent(acceptBtn, 'pressIn');
@@ -203,6 +211,63 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
         jest.advanceTimersByTime(1000);
       });
       expect(onDecline).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a touch in the first half second does nothing (spec 0088, AC-2)', () => {
+    const drawBoth = () => {
+      const onAccept = jest.fn();
+      const onDecline = jest.fn();
+      const view = render(
+        <OfferAnswers
+          order={dummyOrder}
+          acceptLabel="Accept"
+          acceptHint="Hold to take this order"
+          onAccept={onAccept}
+          onDecline={onDecline}
+        />,
+      );
+      return { view, onAccept, onDecline };
+    };
+    const wait = (ms: number) =>
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+
+    // A short tap: it starts and ends inside the half second.
+    it.each([
+      [0, 300],
+      [200, 450],
+      [450, 499],
+    ])(
+      'a tap from %i ms to %i ms after the answers appear answers nothing, then or later',
+      (from, to) => {
+        const { view, onAccept, onDecline } = drawBoth();
+        wait(from);
+        fireEvent(view.getByTestId('offer-accept'), 'pressIn');
+        fireEvent(view.getByTestId('offer-decline'), 'pressIn');
+        wait(to - from);
+        fireEvent(view.getByTestId('offer-accept'), 'pressOut');
+        fireEvent(view.getByTestId('offer-decline'), 'pressOut');
+        wait(5000);
+        expect(onAccept).not.toHaveBeenCalled();
+        expect(onDecline).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a hold that starts at 500 ms answers, also after an ignored one', () => {
+      const { view, onAccept, onDecline } = drawBoth();
+      const accept = view.getByTestId('offer-accept');
+      fireEvent(accept, 'pressIn');
+      wait(100);
+      fireEvent(accept, 'pressOut');
+      wait(400);
+      fireEvent(accept, 'pressIn');
+      wait(ACCEPT_HOLD_MS);
+      expect(onAccept).toHaveBeenCalledTimes(1);
+      fireEvent(view.getByTestId('offer-decline'), 'pressIn');
+      wait(DECLINE_HOLD_MS);
+      expect(onDecline).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -231,7 +296,7 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
       expect(acceptBtn.props.accessibilityHint).toBe('Hold to take this order');
     });
 
-    it('screen reader "activate" action answers at once for Decline and Accept', () => {
+    it('screen reader "activate" action needs no hold for Decline and Accept', () => {
       const onAccept = jest.fn();
       const onDecline = jest.fn();
       const { getByTestId } = render(
@@ -246,6 +311,11 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
 
       const declineBtn = getByTestId('offer-decline');
       const acceptBtn = getByTestId('offer-accept');
+
+      // Past the answers' dead half second (spec 0088, AC-2).
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
 
       // TalkBack double tap on Decline
       fireEvent(declineBtn, 'accessibilityAction', {
@@ -390,6 +460,9 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
 
     it('does nothing on a tap', () => {
       const { screen, onAccept, onDecline } = draw();
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
 
       for (const id of ['offer-accept', 'offer-decline']) {
         const button = screen.getByTestId(id);

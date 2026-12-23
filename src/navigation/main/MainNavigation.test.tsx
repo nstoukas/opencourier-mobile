@@ -4,10 +4,10 @@ import { render, screen } from '@testing-library/react-native';
 import { MainStack } from './MainNavigation';
 import { markJustLoggedIn, takeJustLoggedIn } from '@app/services/afterLogin';
 
-jest.mock('../drawer/DrawerNavigation', () => {
+jest.mock('../tabs/TabNavigation', () => {
   const { View } = require('react-native');
   return {
-    DrawerStack: () => <View testID="mock-drawer-stack" />,
+    Tabs: () => <View testID="mock-tabs" />,
   };
 });
 
@@ -24,14 +24,14 @@ describe('MainNavigation initial route decision (spec 0039, AC-15)', () => {
     takeJustLoggedIn();
   });
 
-  it('on an app restart while logged in (no in-memory flag), Permissions is not shown and Drawer is initial route', () => {
+  it('on an app restart while logged in (no in-memory flag), Permissions is not shown and the tabs are the initial route', () => {
     render(
       <NavigationContainer>
         <MainStack />
       </NavigationContainer>,
     );
 
-    expect(screen.getByTestId('mock-drawer-stack')).toBeTruthy();
+    expect(screen.getByTestId('mock-tabs')).toBeTruthy();
     expect(screen.queryByTestId('mock-permissions-screen')).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe('MainNavigation initial route decision (spec 0039, AC-15)', () => {
     expect(screen.getByTestId('mock-permissions-screen')).toBeTruthy();
   });
 
-  it('mount the stack after a login, unmount, mount again: Drawer not Permissions the second time', () => {
+  it('mount the stack after a login, unmount, mount again: the tabs, not Permissions, the second time', () => {
     markJustLoggedIn();
 
     const { unmount } = render(
@@ -66,7 +66,7 @@ describe('MainNavigation initial route decision (spec 0039, AC-15)', () => {
       </NavigationContainer>,
     );
 
-    expect(screen.getByTestId('mock-drawer-stack')).toBeTruthy();
+    expect(screen.getByTestId('mock-tabs')).toBeTruthy();
     expect(screen.queryByTestId('mock-permissions-screen')).toBeNull();
   });
 });

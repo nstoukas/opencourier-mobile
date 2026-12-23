@@ -106,6 +106,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('draws a Polyline per leg with route-leg-<KIND> testID, pickup and dropoff pins, and showsUserLocation is false', () => {
     const { getByTestId, UNSAFE_getByType } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={sampleLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -156,6 +158,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     const { getByTestId, queryByTestId } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -181,6 +185,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('draws rider marker only when ownPosition is provided', () => {
     const { queryByTestId, rerender } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={null}
         restaurantLayerOn={false}
@@ -195,6 +201,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={false}
@@ -211,6 +219,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('draws restaurant pins only when restaurantLayerOn is true', () => {
     const { queryByTestId, getByTestId, rerender } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={false}
@@ -226,6 +236,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={true}
@@ -244,6 +256,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     mockMapReadyAutoFire = false;
     const { UNSAFE_getByType } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={sampleLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -270,6 +284,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     jest.useFakeTimers();
     const { rerender } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -292,6 +308,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     });
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -312,6 +330,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     });
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -328,6 +348,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // 3. legs first become non empty: fit runs again
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={sampleLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -350,6 +372,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     ];
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={updatedLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -366,6 +390,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // 4. own position first appears: fit runs again
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={updatedLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -382,6 +408,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // When position coordinates update: does NOT fit again
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={updatedLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -398,6 +426,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // When fitKey changes (e.g. status transition to PICKED_UP), fit runs again
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={updatedLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -424,6 +454,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     const map = (fitKey: string, bottomInset: number) => (
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={sampleLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -474,6 +506,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('with no job and no own position, fits pickup points once they arrive', () => {
     const { rerender } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={undefined}
         dropoff={undefined}
@@ -495,6 +529,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     // Pickup points arrive: fits them
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         pickup={undefined}
         dropoff={undefined}
@@ -517,6 +553,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('map buttons bottom follows bottomInset', () => {
     const { getByTestId, rerender } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={false}
@@ -549,6 +587,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     rerender(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={false}
@@ -568,6 +608,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
   it('recentre button runs frame again', () => {
     const { getByTestId } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={sampleLegs}
         pickup={pickupPos}
         dropoff={dropoffPos}
@@ -591,6 +633,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
     const { getByTestId } = render(
       <RouteMap
+        inFront={true}
+        mapHeight={Dimensions.get('window').height}
         legs={[]}
         ownPosition={ownPos}
         restaurantLayerOn={false}
@@ -634,6 +678,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('single job: every pin (pickup, dropoff, rider) has tracksViewChanges true when first drawn and false after TRACK_FOR_MS', () => {
       const { getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -684,6 +730,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
       const { getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           stops={stops}
           ownPosition={ownPos}
@@ -721,6 +769,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('restaurant layer: every restaurant pin has tracksViewChanges true when first drawn and false after TRACK_FOR_MS', () => {
       const { getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={true}
@@ -774,6 +824,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
       const { getByTestId, rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           stops={stopsTodo}
           ownPosition={ownPos}
@@ -801,6 +853,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           stops={stopsDone}
           ownPosition={ownPos}
@@ -833,6 +887,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('the rider dot moving does not turn tracking back on', () => {
       const { getByTestId, rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -853,6 +909,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Rider dot moves to new coordinates
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -872,6 +930,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('the app going to the background stops tracking at once and coming back tracks briefly then stops (AppState)', () => {
       const { getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -943,6 +1003,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Omitted topInset -> 96 dp floor, right/left 48, bottom = bottomInset + 48
       const { rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -966,6 +1028,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Explicit topInset={0} on a new fitKey -> still 96 dp floor
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -989,6 +1053,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Short topInset={30} (30 + 48 = 78 < 96) -> still clamped to 96 dp floor
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1012,6 +1078,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Measured topInset={118} -> top padding becomes 118 + 48 = 166
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1036,6 +1104,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('restaurants fit (no job, no own position): uses the same 96 dp floor and follows topInset + 48', () => {
       const { rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1059,6 +1129,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Short topInset={30} keeps 96 dp floor
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1082,6 +1154,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Measured topInset={118} -> top padding becomes 166
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1106,6 +1180,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('refits once when topInset first becomes known (0 -> >0), does NOT refit on later height changes, and recentre uses the latest height', () => {
       const { rerender, getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1128,9 +1204,15 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
         }),
       );
 
+      // Past the moment in which a new card's height still fits (spec 0085). Jest runs as an iPhone,
+      // where a later height change never fits (spec 0088, AC-15).
+      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
+
       // topInset first becomes > 0: refits once with 118 + 48 = 166
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1155,6 +1237,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // A banner arrives later (118 -> 180): must NOT refit, keeping the rider's zoom
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1184,6 +1268,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('restaurants fit also refits once when topInset first becomes known and ignores later height changes', () => {
       const { rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1205,9 +1291,15 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
         }),
       );
 
+      // Past the moment in which a new card's height still fits (spec 0085). Jest runs as an iPhone,
+      // where a later height change never fits (spec 0088, AC-15).
+      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
+
       // First measurement arrives: refits once with 166
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1232,6 +1324,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Later banner makes top slot taller: does NOT refit
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1261,6 +1355,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
       const { rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1284,6 +1380,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       mockFitToCoordinates.mockClear();
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1314,6 +1412,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('draws DropoffLabel with the street under the dropoff pin and widens fitPadding (88 sides, +48 bottom) for one order', () => {
       const { getByTestId, getByText } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1348,6 +1448,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('draws no label and keeps normal fitPadding when dropoffLabel is empty or omitted (AC-6)', () => {
       const { queryByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1374,6 +1476,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('draws no label when dropoff is absent (e.g. after delivery is dropped off) even if dropoffLabel has text (AC-6)', () => {
       const { queryByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={undefined}
           dropoff={undefined}
@@ -1414,6 +1518,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
 
       const { queryByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1444,6 +1550,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       try {
         const rendered = render(
           <RouteMap
+            inFront={true}
+            mapHeight={Dimensions.get('window').height}
             legs={sampleLegs}
             pickup={pickupPos}
             dropoff={dropoffPos}
@@ -1490,7 +1598,14 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
         topInset: 118,
       };
 
-      const { rerender } = render(<RouteMap {...baseProps} dropoffLabel="" />);
+      const { rerender } = render(
+        <RouteMap
+          inFront={true}
+          mapHeight={1334}
+          {...baseProps}
+          dropoffLabel=""
+        />,
+      );
 
       expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
       expect(mockFitToCoordinates).toHaveBeenLastCalledWith(
@@ -1501,7 +1616,14 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       );
 
       mockFitToCoordinates.mockClear();
-      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+      rerender(
+        <RouteMap
+          inFront={true}
+          mapHeight={1334}
+          {...baseProps}
+          dropoffLabel="Κωνσταντά 112"
+        />,
+      );
 
       // Label appeared on the same fitKey: refits once with the label's wider padding.
       expect(mockFitToCoordinates).toHaveBeenCalledTimes(1);
@@ -1513,7 +1635,14 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       );
 
       mockFitToCoordinates.mockClear();
-      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+      rerender(
+        <RouteMap
+          inFront={true}
+          mapHeight={1334}
+          {...baseProps}
+          dropoffLabel="Κωνσταντά 112"
+        />,
+      );
 
       // Second rerender with the same label does not fit again.
       expect(mockFitToCoordinates).not.toHaveBeenCalled();
@@ -1533,7 +1662,12 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       };
 
       const { rerender, getByText } = render(
-        <RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />,
+        <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
+          {...baseProps}
+          dropoffLabel="Κωνσταντά 112"
+        />,
       );
 
       expect(getByText('Κωνσταντά 112')).toBeTruthy();
@@ -1544,13 +1678,27 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       mockMarkerOnUnmount.mockClear();
 
       // Same street keeps the existing marker mounted.
-      rerender(<RouteMap {...baseProps} dropoffLabel="Κωνσταντά 112" />);
+      rerender(
+        <RouteMap
+          inFront={true}
+          mapHeight={1334}
+          {...baseProps}
+          dropoffLabel="Κωνσταντά 112"
+        />,
+      );
       expect(mockMarkerOnUnmount).not.toHaveBeenCalledWith('dropoff-label');
       expect(mockMarkerOnMount).not.toHaveBeenCalledWith('dropoff-label');
 
       // A new street unmounts the old marker and creates a new one so Android
       // does not resize the old bitmap.
-      rerender(<RouteMap {...baseProps} dropoffLabel="Ιάσονος 50" />);
+      rerender(
+        <RouteMap
+          inFront={true}
+          mapHeight={1334}
+          {...baseProps}
+          dropoffLabel="Ιάσονος 50"
+        />,
+      );
       expect(mockMarkerOnUnmount).toHaveBeenCalledWith('dropoff-label');
       expect(mockMarkerOnMount).toHaveBeenCalledWith('dropoff-label');
       expect(getByText('Ιάσονος 50')).toBeTruthy();
@@ -1574,6 +1722,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       Platform.OS = 'android';
       const androidView = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}
@@ -1591,6 +1741,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       Platform.OS = 'ios';
       const iosView = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}
@@ -1609,6 +1761,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
     it('draws the ridden leg in route colour at width 6 and the later leg in muted-foreground at width 4 (AC-1)', () => {
       const { getByTestId } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={sampleLegs}
           pickup={pickupPos}
           dropoff={dropoffPos}
@@ -1642,6 +1796,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Free height = 800 - 200 - 464 = 136 -> buttons shown, 48x48 each.
       const { getByTestId, queryByTestId, rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}
@@ -1663,6 +1819,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Free height = 800 - 200 - 465 = 135 (< 136) -> both hide so they never lie under a notice.
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}
@@ -1689,6 +1847,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // Free height = 800 - 100 - 200 = 500 (>= 136): buttons show when buttonsHidden is false.
       const { getByTestId, queryByTestId, rerender } = render(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}
@@ -1707,6 +1867,8 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       // With buttonsHidden={true}, both map buttons hide so they never sit under the opened notice list.
       rerender(
         <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
           legs={[]}
           ownPosition={ownPos}
           restaurantLayerOn={false}

@@ -51,12 +51,35 @@ describe('Value 5 complaint guard (spec 0052, AC-8)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('SideMenu does not attach an unread dot or badge to Complaints', () => {
-    const sideMenuFile = path.join(srcDir, 'screens/SideMenu/SideMenu.tsx');
-    const content = fs.readFileSync(sideMenuFile, 'utf-8');
+  // `readFileSync` throws on a missing file, so the guard fails if More or the bar moves.
+  it('More does not attach an unread dot or badge to Complaints', () => {
+    const more = fs.readFileSync(
+      path.join(srcDir, 'screens/More/More.tsx'),
+      'utf-8',
+    );
+    // Each row is one self closing <MoreRow ... />.
+    const rows = more.match(/<MoreRow\b[\s\S]*?\/>/g) ?? [];
+    const complaints = rows.filter(row => /translations:complaints'/.test(row));
 
-    // Chat has dot={chatUnseen}, but Complaints must never have a dot or badge
-    expect(content).not.toMatch(/item\s*===\s*SideMenuItem\.Complaints[^}]+dot/);
+    expect(complaints).toHaveLength(1);
+    expect(complaints[0]).not.toMatch(/unread|dot|badge|count|line=/i);
+    // Chat's row is the only one that may carry the dot.
+    expect(rows.filter(row => /\bunread=/.test(row))).toEqual([
+      expect.stringContaining("translations:chat'"),
+    ]);
+  });
+
+  it('the tab bar draws no badge or count from complaints', () => {
+    const bar = fs.readFileSync(
+      path.join(srcDir, 'components/TabBar/TabBar.tsx'),
+      'utf-8',
+    );
+    const tabs = fs.readFileSync(
+      path.join(srcDir, 'navigation/tabs/TabNavigation.tsx'),
+      'utf-8',
+    );
+    expect(bar).not.toMatch(/complaint|badge/i);
+    expect(tabs).not.toMatch(/complaint|badge/i);
   });
 
   it('ComplaintPage type in types.ts carries no total or totalItems (AC-8, row 83 review)', () => {

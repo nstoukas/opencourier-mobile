@@ -28,7 +28,7 @@ import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
 import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
-import { DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import {
@@ -208,11 +208,11 @@ const mockStackRoute: StackRoute = {
 describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
   const mockNav = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
+    setOptions: jest.fn(),
   } as any;
   const mockRoute = {
     key: 'home-key',
-    name: DrawerScreens.Home,
+    name: TabScreens.Home,
     params: undefined,
   } as any;
 
@@ -509,7 +509,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
   });
 
   describe('Top bar, routes, and notices (Pin 6, spec 0084 AC-2, AC-5, AC-19)', () => {
-    it('HomeBar replaces avatar and connection dot, opens menu and StatusSheet, and renders notices under it', () => {
+    it('HomeBar replaces avatar and connection dot, has no menu button, opens StatusSheet, and renders notices under it', () => {
       mockDispatchState = {
         current: {
           reason: 'STORM',
@@ -526,9 +526,8 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(queryByTestId('profile-badge')).toBeNull();
       expect(queryByTestId('connection-dot')).toBeNull();
 
-      // Menu button opens drawer; status button opens StatusSheet (AC-5).
-      fireEvent.press(getByTestId('home-menu-button'));
-      expect(mockNav.toggleDrawer).toHaveBeenCalledTimes(1);
+      // No menu button (spec 0088, AC-13); status button opens StatusSheet (AC-5).
+      expect(queryByTestId('home-menu-button')).toBeNull();
 
       fireEvent.press(getByTestId('home-status-button'));
       expect(mockNav.navigate).toHaveBeenCalledWith(RootScreen.StatusSheet);
@@ -1439,6 +1438,10 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       );
 
       const callsBeforeLayout = mockFitToCoordinates.mock.calls.length;
+      // Past the moment in which a new card's height still fits (spec 0085). Jest runs as an iPhone,
+      // where a later height change never fits (spec 0088, AC-15).
+      const later = Date.now() + 5000;
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
 
       // First layout of HomeBar reports 118 dp -> topInset updates and map refits with 166 dp
       fireEvent(getByTestId('home-bar'), 'layout', {
@@ -1462,6 +1465,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(component.UNSAFE_getByType(RouteMap).props.topInset).toBe(180);
       expect(mockFitToCoordinates).toHaveBeenCalledTimes(callsBeforeLayout + 1);
 
+      clock.mockRestore();
       unmount();
     });
 

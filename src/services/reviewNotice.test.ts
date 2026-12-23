@@ -120,7 +120,7 @@ describe('reviewNotice (spec 0038, AC-9)', () => {
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(
         RootScreen.Main as never,
-        { screen: MainScreens.HowItWorks } as never,
+        { screen: MainScreens.HowItWorks, initial: false } as never,
       );
     });
 
@@ -148,7 +148,7 @@ describe('reviewNotice (spec 0038, AC-9)', () => {
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(
         RootScreen.Main as never,
-        { screen: MainScreens.HowItWorks } as never,
+        { screen: MainScreens.HowItWorks, initial: false } as never,
       );
       expect(removeListenerMock).toHaveBeenCalled();
     });

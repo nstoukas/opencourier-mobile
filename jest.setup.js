@@ -19,14 +19,9 @@
 // The gesture handler's setup file registers its own native module mocks.
 require('react-native-gesture-handler/jestSetup');
 
-jest.mock('react-native-reanimated', () => {
-  const mock = require('react-native-reanimated/mock');
-  // The drawer calls isConfigured() to pick its Reanimated 3 code path, and the shipped
-  // mock leaves it out ("ADD ME IF NEEDED"), so the drawer would ask for the removed
-  // Reanimated 1 API and throw. On a phone the real library answers true.
-  const isConfigured = () => true;
-  return { ...mock, isConfigured, default: { ...mock.default, isConfigured } };
-});
+jest.mock('react-native-reanimated', () =>
+  require('react-native-reanimated/mock'),
+);
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),

@@ -7,7 +7,7 @@ import { HomeScreen } from './Home';
 import { Order, User, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
-import { DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { useChatUnseen } from '@app/hooks/useChat';
 
@@ -98,12 +98,12 @@ jest.mock('@app/hooks/useHomeOrders', () => ({
 describe('HomeScreen chat wiring (spec 0034, AC-12)', () => {
   const mockNav = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
+    setOptions: jest.fn(),
   } as any;
 
   const mockRoute = {
     key: 'home-key',
-    name: DrawerScreens.Home,
+    name: TabScreens.Home,
     params: undefined,
   } as any;
 

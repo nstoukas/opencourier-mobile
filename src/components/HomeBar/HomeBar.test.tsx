@@ -11,7 +11,7 @@ import i18n from '@app/localization/i18n';
 import { useCurrentTimeWorked } from '@app/hooks/useTimeWorked';
 import { CounterView } from '@app/utilities/timeWorked';
 import { UserStatus } from '@app/types/types';
-import { color, control, space } from '@app/styles/theme';
+import { color, space } from '@app/styles/theme';
 import { HomeBar } from './HomeBar';
 import { ShiftFigures } from './ShiftFigures';
 
@@ -40,14 +40,12 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('renders a white bar 8 px from edges, >= 56 tall, 48 menu button, >= 48 status button, SOS outside 8 px to the right, and no avatar or connection dot (AC-2, AC-5)', () => {
-    const onMenu = jest.fn();
+  it('renders a white bar 8 px from edges, >= 56 tall, no menu button, >= 48 status button, SOS outside 8 px to the right, and no avatar or connection dot (AC-2, AC-5)', () => {
     const onStatus = jest.fn();
 
     const { getByTestId, queryByTestId } = render(
       <HomeBar
         userStatus={UserStatus.Online}
-        onMenu={onMenu}
         onStatus={onStatus}
         inFront={true}
         sosAction={<View testID="test-sos-slot" />}>
@@ -59,13 +57,10 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     const containerStyle = StyleSheet.flatten(container.props.style);
     expect(containerStyle.paddingHorizontal).toBe(space['2']); // 8 px
 
-    const menuBtn = getByTestId('home-menu-button');
-    const menuStyle = StyleSheet.flatten(menuBtn.props.style);
-    expect(menuStyle.width).toBe(control.xl); // 48
-    expect(menuStyle.height).toBe(control.xl); // 48
-    expect(menuBtn.props.accessibilityLabel).toBe('Menu');
+    // Spec 0088 (AC-13): the menu button and its place on the bar are gone.
+    expect(queryByTestId('home-menu-button')).toBeNull();
 
-    // Walk up from menu button to find the white bar container (styles.bar) and its outer row.
+    // Walk up from the status button to find the white bar container (styles.bar) and its outer row.
     const findAncestor = (
       node: any,
       predicate: (style: Record<string, any>) => boolean,
@@ -81,7 +76,10 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
       return null;
     };
 
-    const bar = findAncestor(menuBtn, s => s.backgroundColor === color.popover);
+    const bar = findAncestor(
+      getByTestId('home-status-button'),
+      s => s.backgroundColor === color.popover,
+    );
     expect(bar).not.toBeNull();
     expect(bar!.style.minHeight).toBeGreaterThanOrEqual(56);
 
@@ -111,9 +109,6 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     // Child notices render below.
     expect(getByTestId('child-notice')).toBeTruthy();
 
-    fireEvent.press(menuBtn);
-    expect(onMenu).toHaveBeenCalledTimes(1);
-
     fireEvent.press(statusBtn);
     expect(onStatus).toHaveBeenCalledTimes(1);
   });
@@ -123,10 +118,9 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
       await i18n.changeLanguage('el');
     });
 
-    const { getByTestId, getByText, queryByText } = render(
+    const { getByTestId, getByText, queryByTestId, queryByText } = render(
       <HomeBar
         userStatus={UserStatus.LastCall}
-        onMenu={jest.fn()}
         onStatus={jest.fn()}
         inFront={true}
       />,
@@ -137,9 +131,7 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     expect(getByTestId('home-status-button').props.accessibilityLabel).toBe(
       'Τελευταία παραγγελία',
     );
-    expect(getByTestId('home-menu-button').props.accessibilityLabel).toBe(
-      'Μενού',
-    );
+    expect(queryByTestId('home-menu-button')).toBeNull();
   });
 
   it('reports height via onHeight on layout and does not throw when onHeight is omitted (row 215)', () => {
@@ -147,7 +139,6 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     const { getByTestId, rerender } = render(
       <HomeBar
         userStatus={UserStatus.Online}
-        onMenu={jest.fn()}
         onStatus={jest.fn()}
         inFront={true}
         onHeight={onHeight}
@@ -162,7 +153,6 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
     rerender(
       <HomeBar
         userStatus={UserStatus.Online}
-        onMenu={jest.fn()}
         onStatus={jest.fn()}
         inFront={true}
       />,
@@ -285,5 +275,22 @@ describe('HomeBar and ShiftFigures (spec 0084 AC-2 to AC-5, AC-10)', () => {
       render(<ShiftFigures inFront={false} />);
       expect(useCurrentTimeWorked).toHaveBeenCalledWith(false);
     });
+  });
+
+  it('reports where the bar itself ends, without the notices (spec 0088, AC-14)', () => {
+    const onBarBottom = jest.fn();
+    const { getByTestId } = render(
+      <HomeBar
+        userStatus={UserStatus.Online}
+        onStatus={jest.fn()}
+        inFront={true}
+        onBarBottom={onBarBottom}
+      />,
+    );
+
+    fireEvent(getByTestId('home-bar-row'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 44, width: 374, height: 64 } },
+    });
+    expect(onBarBottom).toHaveBeenCalledWith(108);
   });
 });

@@ -54,7 +54,6 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
   let focusCallback: (() => void) | undefined;
   const mockNavigation: any = {
     navigate: jest.fn(),
-    toggleDrawer: jest.fn(),
     addListener: jest.fn((event: string, cb: () => void) => {
       if (event === 'focus') {
         focusCallback = cb;
@@ -1438,5 +1437,13 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       expect(prev.glyphColor).toBe(MUTED_FOREGROUND);
       expect(prev.opacity).toBe(0.5);
     });
+  });
+
+  it('has no Back button, being a tab (spec 0088, AC-10)', () => {
+    render(<Earnings {...defaultProps} />);
+    expect(screen.queryByTestId('earnings-previous')).toBeTruthy();
+    expect(
+      screen.queryByTestId('phosphor-react-native-arrow-left-bold'),
+    ).toBeNull();
   });
 });

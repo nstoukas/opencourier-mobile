@@ -45,7 +45,7 @@ describe('Permissions screen (spec 0039, AC-15, decision 17.22, Clause 4)', () =
 
     await waitFor(() => {
       expect(mockNavigation.dispatch).toHaveBeenCalledWith(
-        StackActions.replace(MainScreens.Drawer),
+        StackActions.replace(MainScreens.Tabs),
       );
     });
   });
@@ -85,7 +85,7 @@ describe('Permissions screen (spec 0039, AC-15, decision 17.22, Clause 4)', () =
     fireEvent.press(continueButton);
 
     expect(mockNavigation.dispatch).toHaveBeenCalledWith(
-      StackActions.replace(MainScreens.Drawer),
+      StackActions.replace(MainScreens.Tabs),
     );
   });
 

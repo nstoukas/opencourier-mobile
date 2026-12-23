@@ -19,10 +19,14 @@ describe('MainScreens navigation routes (Row 18, spec 0021: no photos, trimmed s
     'VolumeScreen',
     'VehicleTypeScreen',
     'ShiftAvailabilityScreen',
+    // Spec 0088: the side menu's drawer is now the four tabs.
+    'Drawer',
   ];
 
   const keptScreens = [
-    'Drawer',
+    'Tabs',
+    'Shifts',
+    'Complaints',
     'Permissions',
     'PayoutActivity',
     'Licences',

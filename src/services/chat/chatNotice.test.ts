@@ -190,6 +190,7 @@ describe('chatNotice (spec 0034, AC-11, Minor 2, Minor 5)', () => {
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(RootScreen.Main, {
         screen: MainScreens.Chat,
+        initial: false,
       });
     });
 
@@ -226,6 +227,7 @@ describe('chatNotice (spec 0034, AC-11, Minor 2, Minor 5)', () => {
 
       expect(navigationRef.navigate).toHaveBeenCalledWith(RootScreen.Main, {
         screen: MainScreens.Chat,
+        initial: false,
       });
     });
 

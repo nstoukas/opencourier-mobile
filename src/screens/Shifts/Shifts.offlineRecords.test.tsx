@@ -31,7 +31,7 @@ describe('ShiftsScreen: Recorded on your shifts (spec 0049, AC-5)', () => {
   const HEADING = 'Recorded on your shifts';
   const NO_EFFECT = 'This changes nothing about your offers or pay.';
   let queryClient: QueryClient;
-  const navigation = { toggleDrawer: jest.fn() } as any;
+  const navigation = { goBack: jest.fn() } as any;
 
   const record = (
     overrides: Partial<ShiftOfflineRecord> = {},

@@ -27,7 +27,7 @@ type Lang = keyof typeof ERASED;
 const ERASED_AT = '2026-12-01T03:40:00.000Z';
 
 const navigation: any = {
-  toggleDrawer: jest.fn(),
+  goBack: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
 };
 

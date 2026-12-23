@@ -40,7 +40,7 @@ const courierDto = (over: Record<string, unknown>) => ({
 });
 
 const navigation: any = {
-  toggleDrawer: jest.fn(),
+  goBack: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
 };
 

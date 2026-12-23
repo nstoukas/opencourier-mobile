@@ -40,7 +40,7 @@ const FINDINGS = ['NO_FAULT', 'UPHELD', 'UNCLEAR'] as const;
 const LANGS: Lang[] = ['en', 'el'];
 
 const navigation: any = {
-  toggleDrawer: jest.fn(),
+  goBack: jest.fn(),
   addListener: jest.fn(() => jest.fn()),
 };
 

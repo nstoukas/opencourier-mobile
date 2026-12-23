@@ -24,7 +24,7 @@ jest.mock('@app/hooks/useLocationPermission', () => ({
 }));
 
 // Spec 0084 (AC-5): the single shared status change hook used by Home's bar, panel, StatusSheet,
-// and SideMenu.
+// and the old side menu.
 describe('useChangeStatus and canChangeStatus (spec 0084, AC-5)', () => {
   beforeEach(() => {
     jest.clearAllMocks();

@@ -38,7 +38,7 @@ jest.mock('@app/services/shifts/shiftsApi', () => ({
 describe('ShiftsScreen (spec 0027, AC-10)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
-  const navigation = { toggleDrawer: jest.fn() } as any;
+  const navigation = { goBack: jest.fn() } as any;
 
   const mine = (overrides: Partial<MyShiftBooking> = {}): MyShiftBooking => ({
     id: 'mine-1',
@@ -121,6 +121,15 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
   afterEach(() => {
     alertSpy.mockRestore();
     queryClient.clear();
+  });
+
+  it('has a Back button that goes back to More (spec 0088, AC-10)', () => {
+    show([], []);
+    renderScreen();
+    fireEvent.press(
+      screen.getByTestId('phosphor-react-native-arrow-left-bold'),
+    );
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
   it("shows the two sections, the rider's shifts and the next 14 days, by date", () => {

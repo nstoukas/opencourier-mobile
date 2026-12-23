@@ -148,9 +148,7 @@ describe('Home after a failed answer (spec 0085, AC-9)', () => {
         <QueryClientProvider client={queryClient}>
           <NavigationContainer>
             <HomeScreen
-              navigation={
-                { navigate: jest.fn(), toggleDrawer: jest.fn() } as any
-              }
+              navigation={{ navigate: jest.fn(), setOptions: jest.fn() } as any}
               route={{ key: 'home', name: 'Home' } as any}
             />
           </NavigationContainer>
@@ -160,6 +158,10 @@ describe('Home after a failed answer (spec 0085, AC-9)', () => {
       fireEvent.press(screen.getByTestId('home-card-next'));
       expect(screen.getByText('Burger House')).toBeTruthy();
 
+      // Past the answers' dead half second (spec 0088, AC-2).
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
       fireEvent(screen.getByTestId(testID), 'accessibilityAction', {
         nativeEvent: { actionName: 'activate' },
       });
