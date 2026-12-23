@@ -126,7 +126,7 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   Notes stay one line (`JobNotesLine`), items open a sheet (`JobItemsSheet`, ticks never sent). Never show `pickupReadyAt` as the pickup time: it is
   the restaurant's planned ready time from the quote; the rider's own swipe is in `pickupTimes`.
 - Ask and tell with `showDialog` (`src/services/dialog.ts`), never `Alert.alert` on Home or a job; `DialogHost` draws one at a time and the same words
-  are never queued twice. Close a sheet before opening a dialog. Hermes has no `\p{...}` in a regular expression, and Jest's window has `fontScale` 2:
+  are never queued twice. Close a sheet before opening a dialog. Jest's window has `fontScale` 2:
   a test about ordinary letters must set it to 1.
 
 - The SOS store (`src/services/sosStore.ts`, spec 0022) keeps a list per rider, oldest first: at most the newest is shared,
