@@ -80,7 +80,15 @@ export const useChangeStatus = () => {
       body: t(body),
       buttons: [
         // It still works after the status sheet that asked has closed: nothing in it draws.
-        { text: t(yes), tone, onPress: () => change(newStatus) },
+        {
+          text: t(yes),
+          tone,
+          onPress: () => {
+            change(newStatus).catch(error =>
+              console.log('Could not change the status', error),
+            );
+          },
+        },
         { text: t('translations:cancel'), tone: 'cancel' },
       ],
     });

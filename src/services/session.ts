@@ -9,7 +9,8 @@ import { clearFoodOutcomeNotices } from './foodOutcomeNotice/foodOutcomeNotice';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
 import { clearDismissedNotices } from './dismissedNotices';
-import { clearDialogs, showDialog } from './dialog';
+import { clearSosNotices } from './sosSender';
+import { Dialog, clearDialogs, showDialog } from './dialog';
 import { clearDoneNotice } from './doneNotice';
 import { clearOfferAnswerResult } from './offerAnswerResult';
 import { clearChatSeen } from './chat/chatSeen';
@@ -78,34 +79,54 @@ export const subscribeTokensSaved = (listener: () => void): (() => void) => {
   };
 };
 
-// What the rider was already told about the session that ended, until the next login (spec 0093, AC-13).
-let toldEnded: 'plain' | 'why' | null = null;
+// What the rider was told about the session that ended, until the next login (spec 0093, AC-13). `read`
+// once they answered it.
+let told: { why: boolean; read: boolean; dialog: Dialog } | null = null;
 
-// Several requests can be refused one after the other, and only the first may know why. It is said once,
-// and a reason that comes later is still said.
-const tellSessionEnded = (notice: SessionEndNotice | null): void => {
-  const telling = notice ? 'why' : 'plain';
-  if (toldEnded === 'why' || toldEnded === telling) {
-    return;
-  }
-  toldEnded = telling;
+const endedWords = (
+  notice: SessionEndNotice | null,
+): { title: string; body: string } => {
   if (notice?.kind === 'deactivated') {
-    showDialog({
+    return {
       title: i18n.t('translations:session_deactivated_title'),
       // The server's words name how to reach the co-op.
       body: notice.message ?? i18n.t('translations:session_deactivated_body'),
-    });
-  } else if (notice) {
-    showDialog({
-      title: i18n.t('translations:session_credentials_title'),
-      body: i18n.t('translations:session_credentials_body'),
-    });
-  } else {
-    showDialog({
-      title: i18n.t('translations:session_ended_title'),
-      body: i18n.t('translations:session_ended_body'),
-    });
+    };
   }
+  const key = notice ? 'session_credentials' : 'session_ended';
+  return {
+    title: i18n.t(`translations:${key}_title`),
+    body: i18n.t(`translations:${key}_body`),
+  };
+};
+
+// Several requests can be refused one after the other, and only the first may know why. It is said once,
+// and a reason that comes later is still said. Each refusal also clears the old dialogs, so one the rider
+// has not answered yet is put back.
+const tellSessionEnded = (notice: SessionEndNotice | null): void => {
+  if (told && (told.why || !notice)) {
+    if (!told.read) {
+      showDialog(told.dialog);
+    }
+    return;
+  }
+  const markRead = () => {
+    if (told) {
+      told.read = true;
+    }
+  };
+  told = {
+    why: !!notice,
+    read: false,
+    dialog: {
+      ...endedWords(notice),
+      buttons: [
+        { text: i18n.t('translations:session_notice_ok'), onPress: markRead },
+      ],
+      onDismiss: markRead,
+    },
+  };
+  showDialog(told.dialog);
 };
 
 export const saveSession = async (
@@ -119,7 +140,7 @@ export const saveSession = async (
     ['refreshToken', refreshToken],
   ]);
   tokensSaved += 1;
-  toldEnded = null;
+  told = null;
   tokenListeners.forEach(listener => listener());
 };
 
@@ -221,6 +242,7 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   clearDoneNotice();
   // Nor a question asked of them (spec 0086).
   clearDialogs();
+  clearSosNotices();
   // Nor what they had seen of their chat (spec 0034), its notice in the shade, or the lines
   // they wrote that were never sent (review of 2026-11-18).
   await clearChatSeen();

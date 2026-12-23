@@ -20,7 +20,7 @@ type Facts = {
   pointsWaiting: boolean;
   // The app may read the exact position and the phone's switch is on.
   hasLocation: boolean;
-  // The phone has found its position since the app started.
+  // The phone read its position in the last minute.
   hasFix: boolean;
 };
 

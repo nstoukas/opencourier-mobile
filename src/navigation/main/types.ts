@@ -109,7 +109,7 @@ export type MainStackParamList = {
 
 /**
  * The main stack sits inside the root stack, so a main screen can also open the root's
- * modals (AddNoteModal, UserStatusModal). The composite type lets TypeScript
+ * screens (AddNoteModal, Sos). The composite type lets TypeScript
  * accept both sets of route names; at runtime React Navigation already bubbles the call up.
  */
 export type MainNavigationProp = CompositeNavigationProp<

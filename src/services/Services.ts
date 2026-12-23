@@ -1,5 +1,6 @@
 import { clearDismissedNotices } from '@app/services/dismissedNotices';
 import { clearDialogs } from '@app/services/dialog';
+import { clearSosNotices } from '@app/services/sosSender';
 import { clearDoneNotice } from '@app/services/doneNotice';
 import { clearOfferAnswerResult } from '@app/services/offerAnswerResult';
 import { client } from './Client';
@@ -95,6 +96,7 @@ const Services = (): Services => {
     clearDoneNotice();
     // Nor a question asked of them (spec 0086).
     clearDialogs();
+    clearSosNotices();
     // Nor what the last rider had seen of their chat (spec 0034, AC-12).
     clearChatSeen().catch(error =>
       console.log('Could not clear the chat seen mark', error),

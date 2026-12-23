@@ -7,6 +7,7 @@ import {
   markSosStarted,
 } from './sosStore';
 import { setSosClosedByCoop } from './sosClosed';
+import { clearDialerFailed } from './sosDialer';
 import { SOS_NOT_ACTIVE_CODE, SosAnswer, SosService } from './sosService';
 
 // Spec 0022. Sends what this rider's SOS still owes the server, in the only
@@ -75,6 +76,13 @@ const setLastOutcome = (outcome: SosSendOutcome) => {
     lastOutcome = outcome;
     outcomeListeners.forEach(listener => listener());
   }
+};
+
+// What the SOS screen says about the last SOS: gone at a new hold, a logout and a session's end.
+export const clearSosNotices = (): void => {
+  setLastOutcome('idle');
+  setSosClosedByCoop(false);
+  clearDialerFailed();
 };
 
 // One round for this rider. A call while a round runs joins it.

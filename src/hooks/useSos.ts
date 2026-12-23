@@ -18,6 +18,7 @@ import {
 } from '@app/services/sosStore';
 import {
   SosSendOutcome,
+  clearSosNotices,
   getLastSosOutcome,
   sendSos,
   subscribeSosOutcome,
@@ -68,6 +69,10 @@ export const newSosClientId = (): string =>
     .toString(36)
     .slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
 
+// How long the dialer waits for the phone's storage: a write takes some milliseconds, and 112 must open
+// also when one never ends (spec 0093, AC-3).
+export const SOS_STORE_WAIT_MS = 1500;
+
 // The 3 s hold completed (AC-3): the SOS is written to the phone first (so no
 // signal loses nothing), the SOS screen opens, then the dialer with 112.
 // `deliveryId`: the first job the rider holds, if any.
@@ -75,22 +80,35 @@ export const beginSos = async (
   courierId: string,
   deliveryId: string | undefined,
 ): Promise<void> => {
-  setSosClosedByCoop(false);
-  try {
-    await startSos(courierId, {
-      clientId: newSosClientId(),
-      heldAt: Date.now(),
-      ...(deliveryId ? { deliveryId } : {}),
-    });
-    openSosScreen();
-  } catch (error) {
-    // The phone could not store it, so nothing will be sent, and the SOS screen would say otherwise.
-    console.log('Could not start the SOS', error);
+  clearSosNotices();
+  // Nothing is sent until the phone has stored it, and the SOS screen would say otherwise.
+  const sayNotStored = () =>
     showDialog({
       title: i18next.t('translations:sos_start_failed_title'),
       body: i18next.t('translations:sos_start_failed_line'),
     });
-  }
+  const stored = startSos(courierId, {
+    clientId: newSosClientId(),
+    heldAt: Date.now(),
+    ...(deliveryId ? { deliveryId } : {}),
+  }).then(
+    // A write that ends late still opens the screen, which then says how things stand.
+    () => openSosScreen(),
+    error => {
+      console.log('Could not start the SOS', error);
+      sayNotStored();
+    },
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<void>(resolve => {
+    timer = setTimeout(() => {
+      sayNotStored();
+      resolve();
+    }, SOS_STORE_WAIT_MS);
+  });
+  // `Promise.race` goes on as soon as the first of the two is done.
+  await Promise.race([stored, tooLong]);
+  clearTimeout(timer);
   // Whatever happened above: 112 matters most (spec 0093, AC-3).
   dialEmergency();
 };
@@ -116,6 +134,11 @@ export const useSos = (courierId: string | undefined): boolean => {
     }
     sendSos(courierId, services.sosService, () => riderNow.current)
       .then(outcome => {
+        if (riderNow.current !== courierId) {
+          // That rider logged out while the round was under way: nobody here to tell.
+          clearSosNotices();
+          return;
+        }
         // The SOS screen says it itself when it is in front (spec 0093, AC-6). The mark goes at once, so
         // a second call that joined the same round says nothing.
         if (

@@ -27,6 +27,9 @@ export const dialEmergency = (): void => {
   });
 };
 
+// A new rider, or a new hold.
+export const clearDialerFailed = (): void => setFailed(false);
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => {

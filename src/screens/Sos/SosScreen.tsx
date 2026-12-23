@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -66,6 +66,21 @@ const TurnOnLocation = ({ saysWhy }: { saysWhy: boolean }) => {
   );
 };
 
+// A position is read every few seconds during an SOS. Older than this, none is reaching the co-op now.
+export const FRESH_FIX_MS = 60_000;
+
+const useHasFreshFix = (): boolean => {
+  const fix = useLatestFix();
+  // Drawn again now and then: when positions stop coming, nothing else redraws the screen.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  // A fix newer than the last tick counts too.
+  return fix !== null && now - fix.at < FRESH_FIX_MS;
+};
+
 // Gathers what the phone knows and asks `sosStateOf` which state that is (AC-1). `ReturnType<typeof
 // useSosRecord>` is whatever type that hook returns.
 const useSosState = (
@@ -75,7 +90,7 @@ const useSosState = (
   const outcome = useSosSendOutcome();
   const { locationPermission } = useLocationPermission();
   const locationOff = useLocationOff();
-  const hasFix = useLatestFix() !== null;
+  const hasFix = useHasFreshFix();
   const hasLocation = locationPermission && !locationOff;
   const pointsWaiting = (record?.points.length ?? 0) > 0;
   const state = sosStateOf({
@@ -107,8 +122,17 @@ export const SosScreen = () => {
 
   // The co-op closed it (AC-6): said here until the rider leaves, and not again after that.
   const closed = useSosClosedByCoop() && !sharing;
+  const saidClosed = useRef(false);
+  if (closed) {
+    saidClosed.current = true;
+  }
   useEffect(() => {
-    return () => setSosClosedByCoop(false);
+    // Left before it was said here: the mark stays, and the dialog says it.
+    return () => {
+      if (saidClosed.current) {
+        setSosClosedByCoop(false);
+      }
+    };
   }, []);
 
   const { state, pointsWaiting, hasLocation } = useSosState(record, closed);
