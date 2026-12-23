@@ -10,6 +10,8 @@ has the full reasoning and verification notes.
 ---
 Scope row 350 (SOS requests don't trust a Wi-Fi login page) was built on the branch `fix/sos-strange-answers` on 24 December. A login page can answer 200 or 404 to any address. SOS positions now count as sent only when the server says how many it took, an error without the server's own code counts as no signal, and only an empty answer means "no SOS is going".
 
+Scope row 349 (a Greek number with an extra 0 is saved so it can be dialled) was built on the branch `fix/greek-number-extra-zero` on 24 December. "+30 (0)691 234 5678" is saved as +306912345678, for a rider's emergency contact, as in the backend; any other number with a 0 after +30 is refused. Numbers of other countries stay as typed.
+
 Scope row 345 (an SOS ended on another phone is never shown as closed by the co-op) was built on the branch `fix/sos-ended-elsewhere` on 23 December and merged in the same night. When the server refuses an SOS's positions, the phone now asks how the SOS stands before it says anything: only "closed" is shown as closed by the co-op, and one the rider ended on another phone just ends. A Wi-Fi login page that answers a start or "I'm safe" counts as no answer. Deploy the backend with `GET sos/:id` first. A first version also remembered a hold made again while an SOS is shared; it was taken out, because Home hides the button then. Reviewed by Fable twice (no major); tests by separate Claude agents, agy out of quota; tried on the emulator. 457 suites, 5,874 tests pass.
 
 Scope row 341 (a rider with no location hears that the co-op closed the SOS) was built on the branch `fix/sos-closed-without-location` on 23 December, after its backend half (`GET sos/:id`). The phone learned of a close only when the server refused its next positions, so with the location off the SOS screen kept saying "The co-op has been alerted". Now, when it has heard nothing about its SOS for 30 seconds, the phone asks how it stands. Only the server's own word that it is closed is shown as closed by the co-op; no signal, an error or a Wi-Fi login page changes nothing. If the rider ended it on another phone, this one stops without naming the co-op. No position is sent with the question.
@@ -239,7 +241,6 @@ Scope row 24 (a rider asks dispatch to come off an order, spec 0035) was built o
 Scope row 90 (the Dispatch board, spec 0034) was built on the branch `feat/dispatch-board` and merged in on 9 November. The Online notices now tell riders that dispatch can see where they are while working, only to give out jobs, and that no history is kept.
 
 Scope row 23 (restaurant delay pay and leaving a late order, spec 0033) was built on the branch `feat/wait-pay` and merged in on 9 November, behind `waitPayEnabled`, off by default. At the restaurant the job card shows "Waiting 6:12", counting up each second, and when the wait will start earning ("paid from 12:15"), counting from the tap while there is no signal. Leave appears once the time the server gave has come, asks first, is online only, and turns the swipe off while it is sent. Report Issue offers "Marked Ready But Not Ready" once the restaurant has marked the food ready. Earnings show a Waiting row, a delivered order's detail shows its waiting amount, and a left order's detail no longer reads as a delivery.
-
 
 ## Added
 

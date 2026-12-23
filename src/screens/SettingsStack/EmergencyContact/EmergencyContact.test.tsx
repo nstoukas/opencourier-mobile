@@ -436,6 +436,26 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       expect(phoneErrorLine().props.children).toBe(EL_REFUSAL);
     });
 
+    it('takes a Greek number typed with an extra 0, and refuses any other +30 0… without sending (row 349)', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      change(undefined, '+30 (0)691 234 567');
+      fireEvent(saveButton(), 'press');
+      expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+      expect(mockSave).not.toHaveBeenCalled();
+
+      change(undefined, '+30 (0)691 234 5678');
+      fireEvent(saveButton(), 'press');
+      await outcome('saved');
+      // As typed: the server takes the 0 out, by the same rule.
+      expect(mockSave).toHaveBeenCalledWith({
+        name: 'Maria Rider',
+        phone: '+30 (0)691 234 5678',
+      });
+      noPhoneError();
+    });
+
     it('sends a valid number typed with spaces as typed and trimmed (not compact) and says Saved', async () => {
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
