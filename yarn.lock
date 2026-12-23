@@ -8428,7 +8428,6 @@ __metadata:
     react-i18next: "npm:^13.5.0"
     react-native: "npm:0.74.0"
     react-native-blob-util: "npm:0.19.11"
-    react-native-date-picker: "npm:^4.3.5"
     react-native-dotenv: "npm:^3.4.9"
     react-native-geolocation-service: "npm:^5.3.1"
     react-native-gesture-handler: "npm:^1.8.0"
@@ -8973,16 +8972,6 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10/b5496b2d41ea76fc4ff85d3f88ec1c6b2d7d409b88b1d71d5a51edf64564fa0f9f444d1cd634e641f043387ca04425a9e7e337670870a528095afd64223186f9
-  languageName: node
-  linkType: hard
-
-"react-native-date-picker@npm:^4.3.5":
-  version: 4.4.2
-  resolution: "react-native-date-picker@npm:4.4.2"
-  peerDependencies:
-    react: ">= 17.0.1"
-    react-native: ">= 0.64.3"
-  checksum: 10/2ea45003fbaa957e970a699459b950ddef245bb41dd35f081ae70b3aaeae375427afc0af645e4eac13329b32386393119c5cc443f99901b0034959c8025bec9e
   languageName: node
   linkType: hard
 

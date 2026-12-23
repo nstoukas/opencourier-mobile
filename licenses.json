@@ -113,12 +113,6 @@
         "licenseUrl": "https://github.com/RonRadtke/react-native-blob-util/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "react-native-date-picker@4.4.2": {
-        "licenses": "MIT",
-        "repository": "https://github.com/henninghall/react-native-date-picker",
-        "licenseUrl": "https://github.com/henninghall/react-native-date-picker/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
     "react-native-dotenv@3.4.11": {
         "licenses": "MIT",
         "repository": "github:goatandsheep/react-native-dotenv",

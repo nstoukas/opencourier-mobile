@@ -45,10 +45,10 @@ import { OfferTimer } from '@app/components/OfferPanel/OfferTimer';
 import { useHomeNotices } from '@app/hooks/useHomeNotices';
 import useUser from '@app/hooks/useUser';
 import { useIsDispatchStopped } from '@app/hooks/useDispatchState';
-import { setNoteDeleted } from '@app/navigation/modalCallbacks';
 import { prepareToGoOnline } from '@app/services/offerPush/goOnlineChecks';
 import { confirmLocationForOnline } from '@app/services/locationForOnline';
 import { cancelOfferAlert } from '@app/services/offerPush/offerAlert';
+import { showDialog } from '@app/services/dialog';
 import { isHomeInFront } from '@app/navigation/navigationRef';
 import { smsUrl, telUrl } from '@app/utilities/jobContact';
 import { useJobContact } from '@app/hooks/useJobContact';
@@ -428,24 +428,42 @@ export const HomeScreen = ({ navigation }: Props) => {
   // Spec 0053: the riders' notes on a held job's stop. Adding and editing open the note screen,
   // deleting asks first; upvote and flag go straight to the server.
   const { toggleUpvote, flagNote, deleteNote, isBusy } = useAddressNotes();
-  const addressNotesFor = (job: Order, stop: NoteStop): AddressNoteActions => ({
-    onAdd: () =>
-      navigation.navigate(RootScreen.AddNoteModal, {
-        deliveryId: job.id,
-        stop,
-      }),
-    onEdit: note =>
-      navigation.navigate(RootScreen.AddNoteModal, { noteToEdit: note }),
-    onDelete: note => {
-      // Row 237: the action is kept out of the navigation params (modalCallbacks.ts).
-      setNoteDeleted(deleted => deleteNote(deleted.id));
-      navigation.navigate(RootScreen.DeleteNoteModal, { note });
-    },
-    onUpvote: note => toggleUpvote(note.id),
-    onFlag: note => flagNote({ id: note.id }),
-    isBusy: note => isBusy(note.id),
-    retentionDays: jobContact?.addressNoteRetentionDays,
-  });
+  const addressNotesFor = (job: Order, stop: NoteStop): AddressNoteActions => {
+    const place =
+      stop === 'PICKUP'
+        ? job.pickupBusinessName
+        : streetLineOf(job.dropoffLocation);
+    return {
+      onAdd: () =>
+        navigation.navigate(RootScreen.AddNoteModal, {
+          deliveryId: job.id,
+          stop,
+          place,
+        }),
+      onEdit: note =>
+        navigation.navigate(RootScreen.AddNoteModal, {
+          noteToEdit: note,
+          place,
+        }),
+      onDelete: note =>
+        showDialog({
+          title: t('translations:address_note_delete_title'),
+          body: t('translations:address_note_delete_body'),
+          buttons: [
+            {
+              text: t('translations:delete'),
+              tone: 'destructive',
+              onPress: () => deleteNote(note.id),
+            },
+            { text: t('translations:cancel'), tone: 'cancel' },
+          ],
+        }),
+      onUpvote: note => toggleUpvote(note.id),
+      onFlag: note => flagNote({ id: note.id }),
+      isBusy: note => isBusy(note.id),
+      retentionDays: jobContact?.addressNoteRetentionDays,
+    };
+  };
 
   const changeStatus = useChangeStatus(newStatus =>
     navigation.navigate(RootScreen.UserStatusModal, { status: newStatus }),

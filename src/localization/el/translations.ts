@@ -475,8 +475,6 @@ const translations: typeof en = {
   dropoff_address: 'Διεύθυνση παράδοσης',
   note: 'Σημείωση',
   delete: 'Διαγραφή',
-  delete_prompt: 'Θέλετε σίγουρα να διαγράψετε αυτή τη σημείωση;',
-  action_undone: 'Η ενέργεια δεν αναιρείται. Η σημείωση θα διαγραφεί οριστικά.',
   restaurant_notes: 'Σημειώσεις καταστήματος',
   location_courier_notes: 'Σημειώσεις διανομέων για την τοποθεσία',
   customer_notes: 'Σημειώσεις πελάτη',
@@ -590,7 +588,6 @@ const translations: typeof en = {
     'Η αναφορά δεν έφτασε στον συντονισμό. Ελέγξτε το σήμα σας και δοκιμάστε ξανά.',
   report_refused_body:
     'Ο συντονισμός δεν μπόρεσε να δεχτεί αυτή την αναφορά (η παραγγελία μπορεί να μην είναι πια δική σας). Καλέστε τον συντονισμό.',
-  report_note_placeholder: 'Τι έγινε; Το διαβάζει ο συντονισμός.',
   report_send: 'Αποστολή αναφοράς',
   handed_to_customer: 'Παραδόθηκε απευθείας στον πελάτη',
   // Spec 0084: the home panel and the status sheet.
@@ -869,10 +866,8 @@ const translations: typeof en = {
     'Αυτή η παραγγελία δεν είναι πια δική σας, οπότε η σημείωση δεν αποθηκεύτηκε.',
   address_note_title: 'Σημείωση για αυτό το μέρος',
   address_note_title_edit: 'Επεξεργασία της σημείωσής σας',
-  address_note_placeholder:
-    'Η είσοδος είναι από πίσω, το κουδούνι είναι χαλασμένο...',
   address_note_hint:
-    'Για το μέρος, ποτέ για το πρόσωπο. Τη βλέπει κάθε διανομέας που παραδίδει εδώ, χωρίς το όνομά σας.',
+    'Για παράδειγμα, η είσοδος είναι από πίσω. Για το μέρος, ποτέ για το πρόσωπο. Τη βλέπει κάθε διανομέας που παραδίδει εδώ, χωρίς το όνομά σας.',
   address_note_warning_title: 'Για το μέρος, όχι για το πρόσωπο',
   address_note_warning:
     'Οι σημειώσεις περιγράφουν το μέρος, ποτέ το πρόσωπο. Αυτή μοιάζει να περιέχει όνομα, τηλέφωνο ή email.',
@@ -905,12 +900,8 @@ const translations: typeof en = {
   removal_intro: 'Γιατί χρειάζεται να αποδεσμευτείτε από αυτή την παραγγελία;',
   removal_paid: 'Με αμοιβή',
   removal_not_paid: 'Χωρίς αμοιβή',
-  removal_note_optional: 'Προσθέστε μια σημείωση αν βοηθάει (προαιρετικό).',
-  removal_note_required:
-    'Τι έγινε; Ο συντονισμός χρειάζεται σημείωση για αυτόν τον λόγο.',
   removal_send: 'Αποστολή',
-  removal_reasons_failed:
-    'Δεν φορτώθηκαν οι λόγοι. Δοκιμάστε ξανά ή καλέστε τον συντονισμό.',
+  removal_reasons_failed: 'Δεν φορτώθηκαν οι λόγοι',
   removal_try_again: 'Δοκιμάστε ξανά',
   removal_send_failed_title: 'Το αίτημα δεν στάλθηκε',
   removal_send_no_connection:
@@ -922,9 +913,6 @@ const translations: typeof en = {
   // Spec 0047: an order that does not fit one box.
   split_doesnt_fit: 'Δεν χωράει σε ένα κουτί',
   split_title: 'Δεν χωράει σε ένα κουτί',
-  split_intro:
-    'Πόσα κουτιά χρειάζεται αυτή η παραγγελία; Ο συντονισμός κάνει τον διαχωρισμό: εσείς παίρνετε το κουτί 1 και κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Πληρώνεστε όσο περιμένετε την απάντηση.',
-  split_box_count: 'Κουτιά',
   split_box_yours: 'Κουτί 1 (δικό σας)',
   split_box_n: 'Κουτί {{n}}',
   split_size_SMALL: 'Μικρό',
@@ -1021,14 +1009,9 @@ const translations: typeof en = {
   show_older: 'Εμφάνιση παλαιότερων',
   review_ask: 'Αίτημα επανεξέτασης',
   review_title: 'Αίτημα επανεξέτασης',
-  review_intro_delivery:
-    'Σχετικά με: {{delivery}}. Επιλέξτε τι θέλετε να εξεταστεί ξανά και πείτε γιατί. Ένας άνθρωπος απαντά γραπτώς.',
-  review_intro_general:
-    'Επιλέξτε τι θέλετε να εξεταστεί ξανά και πείτε γιατί. Ένας άνθρωπος απαντά γραπτώς.',
   review_topic_offer: 'Μια πρόταση',
   review_topic_pay: 'Αμοιβή',
   review_topic_other: 'Κάτι άλλο',
-  review_note_placeholder: 'Τι συνέβη και τι πιστεύετε ότι είναι λάθος',
   review_send: 'Αποστολή',
   review_send_failed_title: 'Δεν στάλθηκε',
   review_send_no_connection:
@@ -1067,13 +1050,10 @@ const translations: typeof en = {
   complaint_from_delivery_hint: 'Για το κατάστημα ή τον πελάτη',
   complaint_file: 'Υποβολή παραπόνου',
   complaint_title: 'Υποβολή παραπόνου',
-  complaint_intro: 'Σχετικά με: {{delivery}}. Ποιον αφορά;',
   complaint_about_restaurant: 'Το κατάστημα',
   complaint_about_customer: 'Τον πελάτη',
   complaint_what_happened: 'Τι συνέβη;',
-  complaint_text_placeholder: 'Τι συνέβη, με δικά σας λόγια',
   complaint_add_photo: 'Προσθήκη φωτογραφίας (προαιρετικό)',
-  complaint_change_photo: 'Επιλογή άλλης φωτογραφίας',
   complaint_remove_photo: 'Αφαίρεση φωτογραφίας',
   complaint_photo_hint:
     'Από τη συλλογή σας. Τη βλέπει μόνο ο συνεταιρισμός, και το σημείο όπου τραβήχτηκε αφαιρείται.',
@@ -1403,6 +1383,28 @@ const translations: typeof en = {
   earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Ακύρωση χρέωσης',
   // Το μέγεθος που όρισε ο συντονισμός στον διαχωρισμό.
   earnings_event_BOX_SIZE_CHANGED: 'Αλλαγή μεγέθους',
+  // Spec 0091: the forms and the address notes.
+  report_what_wrong: 'Τι πήγε στραβά;',
+  report_what_happened: 'Τι έγινε;',
+  report_note_hint: 'Το διαβάζει ο συντονισμός.',
+  note_optional: 'Σημείωση (προαιρετικά)',
+  report_product_which: 'Ποιο προϊόν;',
+  removal_note_needed: 'Ο συντονισμός χρειάζεται σημείωση για αυτόν τον λόγο.',
+  removal_reasons_failed_line: 'Δοκιμάστε ξανά ή καλέστε τον συντονισμό.',
+  split_question: 'Πόσα κουτιά χρειάζεται;',
+  split_paid_wait:
+    'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Πληρώνεστε όσο περιμένετε την απάντηση.',
+  review_question: 'Τι θέλετε να εξεταστεί ξανά;',
+  review_note_label: 'Τι συνέβη και τι είναι λάθος;',
+  review_note_hint: 'Ένας άνθρωπος απαντά γραπτώς.',
+  review_already_open: 'Έχετε ήδη ζητήσει επανεξέταση',
+  complaint_who: 'Ποιον αφορά;',
+  complaint_text_label: 'Με δικά σας λόγια',
+  address_note_label: 'Σημείωση',
+  address_note_delete_title: 'Διαγραφή της σημείωσής σας;',
+  address_note_delete_body: 'Κανένας διανομέας δεν θα τη βλέπει πια.',
+  characters_left_one: 'Απομένει {{count}} χαρακτήρας',
+  characters_left_other: 'Απομένουν {{count}} χαρακτήρες',
 };
 
 export default translations;

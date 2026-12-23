@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { services } from '@app/services/service';
 import { Order, SplitBoxSize, SplitRequest } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { OutcomeWords } from './useFormOutcome';
 import { serverMessage } from './useMoveDropoffPin';
 import { forgetSplitDecision } from '@app/services/splitNotice/splitNotice';
 
@@ -63,7 +64,10 @@ const setRequestOnJob = (
 
 type SendParams = { orderId: string; legs: { boxSize: SplitBoxSize }[] };
 
-export const useSendSplitRequest = () => {
+// `tellFailure` puts the words in the form, or in a dialog once the rider has left it (spec 0091, AC-5).
+export const useSendSplitRequest = (
+  tellFailure: (words: OutcomeWords) => void,
+) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -84,9 +88,9 @@ export const useSendSplitRequest = () => {
       );
       const answered = axios.isAxiosError(error) && !!error.response;
       const reason = serverMessage(error);
-      showDialog({
+      tellFailure({
         title: t('translations:split_send_failed_title'),
-        body: !answered
+        line: !answered
           ? t('translations:split_send_no_connection')
           : reason ?? t('translations:split_send_failed'),
       });

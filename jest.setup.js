@@ -160,16 +160,6 @@ jest.mock('react-native-geolocation-service', () => ({
   },
 }));
 
-// The date picker is a native wheel; a View stands in.
-jest.mock('react-native-date-picker', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return {
-    __esModule: true,
-    default: props => React.createElement(View, props),
-  };
-});
-
 // App.tsx loads Reactotron under __DEV__, which is true in Jest; it would try to connect
 // to a desktop debugger.
 jest.mock('./ReactotronConfig', () => ({}));

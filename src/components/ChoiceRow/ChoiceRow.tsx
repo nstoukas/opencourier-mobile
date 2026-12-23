@@ -12,24 +12,38 @@ import {
 
 type Props = {
   title: string;
+  // Quieter, under the title.
+  line?: string;
   chosen: boolean;
   onChoose: () => void;
+  disabled?: boolean;
   testID?: string;
 };
 
 // Spec 0089 (AC-3): one of a few choices. The whole row chooses at once, with no Save.
-export const ChoiceRow = ({ title, chosen, onChoose, testID }: Props) => (
+export const ChoiceRow = ({
+  title,
+  line,
+  chosen,
+  onChoose,
+  disabled = false,
+  testID,
+}: Props) => (
   <Pressable
     style={styles.row}
     onPress={onChoose}
+    disabled={disabled}
     accessibilityRole="radio"
-    accessibilityState={{ checked: chosen }}
-    accessibilityLabel={title}
+    accessibilityState={{ checked: chosen, disabled }}
+    accessibilityLabel={line ? `${title}, ${line}` : title}
     testID={testID}>
     <View style={[styles.mark, chosen && styles.markChosen]}>
       {chosen ? <View style={styles.dot} /> : null}
     </View>
-    <Text style={styles.title}>{withRoomForAccent(title)}</Text>
+    <View style={styles.words}>
+      <Text style={styles.title}>{withRoomForAccent(title)}</Text>
+      {line ? <Text style={styles.line}>{line}</Text> : null}
+    </View>
   </Pressable>
 );
 
@@ -65,6 +79,12 @@ const styles = StyleSheet.create({
   title: {
     ...typeScale.h4,
     color: color.foreground,
+  },
+  words: {
     flex: 1,
+  },
+  line: {
+    ...typeScale['body-sm'],
+    color: color['muted-foreground'],
   },
 });

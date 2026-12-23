@@ -11,8 +11,6 @@ export enum RootScreen {
   // Spec 0084: the status choices, opened from Home's bar.
   StatusSheet = 'StatusSheet',
   AddNoteModal = 'AddNoteModal',
-  DeleteNoteModal = 'DeleteNoteModal',
-  DatePickerScreen = 'DatePickerScreen',
   // The rider's SOS (spec 0022): a root screen, so it survives any navigation.
   Sos = 'Sos',
 }
@@ -33,41 +31,16 @@ export type RootStackParamList = {
     deliveryId?: string;
     stop?: NoteStop;
     noteToEdit?: Note;
-  };
-  // Row 237: what Delete runs is set with setNoteDeleted (modalCallbacks.ts).
-  DeleteNoteModal: {
-    note: Note;
-  };
-  DatePickerScreen: {
-    startOrEndShift: 'start' | 'end';
-    day:
-      | 'Monday'
-      | 'Tuesday'
-      | 'Wednesday'
-      | 'Thursday'
-      | 'Friday'
-      | 'Saturday'
-      | 'Sunday';
-    onSelect: (
-      date: Date,
-      shift: 'start' | 'end',
-      day:
-        | 'Monday'
-        | 'Tuesday'
-        | 'Wednesday'
-        | 'Thursday'
-        | 'Friday'
-        | 'Saturday'
-        | 'Sunday',
-    ) => void;
+    // The place the note is about, as the rider reads it: the restaurant's name or the street.
+    place?: string;
   };
 };
 
-export type RootNavigationProp = NavigationProp<
+type RootNavigationProp = NavigationProp<
   RootStackParamList & MainStackParamList
 >;
 
-export type RootRouteProp<T extends RootScreen> = RouteProp<
+type RootRouteProp<T extends RootScreen> = RouteProp<
   RootStackParamList,
   T
 >;

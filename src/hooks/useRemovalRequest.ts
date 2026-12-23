@@ -14,6 +14,7 @@ import { services } from '@app/services/service';
 import { forgetRemovalDecision } from '@app/services/removalNotice/removalNotice';
 import { Order, RemovalRequest } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { OutcomeWords } from './useFormOutcome';
 import { serverMessage } from './useMoveDropoffPin';
 
 // Spec 0035: a rider's removal request. A send starts on the Request removal screen and a withdraw on
@@ -61,7 +62,10 @@ const setRequestOnJob = (
 
 type SendParams = { orderId: string; reasonId: string; note?: string };
 
-export const useSendRemovalRequest = () => {
+// `tellFailure` puts the words in the form, or in a dialog once the rider has left it (spec 0091, AC-5).
+export const useSendRemovalRequest = (
+  tellFailure: (words: OutcomeWords) => void,
+) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -87,9 +91,9 @@ export const useSendRemovalRequest = () => {
       const reason = notYours
         ? t('translations:hand_back_not_yours')
         : serverMessage(error);
-      showDialog({
+      tellFailure({
         title: t('translations:removal_send_failed_title'),
-        body: !answered
+        line: !answered
           ? t('translations:removal_send_no_connection')
           : reason
           ? t('translations:removal_send_refused', { reason })

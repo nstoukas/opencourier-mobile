@@ -15,6 +15,8 @@ type Props = {
   children: React.ReactNode;
   // What came of the last send (a StatusBox): at the top, and scrolled into view when it appears.
   message?: React.ReactNode;
+  // True while the rider writes a note that is the last thing on the page: its end stays above the keyboard.
+  writingAtEnd?: boolean;
   // The one main button, always in reach at the bottom.
   button: {
     title: string;
@@ -26,7 +28,12 @@ type Props = {
 };
 
 // Spec 0089 (AC-5): a page whose main button stands at the bottom, above the keyboard. The rest scrolls.
-export const FormPage = ({ children, message, button }: Props) => {
+export const FormPage = ({
+  children,
+  message,
+  writingAtEnd = false,
+  button,
+}: Props) => {
   const scroll = useRef<ScrollView>(null);
   const hasMessage = !!message;
   useEffect(() => {
@@ -34,6 +41,12 @@ export const FormPage = ({ children, message, button }: Props) => {
       scroll.current?.scrollTo({ y: 0 });
     }
   }, [hasMessage]);
+  const showEnd = () => {
+    // Never away from a message that has just appeared at the top.
+    if (writingAtEnd && !hasMessage) {
+      scroll.current?.scrollToEnd({ animated: true });
+    }
+  };
   const bottom = usePageBottom();
   const keyboardShown = useKeyboardShown();
   const { fontScale } = useWindowDimensions();
@@ -59,7 +72,10 @@ export const FormPage = ({ children, message, button }: Props) => {
         style={styles.fill}
         contentContainerStyle={styles.content}
         // A tap on a button counts at once, and does not only close the keyboard.
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        // The keyboard came, or the note grew by a line.
+        onLayout={showEnd}
+        onContentSizeChange={showEnd}>
         {message}
         {children}
         {buttonScrolls ? mainButton : null}

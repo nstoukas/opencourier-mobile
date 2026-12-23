@@ -1,44 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { Icon } from '@app/components/Icon/Icon';
-import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
-import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 import { ImageIcon } from 'phosphor-react-native/src/icons/Image';
-import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import { Colors } from '@app/styles/colors';
+import { Button, ButtonType } from '@app/components/Button/Button';
+import { ChoiceGroup } from '@app/components/ChoiceGroup/ChoiceGroup';
+import { FormFailure } from '@app/components/FormFailure/FormFailure';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { OrderLine } from '@app/components/OrderLine/OrderLine';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { SentPage } from '@app/components/SentPage/SentPage';
+import { TextField } from '@app/components/TextField/TextField';
 import { useFileComplaint } from '@app/hooks/useComplaints';
+import { useFormOutcome } from '@app/hooks/useFormOutcome';
+import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 import {
   COMPLAINT_PHOTO_MAX_BYTES,
   ComplaintPhoto,
   FileComplaintInput,
 } from '@app/services/complaintService';
+import { pageStyles } from '@app/styles/page';
+import { color, radius, space } from '@app/styles/theme';
 import { ComplaintCategory } from '@app/types/types';
-import { touchRow } from '@app/utilities/touch';
 import {
   COMPLAINT_CATEGORIES,
   COMPLAINT_TEXT_MAX_LENGTH,
   complaintCategoryKey,
 } from '@app/utilities/complaints';
-import { styles } from '../RequestRemoval/RequestRemoval.styles';
-import { photoStyles } from './FileComplaint.styles';
 
 type Props = MainScreenProp<MainScreens.FileComplaint>;
 
@@ -49,40 +39,6 @@ const ABOUT_CHOICES: { about: RiderAbout; label: string }[] = [
   { about: 'CUSTOMER', label: 'translations:complaint_about_customer' },
 ];
 
-// One radio row, as on the review request screen.
-const ChoiceRow = ({
-  label,
-  selected,
-  disabled,
-  onPress,
-  testID,
-}: {
-  label: string;
-  selected: boolean;
-  disabled: boolean;
-  onPress: () => void;
-  testID: string;
-}) => (
-  <TouchableOpacity
-    style={touchRow}
-    disabled={disabled}
-    onPress={onPress}
-    accessibilityRole="radio"
-    accessibilityState={{ selected }}
-    testID={testID}>
-    <View style={styles.row}>
-      <Icon
-        icon={selected ? CheckCircleIcon : CircleIcon}
-        weight={selected ? 'fill' : 'regular'}
-        size={20}
-        tone={selected ? 'success' : 'muted-foreground'}
-      />
-      <Text style={styles.rowLabel}>{label}</Text>
-    </View>
-    <View style={styles.separator} />
-  </TouchableOpacity>
-);
-
 // Spec 0052 (AC-2): the rider complains about the restaurant or the customer of one of their jobs,
 // opened from the job in Earnings (its two month reach is the filing window, cross check 11). Only the
 // co-op reads it: the restaurant is not told (cross check 5) and the customer is never contacted.
@@ -92,9 +48,10 @@ const ChoiceRow = ({
 // stays a PNG); the server checks it again and removes all metadata before keeping it.
 export const FileComplaint = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
-  const { top, bottom } = useSafeAreaInsets();
   const { deliveryId, deliveryLabel } = route.params;
-  const send = useFileComplaint();
+  const { failure, sent, tellFailure, tellSent, clearFailure } =
+    useFormOutcome();
+  const send = useFileComplaint(tellSent, tellFailure);
   const [about, setAbout] = useState<RiderAbout | null>(null);
   const [category, setCategory] = useState<ComplaintCategory | null>(null);
   const [text, setText] = useState('');
@@ -104,17 +61,13 @@ export const FileComplaint = ({ navigation, route }: Props) => {
   const canSend =
     !!about && !!category && trimmed.length > 0 && !send.isPending;
 
-  // ScreenSafeArea pads the bottom only on iOS, so Android adds the inset itself (as RequestReview).
-  const textBoxInset = {
-    paddingBottom: Platform.OS === 'android' ? bottom : 0,
-  };
-
   const chooseAbout = (next: RiderAbout) => {
     // Each party has its own categories, so a category picked for the other one is cleared.
     if (next !== about) {
       setCategory(null);
     }
     setAbout(next);
+    clearFailure();
   };
 
   // Row 83 review: the picker's copy of a photo leaves the phone once it is not needed. On leaving the
@@ -134,10 +87,12 @@ export const FileComplaint = ({ navigation, route }: Props) => {
   const removePhoto = () => {
     tidyPickedPhotos(photo?.uri);
     setPhoto(null);
+    clearFailure();
   };
 
-  // Opens the gallery for one photo. Cancelling keeps what was there before.
+  // Opens the gallery for one photo.
   const pickPhoto = async () => {
+    clearFailure();
     let result;
     try {
       result = await launchImageLibrary({
@@ -151,7 +106,7 @@ export const FileComplaint = ({ navigation, route }: Props) => {
       });
     } catch {
       // The library answers with an errorCode today; this only keeps a rejection off the button press.
-      Alert.alert(t('translations:complaint_photo_failed'));
+      tellFailure({ title: t('translations:complaint_photo_failed') });
       return;
     }
     if (result.didCancel) {
@@ -161,17 +116,15 @@ export const FileComplaint = ({ navigation, route }: Props) => {
     if (result.errorCode || !asset?.uri) {
       // The code only: an error message can carry a file path.
       console.log('Could not pick a complaint photo', result.errorCode);
-      Alert.alert(t('translations:complaint_photo_failed'));
+      tellFailure({ title: t('translations:complaint_photo_failed') });
       return;
     }
     if (asset.fileSize && asset.fileSize > COMPLAINT_PHOTO_MAX_BYTES) {
-      tidyPickedPhotos(asset.uri, photo?.uri);
-      Alert.alert(t('translations:complaint_photo_too_big'));
+      tidyPickedPhotos(asset.uri);
+      tellFailure({ title: t('translations:complaint_photo_too_big') });
       return;
     }
     const isPng = asset.type === 'image/png';
-    // The photo it replaces is not needed any more.
-    tidyPickedPhotos(photo?.uri, asset.uri);
     setPhoto({
       uri: asset.uri,
       type: isPng ? 'image/png' : 'image/jpeg',
@@ -180,152 +133,138 @@ export const FileComplaint = ({ navigation, route }: Props) => {
   };
 
   const onSend = () => {
-    if (!about || !category) {
+    if (!about || !category || !canSend) {
       return;
     }
-    send.mutate(
-      { deliveryId, about, category, text: trimmed, photo },
-      {
-        // The hook says it went ("Sent"), even if the rider already left; this only closes the form.
-        onSuccess: () => {
-          navigation.goBack();
-        },
-      },
-    );
+    clearFailure();
+    send.mutate({ deliveryId, about, category, text: trimmed, photo });
   };
 
+  const goBack = () => navigation.goBack();
+
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        style={[styles.gradient, { height: top + 100 }]}
-        colors={Colors.offlineGradientArray}
-      />
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <Text
-            style={styles.title}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}>
-            {t('translations:complaint_title')}
-          </Text>
-          <BackNavButton onPress={() => navigation.goBack()} />
-        </View>
-        {/* Lifts the text box above the keyboard on both systems (SDK 35, row 114). */}
-        <KeyboardAvoidingView style={styles.keyboardArea} behavior="padding">
-          <ScrollView keyboardShouldPersistTaps="handled">
-            <Text style={styles.intro}>
-              {t('translations:complaint_intro', { delivery: deliveryLabel })}
-            </Text>
-            {ABOUT_CHOICES.map(item => (
-              <ChoiceRow
-                key={item.about}
-                label={t(item.label)}
-                selected={about === item.about}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader title={t('translations:complaint_title')} onBack={goBack} />
+      {sent ? (
+        <SentPage
+          words={sent}
+          button={{
+            title: t('translations:session_notice_ok'),
+            onPress: goBack,
+          }}
+        />
+      ) : (
+        <FormPage
+          message={failure ? <FormFailure words={failure} /> : null}
+          button={{
+            title: t('translations:complaint_send'),
+            onPress: onSend,
+            disabled: !canSend,
+            busy: send.isPending,
+          }}>
+          <OrderLine text={deliveryLabel} />
+          <ChoiceGroup
+            question={t('translations:complaint_who')}
+            choices={ABOUT_CHOICES.map(item => ({
+              value: item.about,
+              title: t(item.label),
+              testID: `complaint-about-${item.about}`,
+            }))}
+            chosen={about}
+            onChoose={chooseAbout}
+            disabled={send.isPending}
+          />
+          {about ? (
+            <>
+              <ChoiceGroup
+                question={t('translations:complaint_what_happened')}
+                choices={COMPLAINT_CATEGORIES[about].map(code => ({
+                  value: code,
+                  title: t(complaintCategoryKey(code)),
+                  testID: `complaint-category-${code}`,
+                }))}
+                chosen={category}
+                onChoose={code => {
+                  setCategory(code);
+                  clearFailure();
+                }}
                 disabled={send.isPending}
-                onPress={() => chooseAbout(item.about)}
-                testID={`complaint-about-${item.about}`}
               />
-            ))}
-            {about ? (
-              <>
-                <Text style={styles.intro}>
-                  {t('translations:complaint_what_happened')}
-                </Text>
-                {COMPLAINT_CATEGORIES[about].map(code => (
-                  <ChoiceRow
-                    key={code}
-                    label={t(complaintCategoryKey(code))}
-                    selected={category === code}
-                    disabled={send.isPending}
-                    onPress={() => setCategory(code)}
-                    testID={`complaint-category-${code}`}
-                  />
-                ))}
-              </>
-            ) : null}
-            <View style={[styles.noteBox, textBoxInset]}>
-              <TextInput
-                style={styles.noteInput}
+              <TextField
+                label={t('translations:complaint_text_label')}
+                hint={t(
+                  about === 'CUSTOMER'
+                    ? 'translations:complaint_only_coop_customer'
+                    : 'translations:complaint_only_coop_restaurant',
+                )}
                 value={text}
-                onChangeText={setText}
-                placeholder={t('translations:complaint_text_placeholder')}
+                onChangeText={next => {
+                  setText(next);
+                  clearFailure();
+                }}
+                editable={!send.isPending}
                 multiline
+                autoCapitalize="sentences"
                 maxLength={COMPLAINT_TEXT_MAX_LENGTH}
                 testID="complaint-text"
               />
-              <Text style={styles.noteCount}>
-                {`${text.length}/${COMPLAINT_TEXT_MAX_LENGTH}`}
-              </Text>
-              <View style={photoStyles.photoArea}>
-                {photo ? (
-                  <View style={photoStyles.photoRow}>
-                    <Image
-                      source={{ uri: photo.uri }}
-                      style={photoStyles.thumb}
-                      accessibilityIgnoresInvertColors
-                      accessibilityLabel={t(
-                        'translations:complaint_photo_attached',
-                      )}
-                      testID="complaint-photo-thumb"
-                    />
-                    <View style={photoStyles.photoActions}>
-                      <TouchableOpacity
-                        style={photoStyles.photoAction}
-                        disabled={send.isPending}
-                        onPress={pickPhoto}
-                        accessibilityRole="button"
-                        testID="complaint-photo-change">
-                        <Text style={photoStyles.photoActionText}>
-                          {t('translations:complaint_change_photo')}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={photoStyles.photoAction}
-                        disabled={send.isPending}
-                        onPress={removePhoto}
-                        accessibilityRole="button"
-                        testID="complaint-photo-remove">
-                        <Text style={photoStyles.photoActionText}>
-                          {t('translations:complaint_remove_photo')}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : (
-                  <Button
-                    type={ButtonType.grayBGBlackText}
-                    title={t('translations:complaint_add_photo')}
-                    icon={ImageIcon}
-                    iconPosition="left"
-                    disabled={send.isPending}
-                    onPress={pickPhoto}
+              {photo ? (
+                <View style={styles.photo}>
+                  <Image
+                    source={{ uri: photo.uri }}
+                    style={styles.thumb}
+                    accessibilityIgnoresInvertColors
+                    testID="complaint-photo-thumb"
                   />
-                )}
-                <Text style={photoStyles.hint}>
-                  {t('translations:complaint_photo_hint')}
-                </Text>
-              </View>
-              {about ? (
-                <Text style={styles.intro}>
-                  {t(
-                    about === 'CUSTOMER'
-                      ? 'translations:complaint_only_coop_customer'
-                      : 'translations:complaint_only_coop_restaurant',
-                  )}
-                </Text>
-              ) : null}
-              <Button
-                type={ButtonType.redBGRedText}
-                title={t('translations:complaint_send')}
-                disabled={!canSend}
-                isLoading={send.isPending}
-                onPress={onSend}
-              />
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ScreenSafeArea>
-    </View>
+                  <View style={styles.photoSide}>
+                    <Text style={pageStyles.body}>
+                      {t('translations:complaint_photo_attached')}
+                    </Text>
+                    <Button
+                      type={ButtonType.white}
+                      title={t('translations:complaint_remove_photo')}
+                      disabled={send.isPending}
+                      onPress={removePhoto}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <Button
+                  type={ButtonType.white}
+                  title={t('translations:complaint_add_photo')}
+                  icon={ImageIcon}
+                  iconPosition="left"
+                  disabled={send.isPending}
+                  onPress={pickPhoto}
+                />
+              )}
+              <Text style={pageStyles.small}>
+                {t('translations:complaint_photo_hint')}
+              </Text>
+            </>
+          ) : null}
+        </FormPage>
+      )}
+    </ScreenSafeArea>
   );
 };
+
+const THUMB_SIZE = space['12'] * 2;
+
+const styles = StyleSheet.create({
+  photo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space['3'],
+  },
+  thumb: {
+    width: THUMB_SIZE,
+    height: THUMB_SIZE,
+    borderRadius: radius.lg,
+    backgroundColor: color.muted,
+  },
+  photoSide: {
+    flex: 1,
+    gap: space['2'],
+  },
+});

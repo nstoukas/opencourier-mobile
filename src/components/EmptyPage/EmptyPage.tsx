@@ -13,11 +13,20 @@ type Props = {
   title: string;
   line?: string;
   button?: { title: string; onPress: () => void };
+  // Another button, under the first.
+  children?: React.ReactNode;
   testID?: string;
 };
 
 // Spec 0089 (AC-7): a page with one thing to say: nothing here, did not load, or done.
-export const EmptyPage = ({ icon, title, line, button, testID }: Props) => {
+export const EmptyPage = ({
+  icon,
+  title,
+  line,
+  button,
+  children,
+  testID,
+}: Props) => {
   useAnnounce(line ? `${title}. ${line}` : title);
   return (
     <View style={styles.page} accessibilityLiveRegion="polite" testID={testID}>
@@ -33,6 +42,7 @@ export const EmptyPage = ({ icon, title, line, button, testID }: Props) => {
           onPress={button.onPress}
         />
       ) : null}
+      {children}
     </View>
   );
 };

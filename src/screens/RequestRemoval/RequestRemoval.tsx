@@ -1,36 +1,29 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+import { CallDispatch } from '@app/components/CallDispatch/CallDispatch';
+import { ChoiceGroup } from '@app/components/ChoiceGroup/ChoiceGroup';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { FormFailure } from '@app/components/FormFailure/FormFailure';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { LoadingBlocks } from '@app/components/LoadingBlocks/LoadingBlocks';
+import { OrderLine, orderLineOf } from '@app/components/OrderLine/OrderLine';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { Icon } from '@app/components/Icon/Icon';
-import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
-import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
-import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import { Colors } from '@app/styles/colors';
+import { TextField } from '@app/components/TextField/TextField';
+import { useFormOutcome } from '@app/hooks/useFormOutcome';
 import {
   useRemovalBusy,
   useRemovalReasons,
   useSendRemovalRequest,
 } from '@app/hooks/useRemovalRequest';
-import { RemovalReason } from '@app/types/types';
-import { touchRow } from '@app/utilities/touch';
-import { removalReasonLabel } from '@app/utilities/removalRequest';
-import { currentLanguage } from '@app/localization/appLanguage';
 import { useWritingNote } from '@app/hooks/useWritingNote';
-import { styles } from './RequestRemoval.styles';
+import { currentLanguage } from '@app/localization/appLanguage';
+import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
+import { pageStyles } from '@app/styles/page';
+import { RemovalReason } from '@app/types/types';
+import { removalReasonLabel } from '@app/utilities/removalRequest';
 
 type Props = MainScreenProp<MainScreens.RequestRemoval>;
 
@@ -41,181 +34,138 @@ const NOTE_MAX_LENGTH = 500;
 // The request changes nothing about the job until dispatch answers.
 export const RequestRemoval = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
-  const { top, bottom } = useSafeAreaInsets();
   const { order } = route.params;
   const reasons = useRemovalReasons();
-  const { send } = useSendRemovalRequest();
+  const { failure, tellFailure, clearFailure } = useFormOutcome();
+  const { send } = useSendRemovalRequest(tellFailure);
   const sending = useRemovalBusy(order.id);
   const [selected, setSelected] = useState<RemovalReason | null>(null);
-  const [note, setNote] = useState<string>('');
-  // True while the rider writes the note (row 234): the keyboard is up and shrinks the reason
-  // list, which can hide the chosen reason, so the note box repeats it. It ends on blur or
-  // when the keyboard hides (row 234 review).
+  const [note, setNote] = useState('');
   const { noteRef, writing, onFocus, onBlur } = useWritingNote();
 
-  const trimmed = note.trim();
-  const canSend = !!selected && (!selected.needsNote || !!trimmed) && !sending;
-
-  // ScreenSafeArea pads the bottom only on iOS, so Android adds the inset itself.
-  const noteBoxInset = {
-    paddingBottom: Platform.OS === 'android' ? bottom : 0,
-  };
+  const canSend =
+    !!selected && (!selected.needsNote || !!note.trim()) && !sending;
+  const titleOf = (reason: RemovalReason) =>
+    removalReasonLabel(reason, currentLanguage());
+  const paidOf = (reason: RemovalReason) =>
+    t(
+      reason.paid
+        ? 'translations:removal_paid'
+        : 'translations:removal_not_paid',
+    );
 
   const onSend = () => {
     if (!selected) {
       return;
     }
+    clearFailure();
     send(
       {
         orderId: order.id,
         reasonId: selected.id,
-        note: trimmed || undefined,
+        note: note.trim() || undefined,
       },
       () => navigation.goBack(),
     );
   };
 
-  const renderReason = ({ item }: { item: RemovalReason }) => {
-    const isSelected = selected?.id === item.id;
-    return (
-      <TouchableOpacity
-        style={touchRow}
-        disabled={sending}
-        onPress={() => setSelected(item)}
-        // Row 234 review: a radio says it is chosen with `checked`, as in Report issue and Report product.
-        accessibilityRole="radio"
-        accessibilityState={{ checked: isSelected }}
-        testID={`removal-reason-${item.id}`}>
-        <View style={styles.row}>
-          <Icon
-            icon={isSelected ? CheckCircleIcon : CircleIcon}
-            weight={isSelected ? 'fill' : 'regular'}
-            size={20}
-            tone={isSelected ? 'success' : 'muted-foreground'}
-          />
-          <Text style={styles.rowLabel}>
-            {removalReasonLabel(item, currentLanguage())}
-          </Text>
-          <Text style={item.paid ? styles.rowPaid : styles.rowNotPaid}>
-            {t(
-              item.paid
-                ? 'translations:removal_paid'
-                : 'translations:removal_not_paid',
-            )}
-          </Text>
-        </View>
-        <View style={styles.separator} />
-      </TouchableOpacity>
-    );
-  };
-
-  const renderReasons = () => {
+  const body = () => {
     if (reasons.data) {
       return (
-        <FlatList
-          style={styles.list}
-          data={reasons.data}
-          keyExtractor={item => item.id}
-          // The reasons are one choice out of several, so the list is their radio group (row 234 review).
-          accessibilityRole="radiogroup"
-          keyboardShouldPersistTaps="handled"
-          renderItem={renderReason}
-        />
+        <FormPage
+          message={failure ? <FormFailure words={failure} /> : null}
+          writingAtEnd={writing}
+          button={{
+            title: t('translations:removal_send'),
+            onPress: onSend,
+            disabled: !canSend,
+            busy: sending,
+          }}>
+          <OrderLine text={orderLineOf(order)} />
+          <ChoiceGroup
+            question={t('translations:removal_intro')}
+            choices={reasons.data.map(reason => ({
+              value: reason.id,
+              title: titleOf(reason),
+              line: paidOf(reason),
+              testID: `removal-reason-${reason.id}`,
+            }))}
+            chosen={selected?.id ?? null}
+            onChoose={id => {
+              setSelected(
+                reasons.data.find(reason => reason.id === id) ?? null,
+              );
+              clearFailure();
+            }}
+            disabled={sending}
+          />
+          {selected ? (
+            <>
+              {/* Row 234: the keyboard covers the reasons, so the chosen one and its pay stay in sight. */}
+              {writing ? (
+                <Text style={pageStyles.note} testID="chosen-line">
+                  {`${titleOf(selected)} · ${paidOf(selected)}`}
+                </Text>
+              ) : null}
+              {/* `key` makes React draw a fresh box for each reason, so `autoFocus` opens the keyboard when
+                  a note is needed. The text is kept in state. */}
+              <TextField
+                key={selected.id}
+                ref={noteRef}
+                label={t(
+                  selected.needsNote
+                    ? 'translations:report_what_happened'
+                    : 'translations:note_optional',
+                )}
+                hint={
+                  selected.needsNote
+                    ? t('translations:removal_note_needed')
+                    : undefined
+                }
+                value={note}
+                onChangeText={text => {
+                  setNote(text);
+                  clearFailure();
+                }}
+                onFocus={onFocus}
+                onBlur={onBlur}
+                editable={!sending}
+                multiline
+                autoFocus={selected.needsNote}
+                autoCapitalize="sentences"
+                maxLength={NOTE_MAX_LENGTH}
+                testID="removal-note"
+              />
+            </>
+          ) : null}
+        </FormPage>
       );
     }
     if (reasons.isError) {
       return (
-        <View style={styles.center}>
-          <Text style={styles.centerText}>
-            {t('translations:removal_reasons_failed')}
-          </Text>
-          <Button
-            type={ButtonType.gray}
-            title={t('translations:removal_try_again')}
-            onPress={() => reasons.refetch()}
-          />
-        </View>
+        <EmptyPage
+          icon={WarningCircleIcon}
+          title={t('translations:removal_reasons_failed')}
+          line={t('translations:removal_reasons_failed_line')}
+          button={{
+            title: t('translations:removal_try_again'),
+            onPress: () => reasons.refetch(),
+          }}
+          testID="removal-reasons-failed">
+          <CallDispatch />
+        </EmptyPage>
       );
     }
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
-    );
+    return <LoadingBlocks />;
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        style={[styles.gradient, { height: top + 100 }]}
-        colors={Colors.onlineGradientArray}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:removal_title')}
+        onBack={() => navigation.goBack()}
       />
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <Text
-            style={styles.title}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}>
-            {t('translations:removal_title')}
-          </Text>
-          <BackNavButton onPress={() => navigation.goBack()} />
-        </View>
-        <Text style={styles.intro}>{t('translations:removal_intro')}</Text>
-
-        {/* Lifts the note box above the keyboard on both systems. Android no longer
-            makes room by itself since the app draws edge to edge (SDK 35), so it needs
-            the padding too, as in ReportIssue (row 114). */}
-        <KeyboardAvoidingView style={styles.keyboardArea} behavior="padding">
-          {renderReasons()}
-
-          {selected && (
-            <View style={[styles.noteBox, noteBoxInset]}>
-              {/* Row 234: the chosen reason and whether it pays stay in sight above the note.
-                  Two lines at most, so a long reason never cuts off "Paid" or "Not paid". */}
-              {writing && (
-                <Text style={styles.chosenLine} numberOfLines={2}>
-                  {`${removalReasonLabel(selected, currentLanguage())} · ${t(
-                    selected.paid
-                      ? 'translations:removal_paid'
-                      : 'translations:removal_not_paid',
-                  )}`}
-                </Text>
-              )}
-              {/* `key` makes React draw a fresh box for each reason, so `autoFocus`
-                  raises the keyboard when a note is needed. The text is kept in state. */}
-              <TextInput
-                key={selected.id}
-                ref={noteRef}
-                style={styles.noteInput}
-                value={note}
-                onChangeText={setNote}
-                onFocus={onFocus}
-                onBlur={onBlur}
-                placeholder={t(
-                  selected.needsNote
-                    ? 'translations:removal_note_required'
-                    : 'translations:removal_note_optional',
-                )}
-                multiline
-                autoFocus={selected.needsNote}
-                maxLength={NOTE_MAX_LENGTH}
-                testID="removal-note"
-              />
-              <Text style={styles.noteCount}>
-                {`${note.length}/${NOTE_MAX_LENGTH}`}
-              </Text>
-              <Button
-                type={ButtonType.redBGRedText}
-                title={t('translations:removal_send')}
-                disabled={!canSend}
-                isLoading={sending}
-                onPress={onSend}
-              />
-            </View>
-          )}
-        </KeyboardAvoidingView>
-      </ScreenSafeArea>
-    </View>
+      {body()}
+    </ScreenSafeArea>
   );
 };

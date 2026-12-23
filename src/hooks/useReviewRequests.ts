@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,9 +14,10 @@ import {
 import { useReviewSeen } from '@app/services/reviewSeen';
 import { showDialog } from '@app/services/dialog';
 import { ReviewRequest } from '@app/types/types';
+import { coopDayAndClock } from '@app/utilities/dateLabels';
 import { findReviewOf } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { OutcomeWords } from './useFormOutcome';
 import { serverMessage } from './useMoveDropoffPin';
 import { currentLanguage } from '@app/localization/appLanguage';
 
@@ -90,34 +90,49 @@ export const useSettingChanges = () =>
 // AC-1, AC-2. Online only: a request is not queued for later. A 409 (a request about this delivery is
 // already open) gets the app's own sentence, since the server's names the request by its id; any other
 // refusal shows the server's sentence.
-export const useSendReviewRequest = () => {
+// The words go to the form, or to a dialog once the rider has left it (spec 0091, AC-5, AC-6).
+export const useSendReviewRequest = (
+  tellSent: (words: OutcomeWords) => void,
+  tellFailure: (words: OutcomeWords) => void,
+) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: 'always',
     mutationFn: (input: SendReviewInput) =>
       services.reviewService.sendReviewRequest(input),
+    // Say it went, and by when a person answers, so the rider does not send it again.
+    onSuccess: sent => {
+      tellSent({
+        title: t('translations:review_sent_title'),
+        line: sent?.dueAt
+          ? t('translations:review_due', {
+              when: coopDayAndClock(Date.parse(sent.dueAt)),
+            })
+          : undefined,
+      });
+    },
     onError: error => {
       // The message only: the whole error would print the rider's token, and the note.
       console.log(
         'Could not send the review request',
         (error as Error)?.message,
       );
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        tellFailure({
+          title: t('translations:review_already_open'),
+          line: t('translations:review_send_already_open'),
+          calm: true,
+        });
+        return;
+      }
       const answered = axios.isAxiosError(error) && !!error.response;
-      const alreadyOpen =
-        axios.isAxiosError(error) && error.response?.status === 409;
-      const reason = serverMessage(error);
-      Alert.alert(
-        t('translations:review_send_failed_title'),
-        // Row 237: an Android dialog cuts a leading Έ's accent too.
-        withRoomForAccent(
-          !answered
-            ? t('translations:review_send_no_connection')
-            : alreadyOpen
-            ? t('translations:review_send_already_open')
-            : reason ?? t('translations:review_send_failed'),
-        ),
-      );
+      tellFailure({
+        title: t('translations:review_send_failed_title'),
+        line: answered
+          ? serverMessage(error) ?? t('translations:review_send_failed')
+          : t('translations:review_send_no_connection'),
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.reviewRequests] });

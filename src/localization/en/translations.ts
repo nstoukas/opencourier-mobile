@@ -455,9 +455,6 @@ export default {
   dropoff_address: 'Dropoff address',
   note: 'Note',
   delete: 'Delete',
-  delete_prompt: 'Are you sure you want to delete this note?',
-  action_undone:
-    'This action cannot be undone. This note will be permanently removed.',
   restaurant_notes: 'Restaurant Notes',
   location_courier_notes: 'Location courier community notes',
   customer_notes: 'Customer notes',
@@ -571,7 +568,6 @@ export default {
     'The report could not reach dispatch. Check your signal and try again.',
   report_refused_body:
     'Dispatch could not accept this report (the delivery may no longer be yours). Call dispatch instead.',
-  report_note_placeholder: 'What happened? Dispatch reads this.',
   report_send: 'Send report',
   handed_to_customer: 'Handed Over Directly To Customer',
   // Spec 0084: the home panel and the status sheet.
@@ -838,10 +834,8 @@ export default {
     'This job is no longer yours, so the note was not saved.',
   address_note_title: 'Note about this place',
   address_note_title_edit: 'Edit your note',
-  address_note_placeholder:
-    'The entrance is round the back, the bell is broken...',
   address_note_hint:
-    'About the place, never the person. Every rider delivering here sees it, without your name.',
+    'For example, the entrance is round the back. About the place, never the person. Every rider delivering here sees it, without your name.',
   address_note_warning_title: 'About the place, not the person',
   address_note_warning:
     'Notes describe the place, never the person. This looks like it holds a name, phone or email.',
@@ -874,12 +868,8 @@ export default {
   removal_intro: 'Why do you need to come off this order?',
   removal_paid: 'Paid',
   removal_not_paid: 'Not paid',
-  removal_note_optional: 'Add a note if it helps (optional).',
-  removal_note_required:
-    'What happened? Dispatch needs a note for this reason.',
   removal_send: 'Send',
-  removal_reasons_failed:
-    'Could not load the reasons. Try again, or call dispatch.',
+  removal_reasons_failed: 'Could not load the reasons',
   removal_try_again: 'Try again',
   removal_send_failed_title: 'Request not sent',
   removal_send_no_connection:
@@ -891,9 +881,6 @@ export default {
   // Spec 0047: an order that does not fit one box.
   split_doesnt_fit: "Doesn't fit one box",
   split_title: "Doesn't fit one box",
-  split_intro:
-    'How many boxes does this order need? Dispatch splits it: you take box 1, each other box goes to another rider. You are paid while you wait for the answer.',
-  split_box_count: 'Boxes',
   split_box_yours: 'Box 1 (yours)',
   split_box_n: 'Box {{n}}',
   split_size_SMALL: 'Small',
@@ -982,14 +969,9 @@ export default {
   show_older: 'Show older',
   review_ask: 'Ask for a review',
   review_title: 'Ask for a review',
-  review_intro_delivery:
-    'About {{delivery}}. Pick what you want looked at again and say why. A person answers in writing.',
-  review_intro_general:
-    'Pick what you want looked at again and say why. A person answers in writing.',
   review_topic_offer: 'An offer',
   review_topic_pay: 'Pay',
   review_topic_other: 'Something else',
-  review_note_placeholder: 'What happened, and what you think is wrong',
   review_send: 'Send',
   review_send_failed_title: 'Not sent',
   review_send_no_connection: 'No connection. Try again when you have signal.',
@@ -1027,13 +1009,10 @@ export default {
   complaint_from_delivery_hint: 'About the restaurant or the customer',
   complaint_file: 'Make a complaint',
   complaint_title: 'Make a complaint',
-  complaint_intro: 'About {{delivery}}. Who is it about?',
   complaint_about_restaurant: 'The restaurant',
   complaint_about_customer: 'The customer',
   complaint_what_happened: 'What happened?',
-  complaint_text_placeholder: 'What happened, in your words',
   complaint_add_photo: 'Add a photo (optional)',
-  complaint_change_photo: 'Choose another photo',
   complaint_remove_photo: 'Remove photo',
   complaint_photo_hint:
     'From your gallery. Only the co-op sees it, and where it was taken is removed.',
@@ -1344,4 +1323,26 @@ export default {
   earnings_event_PARTNER_SPLIT_CHARGE_VOIDED: 'Restaurant charge cancelled',
   // The size dispatch set when it split the order (a restaurant cannot change the size once a rider holds it).
   earnings_event_BOX_SIZE_CHANGED: 'Size changed',
+  // Spec 0091: the forms and the address notes.
+  report_what_wrong: 'What went wrong?',
+  report_what_happened: 'What happened?',
+  report_note_hint: 'Dispatch reads this.',
+  note_optional: 'Note (optional)',
+  report_product_which: 'Which product?',
+  removal_note_needed: 'Dispatch needs a note for this reason.',
+  removal_reasons_failed_line: 'Try again, or call dispatch.',
+  split_question: 'How many boxes does it need?',
+  split_paid_wait:
+    'Each other box goes to another rider. You are paid while you wait for the answer.',
+  review_question: 'What do you want looked at again?',
+  review_note_label: 'What happened, and what is wrong?',
+  review_note_hint: 'A person answers in writing.',
+  review_already_open: 'You already asked about this order',
+  complaint_who: 'Who is it about?',
+  complaint_text_label: 'In your words',
+  address_note_label: 'Note',
+  address_note_delete_title: 'Delete your note?',
+  address_note_delete_body: 'No rider will see it any more.',
+  characters_left_one: '{{count}} character left',
+  characters_left_other: '{{count}} characters left',
 };

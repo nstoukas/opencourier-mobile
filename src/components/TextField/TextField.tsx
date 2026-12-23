@@ -27,6 +27,22 @@ type Props = Omit<TextInputProps, 'placeholder' | 'style'> & {
   style?: StyleProp<ViewStyle>;
 };
 
+// Said only near the end, so a short note is not counted at (spec 0091, AC-3).
+const CharactersLeft = ({
+  length,
+  limit,
+}: {
+  length: number;
+  limit?: number;
+}) => {
+  const { t } = useTranslation();
+  return limit && length >= limit * 0.8 ? (
+    <Text style={styles.under}>
+      {t('translations:characters_left', { count: limit - length })}
+    </Text>
+  ) : null;
+};
+
 // Spec 0089 (AC-4). forwardRef<TextInput, ...> says what the ref points at (the inner TextInput), so a
 // parent's ref type is checked.
 export const TextField = forwardRef<TextInput, Props>(
@@ -41,6 +57,7 @@ export const TextField = forwardRef<TextInput, Props>(
       accessibilityLabel,
       onFocus,
       onBlur,
+      multiline = false,
       ...input
     },
     ref,
@@ -67,7 +84,8 @@ export const TextField = forwardRef<TextInput, Props>(
           <TextInput
             {...input}
             ref={ref}
-            style={styles.input}
+            style={[styles.input, multiline && styles.inputLines]}
+            multiline={multiline}
             secureTextEntry={hidden}
             autoCapitalize={autoCapitalize}
             accessibilityLabel={
@@ -106,6 +124,12 @@ export const TextField = forwardRef<TextInput, Props>(
         ) : hint ? (
           <Text style={styles.under}>{withRoomForAccent(hint)}</Text>
         ) : null}
+        {multiline ? (
+          <CharactersLeft
+            length={input.value?.length ?? 0}
+            limit={input.maxLength}
+          />
+        ) : null}
       </View>
     );
   },
@@ -138,6 +162,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space['3'],
     fontSize: typeScale.body.fontSize,
     color: color.foreground,
+  },
+  // Room for a few lines, which grows with the text.
+  inputLines: {
+    minHeight: control.xl * 2,
+    paddingVertical: space['3'],
+    textAlignVertical: 'top',
   },
   eye: {
     width: control.xl,

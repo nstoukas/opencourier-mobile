@@ -8,8 +8,6 @@ import { StatusPopupScreen } from '@app/screens/StatusPopup/StatusPopupScreen';
 import { StatusSheetScreen } from '@app/screens/StatusSheet/StatusSheetScreen';
 import { useOfferPushRegistration } from '@app/services/offerPush/registration';
 import { AddNote } from '@app/screens/AddNote/AddNote';
-import { DeleteNote } from '@app/screens/DeleteNote/DeleteNote';
-import { DatePickerScreen } from '@app/screens/DatePicker/DatePicker';
 import {
   useGrantedLocationPermission,
   useLocationPermission,
@@ -113,17 +111,7 @@ export const Router = () => {
             <RootStack.Screen
               name={RootScreen.AddNoteModal}
               component={AddNote}
-              options={{ headerShown: false, presentation: 'transparentModal' }}
-            />
-            <RootStack.Screen
-              name={RootScreen.DeleteNoteModal}
-              component={DeleteNote}
-              options={{ headerShown: false, presentation: 'transparentModal' }}
-            />
-            <RootStack.Screen
-              name={RootScreen.DatePickerScreen}
-              component={DatePickerScreen}
-              options={{ headerShown: false, presentation: 'transparentModal' }}
+              options={DEFAULT_OPTIONS}
             />
             {/* Full screen over everything; Android Back leaves it while the
                 SOS stays active (spec 0022, AC-3). */}

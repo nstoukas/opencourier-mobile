@@ -1,38 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  KeyboardAvoidingView,
-  TouchableOpacity,
-  Alert,
-} from 'react-native';
-import { RootScreen, RootScreenProp } from '@app/navigation/types';
-import { styles } from './AddNote.styles';
+import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { ScrollView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { typeScale } from '@app/styles/theme';
-import { hitSlopFor } from '@app/utilities/touch';
-import { Icon } from '@app/components/Icon/Icon';
-import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
-import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
-import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
-import { services } from '@app/services/service';
-import { QueryKeys } from '@app/utilities/queryKeys';
-import { looksLikePersonalData } from '@app/utilities/addressNotes/personalDataCheck';
+import { AddressNotesRules } from '@app/components/AddressNotesRules/AddressNotesRules';
+import { FoldedPart } from '@app/components/FoldedPart/FoldedPart';
+import { FormFailure } from '@app/components/FormFailure/FormFailure';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { TextField } from '@app/components/TextField/TextField';
 import {
   isPersonalDataWarning,
   noteFailureKey,
 } from '@app/hooks/useAddressNotes';
+import { useFormOutcome } from '@app/hooks/useFormOutcome';
+import { useJobContact } from '@app/hooks/useJobContact';
+import { RootScreen, RootScreenProp } from '@app/navigation/types';
 import {
   hasSeenAddressNotesRules,
   markAddressNotesRulesSeen,
 } from '@app/services/addressNotesRules';
-import { AddressNotesRules } from '@app/components/AddressNotesRules/AddressNotesRules';
-import { useJobContact } from '@app/hooks/useJobContact';
+import { showDialog } from '@app/services/dialog';
+import { services } from '@app/services/service';
+import { pageStyles } from '@app/styles/page';
+import { looksLikePersonalData } from '@app/utilities/addressNotes/personalDataCheck';
+import { QueryKeys } from '@app/utilities/queryKeys';
 
 type Props = RootScreenProp<RootScreen.AddNoteModal>;
 
@@ -42,13 +34,13 @@ export const ADDRESS_NOTE_MAX_LENGTH = 255;
 // Spec 0053: a rider's note about one stop of a job they hold (AC-2), or an edit of their own note.
 // Before sending, the app checks the text for a name, phone or email and asks Edit or Save anyway
 // (AC-4); the server checks again and answers 422 for a note sent without the confirmation. The
-// first time a rider adds a note the rules notice comes first (AC-8).
+// first time a rider adds a note the rules come first (AC-8). A page of its own since spec 0091 (AC-14).
 export const AddNote = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { deliveryId, stop, noteToEdit } = route.params;
+  const { deliveryId, stop, noteToEdit, place } = route.params;
   const { data: contact } = useJobContact(false);
-  const { top, bottom } = useSafeAreaInsets();
+  const { failure, tellFailure, clearFailure, stillOpen } = useFormOutcome();
   const [note, setNote] = useState<string>(noteToEdit?.note ?? '');
   const [saving, setSaving] = useState(false);
   // null while the phone is still reading whether the rules were seen.
@@ -79,6 +71,7 @@ export const AddNote = ({ navigation, route }: Props) => {
   const send = async (confirmed: boolean) => {
     const text = note.trim();
     setSaving(true);
+    clearFailure();
     try {
       if (noteToEdit) {
         await services.commentService.updateComment({
@@ -97,7 +90,9 @@ export const AddNote = ({ navigation, route }: Props) => {
       await queryClient.invalidateQueries({
         queryKey: [QueryKeys.inProgressOrders],
       });
-      navigation.goBack();
+      if (stillOpen()) {
+        navigation.goBack();
+      }
     } catch (error) {
       if (isPersonalDataWarning(error)) {
         // The server's copy of the check found something this phone's did not (an older app).
@@ -110,27 +105,28 @@ export const AddNote = ({ navigation, route }: Props) => {
             ? 'translations:address_note_gone'
             : 'translations:address_note_job_gone',
         );
-        Alert.alert(
-          t('translations:address_note_failed_title'),
-          t(
+        tellFailure({
+          title: t('translations:address_note_failed_title'),
+          line: t(
             key === 'translations:address_note_failed'
               ? 'translations:address_note_save_failed'
               : key,
           ),
-        );
+        });
       }
     } finally {
       setSaving(false);
     }
   };
 
-  // AC-4: Edit keeps the screen open; Save anyway sends it with the rider's confirmation.
+  // AC-4: Edit, back and a tap outside keep the page open and send nothing; Save anyway sends it with the
+  // rider's confirmation.
   const warn = () =>
-    Alert.alert(
-      t('translations:address_note_warning_title'),
-      t('translations:address_note_warning'),
-      [
-        { text: t('translations:address_note_warning_edit'), style: 'cancel' },
+    showDialog({
+      title: t('translations:address_note_warning_title'),
+      body: t('translations:address_note_warning'),
+      buttons: [
+        { text: t('translations:address_note_warning_edit') },
         {
           text: t('translations:address_note_warning_save'),
           onPress: () => {
@@ -138,7 +134,7 @@ export const AddNote = ({ navigation, route }: Props) => {
           },
         },
       ],
-    );
+    });
 
   const onSave = () => {
     if (looksLikePersonalData(note)) {
@@ -150,102 +146,72 @@ export const AddNote = ({ navigation, route }: Props) => {
 
   const canSave = note.trim().length > 0 && !saving;
 
+  const goBack = () => navigation.goBack();
+  const rules = (
+    <AddressNotesRules retentionDays={contact?.addressNoteRetentionDays} />
+  );
+
+  if (showRules) {
+    return (
+      <ScreenSafeArea style={pageStyles.screen}>
+        <ScreenHeader
+          title={t('translations:address_note_rules_title')}
+          onBack={goBack}
+        />
+        <FormPage
+          button={{
+            title: t('translations:address_note_rules_ok'),
+            onPress: onRulesRead,
+          }}>
+          {rules}
+        </FormPage>
+      </ScreenSafeArea>
+    );
+  }
   return (
-    // Row 287: a note taller than the phone stays clear of the clock and of Android's bottom bar.
-    <View
-      style={[styles.container, { paddingTop: top, paddingBottom: bottom }]}>
-      {/* Since SDK 35 Android draws edge to edge, so the keyboard needs padding there too. Around the
-          ScrollView, so the card scrolls in the space above the keyboard and never out of sight. */}
-      <KeyboardAvoidingView
-        enabled
-        behavior="padding"
-        style={styles.aboveKeyboard}>
-        {/* "handled": the first tap on Save works while the keyboard is open, not only closes it. */}
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled">
-          <View style={styles.content}>
-            <View style={styles.header}>
-              <Text style={styles.title}>
-                {showRules
-                  ? t('translations:address_note_rules_title')
-                  : noteToEdit
-                  ? t('translations:address_note_title_edit')
-                  : t('translations:address_note_title')}
-              </Text>
-              <TouchableOpacity
-                hitSlop={hitSlopFor(40)}
-                style={styles.backButton}
-                accessibilityRole="button"
-                accessibilityLabel={t('translations:close')}
-                onPress={() => navigation.goBack()}>
-                <Icon icon={ArrowLeftIcon} weight="bold" size={20} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.separator} />
-            {showRules ? (
-              <View style={styles.rules}>
-                <AddressNotesRules
-                  retentionDays={contact?.addressNoteRetentionDays}
-                />
-                <Button
-                  type={ButtonType.green}
-                  title={t('translations:address_note_rules_ok')}
-                  onPress={onRulesRead}
-                />
-              </View>
-            ) : showRules === false ? (
-              <>
-                <TextInput
-                  style={styles.input}
-                  value={note}
-                  placeholder={t('translations:address_note_placeholder')}
-                  onChangeText={setNote}
-                  multiline
-                  autoFocus
-                  maxLength={ADDRESS_NOTE_MAX_LENGTH}
-                  testID="address-note-input"
-                />
-                <View style={styles.containerInfo}>
-                  <Icon
-                    icon={InfoIcon}
-                    weight="fill"
-                    size={14}
-                    style={styles.iconinfo}
-                  />
-                  <Text style={styles.textInfo}>
-                    {`${note.length}/${ADDRESS_NOTE_MAX_LENGTH}`}
-                  </Text>
-                </View>
-                <View style={styles.containerInfo}>
-                  <Icon
-                    icon={InfoIcon}
-                    weight="fill"
-                    size={14}
-                    style={styles.iconinfo}
-                  />
-                  <Text style={[styles.textInfo, styles.hint]}>
-                    {t('translations:address_note_hint')}
-                  </Text>
-                </View>
-                <Button
-                  textStyle={{
-                    fontWeight: '800',
-                    fontSize: typeScale.body.fontSize,
-                  }}
-                  icon={CheckCircleIcon}
-                  iconWeight="fill"
-                  type={ButtonType.green}
-                  title={t('translations:save')}
-                  isLoading={saving}
-                  disabled={!canSave}
-                  onPress={onSave}
-                />
-              </>
-            ) : null}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t(
+          noteToEdit
+            ? 'translations:address_note_title_edit'
+            : 'translations:address_note_title',
+        )}
+        onBack={goBack}
+      />
+      {/* null: the phone is still reading whether the rules were seen, for a moment. */}
+      {showRules === false ? (
+        <FormPage
+          message={failure ? <FormFailure words={failure} /> : null}
+          button={{
+            title: t('translations:save'),
+            onPress: onSave,
+            disabled: !canSave,
+            busy: saving,
+          }}>
+          {place ? <Text style={pageStyles.body}>{place}</Text> : null}
+          <TextField
+            label={t('translations:address_note_label')}
+            hint={t('translations:address_note_hint')}
+            value={note}
+            onChangeText={text => {
+              setNote(text);
+              clearFailure();
+            }}
+            editable={!saving}
+            multiline
+            autoFocus
+            autoCapitalize="sentences"
+            maxLength={ADDRESS_NOTE_MAX_LENGTH}
+            testID="address-note-input"
+          />
+          {/* In place, so reading them never costs the rider what they typed. */}
+          <FoldedPart
+            title={t('translations:address_note_rules_title')}
+            testID="address-note-rules-part">
+            {rules}
+          </FoldedPart>
+        </FormPage>
+      ) : null}
+    </ScreenSafeArea>
   );
 };

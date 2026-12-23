@@ -13,7 +13,7 @@ import { FileComplaintInput } from '@app/services/complaintService';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 import { Complaint, ComplaintPage } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { OutcomeWords } from './useFormOutcome';
 import { serverMessage } from './useMoveDropoffPin';
 
 // Spec 0052 (row 83): the rider's complaints. Online only, like review requests: nothing is queued for
@@ -54,7 +54,11 @@ const failureText = (
 
 // AC-2: the rider files about the restaurant or the customer of one of their jobs. A 409 means they
 // already have an open complaint about that party on this job.
-export const useFileComplaint = () => {
+// The words go to the form, or to a dialog once the rider has left it (spec 0091, AC-5, AC-6).
+export const useFileComplaint = (
+  tellSent: (words: OutcomeWords) => void,
+  tellFailure: (words: OutcomeWords) => void,
+) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
@@ -66,21 +70,18 @@ export const useFileComplaint = () => {
     // (row 83 review). The picker's copy of the photo is no longer needed either.
     onSuccess: (_complaint, input) => {
       tidyPickedPhotos(input.photo?.uri);
-      Alert.alert(
-        t('translations:complaint_sent_title'),
-        t('translations:complaint_sent_body'),
-      );
+      tellSent({
+        title: t('translations:complaint_sent_title'),
+        line: t('translations:complaint_sent_body'),
+      });
     },
     onError: error => {
       // The message only: the whole error would print the rider's token, and the words.
       console.log('Could not file the complaint', (error as Error)?.message);
-      Alert.alert(
-        t('translations:complaint_send_failed_title'),
-        // Row 237: an Android dialog cuts a leading Έ's accent too.
-        withRoomForAccent(
-          failureText(error, t, 'translations:complaint_already_open'),
-        ),
-      );
+      tellFailure({
+        title: t('translations:complaint_send_failed_title'),
+        line: failureText(error, t, 'translations:complaint_already_open'),
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.complaints] });
