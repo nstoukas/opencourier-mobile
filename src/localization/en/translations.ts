@@ -182,7 +182,7 @@ export default {
   ring_problem_do_not_disturb: 'Do Not Disturb is on. Offers may not ring.',
   ring_problem_battery_optimised:
     'Battery saving can hold back offers while the screen is off. Set this app to "Not optimised" or "Unrestricted".',
-  log_out: 'Log-out',
+  log_out: 'Log out',
   delivered: 'Delivered',
   canceled: 'Canceled',
   // A delivery's status on its badge (spec 0007), keyed by the OrderStatus member name.

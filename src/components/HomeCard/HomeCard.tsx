@@ -71,6 +71,8 @@ type Props = {
   onGoOffline: () => void;
   // The height Home has above the tabs; the card's limit is a share of it (spec 0088, AC-14).
   roomHeight: number;
+  // Where the bar at the top ends; the card stays under it at every letter size.
+  barBottom?: number;
   // The tabs are under the card, and keep clear of the phone's own strip themselves.
   tabsShown: boolean;
   // Reported so the map keeps the route above the card.
@@ -95,6 +97,7 @@ export const HomeCard = ({
   onStayOnline,
   onGoOffline,
   roomHeight,
+  barBottom = 0,
   tabsShown,
   onHeight,
   dispatchStopped = false,
@@ -199,7 +202,12 @@ export const HomeCard = ({
       style={[
         styles.card,
         { paddingBottom: (tabsShown ? 0 : bottom) + space['3'] },
-        holdsOrder && { maxHeight: roomHeight * PANEL_MAX_SHARE },
+        holdsOrder && {
+          maxHeight: Math.min(
+            roomHeight * PANEL_MAX_SHARE,
+            roomHeight - barBottom - space['2'],
+          ),
+        },
       ]}
       testID={`home-card-${mode}`}
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>

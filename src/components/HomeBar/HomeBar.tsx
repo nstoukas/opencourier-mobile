@@ -29,6 +29,8 @@ type Props = {
   // Called with the height from the top of the screen to the bottom of the last notice, so the
   // map's fit keeps pins out from under it.
   onHeight?: (height: number) => void;
+  // Where the bar itself ends, without the notices: the panel never covers it.
+  onBarBottom?: (bottom: number) => void;
 };
 
 // Spec 0084 (AC-2): what floats at the top of home. The bar says the rider's own status and their
@@ -40,6 +42,7 @@ export const HomeBar = ({
   sosAction,
   children,
   onHeight,
+  onBarBottom,
 }: Props) => {
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
@@ -50,7 +53,13 @@ export const HomeBar = ({
       // "box-none": the empty room around the bar lets a tap through to the map.
       pointerEvents="box-none"
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
-      <View style={styles.row} pointerEvents="box-none">
+      <View
+        style={styles.row}
+        pointerEvents="box-none"
+        testID="home-bar-row"
+        onLayout={({ nativeEvent: { layout } }) =>
+          onBarBottom?.(layout.y + layout.height)
+        }>
         <View style={styles.bar}>
           {/* The words wrap under each other when they don't fit side by side (AC-10). */}
           <View style={styles.words}>

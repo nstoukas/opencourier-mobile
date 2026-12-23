@@ -395,6 +395,7 @@ export const HomeScreen = ({ navigation }: Props) => {
   const [cardHeight, setCardHeight] = useState(0);
   // Spec 0088 (AC-14): the height above the tabs, the window's until it is measured.
   const { height: windowHeight } = useWindowDimensions();
+  const [barBottom, setBarBottom] = useState(0);
   const [measuredRoom, setMeasuredRoom] = useState(0);
   const roomHeight = measuredRoom || windowHeight;
   // The top slot's height (the bar and its notices), so the map's fit keeps
@@ -734,6 +735,7 @@ export const HomeScreen = ({ navigation }: Props) => {
         onStatus={() => navigation.navigate(RootScreen.StatusSheet)}
         inFront={isFocused}
         onHeight={setBarHeight}
+        onBarBottom={setBarBottom}
         sosAction={
           showSosPill ? <SosHoldButton onHeld={onSosHeld} /> : undefined
         }>
@@ -774,6 +776,7 @@ export const HomeScreen = ({ navigation }: Props) => {
         onStayOnline={() => updateStatus(UserStatus.Online)}
         onGoOffline={() => changeStatus(UserStatus.Offline)}
         roomHeight={roomHeight}
+        barBottom={barBottom}
         tabsShown={!offerShown}
         onHeight={setCardHeight}
         dispatchStopped={dispatchStopped}
