@@ -1,5 +1,5 @@
+import { showDialog } from '@app/services/dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -63,16 +63,16 @@ export const useHandBack = (courierId: string | undefined) => {
         axios.isAxiosError(error) && error.response?.status === 404;
       // Row 47 live check: the sentence goes in the body, which Android shows
       // whole; as the title it was cut after two lines ("…το κατ…").
-      Alert.alert(
-        '',
-        outcome === 'UNKNOWN'
-          ? t('translations:no_answer_unknown')
-          : !answered
-          ? t('translations:hand_back_no_connection')
-          : notYours
-          ? t('translations:hand_back_not_yours')
-          : serverMessage(error) ?? t('translations:hand_back_failed'),
-      );
+      showDialog({
+        body:
+          outcome === 'UNKNOWN'
+            ? t('translations:no_answer_unknown')
+            : !answered
+            ? t('translations:hand_back_no_connection')
+            : notYours
+            ? t('translations:hand_back_not_yours')
+            : serverMessage(error) ?? t('translations:hand_back_failed'),
+      });
     },
     [t],
   );
@@ -139,19 +139,20 @@ export const useHandBack = (courierId: string | undefined) => {
       if (handingBackId) {
         return;
       }
-      Alert.alert(
-        t('translations:hand_back_confirm_title'),
-        t('translations:hand_back_confirm_body'),
-        [
-          { text: t('translations:hand_back_cancel'), style: 'cancel' },
+      showDialog({
+        title: t('translations:hand_back_confirm_title'),
+        body: t('translations:hand_back_confirm_body'),
+        buttons: [
           {
             text: t('translations:hand_back_confirm'),
+            tone: 'destructive',
             onPress: () => {
               send(order);
             },
           },
+          { text: t('translations:hand_back_cancel'), tone: 'cancel' },
         ],
-      );
+      });
     },
     [handingBackId, send, t],
   );

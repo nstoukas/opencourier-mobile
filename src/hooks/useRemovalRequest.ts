@@ -1,5 +1,5 @@
+import { showDialog } from '@app/services/dialog';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 import axios from 'axios';
 import {
   Mutation,
@@ -87,14 +87,14 @@ export const useSendRemovalRequest = () => {
       const reason = notYours
         ? t('translations:hand_back_not_yours')
         : serverMessage(error);
-      Alert.alert(
-        t('translations:removal_send_failed_title'),
-        !answered
+      showDialog({
+        title: t('translations:removal_send_failed_title'),
+        body: !answered
           ? t('translations:removal_send_no_connection')
           : reason
           ? t('translations:removal_send_refused', { reason })
           : t('translations:removal_send_failed'),
-      );
+      });
     },
     // Either way the server has the last word: a send whose answer got lost shows up here.
     // Braces, so nothing is returned: React Query would keep the send "on its way" until the refetch ends.
@@ -137,10 +137,10 @@ export const useWithdrawRemoval = () => {
         'Could not withdraw the removal request',
         (error as Error)?.message,
       );
-      Alert.alert(
-        t('translations:removal_withdraw_failed_title'),
-        serverMessage(error) ?? t('translations:removal_withdraw_failed'),
-      );
+      showDialog({
+        title: t('translations:removal_withdraw_failed_title'),
+        body: serverMessage(error) ?? t('translations:removal_withdraw_failed'),
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({
@@ -155,11 +155,10 @@ export const useWithdrawRemoval = () => {
       if (busyNow(queryClient, order.id)) {
         return;
       }
-      Alert.alert(
-        t('translations:removal_withdraw_confirm_title'),
-        t('translations:removal_withdraw_confirm_body'),
-        [
-          { text: t('translations:removal_withdraw_keep'), style: 'cancel' },
+      showDialog({
+        title: t('translations:removal_withdraw_confirm_title'),
+        body: t('translations:removal_withdraw_confirm_body'),
+        buttons: [
           {
             text: t('translations:removal_withdraw_confirm'),
             // Checked again here: two quick taps can open two dialogs before anything is on its way.
@@ -169,8 +168,9 @@ export const useWithdrawRemoval = () => {
               }
             },
           },
+          { text: t('translations:removal_withdraw_keep'), tone: 'cancel' },
         ],
-      );
+      });
     },
     [mutate, queryClient, t],
   );

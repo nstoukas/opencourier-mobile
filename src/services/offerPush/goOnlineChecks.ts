@@ -14,7 +14,8 @@
 // anywhere (value 5): the ringer is read at the moment of the tap and
 // forgotten.
 
-import { Alert, AppState, PermissionsAndroid, Platform } from 'react-native';
+import { showDialog } from '@app/services/dialog';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18next from 'i18next';
 import notifee from '@notifee/react-native';
@@ -75,16 +76,15 @@ const ask = (
         resolve();
       }
     };
-    Alert.alert(
+    showDialog({
       title,
-      message,
-      [
-        { text: first.text, onPress: answer(first) },
+      body: message,
+      buttons: [
         { text: second.text, onPress: answer(second) },
+        // The way out: going back or tapping outside counts as this answer, so nobody is stuck here.
+        { text: first.text, onPress: answer(first), tone: 'cancel' },
       ],
-      // Tapping outside the dialog also counts as an answer: carry on.
-      { cancelable: true, onDismiss: () => resolve() },
-    );
+    });
   });
 
 const askAlertPermissionsOnce = async () => {

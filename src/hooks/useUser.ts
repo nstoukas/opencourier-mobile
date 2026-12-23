@@ -1,17 +1,17 @@
+import { showDialog } from '@app/services/dialog';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert } from 'react-native';
 import i18n from '@app/localization/i18n';
 import { serverMessage } from '@app/hooks/useMoveDropoffPin';
 
 // A failed change, in the rider's language: the server's refusal when it sent one, else a plain
 // sentence (spec 0054; it showed "Ooops" and the developer's error text).
 const alertFailure = (error: unknown) =>
-  Alert.alert(
-    i18n.t('translations:change_failed_title'),
-    serverMessage(error) ?? i18n.t('translations:auth_error_other'),
-  );
+  showDialog({
+    title: i18n.t('translations:change_failed_title'),
+    body: serverMessage(error) ?? i18n.t('translations:auth_error_other'),
+  });
 
 const useUser = (enabled: boolean = true) => {
   const queryClient = useQueryClient();

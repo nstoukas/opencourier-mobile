@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { showDialog } from '@app/services/dialog';
 import i18next from 'i18next';
 import { Order } from '@app/types/types';
 import { OrderStatus } from '@app/types/enums';
@@ -56,10 +56,10 @@ const useOrder = () => {
       return true;
     } catch (error) {
       // Only the phone's own storage can fail here, never the network.
-      Alert.alert(
-        i18next.t('translations:step_not_saved_title'),
-        String(error),
-      );
+      showDialog({
+        title: i18next.t('translations:step_not_saved_title'),
+        body: String(error),
+      });
       return false;
     }
   };

@@ -1,5 +1,6 @@
 import { StatusBar } from 'react-native';
 import React, { useEffect, useState } from 'react';
+import { DialogHost } from '@app/components/DialogHost/DialogHost';
 import { Router } from '@app/navigation/router';
 import { NavigationContainer } from '@react-navigation/native';
 import UserContext from '@app/context/userContext';
@@ -69,6 +70,8 @@ const App = () => {
             <Router />
           </SocketProvider>
         </NavigationContainer>
+        {/* The app's own question box (spec 0086), over whatever screen is in front. */}
+        <DialogHost />
       </PersistQueryClientProvider>
     </UserContext.Provider>
   );

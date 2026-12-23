@@ -1,5 +1,6 @@
+import { showDialog } from '@app/services/dialog';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@app/components/Icon/Icon';
 import { NoteIcon } from 'phosphor-react-native/src/icons/Note';
@@ -60,19 +61,19 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
   const { t } = useTranslation();
   const busy = actions.isBusy?.(note) ?? false;
   const flag = () =>
-    Alert.alert(
-      t('translations:address_note_flag_title'),
+    showDialog({
+      title: t('translations:address_note_flag_title'),
       // Row 237: an Android dialog cuts a leading Έ's accent too.
-      withRoomForAccent(t('translations:address_note_flag_body')),
-      [
-        { text: t('translations:cancel'), style: 'cancel' },
+      body: withRoomForAccent(t('translations:address_note_flag_body')),
+      buttons: [
         {
           text: t('translations:address_note_flag_confirm'),
-          style: 'destructive',
+          tone: 'destructive',
           onPress: () => actions.onFlag(note),
         },
+        { text: t('translations:cancel'), tone: 'cancel' },
       ],
-    );
+    });
   return (
     <View style={styles.riderNote} testID={`address-note-${note.id}`}>
       <Text style={styles.note}>{note.note}</Text>

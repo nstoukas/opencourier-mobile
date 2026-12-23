@@ -1,6 +1,6 @@
+import { showDialog } from '@app/services/dialog';
 import { useCallback } from 'react';
-import { Alert, Linking } from 'react-native';
-import ActionSheet from 'react-native-action-sheet';
+import { Linking } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MapLinkingOptions } from '@app/types/types';
 import { RoutePoint } from '@app/types/route';
@@ -9,7 +9,6 @@ import {
   getNavigationApp,
   setNavigationApp,
 } from '@app/services/mapPreferences';
-import { color } from '@app/styles/theme';
 
 // The navigation apps this phone has, in the usual order (row 66's probe).
 export const installedNavigationApps = async (): Promise<
@@ -29,32 +28,22 @@ const open = (app: MapLinkingOptions, point: RoutePoint) =>
     console.log('Could not open the map app', error),
   );
 
-// Shows the installed apps and calls back with the one picked (nothing on
-// Cancel).
+// Asks among the installed apps, one button each, and calls back with the one picked (nothing on Cancel).
 const pickNavigationApp = (
   installed: MapLinkingOptions[],
   t: (key: string) => string,
   onPick: (app: MapLinkingOptions) => void,
-) => {
-  const options = [
-    ...installed.map(app => t(`translations:${app}`)),
-    t('translations:cancel'),
-  ];
-  ActionSheet.showActionSheetWithOptions(
-    {
-      title: t('translations:navigation_app_title'),
-      options,
-      cancelButtonIndex: options.length - 1,
-      tintColor: color.route,
-      cancelButtonTintColor: color.destructive,
-    },
-    (index: number) => {
-      if (index < installed.length) {
-        onPick(installed[index]);
-      }
-    },
-  );
-};
+) =>
+  showDialog({
+    title: t('translations:navigation_app_title'),
+    buttons: [
+      ...installed.map(app => ({
+        text: t(`translations:${app}`),
+        onPress: () => onPick(app),
+      })),
+      { text: t('translations:cancel'), tone: 'cancel' as const },
+    ],
+  });
 
 // Spec 0018 (AC-12): one tap opens the rider's saved navigation app toward
 // `point`. With none saved, or when that app is gone from the phone, it asks
@@ -71,7 +60,7 @@ export const useNavigateTo = () => {
       }
       const installed = await installedNavigationApps();
       if (installed.length === 0) {
-        Alert.alert(t('translations:navigation_app_none'));
+        showDialog({ title: t('translations:navigation_app_none') });
         return;
       }
       pickNavigationApp(installed, t, app => {

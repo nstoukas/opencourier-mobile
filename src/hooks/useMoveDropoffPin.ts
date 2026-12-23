@@ -1,5 +1,5 @@
+import { showDialog } from '@app/services/dialog';
 import { useCallback, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import { refusalText, type ServerRefusal } from '@app/localization/serverText';
 import axios from 'axios';
 import Geolocation from 'react-native-geolocation-service';
@@ -104,17 +104,17 @@ export const useMoveDropoffPin = () => {
       try {
         const fix = await readFreshFix();
         if (!fix) {
-          Alert.alert(
-            t('translations:pin_move_title'),
-            t('translations:pin_no_fix'),
-          );
+          showDialog({
+            title: t('translations:pin_move_title'),
+            body: t('translations:pin_no_fix'),
+          });
           return;
         }
         if (!isPreciseEnough(fix.accuracy)) {
-          Alert.alert(
-            t('translations:pin_move_title'),
-            t('translations:pin_not_precise'),
-          );
+          showDialog({
+            title: t('translations:pin_move_title'),
+            body: t('translations:pin_not_precise'),
+          });
           return;
         }
         try {
@@ -123,22 +123,22 @@ export const useMoveDropoffPin = () => {
             latitude: fix.latitude,
             longitude: fix.longitude,
           });
-          Alert.alert(
-            t('translations:pin_move_title'),
-            t('translations:pin_moved', {
+          showDialog({
+            title: t('translations:pin_move_title'),
+            body: t('translations:pin_moved', {
               distance: formatPinDistance(answer.distanceMetres),
             }),
-          );
+          });
         } catch (error) {
           // The message only: the whole error would print the rider's token.
           console.log('Could not move the pin', (error as Error)?.message);
           const answered = axios.isAxiosError(error) && !!error.response;
-          Alert.alert(
-            t('translations:pin_move_title'),
-            !answered
+          showDialog({
+            title: t('translations:pin_move_title'),
+            body: !answered
               ? t('translations:pin_no_connection')
               : serverMessage(error) ?? t('translations:pin_move_failed'),
-          );
+          });
         }
         // The delivery now says whether its pin was moved (a success, or an
         // "already moved" refusal), so the button goes away.
@@ -159,19 +159,19 @@ export const useMoveDropoffPin = () => {
       if (movingId) {
         return;
       }
-      Alert.alert(
-        t('translations:pin_move_title'),
-        t('translations:pin_move_body'),
-        [
-          { text: t('translations:pin_move_cancel'), style: 'cancel' },
+      showDialog({
+        title: t('translations:pin_move_title'),
+        body: t('translations:pin_move_body'),
+        buttons: [
           {
             text: t('translations:pin_move_confirm'),
             onPress: () => {
               send(order);
             },
           },
+          { text: t('translations:pin_move_cancel'), tone: 'cancel' },
         ],
-      );
+      });
     },
     [movingId, send, t],
   );

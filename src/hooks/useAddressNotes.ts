@@ -1,6 +1,6 @@
+import { showDialog } from '@app/services/dialog';
 import { useState } from 'react';
 import axios from 'axios';
-import { Alert } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { services } from '@app/services/service';
@@ -60,10 +60,10 @@ const useAddressNotes = () => {
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [QueryKeys.inProgressOrders] });
   const failed = (error: unknown) =>
-    Alert.alert(
-      t('translations:address_note_failed_title'),
-      t(noteFailureKey(error, 'translations:address_note_gone')),
-    );
+    showDialog({
+      title: t('translations:address_note_failed_title'),
+      body: t(noteFailureKey(error, 'translations:address_note_gone')),
+    });
 
   // Each service is read when the mutation runs, not when Home first draws.
   const { mutate: upvote } = useMutation({
@@ -79,10 +79,10 @@ const useAddressNotes = () => {
     onMutate: params => markBusy(params.id),
     onSettled: (_data, _error, params) => refreshThenFree(params.id),
     onSuccess: () => {
-      Alert.alert(
-        t('translations:address_note_flagged_title'),
-        t('translations:address_note_flagged'),
-      );
+      showDialog({
+        title: t('translations:address_note_flagged_title'),
+        body: t('translations:address_note_flagged'),
+      });
     },
     onError: failed,
   });

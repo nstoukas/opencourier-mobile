@@ -1,5 +1,6 @@
+import { showDialog } from '@app/services/dialog';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
@@ -64,7 +65,9 @@ export const MapNotice = ({ notice }: { notice: HomeNotice }) => {
   const { title, line, onOpen, onDismiss } = notice;
   const onPress =
     onOpen ??
-    (notice.tapToRead && line ? () => Alert.alert(title, line) : undefined);
+    (notice.tapToRead && line
+      ? () => showDialog({ title, body: line })
+      : undefined);
 
   // A notice a tap does nothing on is a plain view, or a screen reader would call it "disabled".
   const Body: React.ElementType = onPress ? Pressable : View;

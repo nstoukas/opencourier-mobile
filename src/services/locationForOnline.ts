@@ -1,4 +1,5 @@
-import { Alert, Linking } from 'react-native';
+import { showDialog } from '@app/services/dialog';
+import { Linking } from 'react-native';
 import i18n from '@app/localization/i18n';
 import {
   isApproximateLocationOnly,
@@ -14,23 +15,23 @@ import {
 // "Approximate", it asks for Precise instead of saying location is off (decision 17.22).
 export const showLocationOffAlert = async (): Promise<void> => {
   const approximate = await isApproximateLocationOnly();
-  Alert.alert(
-    i18n.t('translations:location_off_title'),
-    i18n.t(
+  showDialog({
+    title: i18n.t('translations:location_off_title'),
+    body: i18n.t(
       approximate
         ? 'translations:location_precise_needed'
         : 'translations:location_off_online',
     ),
-    [
-      { text: i18n.t('translations:not_now'), style: 'cancel' },
+    buttons: [
       {
         text: i18n.t('translations:open_settings'),
         onPress: () => {
           Linking.openSettings().catch(() => undefined);
         },
       },
+      { text: i18n.t('translations:not_now'), tone: 'cancel' },
     ],
-  );
+  });
 };
 
 // True when the rider may go Online. Asks for location if it is not allowed;

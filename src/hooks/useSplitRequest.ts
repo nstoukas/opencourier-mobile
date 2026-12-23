@@ -1,5 +1,5 @@
+import { showDialog } from '@app/services/dialog';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 import axios from 'axios';
 import {
   Mutation,
@@ -84,12 +84,12 @@ export const useSendSplitRequest = () => {
       );
       const answered = axios.isAxiosError(error) && !!error.response;
       const reason = serverMessage(error);
-      Alert.alert(
-        t('translations:split_send_failed_title'),
-        !answered
+      showDialog({
+        title: t('translations:split_send_failed_title'),
+        body: !answered
           ? t('translations:split_send_no_connection')
           : reason ?? t('translations:split_send_failed'),
-      );
+      });
     },
     onSettled: () => {
       // The job list carries the request with its times on the phone's clock.
@@ -138,10 +138,10 @@ export const useLeaveSplit = () => {
     },
     onError: error => {
       console.log('Could not leave the order', (error as Error)?.message);
-      Alert.alert(
-        t('translations:split_leave_failed_title'),
-        serverMessage(error) ?? t('translations:split_leave_failed'),
-      );
+      showDialog({
+        title: t('translations:split_leave_failed_title'),
+        body: serverMessage(error) ?? t('translations:split_leave_failed'),
+      });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.inProgressOrders] });
@@ -153,22 +153,22 @@ export const useLeaveSplit = () => {
       if (busyNow(queryClient, order.id)) {
         return;
       }
-      Alert.alert(
-        t('translations:split_leave_title'),
-        t('translations:split_leave_body'),
-        [
-          { text: t('translations:split_leave_keep'), style: 'cancel' },
+      showDialog({
+        title: t('translations:split_leave_title'),
+        body: t('translations:split_leave_body'),
+        buttons: [
           {
             text: t('translations:split_leave_confirm'),
-            style: 'destructive',
+            tone: 'destructive',
             onPress: () => {
               if (!busyNow(queryClient, order.id)) {
                 mutate({ orderId: order.id });
               }
             },
           },
+          { text: t('translations:split_leave_keep'), tone: 'cancel' },
         ],
-      );
+      });
     },
     [mutate, queryClient, t],
   );
