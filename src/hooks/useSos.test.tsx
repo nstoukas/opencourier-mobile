@@ -44,6 +44,7 @@ jest.mock('@app/services/service', () => ({
     sosService: {
       start: jest.fn(),
       getActive: jest.fn(),
+      getState: jest.fn(),
       sendPoints: jest.fn(),
       end: jest.fn(),
     },
@@ -63,6 +64,9 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
     sosSenderModule.resetSosSenderForTests();
     await AsyncStorage.clear();
     jest.clearAllMocks();
+    (services.sosService.getState as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ kind: 'none' });
 
     dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     setSosClosedByCoop(false);
@@ -679,4 +683,147 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
       getActive.mockReset();
     });
   });
+});
+
+// Row 341: the location is off, so no positions go out. The co-op's close must still reach the rider.
+describe('useSos: the co-op closes an SOS with the location off (row 341)', () => {
+  const api = services.sosService as jest.Mocked<typeof services.sosService>;
+  let dialogSpy: jest.SpyInstance;
+  let routeName: string;
+  // What the server would say about the SOS right now.
+  let serverState: 'ACTIVE' | 'CLOSED';
+
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    resetSosStoreForTests();
+    sosSenderModule.resetSosSenderForTests();
+    await AsyncStorage.clear();
+    setSosClosedByCoop(false);
+    routeName = 'Home';
+    serverState = 'ACTIVE';
+
+    api.getActive.mockReset().mockResolvedValue(null);
+    api.start.mockReset().mockResolvedValue({
+      kind: 'ok',
+      result: {
+        id: 'inc-1',
+        state: 'ACTIVE',
+        deliveryId: null,
+        startedAt: '2026-11-03T00:00:00.000Z',
+      },
+    });
+    api.getState
+      .mockReset()
+      .mockImplementation(async () => ({ kind: 'ok', result: serverState }));
+
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
+    jest.spyOn(navigationRef, 'navigate').mockImplementation(() => {});
+    jest
+      .spyOn(navigationRef, 'getCurrentRoute')
+      .mockImplementation(() => ({ name: routeName, key: 'k' } as any));
+
+    await startSos('rider-1', { clientId: 'c1', heldAt: Date.now() });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+    setSosClosedByCoop(false);
+  });
+
+  // Lets the clock run, with the answers in between.
+  const wait = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+
+  // Runs until the phone has asked once. Gives up after a minute, so a phone
+  // that never asks fails the test instead of looping for ever.
+  const untilAsked = async () => {
+    for (let i = 0; i < 60 && api.getState.mock.calls.length === 0; i++) {
+      await wait(1000);
+    }
+    expect(api.getState).toHaveBeenCalled();
+  };
+
+  // Closed just after a question: the longest wait for the next one.
+  const closeRightAfterAQuestion = async () => {
+    await untilAsked();
+    serverState = 'CLOSED';
+  };
+
+  it('says so in a dialog within a minute of the close', async () => {
+    const { result } = renderHook(() => useSos('rider-1'));
+    await closeRightAfterAQuestion();
+    expect(dialogSpy).not.toHaveBeenCalled();
+
+    await wait(60_000);
+
+    expect(dialogSpy).toHaveBeenCalledTimes(1);
+    expect(dialogSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'The co-op closed your SOS' }),
+    );
+    expect(getSosRecord('rider-1')).toBeUndefined();
+    expect(result.current).toBe(false);
+  });
+
+  it('on the SOS screen leaves the mark for the screen to say it, within a minute', async () => {
+    routeName = RootScreen.Sos;
+    renderHook(() => useSos('rider-1'));
+    await closeRightAfterAQuestion();
+
+    await wait(60_000);
+
+    expect(getSosRecord('rider-1')).toBeUndefined();
+    expect(getSosClosedByCoop()).toBe(true);
+    expect(dialogSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps sharing while the server says ACTIVE, asking about every 30 s', async () => {
+    const { result } = renderHook(() => useSos('rider-1'));
+
+    await wait(5 * 60_000);
+
+    expect(result.current).toBe(true);
+    expect(dialogSpy).not.toHaveBeenCalled();
+    expect(api.getState.mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect(api.getState.mock.calls.length).toBeLessThanOrEqual(10);
+  });
+
+  it.each([
+    ['logs out', undefined],
+    ['is replaced by another rider', 'rider-2'],
+  ])(
+    'tells nobody when the rider %s while the question is in flight',
+    async (_name, nextRider) => {
+      let answer!: () => void;
+      api.getState.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            answer = () => resolve({ kind: 'ok', result: 'CLOSED' });
+          }),
+      );
+      // The next rider has an SOS of their own, not yet at the server.
+      if (nextRider) {
+        await startSos(nextRider, { clientId: 'c2', heldAt: Date.now() });
+      }
+      const { rerender } = renderHook(
+        ({ rider }: { rider: string | undefined }) => useSos(rider),
+        { initialProps: { rider: 'rider-1' as string | undefined } },
+      );
+      await untilAsked();
+
+      rerender({ rider: nextRider });
+      await wait(0);
+      await act(async () => answer());
+      await wait(0);
+
+      expect(dialogSpy).not.toHaveBeenCalled();
+      expect(getSosClosedByCoop()).toBe(false);
+      if (nextRider) {
+        expect(await loadSosRecord(nextRider)).toBeDefined();
+      }
+    },
+  );
 });

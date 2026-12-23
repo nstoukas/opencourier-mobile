@@ -67,6 +67,7 @@ jest.mock('@app/services/service', () => ({
     sosService: {
       start: jest.fn(),
       getActive: jest.fn(),
+      getState: jest.fn().mockResolvedValue({ kind: 'none' }),
       sendPoints: jest.fn(),
       end: jest.fn(),
     },

@@ -6,6 +6,9 @@ import {
   SosPointToSend,
   SosService,
 } from './sosService';
+import sosService from './sosService';
+import { AxiosError } from 'axios';
+import { UClient } from './Client';
 import {
   SOS_MAX_AGE_MS,
   SOS_POINTS_PER_REQUEST,
@@ -53,6 +56,7 @@ describe('sosSender (spec 0022, AC-4, AC-5, AC-6)', () => {
     mockApi = {
       start: jest.fn(),
       getActive: jest.fn(),
+      getState: jest.fn().mockResolvedValue({ kind: 'none' }),
       sendPoints: jest.fn(),
       end: jest.fn(),
     };
@@ -845,6 +849,7 @@ describe('sosSender: closed by the co-op (spec 0093, AC-6)', () => {
     api = {
       start: jest.fn(),
       getActive: jest.fn(),
+      getState: jest.fn().mockResolvedValue({ kind: 'none' }),
       sendPoints: jest.fn(),
       end: jest.fn(),
     };
@@ -906,4 +911,248 @@ describe('sosSender: closed by the co-op (spec 0093, AC-6)', () => {
 
     expect(getSosClosedByCoop()).toBe(false);
   });
+});
+
+// Row 341: with the location off no positions go out, so the phone asks how the SOS stands. A false
+// "the co-op closed it" is the worst mistake here: only the server's own word CLOSED may say it.
+describe('sosSender: asking how the SOS stands (row 341)', () => {
+  const rider = 'rider-1';
+  let api: jest.Mocked<SosService>;
+  // The phone's clock, moved by hand.
+  let time: number;
+
+  beforeEach(async () => {
+    resetSosStoreForTests();
+    resetSosSenderForTests();
+    await AsyncStorage.clear();
+    setSosClosedByCoop(false);
+    time = 100_000;
+    api = {
+      start: jest.fn().mockResolvedValue(incident('inc-1')),
+      getActive: jest.fn(),
+      getState: jest.fn().mockResolvedValue({ kind: 'ok', result: 'ACTIVE' }),
+      sendPoints: jest
+        .fn()
+        .mockResolvedValue({ kind: 'ok', result: { accepted: 1 } }),
+      end: jest.fn().mockResolvedValue(incident('inc-1', 'AWAITING_CLOSE')),
+    };
+    await startSos(rider, { clientId: 'c1', heldAt: time });
+  });
+
+  afterEach(() => setSosClosedByCoop(false));
+
+  const send = (service: SosService = api) =>
+    sendSos(
+      rider,
+      service,
+      () => rider,
+      () => time,
+    );
+
+  // An SOS the server already has, as the phone finds it after a restart.
+  const reachedServer = () => markSosStarted(rider, 'c1', 'inc-1');
+
+  const expectStillOn = async () => {
+    expect(await loadSosRecord(rider)).toMatchObject({ incidentId: 'inc-1' });
+    expect(getSosClosedByCoop()).toBe(false);
+  };
+
+  // The question stays unanswered until `answer` is called.
+  const holdTheQuestion = () => {
+    let answer!: (state: SosIncident['state']) => void;
+    let asked!: () => void;
+    const inFlight = new Promise<void>(resolve => {
+      asked = resolve;
+    });
+    api.getState.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          answer = state => resolve({ kind: 'ok', result: state });
+          asked();
+        }),
+    );
+    return { inFlight, answer: (s: SosIncident['state']) => answer(s) };
+  };
+
+  it('asks once the server was silent 30 s after the start, not before', async () => {
+    await send(); // the start reaches the server now
+    time += 29_999;
+    await send();
+    expect(api.getState).not.toHaveBeenCalled();
+
+    time += 1;
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(1);
+    expect(api.getState).toHaveBeenCalledWith('inc-1');
+  });
+
+  it('counts the 30 s from the last accepted position', async () => {
+    await reachedServer();
+    await addSosPoint(rider, {
+      latitude: 39.36,
+      longitude: 22.94,
+      takenAt: time,
+    });
+    await send();
+    time += 29_999;
+    await send();
+    expect(api.getState).not.toHaveBeenCalled();
+
+    time += 1;
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks at once after a restart', async () => {
+    await reachedServer();
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks when the phone clock was set back', async () => {
+    await send();
+    time -= 60 * 60 * 1000;
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(1);
+  });
+
+  it('CLOSED ends it as closed by the co-op, marked before the SOS goes', async () => {
+    await reachedServer();
+    const markWhenGone: boolean[] = [];
+    const unsubscribe = subscribeSos(() => {
+      if (!getSosRecord(rider)) {
+        markWhenGone.push(getSosClosedByCoop());
+      }
+    });
+    api.getState.mockResolvedValue({ kind: 'ok', result: 'CLOSED' });
+
+    expect(await send()).toBe('endedByCoop');
+    unsubscribe();
+
+    expect(markWhenGone).toEqual([true]);
+    expect(await loadSosRecords(rider)).toEqual([]);
+    expect(getLastSosOutcome()).toBe('endedByCoop');
+  });
+
+  it('ACTIVE changes nothing and starts the 30 s again', async () => {
+    await reachedServer();
+    expect(await send()).toBe('idle');
+    await expectStillOn();
+
+    time += 29_999;
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(1);
+
+    time += 1;
+    await send();
+    expect(api.getState).toHaveBeenCalledTimes(2);
+  });
+
+  it('AWAITING_CLOSE ends it with no word about the co-op', async () => {
+    await reachedServer();
+    api.getState.mockResolvedValue({ kind: 'ok', result: 'AWAITING_CLOSE' });
+
+    expect(await send()).toBe('ended');
+    expect(await loadSosRecords(rider)).toEqual([]);
+    expect(getSosClosedByCoop()).toBe(false);
+  });
+
+  // The real service over a fake HTTP client, so what the server (or a Wi-Fi
+  // page) really sends is what gets judged.
+  const refused = (status: number) => () => {
+    const error = new AxiosError('refused');
+    error.response = {
+      status,
+      data: { error: true, result: [{ code: 'ANY' }] },
+    } as AxiosError['response'];
+    return Promise.reject(error);
+  };
+  const answered = (data: unknown) => () =>
+    Promise.resolve({ status: 200, data });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['no signal', () => Promise.reject(new AxiosError('Network Error'))],
+    ['401', refused(401)],
+    ['404', refused(404)],
+    ['409', refused(409)],
+    ['500', refused(500)],
+    ['an HTML page with 200', answered('<html>Log in to CLOSED Wi-Fi</html>')],
+    ['an empty 200', answered('')],
+    ['a null body', answered(null)],
+    ['a body without state', answered({ result: {} })],
+    ['a null result', answered({ result: null })],
+    ['a state outside the result', answered({ state: 'CLOSED' })],
+    ['an unknown state', answered({ result: { state: 'DONE' } })],
+  ])(
+    '%s changes nothing and is asked again next round',
+    async (_name, reply) => {
+      await reachedServer();
+      const get = jest.fn(reply);
+      const real = sosService({ get } as unknown as UClient);
+      const service = { ...api, getState: real.getState };
+
+      expect(await send(service)).toBe('idle');
+      await expectStillOn();
+
+      time += 5000;
+      await send(service);
+      expect(get).toHaveBeenCalledTimes(2);
+      await expectStillOn();
+    },
+  );
+
+  it('does not ask while positions go out', async () => {
+    await reachedServer();
+    for (let i = 0; i < 24; i++) {
+      await addSosPoint(rider, {
+        latitude: 39.36,
+        longitude: 22.94,
+        takenAt: time,
+      });
+      await send();
+      time += 5000;
+    }
+    expect(api.sendPoints).toHaveBeenCalledTimes(24);
+    expect(api.getState).not.toHaveBeenCalled();
+  });
+
+  it('does not ask while the start has not reached the server', async () => {
+    api.start.mockResolvedValue({ kind: 'none' });
+    await send();
+    api.start.mockResolvedValue({ kind: 'error', httpStatus: 500 });
+    time += 60_000;
+    await send();
+    expect(api.getState).not.toHaveBeenCalled();
+  });
+
+  it("does not ask while the rider's own end waits to be sent", async () => {
+    await reachedServer();
+    await endSos(rider, { kind: 'safe', tappedAt: time });
+    api.end.mockResolvedValue({ kind: 'none' });
+    await send();
+    time += 60_000;
+    await send();
+    expect(api.getState).not.toHaveBeenCalled();
+  });
+
+  it.each<SosIncident['state']>(['CLOSED', 'AWAITING_CLOSE'])(
+    '"I\'m safe" tapped while the question is in flight is still sent (%s)',
+    async state => {
+      await reachedServer();
+      const question = holdTheQuestion();
+      const first = send();
+      await question.inFlight;
+
+      await endSos(rider, { kind: 'safe', tappedAt: time });
+      question.answer(state);
+
+      expect(await first).toBe('idle');
+      expect(getSosClosedByCoop()).toBe(false);
+      expect(api.end).not.toHaveBeenCalled();
+
+      expect(await send()).toBe('ended');
+      expect(api.end).toHaveBeenCalledWith('inc-1', 'safe', 0);
+      expect(getSosClosedByCoop()).toBe(false);
+    },
+  );
 });

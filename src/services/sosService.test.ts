@@ -102,6 +102,30 @@ describe('sosService (spec 0022, Courier API routes)', () => {
     });
   });
 
+  describe('getState (row 341)', () => {
+    it.each(['ACTIVE', 'AWAITING_CLOSE', 'CLOSED'])(
+      'GETs "sos/:id" with a 3 s limit and returns %s',
+      async state => {
+        mockClient.get.mockResolvedValueOnce({ data: { result: { state } } });
+
+        const answer = await sosService(mockClient).getState('inc-1');
+
+        expect(mockClient.get).toHaveBeenCalledWith('sos/inc-1', {
+          timeout: 3000,
+        });
+        expect(answer).toEqual({ kind: 'ok', result: state });
+      },
+    );
+
+    it('treats a 200 that is not the server shape as no answer', async () => {
+      mockClient.get.mockResolvedValueOnce({ data: '<html></html>' });
+
+      const answer = await sosService(mockClient).getState('inc-1');
+
+      expect(answer).toEqual({ kind: 'none' });
+    });
+  });
+
   describe('sendPoints', () => {
     it('POSTs points array to "sos/:id/points"', async () => {
       mockClient.post.mockResolvedValueOnce({
