@@ -40,10 +40,7 @@ type RootNavigationProp = NavigationProp<
   RootStackParamList & MainStackParamList
 >;
 
-type RootRouteProp<T extends RootScreen> = RouteProp<
-  RootStackParamList,
-  T
->;
+type RootRouteProp<T extends RootScreen> = RouteProp<RootStackParamList, T>;
 
 export type RootScreenProp<T extends RootScreen> = {
   navigation: RootNavigationProp;
