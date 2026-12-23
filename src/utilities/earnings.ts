@@ -16,6 +16,18 @@ import { kmNumber } from '@app/utilities/locale';
 
 export type EarningsMode = 'day' | 'week';
 
+// The words for each kind of extra pay on a job.
+export const REASON_KEYS: Record<string, string> = {
+  CANCELLATION: 'earnings_cancelled_job',
+  REASSIGNMENT: 'earnings_reassigned_job',
+  // Spec 0068: a dispatch stop returned the job before pickup (no longer labelled as given to someone else).
+  DISPATCH_STOP: 'earnings_dispatch_stop',
+  WAITING: 'earnings_waiting',
+  REMOVAL: 'earnings_removal',
+  RETURN_TRIP: 'earnings_return_trip',
+  REVIEW: 'earnings_review_correction',
+};
+
 export const monthOf = (date: string): string => date.slice(0, 7);
 
 // The Monday of the week a day falls in (weeks run Monday to Sunday, AC-5).
@@ -146,7 +158,7 @@ export const jobMinutes = (
       60000,
   );
 
-// The shifts that touch a day, oldest first, each with only the jobs accepted that day. A shift that
+// The shifts that touch a day, newest first (spec 0090, AC-5), each with only the jobs accepted that day. A shift that
 // began the day before is still listed (AC-6, "continues from").
 export const shiftsOnDay = (
   shifts: EarningsShift[],
@@ -163,9 +175,9 @@ export const shiftsOnDay = (
       ...shift,
       jobs: shift.jobs
         .filter(job => jobDate(job) === date)
-        .sort((a, b) => (a.acceptedAt < b.acceptedAt ? -1 : 1)),
+        .sort((a, b) => (a.acceptedAt < b.acceptedAt ? 1 : -1)),
     }))
-    .sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
 // "1,2 km" in Greek, "1.2 km" in English, one decimal (AC-1; spec 0054, AC-3).
 export const formatKm = (km: number): string => `${kmNumber(km)} km`;

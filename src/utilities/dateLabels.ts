@@ -25,3 +25,7 @@ export const coopDayAndClock = (ms: number): string =>
   `${moment(coopDate(ms), 'YYYY-MM-DD').format('D MMMM YYYY')}, ${coopClock(
     ms,
   )}`;
+
+/** A day, "2026-12-22", as "Τρίτη 22 Δεκ" or "Tuesday 22 Dec". */
+export const dayLabel = (date: string): string =>
+  moment(date, 'YYYY-MM-DD').format('dddd D MMM');

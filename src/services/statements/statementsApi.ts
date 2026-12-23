@@ -37,7 +37,9 @@ export const openStatement = async (
   month: string,
   format: StatementFormat,
   lang: 'el' | 'en',
-): Promise<'opened' | 'notKept'> => {
+  // Whether the rider still waits for it: a file that arrives after they went back opens nothing (spec 0090, AC-11).
+  stillWanted: () => boolean = () => true,
+): Promise<'opened' | 'notKept' | 'left'> => {
   // Spec 0078 (AC-9): a month leaves the list when the co-op no longer keeps its hours. The rider may be looking
   // at a list from before that. An answer with no list is a failure, never "not kept": it must not tell a rider
   // that their hours were deleted.
@@ -61,6 +63,10 @@ export const openStatement = async (
     // Review fix: an error body saved under the statement's name is not left behind.
     await ReactNativeBlobUtil.fs.unlink(response.path()).catch(() => undefined);
     throw new Error(`Statement download answered ${status}`);
+  }
+  if (!stillWanted()) {
+    await ReactNativeBlobUtil.fs.unlink(response.path()).catch(() => undefined);
+    return 'left';
   }
   if (Platform.OS === 'android') {
     // Opens it in the phone's viewer (a PDF reader, a spreadsheet), from where the rider can share it.

@@ -1,9 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { EarningsWhyYou } from '@app/types/earnings';
-import { Colors } from '@app/styles/colors';
-import { color, radius, typeScale } from '@app/styles/theme';
+import { pageStyles } from '@app/styles/page';
+import { color, control, radius, space, typeScale } from '@app/styles/theme';
 import { kmNumber } from '@app/utilities/locale';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
@@ -144,54 +144,66 @@ type Props = {
   onHowItWorks: () => void;
 };
 
+// Spec 0090 (AC-16): the reasons as a list, and the way to the page that explains the rules.
 export const WhyYouSection = ({ whyYou, money, onHowItWorks }: Props) => {
   const { t } = useTranslation();
+  const lines = whyYouLines(whyYou, t, money);
   return (
-    <View style={styles.card} testID="earnings-why-you">
+    <View style={styles.part} testID="earnings-why-you">
       <Text style={styles.title} accessibilityRole="header">
         {t('translations:why_title')}
       </Text>
-      {whyYouLines(whyYou, t, money).map(line => (
-        <Text key={line} style={styles.line}>
-          {/* Row 237: «Ήσασταν…» starts with a capital whose accent Android cut. */}
-          {withRoomForAccent(line)}
-        </Text>
+      {lines.map(line => (
+        <View key={line} style={styles.line} accessible>
+          {/* One sentence alone ("No reason was recorded") is no list. */}
+          {lines.length > 1 ? <View style={styles.dot} /> : null}
+          <Text style={[pageStyles.body, styles.words]}>
+            {/* Row 237: «Ήσασταν…» starts with a capital whose accent Android cut. */}
+            {withRoomForAccent(line)}
+          </Text>
+        </View>
       ))}
-      <TouchableOpacity
+      <Pressable
+        style={styles.linkArea}
         onPress={onHowItWorks}
         accessibilityRole="link"
         testID="earnings-why-you-how">
         <Text style={styles.link}>{t('translations:why_how_link')}</Text>
-      </TouchableOpacity>
+      </Pressable>
     </View>
   );
 };
 
-// The job detail's own card and link look (EarningsDelivery.styles.ts, Earnings.styles.ts).
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius['2xl'],
-    backgroundColor: Colors.white,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+  part: {
+    gap: space['1'],
   },
   title: {
-    fontSize: typeScale.body.fontSize,
-    fontWeight: '700',
+    ...typeScale.h3,
     color: color.foreground,
-    marginBottom: 6,
   },
   line: {
-    fontSize: typeScale['body-sm'].fontSize,
-    color: Colors.black1,
-    marginBottom: 4,
+    flexDirection: 'row',
+    gap: space['3'],
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    // In the middle of the first line.
+    marginTop: (typeScale.body.lineHeight - 6) / 2,
+    borderRadius: radius.full,
+    backgroundColor: color.foreground,
+  },
+  words: {
+    flex: 1,
+  },
+  linkArea: {
+    minHeight: control.xl,
+    justifyContent: 'center',
   },
   link: {
-    fontSize: typeScale['body-sm'].fontSize,
-    fontWeight: '600',
-    color: Colors.black1,
+    ...typeScale.h4,
+    color: color.foreground,
     textDecorationLine: 'underline',
-    marginTop: 6,
   },
 });

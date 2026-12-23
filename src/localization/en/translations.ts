@@ -311,12 +311,11 @@ export default {
     'Your password or login email was changed. Log in again.',
   session_notice_ok: 'OK',
   // Spec 0050 (row 76, AC-8): monthly statements on Earnings.
-  statements_title: 'Statements',
-  statements_note:
-    'Each complete month as a PDF to read or a CSV to calculate with: every job with its pay parts, the totals and your hours. Your record of work, not an invoice.',
-  statements_none: 'Your first statement comes after your first full month.',
-  statements_failed: 'The statement could not be opened. Try again.',
-  statements_load_failed: 'Could not load your statements. Pull to try again.',
+  statements_title: 'Monthly statements',
+  statements_note: 'A record of your work, not an invoice.',
+  statements_none: 'No statement yet',
+  statements_failed: 'The statement did not open',
+  statements_load_failed: 'Your statements did not load',
   statements_open: '{{format}} statement for {{month}}',
   account_change_statement: 'The co-op downloaded your statement for {{month}}',
   // Spec 0051 (AC-7, AC-8, cross check 12): the account screens in Settings.
@@ -370,23 +369,15 @@ export default {
     'Your login has expired, so the app logged you out. Log in again to get orders.',
   save: 'Save',
   // Spec 0054 (AC-8): four screen texts that were written straight into JSX.
-  payout_activity: 'Payout Activity',
-  no_payout_activity: 'No Payout Activity',
-  no_payout_activity_more:
-    'You don’t have any recent payouts.\nMake a delivery to start getting paid.',
   licenses: 'Licenses',
   all_time: 'All time',
   last_12_months: 'Last 12 months',
   pay_tips_breakdown: '{{pay}} pay + {{tips}} tips',
   includes_tips: 'incl. {{tips}} tips',
-  delivery_details: 'Delivery details',
-  total_earned: 'Total earned',
   piece_rate_pay: 'Piece-rate pay',
   tips: 'Tips',
-  picked_up_from: 'Picked up from',
   delivered_to: 'Delivered to',
   delivered_on: 'Delivered on',
-  delivery_id: 'Order code',
   address_unknown: 'Address not recorded',
   delivery_not_found: 'Delivery not found',
   delivery_not_found_subtitle:
@@ -1006,8 +997,7 @@ export default {
   review_send_already_open:
     'You already have an open request about this delivery. You can follow it on "How offers and pay work".',
   review_sent_title: 'Sent',
-  review_from_delivery_hint:
-    'Think the offer or the pay for this delivery was wrong? A person will look at it again.',
+  review_from_delivery_hint: 'Something wrong with the offer or the pay?',
   review_list_failed:
     'Your requests could not be loaded. Pull down to try again.',
   review_general: 'general',
@@ -1034,8 +1024,7 @@ export default {
   review_notice_title: 'Your review request has an answer',
   // Spec 0052 (row 83): complaints both ways, with no ratings. Never a count of a rider's complaints.
   complaints: 'Complaints',
-  complaint_from_delivery_hint:
-    'A problem with the restaurant or the customer on this job? Tell the co-op.',
+  complaint_from_delivery_hint: 'About the restaurant or the customer',
   complaint_file: 'Make a complaint',
   complaint_title: 'Make a complaint',
   complaint_intro: 'About {{delivery}}. Who is it about?',
@@ -1184,7 +1173,6 @@ export default {
   time_worked_split: 'Jobs {{job}} · Paid waiting {{wait}} · Unpaid {{unpaid}}',
   time_worked_not_in_shift: '{{amount}} paid for work outside a recorded shift',
   time_worked_shift: '{{start}} to {{end}}',
-  time_worked_shift_open: 'From {{start}}, still open',
   time_worked_started_before: 'Started before these days',
   time_worked_break: 'Break {{start}} to {{end}}',
   time_worked_break_under_a_minute: 'Break at {{start}}, under a minute',
@@ -1215,6 +1203,17 @@ export default {
   how_time_worked: 'How your time worked is counted',
   // Spec 0042: the Earnings screen, the job detail and its timeline. English only until row 47.
   how_earnings_figures: 'How your earnings figures are counted',
+  loading: 'Loading',
+  statements_none_line: 'The first comes after your first full month.',
+  earnings_refresh_failed: 'Could not refresh',
+  earnings_some_days_missing: 'Some days of this week could not be loaded',
+  earnings_some_days_missing_line: 'The total counts them too.',
+  earnings_days: 'Days',
+  earnings_shift: 'Shift {{start}} to {{end}}',
+  earnings_shift_open: 'Shift from {{start}}, so far',
+  earnings_order: 'Order {{code}}',
+  earnings_pay_title: 'Pay',
+  earnings_fee_km: '{{what}}, {{km}}',
   earnings_mode_day: 'Day',
   earnings_mode_week: 'Week',
   earnings_today: 'Today, {{day}}',
@@ -1243,11 +1242,9 @@ export default {
   earnings_continues_from: 'Continues from {{day}}',
   earnings_older_ask_coop: 'For older work, ask the co-op.',
   earnings_needs_connection:
-    'These days have not been opened on this phone yet. They need a connection to load. Pull down to try again.',
-  earnings_as_of: 'No connection. As of {{time}}.',
-  earnings_refresh_failed_as_of: 'Could not refresh. As of {{time}}.',
-  earnings_could_not_load_days:
-    'These days could not be loaded. Pull down to try again.',
+    'These days have not been opened on this phone yet.',
+  earnings_as_of: 'As of {{time}}',
+  earnings_could_not_load_days: 'These days could not be loaded',
   earnings_end_cancelled_after_pickup: 'Cancelled after pickup',
   earnings_end_cancelled: 'Cancelled',
   earnings_end_removed: 'Removed',
@@ -1262,27 +1259,22 @@ export default {
     'It is not one of your jobs from the last 2 months.',
   earnings_no_connection: 'No connection',
   earnings_detail_needs_connection:
-    'This job has not been opened on this phone yet. It needs a connection to load. Pull down to try again.',
+    'This job has not been opened on this phone yet.',
   earnings_detail_could_not_load: 'Could not load this job',
-  earnings_pull_to_retry: 'Pull down to try again.',
   earnings_base_fee: 'Base fee',
   earnings_distance_fee: 'Distance fee',
   earnings_delivery_pay: 'Delivery pay',
   earnings_reason_minutes: '{{reason}} ({{minutes}} min)',
   earnings_added_later: '{{what}}, added later on {{day}}',
   earnings_total: 'Total',
-  earnings_dropoff_area: 'Drop off area',
   // Spec 0078 (AC-5): the same words as in the portal and admin.
   earnings_customer_erased: 'Customer details erased',
   // Spec 0078 (AC-7): where someone's words were in an old complaint or request.
   text_erased: '(text erased)',
-  earnings_paid_km: 'Paid km',
-  earnings_your_job: 'Your job, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why.
   earnings_pay_day: 'Pay counts on the day you accepted it: {{day}}',
   earnings_job_wait: 'pickup wait {{minutes}} min',
   earnings_timeline: 'What happened',
-  earnings_event_by: '{{what}} · {{who}}',
   earnings_who_YOU: 'You',
   earnings_who_RESTAURANT: 'Restaurant',
   earnings_who_DISPATCH: 'Dispatch',

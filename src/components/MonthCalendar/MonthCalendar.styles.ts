@@ -3,8 +3,8 @@ import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
 export const styles = StyleSheet.create({
   container: {
-    borderRadius: radius['2xl'],
-    backgroundColor: color.card,
+    borderRadius: radius.lg,
+    backgroundColor: color.background,
     borderWidth: 1,
     borderColor: color.border,
     padding: space['3'],
@@ -26,8 +26,9 @@ export const styles = StyleSheet.create({
     opacity: 0.5,
   },
   monthTitle: {
-    fontSize: typeScale.h4.fontSize,
-    fontWeight: '600',
+    ...typeScale.h4,
+    flexShrink: 1,
+    textAlign: 'center',
     color: color.foreground,
   },
   week: {
@@ -35,23 +36,23 @@ export const styles = StyleSheet.create({
   },
   weekday: {
     flex: 1,
+    ...typeScale.caption,
     textAlign: 'center',
-    fontSize: typeScale.caption.fontSize,
     color: color['muted-foreground'],
     paddingVertical: space['1'],
   },
   cell: {
     flex: 1,
-    height: control.xl,
+    minHeight: control.xl,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,
   },
   cellSelected: {
-    backgroundColor: color.secondary,
+    backgroundColor: color.primary,
   },
   cellText: {
-    fontSize: typeScale['body-sm'].fontSize,
+    ...typeScale['body-sm'],
     color: color.foreground,
   },
   cellTextDisabled: {
@@ -61,6 +62,7 @@ export const styles = StyleSheet.create({
   },
   cellTextSelected: {
     fontWeight: '700',
+    color: color['primary-foreground'],
   },
   dot: {
     width: 5,
@@ -68,6 +70,9 @@ export const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: color['chart-3'],
     marginTop: 2,
+  },
+  dotSelected: {
+    backgroundColor: color['primary-foreground'],
   },
   dotHidden: {
     backgroundColor: 'transparent',

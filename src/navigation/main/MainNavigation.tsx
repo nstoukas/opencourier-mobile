@@ -4,7 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Tabs } from '../tabs/TabNavigation';
 import { ShiftsScreen } from '@app/screens/Shifts/Shifts';
 import { Complaints } from '@app/screens/Complaints/Complaints';
-import { PayoutActivity } from '@app/screens/PayoutActivity/PayoutActivity';
+import { Statements } from '@app/screens/Statements/Statements';
 import { LicencesScreen } from '@app/screens/Licences/Licences';
 import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
 import { LanguageScreen } from '@app/screens/SettingsStack/Language/Language';
@@ -63,8 +63,8 @@ export const MainStack = () => {
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen
-        name={MainScreens.PayoutActivity}
-        component={PayoutActivity}
+        name={MainScreens.Statements}
+        component={Statements}
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen

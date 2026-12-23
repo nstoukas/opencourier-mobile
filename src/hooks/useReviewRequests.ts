@@ -15,7 +15,7 @@ import {
 import { useReviewSeen } from '@app/services/reviewSeen';
 import { showDialog } from '@app/services/dialog';
 import { ReviewRequest } from '@app/types/types';
-import { findOpenReview } from '@app/utilities/openReview';
+import { findReviewOf } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { serverMessage } from './useMoveDropoffPin';
@@ -61,14 +61,14 @@ export const useHasNewReviewAnswer = (): boolean => {
   );
 };
 
-// Row 229: the open review request about this delivery, if the rider has one, for the job page. Its
+// Row 229: the rider's newest review request about this delivery that they did not withdraw, for the job page. Its
 // key starts with the list's, so sending or withdrawing (both invalidate `reviewRequests`) reads it
 // again. Never saved to disk, like the list: an open request may have been answered since.
-export const useOpenReview = (deliveryId: string) =>
+export const useReviewOf = (deliveryId: string) =>
   useQuery({
-    queryKey: [QueryKeys.reviewRequests, 'openFor', deliveryId],
+    queryKey: [QueryKeys.reviewRequests, 'about', deliveryId],
     queryFn: () =>
-      findOpenReview(deliveryId, page =>
+      findReviewOf(deliveryId, page =>
         services.reviewService.getReviewRequests(page, REVIEW_MAX_PAGE_SIZE),
       ),
     staleTime: 0,

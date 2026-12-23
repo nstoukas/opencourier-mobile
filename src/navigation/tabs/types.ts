@@ -20,7 +20,7 @@ export type TabParamList = {
 /**
  * The tabs sit inside the main stack, so a tab can navigate to either.
  * CompositeNavigationProp unions the two, which is what lets Earnings push the stack
- * screens EarningsDelivery / PayoutActivity without TypeScript rejecting the route name.
+ * screens EarningsDelivery / Statements without TypeScript rejecting the route name.
  */
 type TabNavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<TabParamList>,

@@ -328,13 +328,10 @@ const translations: typeof en = {
   session_notice_ok: 'Εντάξει',
   // Spec 0050 (row 76, AC-8): monthly statements on Earnings.
   statements_title: 'Μηνιαίες εκκαθαρίσεις',
-  statements_note:
-    'Κάθε ολοκληρωμένος μήνας σε PDF για ανάγνωση ή σε CSV για υπολογισμούς: κάθε παραγγελία με τα μέρη της αμοιβής της, τα σύνολα και οι ώρες σας. Είναι το αρχείο της εργασίας σας, όχι τιμολόγιο.',
-  statements_none:
-    'Η πρώτη σας εκκαθάριση θα έρθει μετά τον πρώτο ολόκληρο μήνα σας.',
-  statements_failed: 'Δεν ήταν δυνατό να ανοίξει η εκκαθάριση. Δοκιμάστε ξανά.',
-  statements_load_failed:
-    'Δεν ήταν δυνατή η φόρτωση των εκκαθαρίσεών σας. Σύρετε προς τα κάτω για νέα προσπάθεια.',
+  statements_note: 'Αρχείο της εργασίας σας, όχι τιμολόγιο.',
+  statements_none: 'Καμία εκκαθάριση ακόμη',
+  statements_failed: 'Δεν ήταν δυνατό να ανοίξει η εκκαθάριση',
+  statements_load_failed: 'Οι εκκαθαρίσεις δεν φορτώθηκαν',
   statements_open: 'Εκκαθάριση {{month}} σε {{format}}',
   account_change_statement:
     'Ο συνεταιρισμός κατέβασε την εκκαθάρισή σας: {{month}}',
@@ -390,23 +387,15 @@ const translations: typeof en = {
     'Η σύνδεσή σας έληξε και η εφαρμογή σάς αποσύνδεσε. Συνδεθείτε ξανά για να λαμβάνετε παραγγελίες.',
   save: 'Αποθήκευση',
   // Spec 0054 (AC-8): four screen texts that were written straight into JSX.
-  payout_activity: 'Πληρωμές',
-  no_payout_activity: 'Καμία πληρωμή',
-  no_payout_activity_more:
-    'Δεν έχετε πρόσφατες πληρωμές.\nΚάντε μια διανομή για να αρχίσετε να πληρώνεστε.',
   licenses: 'Άδειες χρήσης',
   all_time: 'Από την αρχή',
   last_12_months: 'Τελευταίοι 12 μήνες',
   pay_tips_breakdown: '{{pay}} αμοιβή + {{tips}} φιλοδωρήματα',
   includes_tips: 'συμπ. {{tips}} φιλοδωρήματα',
-  delivery_details: 'Στοιχεία παραγγελίας',
-  total_earned: 'Σύνολο αποδοχών',
   piece_rate_pay: 'Αμοιβή ανά παραγγελία',
   tips: 'Φιλοδωρήματα',
-  picked_up_from: 'Παραλαβή από',
   delivered_to: 'Παράδοση σε',
   delivered_on: 'Ημερομηνία παράδοσης',
-  delivery_id: 'Κωδικός παραγγελίας',
   address_unknown: 'Η διεύθυνση δεν καταγράφηκε',
   delivery_not_found: 'Η παραγγελία δεν βρέθηκε',
   delivery_not_found_subtitle:
@@ -1048,8 +1037,7 @@ const translations: typeof en = {
   review_send_already_open:
     'Έχετε ήδη ανοιχτό αίτημα για αυτή την παραγγελία. Μπορείτε να το παρακολουθείτε στη σελίδα «Πώς λειτουργούν οι προτάσεις και η αμοιβή».',
   review_sent_title: 'Στάλθηκε',
-  review_from_delivery_hint:
-    'Πιστεύετε ότι η πρόταση ή η αμοιβή για αυτή την παραγγελία ήταν λάθος; Ένας άνθρωπος θα το ξανακοιτάξει.',
+  review_from_delivery_hint: 'Λάθος στην πρόταση ή στην αμοιβή;',
   review_list_failed:
     'Τα αιτήματά σας δεν ήταν δυνατό να φορτωθούν. Σύρετε προς τα κάτω για νέα προσπάθεια.',
   review_general: 'γενικό',
@@ -1076,8 +1064,7 @@ const translations: typeof en = {
   review_notice_title: 'Το αίτημα επανεξέτασής σας απαντήθηκε',
   // Spec 0052 (row 83): complaints both ways, with no ratings. Never a count of a rider's complaints.
   complaints: 'Παράπονα',
-  complaint_from_delivery_hint:
-    'Πρόβλημα με το κατάστημα ή τον πελάτη σε αυτή την παραγγελία; Ενημερώστε τον συνεταιρισμό.',
+  complaint_from_delivery_hint: 'Για το κατάστημα ή τον πελάτη',
   complaint_file: 'Υποβολή παραπόνου',
   complaint_title: 'Υποβολή παραπόνου',
   complaint_intro: 'Σχετικά με: {{delivery}}. Ποιον αφορά;',
@@ -1235,7 +1222,6 @@ const translations: typeof en = {
   time_worked_not_in_shift:
     '{{amount}} για εργασία εκτός καταγεγραμμένης βάρδιας',
   time_worked_shift: '{{start}} – {{end}}',
-  time_worked_shift_open: 'Έναρξη {{start}}, ακόμη ανοιχτή',
   time_worked_started_before: 'Ξεκίνησε πριν από αυτές τις ημέρες',
   time_worked_break: 'Διάλειμμα {{start}} – {{end}}',
   time_worked_break_under_a_minute: 'Διάλειμμα {{start}}, κάτω από ένα λεπτό',
@@ -1271,6 +1257,17 @@ const translations: typeof en = {
   how_time_worked: 'Πώς μετράται ο χρόνος εργασίας σας',
   // Spec 0042: the Earnings screen, the job detail and its timeline. English only until row 47.
   how_earnings_figures: 'Πώς υπολογίζονται τα στοιχεία των αποδοχών σας',
+  loading: 'Φόρτωση',
+  statements_none_line: 'Η πρώτη θα έρθει μετά τον πρώτο ολόκληρο μήνα σας.',
+  earnings_refresh_failed: 'Η ανανέωση απέτυχε',
+  earnings_some_days_missing: 'Κάποιες ημέρες της εβδομάδας δεν φορτώθηκαν',
+  earnings_some_days_missing_line: 'Το σύνολο τις μετρά κι αυτές.',
+  earnings_days: 'Ημέρες',
+  earnings_shift: 'Βάρδια {{start}} – {{end}}',
+  earnings_shift_open: 'Βάρδια από {{start}}, μέχρι στιγμής',
+  earnings_order: 'Παραγγελία {{code}}',
+  earnings_pay_title: 'Αμοιβή',
+  earnings_fee_km: '{{what}}, {{km}}',
   earnings_mode_day: 'Ημέρα',
   earnings_mode_week: 'Εβδομάδα',
   earnings_today: 'Σήμερα, {{day}}',
@@ -1301,12 +1298,9 @@ const translations: typeof en = {
   earnings_continues_from: 'Συνέχεια από {{day}}',
   earnings_older_ask_coop: 'Για παλαιότερη εργασία, ρωτήστε τον συνεταιρισμό.',
   earnings_needs_connection:
-    'Αυτές οι ημέρες δεν έχουν ανοιχτεί ακόμη σε αυτό το τηλέφωνο. Χρειάζονται σύνδεση για να φορτωθούν. Σύρετε προς τα κάτω για νέα προσπάθεια.',
-  earnings_as_of: 'Δεν υπάρχει σύνδεση. Τελευταία ενημέρωση: {{time}}.',
-  earnings_refresh_failed_as_of:
-    'Η ανανέωση απέτυχε. Τελευταία ενημέρωση: {{time}}.',
-  earnings_could_not_load_days:
-    'Αυτές οι ημέρες δεν ήταν δυνατό να φορτωθούν. Σύρετε προς τα κάτω για νέα προσπάθεια.',
+    'Αυτές οι ημέρες δεν έχουν ανοιχτεί ακόμη σε αυτό το τηλέφωνο.',
+  earnings_as_of: 'Τελευταία ενημέρωση: {{time}}',
+  earnings_could_not_load_days: 'Αυτές οι ημέρες δεν ήταν δυνατό να φορτωθούν',
   earnings_end_cancelled_after_pickup: 'Ακυρώθηκε μετά την παραλαβή',
   earnings_end_cancelled: 'Ακυρώθηκε',
   earnings_end_removed: 'Αποδεσμευτήκατε',
@@ -1321,28 +1315,23 @@ const translations: typeof en = {
     'Δεν είναι μία από τις παραγγελίες σας των τελευταίων 2 μηνών.',
   earnings_no_connection: 'Δεν υπάρχει σύνδεση',
   earnings_detail_needs_connection:
-    'Αυτή η παραγγελία δεν έχει ανοιχτεί ακόμη σε αυτό το τηλέφωνο. Χρειάζεται σύνδεση για να φορτωθεί. Σύρετε προς τα κάτω για νέα προσπάθεια.',
+    'Αυτή η παραγγελία δεν έχει ανοιχτεί ακόμη σε αυτό το τηλέφωνο.',
   earnings_detail_could_not_load: 'Η παραγγελία δεν ήταν δυνατό να φορτωθεί',
-  earnings_pull_to_retry: 'Σύρετε προς τα κάτω για νέα προσπάθεια.',
   earnings_base_fee: 'Βασική αμοιβή',
   earnings_distance_fee: 'Αμοιβή απόστασης',
   earnings_delivery_pay: 'Αμοιβή διανομής',
   earnings_reason_minutes: '{{reason}} ({{minutes}} λ.)',
   earnings_added_later: '{{what}}, προστέθηκε αργότερα ({{day}})',
   earnings_total: 'Σύνολο',
-  earnings_dropoff_area: 'Περιοχή παράδοσης',
   // Spec 0078 (AC-5): the same words as in the portal and admin.
   earnings_customer_erased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
   // Spec 0078 (AC-7): where someone's words were in an old complaint or request.
   text_erased: '(το κείμενο διαγράφηκε)',
-  earnings_paid_km: 'Αμειβόμενα km',
-  earnings_your_job: 'Η παραγγελία σας, {{day}} {{time}}',
   // Row 230: the day a job's pay counts on in Earnings, and why. The date follows a colon, so no
   // preposition is needed ("στις 1 Δεκ" was wrong on the 1st of a month).
   earnings_pay_day: 'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: {{day}}',
   earnings_job_wait: 'αναμονή παραλαβής {{minutes}} λ.',
   earnings_timeline: 'Τι έγινε',
-  earnings_event_by: '{{what}} · {{who}}',
   earnings_who_YOU: 'Εσείς',
   earnings_who_RESTAURANT: 'Κατάστημα',
   earnings_who_DISPATCH: 'Συντονισμός',

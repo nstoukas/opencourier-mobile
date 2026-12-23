@@ -16,7 +16,8 @@ export enum MainScreens {
   Complaints = 'Complaints',
   // Location and notifications, once after a login (row 17, spec 0039, AC-15).
   Permissions = 'Permissions',
-  PayoutActivity = 'PayoutActivity',
+  // Spec 0090: the monthly statements, from Earnings.
+  Statements = 'Statements',
   Licences = 'Licences',
   // Spec 0078 (AC-25): the riders' privacy notice, from Account.
   PrivacyNotice = 'PrivacyNotice',
@@ -50,7 +51,7 @@ export type MainStackParamList = {
   Shifts: undefined;
   Complaints: undefined;
   Permissions: undefined;
-  PayoutActivity: undefined;
+  Statements: undefined;
   Licences: undefined;
   PrivacyNotice: undefined;
   LanguageScreen: undefined;

@@ -1,458 +1,355 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
   RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import moment from 'moment';
-import { styles } from './EarningsDelivery.styles';
-import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import LinearGradient from 'react-native-linear-gradient';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@app/styles/colors';
 import { useTranslation } from 'react-i18next';
-import { detailFailureOf, useEarningsDelivery } from '@app/hooks/useEarnings';
-import { formatCurrencyFromCents } from '@app/utilities/currency';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { REASON_KEYS } from '@app/components/TimeWorkedSection/TimeWorkedSection';
+import moment from 'moment';
+import { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
+import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
+import { EraserIcon } from 'phosphor-react-native/src/icons/Eraser';
+import { QuestionIcon } from 'phosphor-react-native/src/icons/Question';
+import { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
+import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
+import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { Icon } from '@app/components/Icon/Icon';
+import { JobTimeline } from '@app/components/JobTimeline/JobTimeline';
+import { LoadingBlocks } from '@app/components/LoadingBlocks/LoadingBlocks';
+import { PayLines } from '@app/components/PayLines/PayLines';
+import { ReviewBox } from '@app/components/ReviewBox/ReviewBox';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { SettingRow } from '@app/components/SettingRow/SettingRow';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { WhyYouSection } from '@app/components/WhyYouSection/WhyYouSection';
+import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
+import { detailFailureOf, useEarningsDelivery } from '@app/hooks/useEarnings';
 import {
-  EarningsDeliveryDetail,
-  EarningsTimelineLine,
-} from '@app/types/earnings';
+  useReviewOf,
+  useWithdrawReviewRequest,
+} from '@app/hooks/useReviewRequests';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { EarningsDeliveryDetail } from '@app/types/earnings';
+import { formatCurrencyFromCents } from '@app/utilities/currency';
+import { dayLabel } from '@app/utilities/dateLabels';
 import {
-  endLabelKey,
   asOfLabel,
-  formatKm,
+  endLabelKey,
   payDayOf,
   waitMinutes,
 } from '@app/utilities/earnings';
 import { orderCodeOf } from '@app/utilities/jobCard';
-import { coopClock, coopDate } from '@app/utilities/timeWorked';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
-import {
-  useOpenReview,
-  useWithdrawReviewRequest,
-} from '@app/hooks/useReviewRequests';
+import { coopClock, coopDate } from '@app/utilities/timeWorked';
+import { pageStyles } from '@app/styles/page';
+import { color, radius, space, typeScale } from '@app/styles/theme';
 
 type Props = MainScreenProp<MainScreens.EarningsDelivery>;
 
-// Spec 0042 (AC-10, AC-11): one delivery as this rider held it. The pay breakdown, line by line in
-// cents from the records, adds up to the total; the timeline shows what happened, in fixed words, with
-// who acted only as "You", "Restaurant", "Dispatch" or "System". Never another rider, the customer, an
-// amount on the timeline, or an event's own message: the server sends none of them.
+type HeldJob = EarningsDeliveryDetail['jobs'][number];
 
-/** One label/value line. Separators sit between rows, never above the first one. */
-const DetailRow = ({
-  label,
-  value,
-  strong,
-  first,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-  first?: boolean;
-}) => (
-  <>
-    {!first && <View style={styles.rowSeparator} />}
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, strong && styles.rowValueStrong]}>
-        {value}
-      </Text>
-    </View>
-  </>
-);
+const dayOf = (iso: string) => coopDate(Date.parse(iso));
+const clock = (iso: string) => coopClock(Date.parse(iso));
 
-// The drop off area. Spec 0078 (AC-5): once the customer's details are erased, the area is all that is kept of them.
-const DropoffAreaRow = ({ detail }: { detail: EarningsDeliveryDetail }) => {
-  const { t } = useTranslation();
-  return (
-    <>
-      <DetailRow
-        label={t('translations:earnings_dropoff_area')}
-        value={detail.dropoffArea ?? '—'}
-      />
-      {detail.customerErasedAt ? (
-        <Text style={styles.underRow} testID="earnings-customer-erased">
-          {t('translations:earnings_customer_erased')}
-        </Text>
-      ) : null}
-    </>
-  );
+// "Tuesday 22 Dec, 20:14 to 20:26", with the end's day when it is another one; no end while it is held.
+const heldFromTo = (
+  job: HeldJob,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  const start = `${dayLabel(dayOf(job.acceptedAt))}, ${clock(job.acceptedAt)}`;
+  if (!job.endedAt) {
+    return start;
+  }
+  const end =
+    dayOf(job.endedAt) === dayOf(job.acceptedAt)
+      ? clock(job.endedAt)
+      : `${moment(dayOf(job.endedAt), 'YYYY-MM-DD').format('D MMM')}, ${clock(
+          job.endedAt,
+        )}`;
+  return t('translations:time_worked_shift', { start, end });
 };
 
-const clock = (iso: string) => coopClock(Date.parse(iso));
-const day = (iso: string) =>
-  moment(coopDate(Date.parse(iso)), 'YYYY-MM-DD').format('D MMM');
+// Row 230: the accept day this pay counts on in Earnings. None while the rider still holds the job or when
+// nothing was earned: the line would name a day for pay that does not exist yet, or at all.
+const payDayFor = (detail: EarningsDeliveryDetail): string | null =>
+  detail.breakdown.totalCents > 0 &&
+  !detail.jobs.some(job => job.endLabel === 'IN_PROGRESS')
+    ? payDayOf(detail.jobs)
+    : null;
 
-// Decision 75.18: a label per event type in the translations; a type with none (a new one) reads
-// "Update" rather than breaking the screen. `showDay` puts the day before the time when this line falls
-// on another day than the line before it (a review or a payment can come days after the job).
-const TimelineRow = ({
-  line,
-  showDay,
+// Which day the pay counts on is only a question when there is more than one day to choose from.
+const payDayInDoubt = (jobs: HeldJob[]): boolean =>
+  jobs.length > 1 ||
+  jobs.some(
+    job => !!job.endedAt && dayOf(job.endedAt) !== dayOf(job.acceptedAt),
+  );
+
+// The money, where from and to, and each time the rider held the order (AC-13, AC-14).
+const JobTop = ({
+  detail,
+  payDay,
 }: {
-  line: EarningsTimelineLine;
-  showDay: boolean;
+  detail: EarningsDeliveryDetail;
+  payDay: string | null;
 }) => {
   const { t } = useTranslation();
-  const what = line.anotherRider
-    ? t('translations:earnings_event_another_rider')
-    : t(`translations:earnings_event_${line.type}`, {
-        defaultValue: t('translations:earnings_event_update'),
-      });
   return (
-    <View style={styles.timelineLine} testID="earnings-timeline-line">
-      <Text style={styles.timelineTime}>
-        {showDay ? `${day(line.at)}, ${clock(line.at)}` : clock(line.at)}
+    <View style={styles.top}>
+      <Text style={styles.total}>
+        {formatCurrencyFromCents(
+          detail.breakdown.totalCents,
+          detail.currencyCode,
+        )}
       </Text>
-      <Text style={styles.timelineText}>
-        {line.who
-          ? t('translations:earnings_event_by', {
-              what,
-              who: t(`translations:earnings_who_${line.who}`),
-            })
-          : what}
+      <Text style={pageStyles.body}>
+        {withRoomForAccent(
+          t('translations:earnings_job_places', {
+            from: detail.pickupName,
+            to: detail.dropoffArea ?? '—',
+          }),
+        )}
       </Text>
+      {detail.jobs.map(job => (
+        <View key={job.acceptedAt} testID="earnings-held">
+          <Text style={pageStyles.note}>{heldFromTo(job, t)}</Text>
+          <Text style={pageStyles.small}>
+            {[
+              t('translations:earnings_minutes', { minutes: job.minutes }),
+              job.pickupWaitSeconds === null
+                ? null
+                : t('translations:earnings_job_wait', {
+                    minutes: waitMinutes(job.pickupWaitSeconds),
+                  }),
+              t(`translations:${endLabelKey(job)}`),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      ))}
+      {payDay && payDayInDoubt(detail.jobs) ? (
+        <Text style={pageStyles.small} testID="earnings-pay-day">
+          {withRoomForAccent(
+            t('translations:earnings_pay_day', { day: payDay }),
+          )}
+        </Text>
+      ) : null}
+      {/* Spec 0078 (AC-5): once the customer's details are erased, the area is all that is kept of them. */}
+      {detail.customerErasedAt ? (
+        <View
+          style={styles.erased}
+          accessible
+          testID="earnings-customer-erased">
+          <Icon icon={EraserIcon} size={16} tone="muted-foreground" />
+          <Text style={[pageStyles.small, styles.erasedWords]}>
+            {t('translations:earnings_customer_erased')}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 };
 
+// Specs 0042 (AC-10, AC-11) and 0090: one delivery as this rider held it: what it paid, why it came to them,
+// what happened, and how to ask a person to look again.
 export const EarningsDelivery = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const bottom = usePageBottom();
   const { deliveryId } = route.params;
-  const {
-    data,
-    error,
-    isLoading,
-    isError,
-    failureCount,
-    failureReason,
-    refetch,
-    dataUpdatedAt,
-  } = useEarningsDelivery(deliveryId);
-  // Row 229: the rider's open review request about this delivery, if any, and its Withdraw.
-  const openReview = useOpenReview(deliveryId);
+  const job = useEarningsDelivery(deliveryId);
+  // Row 229: the rider's own review request about this delivery, if any, and its Withdraw.
+  const review = useReviewOf(deliveryId);
   const { confirmWithdraw, isPending: withdrawing } =
     useWithdrawReviewRequest();
   // Only the rider's own pull shows the spinner; background refetches and retries do not.
   const [pulling, setPulling] = useState(false);
-  const onRefresh = () => {
+  const refresh = () => {
     setPulling(true);
-    // The pull reads the open review again too, but the spinner follows the job itself.
-    openReview.refetch();
-    refetch().finally(() => setPulling(false));
+    // The pull reads the review request again too, but the spinner follows the job itself.
+    review.refetch();
+    job.refetch().finally(() => setPulling(false));
   };
+  // Row 230: the order code the job card showed, never the long id.
+  const orderCode = `#${orderCodeOf(deliveryId)}`;
+  const detail = job.data;
 
-  const body = () => {
-    if (isLoading) {
-      return <ActivityIndicator />;
-    }
-
-    // A failed refetch over data already loaded keeps showing it, with how old it is (AC-13). With no
-    // data, say why: no signal and never opened on this phone, not this rider's job (a 404), or any
-    // other answer from the server.
-    if (!data) {
-      const failure = detailFailureOf(error);
-      const [title, subtitle] =
-        failure === 'noConnection'
-          ? ['earnings_no_connection', 'earnings_detail_needs_connection']
-          : failure === 'notFound'
-          ? ['delivery_not_found', 'earnings_detail_not_found']
-          : ['earnings_detail_could_not_load', 'earnings_pull_to_retry'];
+  // With nothing to show, say why: no signal and never opened on this phone, not this rider's job (a 404), or
+  // any other answer from the server.
+  const couldNotLoad = () => {
+    const failure = detailFailureOf(job.error);
+    if (failure === 'notFound') {
       return (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{t(`translations:${title}`)}</Text>
-          <Text style={styles.emptySubtitle}>
-            {t(`translations:${subtitle}`)}
-          </Text>
-        </View>
+        <EmptyPage
+          icon={QuestionIcon}
+          title={t('translations:delivery_not_found')}
+          line={t('translations:earnings_detail_not_found')}
+          testID="earnings-job-not-found"
+        />
       );
     }
+    const offline = failure === 'noConnection';
+    return (
+      <EmptyPage
+        icon={offline ? CloudSlashIcon : WarningCircleIcon}
+        title={t(
+          offline
+            ? 'translations:earnings_no_connection'
+            : 'translations:earnings_detail_could_not_load',
+        )}
+        line={
+          offline
+            ? t('translations:earnings_detail_needs_connection')
+            : undefined
+        }
+        button={{
+          title: t('translations:removal_try_again'),
+          onPress: refresh,
+        }}
+        testID="earnings-job-failed"
+      />
+    );
+  };
 
-    const money = (cents: number) =>
-      formatCurrencyFromCents(cents, data.currencyCode);
-    const { breakdown } = data;
-    const firstJob = data.jobs[0];
-    // Row 230: a short label for this job ("R101 Kitchen · #tz8n38"), for the review request and the
-    // complaint: the order code the job card showed, not a date (the pay day has its own line).
-    const orderCode = `#${orderCodeOf(data.deliveryId)}`;
-    const deliveryLabel = `${data.pickupName} · ${orderCode}`;
-    // Row 230: "4 Dec", the accept day this pay counts on in Earnings; null with no job.
-    // Null too while the rider still holds the job, or when nothing was earned (review ruling):
-    // the line would name a day for pay that does not exist yet, or at all.
-    const stillHeld = data.jobs.some(job => job.endLabel === 'IN_PROGRESS');
-    const payDay =
-      breakdown.totalCents > 0 && !stillHeld ? payDayOf(data.jobs) : null;
-    // Row 229: null when the rider has no open request about this delivery (or it is still loading).
-    const open = openReview.data ?? null;
-
+  const page = (shown: EarningsDeliveryDetail) => {
+    const payDay = payDayFor(shown);
+    // For the review request and the complaint: "R101 Kitchen · #tz8n38".
+    const deliveryLabel = `${shown.pickupName} · ${orderCode}`;
+    const offline =
+      detailFailureOf(job.error ?? job.failureReason) === 'noConnection';
     return (
       <>
-        {/* The note shows from the first failed try, not after every retry (`failureCount`); "No
-            connection" only when the server never answered (AC-13). */}
-        {(isError || failureCount > 0) && (
-          <Text style={styles.note} testID="earnings-as-of">
-            {t(
-              detailFailureOf(error ?? failureReason) === 'noConnection'
-                ? 'translations:earnings_as_of'
-                : 'translations:earnings_refresh_failed_as_of',
-              { time: asOfLabel(dataUpdatedAt) },
-            )}
-          </Text>
-        )}
-        <View style={styles.card}>
-          <Text style={styles.total}>{money(breakdown.totalCents)}</Text>
-          <Text style={styles.totalLabel}>
-            {t('translations:total_earned')}
-          </Text>
-          {/* Row 230: which day this pay counts on in Earnings, and why (the day it was accepted). */}
-          {payDay && (
-            <Text style={styles.totalLabel} testID="earnings-pay-day">
-              {t('translations:earnings_pay_day', { day: payDay })}
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.card} testID="earnings-breakdown">
-          {breakdown.baseFeeCents !== null &&
-          breakdown.distanceFeeCents !== null ? (
-            <>
-              <DetailRow
-                label={t('translations:earnings_base_fee')}
-                value={money(breakdown.baseFeeCents)}
-                first
-              />
-              <DetailRow
-                label={t('translations:earnings_distance_fee')}
-                value={money(breakdown.distanceFeeCents)}
-              />
-            </>
-          ) : (
-            <DetailRow
-              label={t('translations:earnings_delivery_pay')}
-              value={money(breakdown.deliveryPayCents)}
-              first
-            />
-          )}
-          <DetailRow
-            label={t('translations:tips')}
-            value={money(breakdown.tipsCents)}
-          />
-          {breakdown.compensations.map((c, index) => {
-            const reason = REASON_KEYS[c.reason]
-              ? t(`translations:${REASON_KEYS[c.reason]}`)
-              : c.reason;
-            const withMinutes =
-              c.waitMinutes !== null
-                ? t('translations:earnings_reason_minutes', {
-                    reason,
-                    minutes: c.waitMinutes,
-                  })
-                : reason;
-            // Spec 0068 (AC-5): a payout settled because the rider delivered this order after all: listed, at 0.
-            const shown =
-              c.settledAmountCents !== undefined &&
-              c.settledAmountCents !== null
-                ? t('translations:earnings_settled', { what: withMinutes })
-                : withMinutes;
-            return (
-              <DetailRow
-                key={`${c.reason}-${c.createdAt}-${index}`}
-                label={
-                  c.addedLater
-                    ? t('translations:earnings_added_later', {
-                        what: shown,
-                        day: day(c.createdAt),
-                      })
-                    : shown
-                }
-                value={money(c.amountCents)}
-              />
-            );
-          })}
-          <DetailRow
-            label={t('translations:earnings_total')}
-            value={money(breakdown.totalCents)}
-            strong
-          />
-        </View>
-
-        {/* Spec 0045 (row 14): why this job came to you, under the pay breakdown. */}
-        <WhyYouSection
-          whyYou={data.whyYou ?? null}
-          money={money}
-          onHowItWorks={() => navigation.navigate(MainScreens.HowItWorks)}
-        />
-
-        <View style={styles.card}>
-          {/* Row 230: the job named by the code its card showed (`orderCodeOf`), never the long id. */}
-          <DetailRow
-            label={t('translations:delivery_id')}
-            value={orderCode}
-            first
-          />
-          <DetailRow
-            label={t('translations:picked_up_from')}
-            value={data.pickupName}
-          />
-          <DropoffAreaRow detail={data} />
-          <DetailRow
-            label={t('translations:earnings_paid_km')}
-            value={formatKm(data.paidKm)}
-          />
-          {data.jobs.map(job => (
-            <DetailRow
-              key={job.acceptedAt}
-              label={t('translations:earnings_your_job', {
-                day: day(job.acceptedAt),
-                time: clock(job.acceptedAt),
-              })}
-              value={[
-                t('translations:earnings_minutes', { minutes: job.minutes }),
-                job.pickupWaitSeconds === null
-                  ? null
-                  : t('translations:earnings_job_wait', {
-                      minutes: waitMinutes(job.pickupWaitSeconds),
-                    }),
-                t(`translations:${endLabelKey(job)}`),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            />
-          ))}
-        </View>
-
-        <View style={styles.card} testID="earnings-timeline">
-          <Text style={styles.cardTitle} accessibilityRole="header">
-            {t('translations:earnings_timeline')}
-          </Text>
-          {data.timeline.map((line, index) => {
-            // The first line shows its day when it is not the first job's accept day.
-            const before = data.timeline[index - 1]?.at ?? firstJob?.acceptedAt;
-            const showDay =
-              !!before &&
-              coopDate(Date.parse(line.at)) !== coopDate(Date.parse(before));
-            return (
-              <TimelineRow
-                key={`${line.at}-${line.type}-${index}`}
-                line={line}
-                showDay={showDay}
-              />
-            );
-          })}
-        </View>
-
-        {/* Spec 0038 (AC-1), kept by spec 0042 (AC-10): ask a person to look again at this delivery.
-            Row 229: an open request about it shows here instead, with its due date and Withdraw, so the
-            page never offers a second one. */}
-        <View style={styles.card} testID="earnings-review">
-          {open ? (
-            <>
-              <Text style={styles.cardTitle} accessibilityRole="header">
-                {t('translations:review_open_title')}
-              </Text>
-              {open.overdue ? (
-                <Text style={styles.reviewOverdue}>
-                  {t('translations:review_overdue')}
-                </Text>
-              ) : (
-                <Text style={styles.rowLabel}>
-                  {withRoomForAccent(
-                    t('translations:review_due', {
-                      when: `${day(open.dueAt)}, ${clock(open.dueAt)}`,
-                    }),
-                  )}
-                </Text>
+        <View style={styles.content}>
+          {/* The note shows from the first failed try, not after every retry (`failureCount`); "No connection"
+              only when the server never answered (spec 0042, AC-13). */}
+          {job.isError || job.failureCount > 0 ? (
+            <StatusBox
+              tone="yellow"
+              icon={offline ? CloudSlashIcon : ArrowsClockwiseIcon}
+              title={t(
+                offline
+                  ? 'translations:earnings_no_connection'
+                  : 'translations:earnings_refresh_failed',
               )}
-              <View style={styles.reviewButton}>
-                <Button
-                  type={ButtonType.gray}
-                  title={t('translations:review_withdraw')}
-                  disabled={withdrawing}
-                  onPress={() => confirmWithdraw(open.id)}
-                />
-              </View>
-            </>
-          ) : (
-            <>
-              <Text style={styles.rowLabel}>
-                {t('translations:review_from_delivery_hint')}
-              </Text>
-              <View style={styles.reviewButton}>
-                {/* Until the rider's requests have been read once, the button waits, so it never
-                    flashes up and then turns into the open request. If they cannot be read (no
-                    signal), the button shows as before and the server still refuses a second. */}
-                {openReview.isLoading ? (
-                  <ActivityIndicator
-                    testID="earnings-review-loading"
-                    accessibilityLabel={t('translations:review_open_loading')}
-                  />
-                ) : (
-                  <Button
-                    type={ButtonType.gray}
-                    title={t('translations:review_ask')}
-                    onPress={() =>
-                      navigation.navigate(MainScreens.RequestReview, {
-                        deliveryId: data.deliveryId,
-                        deliveryLabel,
-                        payDay: payDay ?? undefined,
-                      })
-                    }
-                  />
-                )}
-              </View>
-            </>
-          )}
-        </View>
-
-        {/* Spec 0052 (AC-2): complain about this job's restaurant or customer. Only the co-op reads it. */}
-        <View style={styles.card}>
-          <Text style={styles.rowLabel}>
-            {t('translations:complaint_from_delivery_hint')}
-          </Text>
-          <View style={styles.reviewButton}>
-            <Button
-              type={ButtonType.gray}
-              title={t('translations:complaint_file')}
-              onPress={() =>
-                navigation.navigate(MainScreens.FileComplaint, {
-                  deliveryId: data.deliveryId,
-                  deliveryLabel,
-                })
-              }
+              line={t('translations:earnings_as_of', {
+                time: asOfLabel(job.dataUpdatedAt),
+              })}
+              announce
+              testID="earnings-as-of"
             />
-          </View>
+          ) : null}
+          {review.data ? (
+            <ReviewBox
+              review={review.data}
+              withdrawing={withdrawing}
+              onWithdraw={() => review.data && confirmWithdraw(review.data.id)}
+            />
+          ) : null}
+          <JobTop detail={shown} payDay={payDay} />
+          <PayLines detail={shown} />
+          <WhyYouSection
+            whyYou={shown.whyYou ?? null}
+            money={cents => formatCurrencyFromCents(cents, shown.currencyCode)}
+            onHowItWorks={() => navigation.navigate(MainScreens.HowItWorks)}
+          />
+          <JobTimeline
+            timeline={shown.timeline}
+            startedAt={shown.jobs[0]?.acceptedAt}
+          />
         </View>
+        {/* Row 229: never a second request while one is open. Until the requests have been read once the row
+            waits; if they cannot be read it works, and the server still refuses a second. */}
+        {review.data?.status === 'OPEN' ? null : (
+          <SettingRow
+            icon={ScalesIcon}
+            title={t('translations:review_ask')}
+            line={t(
+              review.isLoading
+                ? 'translations:review_open_loading'
+                : 'translations:review_from_delivery_hint',
+            )}
+            disabled={review.isLoading}
+            onPress={() =>
+              navigation.navigate(MainScreens.RequestReview, {
+                deliveryId,
+                deliveryLabel,
+                payDay: payDay ?? undefined,
+              })
+            }
+            testID="earnings-review-ask"
+          />
+        )}
+        {/* Spec 0052 (AC-2): only the co-op reads it. */}
+        <SettingRow
+          icon={WarningIcon}
+          title={t('translations:complaint_file')}
+          line={t('translations:complaint_from_delivery_hint')}
+          onPress={() =>
+            navigation.navigate(MainScreens.FileComplaint, {
+              deliveryId,
+              deliveryLabel,
+            })
+          }
+          testID="earnings-complaint"
+        />
       </>
     );
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        style={[styles.gradient, { height: top + 100 }]}
-        colors={Colors.offlineGradientArray}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:earnings_order', { code: orderCode })}
+        onBack={() => navigation.goBack()}
       />
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:delivery_details')}</Text>
-        </View>
-        <ScrollView
-          refreshControl={
-            <RefreshControl refreshing={pulling} onRefresh={onRefresh} />
-          }>
-          {body()}
-        </ScrollView>
-      </ScreenSafeArea>
-    </View>
+      <ScrollView
+        contentContainerStyle={[styles.page, { paddingBottom: bottom }]}
+        refreshControl={
+          <RefreshControl refreshing={pulling} onRefresh={refresh} />
+        }>
+        {detail ? (
+          page(detail)
+        ) : job.isLoading ? (
+          <LoadingBlocks />
+        ) : (
+          couldNotLoad()
+        )}
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  page: {
+    flexGrow: 1,
+  },
+  content: {
+    gap: space['6'],
+    padding: space['4'],
+  },
+  top: {
+    gap: space['1'],
+  },
+  total: {
+    ...typeScale.amount,
+    color: color.foreground,
+  },
+  erased: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space['2'],
+    marginTop: space['2'],
+    paddingHorizontal: space['3'],
+    paddingVertical: space['1'],
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: color.input,
+    borderRadius: radius.md,
+  },
+  erasedWords: {
+    flex: 1,
+  },
+});

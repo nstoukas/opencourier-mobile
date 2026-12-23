@@ -12,9 +12,9 @@ import { styles } from './MonthCalendar.styles';
 // library. A day with work or money carries a dot; days before the rider's reach and after today
 // cannot be picked. Which day a pick shows (the day, or its week) is the screen's business.
 
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map(day =>
-  moment().isoWeekday(day).format('dd'),
-);
+// Worked out as it draws, so the names follow the app's language.
+const weekdays = () =>
+  [1, 2, 3, 4, 5, 6, 7].map(day => moment().isoWeekday(day).format('dd'));
 
 type Props = {
   // YYYY-MM, the month on show.
@@ -83,7 +83,7 @@ export const MonthCalendar = ({
         </TouchableOpacity>
       </View>
       <View style={styles.week}>
-        {WEEKDAYS.map(name => (
+        {weekdays().map(name => (
           <Text key={name} style={styles.weekday}>
             {name}
           </Text>
@@ -121,7 +121,11 @@ export const MonthCalendar = ({
                   {Number(date.slice(8))}
                 </Text>
                 <View
-                  style={[styles.dot, !marked.has(date) && styles.dotHidden]}
+                  style={[
+                    styles.dot,
+                    isSelected && styles.dotSelected,
+                    !marked.has(date) && styles.dotHidden,
+                  ]}
                 />
               </TouchableOpacity>
             );
