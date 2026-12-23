@@ -192,7 +192,7 @@ export const Earnings = ({ navigation }: Props) => {
       .filter(job => jobDate(job) === date)
       .sort((a, b) => (a.acceptedAt < b.acceptedAt ? 1 : -1));
     const shifts = shiftsOnDay(merged.shifts, date, Date.now()).map(shift => (
-      <ShiftJobs key={shift.startedAt} shift={shift} date={date}>
+      <ShiftJobs key={shift.startedAt} shift={shift}>
         {shift.jobs.map(jobRow)}
       </ShiftJobs>
     ));
@@ -305,6 +305,18 @@ export const Earnings = ({ navigation }: Props) => {
   const recordedFromDay = merged.recordedFrom
     ? coopDate(Date.parse(merged.recordedFrom))
     : null;
+  // Why older days are empty, or cannot be opened.
+  const notes: string[] = [];
+  if (recordedFromDay && first < recordedFromDay) {
+    notes.push(
+      t('translations:time_worked_recorded_from', {
+        date: moment(recordedFromDay, 'YYYY-MM-DD').format('D MMM YYYY'),
+      }),
+    );
+  }
+  if (loaded.length > 0 && reachFrom && first <= reachFrom) {
+    notes.push(t('translations:earnings_older_ask_coop'));
+  }
 
   const body = () => {
     if (loaded.length === 0) {
@@ -420,22 +432,13 @@ export const Earnings = ({ navigation }: Props) => {
         {mode === 'week' && coop.data ? (
           <CoopWeek totals={coop.data} currencyCode={merged.currencyCode} />
         ) : null}
-        {loaded.length > 0 ? (
+        {notes.length > 0 ? (
           <View style={styles.quiet}>
-            {recordedFromDay && first < recordedFromDay ? (
-              <Text style={pageStyles.small}>
-                {t('translations:time_worked_recorded_from', {
-                  date: moment(recordedFromDay, 'YYYY-MM-DD').format(
-                    'D MMM YYYY',
-                  ),
-                })}
+            {notes.map(note => (
+              <Text key={note} style={pageStyles.small}>
+                {note}
               </Text>
-            ) : null}
-            {reachFrom && first <= reachFrom ? (
-              <Text style={pageStyles.small} testID="earnings-ask-coop">
-                {t('translations:earnings_older_ask_coop')}
-              </Text>
-            ) : null}
+            ))}
           </View>
         ) : null}
         <SettingRow

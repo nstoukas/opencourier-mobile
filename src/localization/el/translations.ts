@@ -1295,7 +1295,6 @@ const translations: typeof en = {
   earnings_not_in_shift: 'Εκτός καταγεγραμμένης βάρδιας',
   earnings_no_work_day: 'Καμία εργασία αυτή την ημέρα',
   earnings_no_work_week: 'Καμία εργασία αυτή την εβδομάδα',
-  earnings_continues_from: 'Συνέχεια από {{day}}',
   earnings_older_ask_coop: 'Για παλαιότερη εργασία, ρωτήστε τον συνεταιρισμό.',
   earnings_needs_connection:
     'Αυτές οι ημέρες δεν έχουν ανοιχτεί ακόμη σε αυτό το τηλέφωνο.',

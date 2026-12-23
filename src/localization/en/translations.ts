@@ -1239,7 +1239,6 @@ export default {
   earnings_not_in_shift: 'Not in a recorded shift',
   earnings_no_work_day: 'No work this day',
   earnings_no_work_week: 'No work this week',
-  earnings_continues_from: 'Continues from {{day}}',
   earnings_older_ask_coop: 'For older work, ask the co-op.',
   earnings_needs_connection:
     'These days have not been opened on this phone yet.',

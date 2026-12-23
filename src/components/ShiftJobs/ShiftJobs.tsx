@@ -6,7 +6,6 @@ import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
 import { Icon } from '@app/components/Icon/Icon';
 import { EarningsShift } from '@app/types/earnings';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
-import { dayLabel } from '@app/utilities/dateLabels';
 import {
   coopDate,
   coopWhen,
@@ -97,21 +96,19 @@ const ShiftDetails = ({
 
 type Props = {
   shift: EarningsShift;
-  // The day on show (YYYY-MM-DD): a shift can have begun before it.
-  date: string;
   // The jobs' rows.
   children: React.ReactNode;
 };
 
 // Spec 0090 (AC-5): one shift: its title, which opens its details, and its jobs. Times are the co-op's.
-export const ShiftJobs = ({ shift, date, children }: Props) => {
+export const ShiftJobs = ({ shift, children }: Props) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const startDay = coopDate(Date.parse(shift.startedAt));
   const endDay = coopDate(
     shift.endedAt ? Date.parse(shift.endedAt) : Date.now(),
   );
-  // Row 231: a shift over midnight says both days; one within a day keeps its plain clock times.
+  // Row 231: a shift over midnight says the day it began; one within a day keeps its plain clock times.
   const start = coopWhen(
     Date.parse(shift.startedAt),
     endDay === startDay ? startDay : null,
@@ -133,13 +130,6 @@ export const ShiftJobs = ({ shift, date, children }: Props) => {
                 })
               : t('translations:earnings_shift_open', { start })}
           </Text>
-          {startDay < date ? (
-            <Text style={pageStyles.small}>
-              {t('translations:earnings_continues_from', {
-                day: dayLabel(startDay),
-              })}
-            </Text>
-          ) : null}
           {shift.startedBeforeRange ? (
             <Text style={pageStyles.small}>
               {t('translations:time_worked_started_before')}
