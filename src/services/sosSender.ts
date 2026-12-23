@@ -30,9 +30,9 @@ export const SOS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // the co-op closed it. A constant, not a co-op setting, like the send pace.
 export const SOS_ASK_AFTER_MS = 30 * 1000;
 
-// When the server last said an SOS is active, by the phone's clock. In memory
-// only: after a restart the phone asks at once.
-let lastSaidActive: { incidentId: string; at: number } | undefined;
+// When the server last answered about an SOS that goes on, by the phone's clock.
+// In memory only: after a restart the phone asks at once.
+let lastHeard: { incidentId: string; at: number } | undefined;
 
 // How long ago `then` was by the phone's clock, within what the server takes.
 const ageOf = (now: number, then: number): number =>
@@ -184,7 +184,7 @@ const sendOne = async (
         return 'endedByCoop';
       }
       await markSosStarted(courierId, clientId, incident.id);
-      lastSaidActive = { incidentId: incident.id, at: now() };
+      lastHeard = { incidentId: incident.id, at: now() };
       break;
     }
     if (answer.kind === 'error' && !isTryAgain(answer) && record.deliveryId) {
@@ -221,7 +221,7 @@ const sendOne = async (
     );
     if (answer.kind === 'ok') {
       await dropSentSosPoints(courierId, clientId, batch);
-      lastSaidActive = { incidentId: record.incidentId, at: now() };
+      lastHeard = { incidentId: record.incidentId, at: now() };
       continue;
     }
     if (answer.kind === 'none' || isTryAgain(answer)) {
@@ -248,12 +248,24 @@ const sendOne = async (
   }
 
   // ---- The rider's end ----
-  const record = await find();
+  let record = await find();
   if (!record?.incidentId || !loggedIn()) {
     return 'idle';
   }
   if (!record.end) {
-    return askIfActive(courierId, clientId, record.incidentId, api, find, now);
+    const asked = await askIfActive(
+      courierId,
+      clientId,
+      record.incidentId,
+      api,
+      find,
+      now,
+    );
+    // An "I'm safe" tapped while the phone asked goes out now, not next round.
+    record = await find();
+    if (!record?.incidentId || !record.end || !loggedIn()) {
+      return asked;
+    }
   }
   const answer = await api.end(
     record.incidentId,
@@ -281,25 +293,31 @@ const askIfActive = async (
   now: () => number,
 ): Promise<SosSendOutcome> => {
   const silentFor =
-    lastSaidActive?.incidentId === incidentId
-      ? now() - lastSaidActive.at
+    lastHeard?.incidentId === incidentId
+      ? now() - lastHeard.at
       : SOS_ASK_AFTER_MS;
   // Below 0: the phone's clock was set back, so it says nothing. Ask.
   if (silentFor >= 0 && silentFor < SOS_ASK_AFTER_MS) {
     return 'idle';
   }
   const answer = await api.getState(incidentId);
-  if (answer.kind !== 'ok') {
+  if (answer.kind === 'none') {
     // Not known: the screen stays as it is, and the next round asks again. Not
     // 'noSignal', whose words promise a saved position there may not be.
     return 'idle';
   }
+  if (answer.kind === 'error') {
+    // Not known either, but the server is there and can't say (an older one
+    // answers 404): asked again after the same wait, not every round.
+    lastHeard = { incidentId, at: now() };
+    return 'idle';
+  }
   if (answer.result === 'ACTIVE') {
-    lastSaidActive = { incidentId, at: now() };
+    lastHeard = { incidentId, at: now() };
     return 'idle';
   }
   // The rider may have tapped "I'm safe" while the phone asked: then that is
-  // what ended it, and the next round sends it.
+  // what ended it, and `sendOne` sends it.
   const record = await find();
   if (!record || record.end) {
     return 'idle';
@@ -318,6 +336,6 @@ const askIfActive = async (
 export const resetSosSenderForTests = (): void => {
   sending = null;
   lastOutcome = 'idle';
-  lastSaidActive = undefined;
+  lastHeard = undefined;
   outcomeListeners.clear();
 };

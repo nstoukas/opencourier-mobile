@@ -1070,12 +1070,29 @@ describe('sosSender: asking how the SOS stands (row 341)', () => {
   const answered = (data: unknown) => () =>
     Promise.resolve({ status: 200, data });
 
+  it.each([401, 404, 409, 500])(
+    '%s changes nothing and is asked again 30 s later, not every round',
+    async status => {
+      await reachedServer();
+      const get = jest.fn(refused(status));
+      const real = sosService({ get } as unknown as UClient);
+      const service = { ...api, getState: real.getState };
+
+      expect(await send(service)).toBe('idle');
+      await expectStillOn();
+
+      time += 29_999;
+      await send(service);
+      expect(get).toHaveBeenCalledTimes(1);
+      time += 1;
+      await send(service);
+      expect(get).toHaveBeenCalledTimes(2);
+      await expectStillOn();
+    },
+  );
+
   it.each<[string, () => Promise<unknown>]>([
     ['no signal', () => Promise.reject(new AxiosError('Network Error'))],
-    ['401', refused(401)],
-    ['404', refused(404)],
-    ['409', refused(409)],
-    ['500', refused(500)],
     ['an HTML page with 200', answered('<html>Log in to CLOSED Wi-Fi</html>')],
     ['an empty 200', answered('')],
     ['a null body', answered(null)],
@@ -1135,8 +1152,8 @@ describe('sosSender: asking how the SOS stands (row 341)', () => {
     expect(api.getState).not.toHaveBeenCalled();
   });
 
-  it.each<SosIncident['state']>(['CLOSED', 'AWAITING_CLOSE'])(
-    '"I\'m safe" tapped while the question is in flight is still sent (%s)',
+  it.each<SosIncident['state']>(['ACTIVE', 'CLOSED', 'AWAITING_CLOSE'])(
+    '"I\'m safe" tapped while the question is in flight goes out in the same round (%s)',
     async state => {
       await reachedServer();
       const question = holdTheQuestion();
@@ -1146,11 +1163,7 @@ describe('sosSender: asking how the SOS stands (row 341)', () => {
       await endSos(rider, { kind: 'safe', tappedAt: time });
       question.answer(state);
 
-      expect(await first).toBe('idle');
-      expect(getSosClosedByCoop()).toBe(false);
-      expect(api.end).not.toHaveBeenCalled();
-
-      expect(await send()).toBe('ended');
+      expect(await first).toBe('ended');
       expect(api.end).toHaveBeenCalledWith('inc-1', 'safe', 0);
       expect(getSosClosedByCoop()).toBe(false);
     },
