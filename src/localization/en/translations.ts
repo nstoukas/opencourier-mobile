@@ -785,10 +785,17 @@ export default {
   no_answer_unknown: 'No connection. Check your jobs when you have signal.',
   // Spec 0021: the one stop job card, its footer and its sheets.
   close: 'Close',
-  stage_restaurant: 'Restaurant',
-  stage_customer: 'Customer',
-  order_code_label: 'Order code {{code}}',
   order_for: 'for {{name}}',
+  // The job's panel (spec 0086).
+  to_restaurant: 'To the restaurant',
+  job_call: 'Call',
+  job_message: 'Message',
+  im_here_hint: 'If it was not noted by itself',
+  waiting_paid_from: 'Paid from {{from}}',
+  split_box_title: 'Waiting for the split',
+  split_leave_from: 'Leave from {{at}}',
+  pin_reading: 'Finding your location…',
+  distance_and_time: '{{km}} km · {{minutes}} min',
   // Spec 0083: where the order goes, while it can still be handed back for free.
   job_dropoff_place: 'Drop off: {{place}}',
   picked_up_at: '{{restaurant}} · picked up {{time}}',
@@ -897,9 +904,6 @@ export default {
   split_send_failed_title: 'Not sent',
   split_send_failed: 'Dispatch did not get it. Try again, or call dispatch.',
   split_send_no_connection: 'No connection. Try again when you have signal.',
-  split_waiting: 'Waiting for dispatch to split this order',
-  split_waiting_clock: 'Waiting for dispatch to split this order · {{time}}',
-  split_waiting_leave_at: 'Waiting for dispatch · {{time}} · Leave from {{at}}',
   split_leave_button: 'Leave',
   split_leave_title: 'Leave this order?',
   split_leave_body:
@@ -925,7 +929,6 @@ export default {
     'Could not withdraw your request. Try again, or call dispatch.',
   removal_waiting: 'Waiting for dispatch. Keep working this order.',
   removal_declined: 'Dispatch said no to your removal request.',
-  removal_declined_with_note: 'Dispatch said no: {{note}}',
   removal_declined_full_title: 'Dispatch said no',
   removal_channel: 'Removal requests',
   // Chat with dispatch (spec 0034).
@@ -1165,7 +1168,6 @@ export default {
   time_worked_day_total: '{{time}} worked · {{amount}}',
   // Row 138: the job's actions behind one button beside the address.
   job_actions_button: 'Job actions',
-  job_actions_button_timed: 'Job actions, one is open for a short time',
   job_actions_button_unread: 'Job actions, a message is unread',
   job_actions_title: 'Actions',
   // Row 137: a time under an hour, as the counter and the Earnings figures show it.

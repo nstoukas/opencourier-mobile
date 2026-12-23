@@ -1,7 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AppState, Linking, View } from 'react-native';
 import Geolocation from 'react-native-geolocation-service';
-import ActionSheet from 'react-native-action-sheet';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { styles } from './Home.styles';
@@ -13,7 +18,6 @@ import { AddOnOfferCell } from '@app/components/AddOnOfferCell/AddOnOfferCell';
 import { StackStopList } from '@app/components/StackStopList/StackStopList';
 import { InProgressCell } from '@app/components/InProgressCell/InProgressCell';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
-import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import type { JobActionProps } from '@app/components/JobFooter/useJobActions';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
 import { HomeBar } from '@app/components/HomeBar/HomeBar';
@@ -45,12 +49,7 @@ import { prepareToGoOnline } from '@app/services/offerPush/goOnlineChecks';
 import { confirmLocationForOnline } from '@app/services/locationForOnline';
 import { cancelOfferAlert } from '@app/services/offerPush/offerAlert';
 import { isHomeInFront } from '@app/navigation/navigationRef';
-import { color } from '@app/styles/theme';
-import {
-  CUSTOMER_SMS_PRESETS,
-  smsUrl,
-  telUrl,
-} from '@app/utilities/jobContact';
+import { smsUrl, telUrl } from '@app/utilities/jobContact';
 import { useJobContact } from '@app/hooks/useJobContact';
 import useAddressNotes from '@app/hooks/useAddressNotes';
 import { AddressNoteActions } from '@app/components/JobNotesLine/JobNotesLine';
@@ -86,6 +85,7 @@ import {
 import {
   LegFigures,
   isBeforePickup,
+  isRiderLeg,
   legLines,
   restaurantLayerOn,
   visibleLegs,
@@ -364,7 +364,8 @@ export const HomeScreen = ({ navigation }: Props) => {
   const shownRoute = shownStack ? stackRoute : route;
   const allLegs = (shownStack ? stackRoute.data?.legs : route.data) ?? [];
   const legs = visibleLegs(allLegs, ownPosition);
-  const lines = legLines(legs);
+  // For two orders together only the ride to the next stop belongs to the panel (spec 0086).
+  const lines = legLines(shownStack ? legs.filter(isRiderLeg) : legs);
   // The route could not be had (OSRM down, no signal). Still loading says nothing (spec 0084, AC-19).
   const routeMissing = shownRoute.isError && shownRoute.data === undefined;
   const mapStops = shownStack ? stackRoute.data?.stops ?? [] : [];
@@ -440,6 +441,15 @@ export const HomeScreen = ({ navigation }: Props) => {
   // ButtonSwipe only resets when its key changes).
   const [goOnlineAttempt, setGoOnlineAttempt] = useState(0);
 
+  // False once Home is gone. `useRef` keeps it across redraws, for code that waited.
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+
   const onGoOnline = async (didSwipe: boolean) => {
     if (!didSwipe) {
       return;
@@ -453,6 +463,10 @@ export const HomeScreen = ({ navigation }: Props) => {
     // The first time, ask for the alert permissions; every time, warn if the
     // phone is on silent (spec 0003, AC-8, AC-9). Either answer goes Online.
     await prepareToGoOnline();
+    // The rider can log out while a question is open; Home is then gone (spec 0086, AC-19).
+    if (!onScreen.current) {
+      return;
+    }
     updateStatus(UserStatus.Online);
   };
 
@@ -460,32 +474,6 @@ export const HomeScreen = ({ navigation }: Props) => {
   const openContactUrl = (url: string) => {
     Linking.openURL(url).catch(error =>
       console.log('Could not open the phone or messages app', error),
-    );
-  };
-
-  const showCustomerMessages = (order: Order) => {
-    const phoneNumber = order.dropoffPhoneNumber;
-    if (!phoneNumber) {
-      return;
-    }
-    const options = [
-      ...CUSTOMER_SMS_PRESETS.map(preset => t(`translations:${preset.key}`)),
-      t('translations:cancel'),
-    ];
-    ActionSheet.showActionSheetWithOptions(
-      {
-        title: t('translations:text_customer_title'),
-        options,
-        cancelButtonIndex: CUSTOMER_SMS_PRESETS.length,
-        tintColor: color.route,
-        cancelButtonTintColor: color.destructive,
-      },
-      (buttonIndex: number) => {
-        const preset = CUSTOMER_SMS_PRESETS[buttonIndex];
-        if (preset !== undefined) {
-          openContactUrl(smsUrl(phoneNumber, preset.body));
-        }
-      },
     );
   };
 
@@ -542,34 +530,32 @@ export const HomeScreen = ({ navigation }: Props) => {
       <InProgressCell
         key={order.id}
         order={order}
+        jobActions={jobActionProps(order)}
         onCallCustomer={job =>
           openContactUrl(telUrl(job.dropoffPhoneNumber ?? ''))
         }
-        onCallRestaurant={job => openContactUrl(telUrl(job.pickupPhoneNumber))}
-        onTextCustomer={showCustomerMessages}
-        onMovePin={movePin}
-        movingPin={movingId === order.id}
+        onTextCustomer={(job, body) =>
+          openContactUrl(smsUrl(job.dropoffPhoneNumber ?? '', body))
+        }
         addressNotesFor={addressNotesFor}
         toRestaurant={lines.toRestaurant}
         toCustomer={lines.toCustomer}
-        onNavigate={onNavigate}
-        // Only when the stop list above really shows the address; without the
+        // Only when the stop list below really shows the address; without the
         // list, the card must say it (spec 0083, AC-8).
         isOneOfTwo={stackStops !== null}
-        actionsButton={<JobActionsButton {...jobActionProps(order)} />}
       />
     );
-    // Spec 0048 (AC-10): a stacked job shows its stops in order above the one
-    // stop card, which is the card of the stop that comes next.
+    // Spec 0086 (AC-11): two orders carried together show the panel of the stop that comes next, then
+    // all their stops in order.
     if (shown.partner && stackStops) {
       return (
         <View testID="stack-job">
+          {jobCard}
           <StackStopList
             stops={stackStops}
             orders={[order, shown.partner]}
             isOffer={false}
           />
-          {jobCard}
         </View>
       );
     }
@@ -579,9 +565,13 @@ export const HomeScreen = ({ navigation }: Props) => {
   // Spec 0034 (AC-12): the chat's unread dot, worked out on the phone.
   const chatUnseen = useChatUnseen();
 
-  // Row 138: what the job's ⋯ button needs, each handler the footer used to take.
+  // What the job's panel, its ⋯ button and its footer need: each handler, and what is on its way.
   const jobActionProps = (order: Order): JobActionProps => ({
     order,
+    onNavigate,
+    onCallRestaurant: job => openContactUrl(telUrl(job.pickupPhoneNumber)),
+    onMovePin: movePin,
+    movingPin: movingId === order.id,
     onReportIssue: job =>
       navigation.navigate(MainScreens.ReportIssue, { order: job }),
     onReportProduct: job =>
@@ -609,8 +599,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     chatUnseen: chatUnseen,
   });
 
-  // Spec 0021 (AC-9): the job's swipe, pinned below the card; its small actions
-  // sit behind the ⋯ button beside the address (row 138).
+  // Spec 0021 (AC-9): the job's swipe, pinned below the panel.
   const renderFooter = () => {
     // An offer's Accept and Decline, pinned below the card's scrolling part so
     // both are on screen without scrolling (operator, 23 Nov). The words follow
@@ -637,13 +626,7 @@ export const HomeScreen = ({ navigation }: Props) => {
       return null;
     }
     const order = shown.order;
-    return (
-      <JobFooter
-        key={order.id}
-        order={order}
-        leavingWait={leavingId === order.id}
-      />
-    );
+    return <JobFooter key={order.id} {...jobActionProps(order)} />;
   };
 
   // Spec 0085 (AC-1): an offer's time and pay, fixed above its details. An auto accept rider sees a card

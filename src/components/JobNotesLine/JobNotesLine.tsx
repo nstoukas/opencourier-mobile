@@ -15,8 +15,7 @@ import { JobSheet } from '@app/components/JobSheet/JobSheet';
 import { AddressNotesRules } from '@app/components/AddressNotesRules/AddressNotesRules';
 import { JobNote, LEAVE_AT_DOOR, NoteAuthor } from '@app/utilities/jobCard';
 import { Note } from '@app/types/types';
-import { hitSlopFor } from '@app/utilities/touch';
-import { color, control, space, typeScale } from '@app/styles/theme';
+import { color, control, radius, space, typeScale } from '@app/styles/theme';
 import { capitals } from '@app/utilities/capitals';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
@@ -81,7 +80,6 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
         {note.mine ? (
           <>
             <TouchableOpacity
-              hitSlop={hitSlopFor(28, 28, 4)}
               style={styles.noteAction}
               onPress={() => closeThen(() => actions.onEdit(note))}
               accessibilityRole="button"
@@ -89,7 +87,6 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
               <Icon icon={PencilSimpleIcon} size={18} tone="muted-foreground" />
             </TouchableOpacity>
             <TouchableOpacity
-              hitSlop={hitSlopFor(28, 28, 4)}
               style={styles.noteAction}
               onPress={() => closeThen(() => actions.onDelete(note))}
               accessibilityRole="button"
@@ -100,7 +97,6 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
         ) : (
           <>
             <TouchableOpacity
-              hitSlop={hitSlopFor(28, 28, 4)}
               style={styles.noteAction}
               onPress={() => actions.onUpvote(note)}
               disabled={busy}
@@ -130,9 +126,9 @@ const AddressNoteRow = ({ note, actions, closeThen }: RowProps) => {
               </Text>
             ) : (
               <TouchableOpacity
-                hitSlop={hitSlopFor(28, 28, 4)}
                 style={styles.noteAction}
-                onPress={flag}
+                // The sheet closes first, so the question stands alone (spec 0086).
+                onPress={() => closeThen(flag)}
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: busy }}
@@ -285,22 +281,26 @@ const styles = StyleSheet.create({
   line: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space['2'],
+    gap: space['3'],
     minHeight: control.xl,
+    paddingHorizontal: space['3'],
+    borderWidth: 1,
+    borderColor: color.input,
+    borderRadius: radius.md,
   },
   text: {
-    ...typeScale['body-sm'],
+    ...typeScale.body,
     color: color.foreground,
-    flexShrink: 1,
+    flex: 1,
   },
   addText: {
-    ...typeScale['body-sm'],
+    ...typeScale.body,
     color: color['muted-foreground'],
-    flexShrink: 1,
+    flex: 1,
   },
   more: {
-    ...typeScale.caption,
-    color: color['muted-foreground'],
+    ...typeScale.h4,
+    color: color.foreground,
   },
   section: {
     paddingVertical: space['2'],
@@ -326,14 +326,15 @@ const styles = StyleSheet.create({
   noteActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space['3'],
     marginLeft: 'auto',
   },
   noteAction: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: space['1'],
-    minHeight: control.lg,
+    minWidth: control.xl,
+    minHeight: control.xl,
   },
   count: {
     ...typeScale.caption,

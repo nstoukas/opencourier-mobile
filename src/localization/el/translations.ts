@@ -820,10 +820,17 @@ const translations: typeof en = {
     'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
   // Spec 0021: the one stop job card, its footer and its sheets.
   close: 'Κλείσιμο',
-  stage_restaurant: 'Κατάστημα',
-  stage_customer: 'Πελάτης',
-  order_code_label: 'Κωδικός παραγγελίας {{code}}',
   order_for: 'για {{name}}',
+  // The job's panel (spec 0086).
+  to_restaurant: 'Προς το κατάστημα',
+  job_call: 'Κλήση',
+  job_message: 'Μήνυμα',
+  im_here_hint: 'Αν δεν καταγράφηκε μόνο του',
+  waiting_paid_from: 'Με αμοιβή από {{from}}',
+  split_box_title: 'Αναμονή για διαχωρισμό',
+  split_leave_from: 'Αποχώρηση από {{at}}',
+  pin_reading: 'Εύρεση της θέσης σας…',
+  distance_and_time: '{{km}} km · {{minutes}} λεπτά',
   // Spec 0083: where the order goes, while it can still be handed back for free.
   job_dropoff_place: 'Παράδοση: {{place}}',
   picked_up_at: '{{restaurant}} · παραλαβή {{time}}',
@@ -935,10 +942,6 @@ const translations: typeof en = {
     'Ο συντονισμός δεν το έλαβε. Δοκιμάστε ξανά ή καλέστε τον συντονισμό.',
   split_send_no_connection:
     'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά όταν έχετε σήμα.',
-  split_waiting: 'Αναμονή για διαχωρισμό από τον συντονισμό',
-  split_waiting_clock: 'Αναμονή για διαχωρισμό από τον συντονισμό · {{time}}',
-  split_waiting_leave_at:
-    'Αναμονή για τον συντονισμό · {{time}} · Αποχώρηση από {{at}}',
   split_leave_button: 'Αποχώρηση',
   split_leave_title: 'Να αφήσετε αυτή την παραγγελία;',
   split_leave_body:
@@ -967,7 +970,6 @@ const translations: typeof en = {
   removal_waiting:
     'Αναμονή για τον συντονισμό. Συνεχίστε με αυτή την παραγγελία.',
   removal_declined: 'Ο συντονισμός απέρριψε το αίτημα αποδέσμευσης.',
-  removal_declined_with_note: 'Ο συντονισμός είπε όχι: {{note}}',
   removal_declined_full_title: 'Ο συντονισμός είπε όχι',
   removal_channel: 'Αιτήματα αποδέσμευσης',
   // Chat with dispatch (spec 0034).
@@ -1218,8 +1220,6 @@ const translations: typeof en = {
   time_worked_day_total: '{{time}} εργασίας · {{amount}}',
   // Row 138: the job's actions behind one button beside the address.
   job_actions_button: 'Ενέργειες παραγγελίας',
-  job_actions_button_timed:
-    'Ενέργειες παραγγελίας, μία είναι διαθέσιμη για λίγο',
   job_actions_button_unread:
     'Ενέργειες παραγγελίας, υπάρχει μήνυμα που δεν διαβάσατε',
   job_actions_title: 'Ενέργειες',

@@ -15,6 +15,9 @@ import { Icon } from '@app/components/Icon/Icon';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
+// Spec 0086 (AC-13): the most of the screen a sheet takes.
+const SHEET_MAX_SHARE = 0.88;
+
 type Props = {
   visible: boolean;
   title: string;
@@ -50,7 +53,13 @@ export const JobSheet = ({
         accessibilityLabel={t('translations:close')}
       />
       <View
-        style={[styles.sheet, { paddingBottom: bottom + space['4'] }]}
+        style={[
+          styles.sheet,
+          {
+            maxHeight: windowHeight * SHEET_MAX_SHARE,
+            paddingBottom: bottom + space['4'],
+          },
+        ]}
         testID={testID}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
@@ -64,7 +73,9 @@ export const JobSheet = ({
             <Icon icon={XIcon} />
           </TouchableOpacity>
         </View>
-        <ScrollView style={{ maxHeight: windowHeight * 0.6 }}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}>
           {children}
         </ScrollView>
       </View>
@@ -81,16 +92,28 @@ const styles = StyleSheet.create({
     backgroundColor: color.card,
     borderTopLeftRadius: radius['2xl'],
     borderTopRightRadius: radius['2xl'],
-    paddingHorizontal: space['4'],
-    paddingTop: space['3'],
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: control.bar,
+    paddingLeft: space['4'],
+    paddingRight: space['2'],
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  // Gives way when the sheet is at its limit, so the title and its cross stay.
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  content: {
+    paddingHorizontal: space['4'],
   },
   title: {
     ...typeScale.h3,
+    flexShrink: 1,
     color: color.foreground,
   },
   close: {

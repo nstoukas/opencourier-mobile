@@ -116,6 +116,22 @@ const ButtonSwipe: FunctionComponent<Props> = ({
         !enabled && styles.containerOff,
         style,
       ]}
+      // A screen reader cannot drag: its double tap does the step at once, a deliberate choice already
+      // (spec 0086, AC-3).
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !enabled, busy: isLoading }}
+      accessibilityActions={[{ name: 'activate' }]}
+      onAccessibilityAction={event => {
+        if (
+          event.nativeEvent.actionName === 'activate' &&
+          enabled &&
+          !isLoading
+        ) {
+          onSwiped(true);
+        }
+      }}
       testID="button-swipe">
       {isLoading ? (
         <ActivityIndicator

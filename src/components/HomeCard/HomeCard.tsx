@@ -39,8 +39,8 @@ export enum HomeCardMode {
   Job = 'job',
 }
 
-// Spec 0085 (AC-1): the most of the screen an offer's panel takes (the design's sheet height).
-const OFFER_MAX_SHARE = 0.78;
+// The most of the screen an offer's or a job's panel takes (specs 0085 and 0086, AC-1).
+const PANEL_MAX_SHARE = 0.78;
 
 type Pager = {
   index: number;
@@ -76,8 +76,7 @@ type Props = {
 };
 
 // Spec 0018 (AC-8): the fixed card at the bottom of home. It never moves
-// under a gloved thumb (no dragging); when its content is taller than half
-// the screen it scrolls inside itself.
+// under a gloved thumb (no dragging); a tall order scrolls inside it.
 export const HomeCard = ({
   mode,
   children,
@@ -103,7 +102,7 @@ export const HomeCard = ({
       scrollRef.current?.scrollTo({ y: 0 });
     }
   }, [scrollToTopKey]);
-  const isOffer = mode === HomeCardMode.Offer;
+  const holdsOrder = mode === HomeCardMode.Offer || mode === HomeCardMode.Job;
   // Row 217: the window's current height, so the cap follows a resize.
   const { height: windowHeight, width, fontScale } = useWindowDimensions();
 
@@ -195,7 +194,7 @@ export const HomeCard = ({
       style={[
         styles.card,
         { paddingBottom: bottom + space['3'] },
-        isOffer && { maxHeight: windowHeight * OFFER_MAX_SHARE },
+        holdsOrder && { maxHeight: windowHeight * PANEL_MAX_SHARE },
       ]}
       testID={`home-card-${mode}`}
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
@@ -225,17 +224,14 @@ export const HomeCard = ({
           </TouchableOpacity>
         </View>
       )}
-      {mode === HomeCardMode.Offer || mode === HomeCardMode.Job ? (
+      {holdsOrder ? (
         <>
           {header ? <View style={styles.header}>{header}</View> : null}
-          {/* A job: half the screen at most (spec 0018, AC-8). An offer: what the fixed parts leave of
-              the panel's own limit. The content scrolls inside. */}
+          {/* What the fixed parts leave of the panel's limit; the content scrolls inside. */}
           <ScrollView
             ref={scrollRef}
             testID="home-card-scroll"
-            style={
-              isOffer ? styles.offerScroll : { maxHeight: windowHeight / 2 }
-            }
+            style={styles.orderScroll}
             nestedScrollEnabled>
             {children}
           </ScrollView>
@@ -284,7 +280,7 @@ const styles = StyleSheet.create({
     gap: space['2'],
   },
   // `flexShrink` makes this the part that gives way when the panel is at its limit.
-  offerScroll: {
+  orderScroll: {
     flexGrow: 0,
     flexShrink: 1,
     minHeight: 48,

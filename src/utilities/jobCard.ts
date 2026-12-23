@@ -130,3 +130,9 @@ export const cardStageOf = (status: string): ArrivalStage =>
   ).includes(status)
     ? 'pickup'
     : 'dropoff';
+
+// Spec 0016 (AC-8): the pin can be moved while the shown status is "arrived at drop off" (the rider stands
+// at the door), once per delivery.
+export const canMoveDropoffPin = (order: Order): boolean =>
+  order.status === OrderStatus.courier_arrived_at_dropoff_location &&
+  !order.dropoffPointCorrectedAt;

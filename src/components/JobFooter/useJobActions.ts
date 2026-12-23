@@ -1,4 +1,20 @@
 import { useTranslation } from 'react-i18next';
+// `import type`: a TypeScript type only, removed when the app is built.
+import type { Icon as PhosphorIcon } from 'phosphor-react-native';
+import { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';
+import { ArrowUUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowUUpLeft';
+import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
+import { HandPalmIcon } from 'phosphor-react-native/src/icons/HandPalm';
+import { HandTapIcon } from 'phosphor-react-native/src/icons/HandTap';
+import { HourglassMediumIcon } from 'phosphor-react-native/src/icons/HourglassMedium';
+import { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
+import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
+import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
+import { PackageIcon } from 'phosphor-react-native/src/icons/Package';
+import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
+import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
+import { StorefrontIcon } from 'phosphor-react-native/src/icons/Storefront';
+import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
 import { Order } from '@app/types/types';
 import { OrderStatus } from '@app/types/enums';
 import useOrder from '@app/hooks/useOrder';
@@ -15,11 +31,19 @@ import { canLeaveWait, isWaitingAtPickup } from '@app/utilities/waitClock';
 import { isJobOver } from '@app/utilities/jobContact';
 import { hasReachedStep } from '@app/utilities/jobSteps';
 import { ARRIVAL_STEP } from '@app/utilities/arrival';
-import { cardStageOf } from '@app/utilities/jobCard';
+import { canMoveDropoffPin, cardStageOf } from '@app/utilities/jobCard';
+import { getPickedUpAt } from '@app/services/pickupTimes';
+import { coopClock } from '@app/utilities/timeWorked';
 
 // What a job's actions need from Home: each handler, and whether a send is on its way.
 export type JobActionProps = {
   order: Order;
+  // Spec 0018 (AC-12): opens the rider's navigation app toward the next stop.
+  onNavigate?: (order: Order) => void;
+  onCallRestaurant?: (order: Order) => void;
+  // Spec 0016: "Pin wrong? Set it where I stand", and whether that move is running.
+  onMovePin?: (order: Order) => void;
+  movingPin?: boolean;
   onReportIssue: (order: Order) => void;
   // Spec 0032: a wrong or missing product, offered only at the customer's door.
   onReportProduct?: (order: Order) => void;
@@ -50,7 +74,10 @@ export type JobActionProps = {
 
 export type JobAction = {
   key: string;
+  icon: PhosphorIcon;
   label: string;
+  // A small second line: why the row is there, or what it is about.
+  line?: string;
   onPress: () => void;
   tone?: 'destructive';
   disabled?: boolean;
@@ -58,62 +85,109 @@ export type JobAction = {
   dot?: boolean;
 };
 
-// The actions that open only for a while: the free hand back, and leaving a late restaurant
-// or an order dispatch has not split. The job's ⋯ button shows a dot while one is open, so a
-// rider does not miss it behind the button (row 138).
-const TIMED_ACTIONS = ['hand-back', 'leave-wait', 'leave-split'];
-
-// The job's small actions for the current stop (spec 0021, AC-9), in the order the footer
-// listed them before row 138 moved them behind the ⋯ button beside the address.
-export const useJobActions = ({
+// Spec 0086 (AC-10): the actions open only for a while. Each is a button of its own above the swipe, so a
+// rider never has to look for one. At most one is open at a time in practice.
+export const useTimedJobActions = ({
   order,
-  onReportIssue,
-  onReportProduct,
-  onCallDispatch,
   onHandBack,
   handingBack,
   onLeaveWait,
   leavingWait,
+  onLeaveSplit,
+  splitBusy,
+}: JobActionProps): JobAction[] => {
+  const { t } = useTranslation();
+  // These redraw each second while a time runs, so a button comes and goes by itself.
+  const handBackSeconds = useHandBackCountdown(order.handBackUntilOnPhone);
+  useWaitClock(order.arrivedAtOnPhone, isWaitingAtPickup(order));
+  useWaitClock(order.splitCreatedAtOnPhone, isSplitOpen(order));
+
+  const now = Date.now();
+  const actions: JobAction[] = [];
+  if (onHandBack && canHandBack(order, now)) {
+    actions.push({
+      key: 'hand-back',
+      icon: ArrowUUpLeftIcon,
+      label: t('translations:hand_back_button', { seconds: handBackSeconds }),
+      onPress: () => onHandBack(order),
+      disabled: handingBack,
+    });
+  }
+  if (onLeaveWait && canLeaveWait(order, now)) {
+    actions.push({
+      key: 'leave-wait',
+      icon: HourglassMediumIcon,
+      label: t('translations:leave_wait_button'),
+      onPress: () => onLeaveWait(order),
+      disabled: leavingWait,
+    });
+  }
+  // Spec 0047 (AC-8): once a split request has waited past the co-op's limit.
+  if (onLeaveSplit && canLeaveSplit(order, now)) {
+    actions.push({
+      key: 'leave-split',
+      icon: SignOutIcon,
+      label: t('translations:split_leave_button'),
+      onPress: () => onLeaveSplit(order),
+      tone: 'destructive',
+      disabled: splitBusy,
+    });
+  }
+  return actions;
+};
+
+type RowProps = JobActionProps & {
+  // True while the panel has a Navigate button of its own.
+  navigateShown: boolean;
+  // Opens the items sheet; left out when the panel has its own Items button, or there are none.
+  onItems?: () => void;
+  itemsLine?: string;
+};
+
+// Spec 0086 (AC-13, AC-14): the rows behind the job's ⋯ button, only those that apply. What the panel
+// already shows as a button is left out.
+export const useJobActionRows = ({
+  order,
+  navigateShown,
+  onItems,
+  itemsLine,
+  onNavigate,
+  onCallRestaurant,
+  onMovePin,
+  movingPin,
+  onReportIssue,
+  onReportProduct,
+  onCallDispatch,
   onRequestRemoval,
   onWithdrawRemoval,
   removalBusy,
   onRequestSplit,
-  onLeaveSplit,
   splitBusy,
   onOpenChat,
   chatUnseen,
-}: JobActionProps): {
-  actions: JobAction[];
-  // True while a timed action is open, or the chat has something unread.
-  attention: boolean;
-  // Which kind, for the screen reader: an action open for a short time, or an unread message.
-  attentionKind: 'timed' | 'unread' | null;
-} => {
+}: RowProps): JobAction[] => {
   const { t } = useTranslation();
   const { imHere } = useOrder();
+  // Draws again when the free hand back ends: Request removal opens then.
+  useHandBackCountdown(order.handBackUntilOnPhone);
+  if (isJobOver(order.status)) {
+    return [];
+  }
   const stage = cardStageOf(order.status);
-  const jobOver = isJobOver(order.status);
   // The arrival at this stop is on record (on the server or waiting).
   const arrived = hasReachedStep(order.status, ARRIVAL_STEP[stage]);
-  // The hand back counts down each second while its window is open.
-  const handBackSeconds = useHandBackCountdown(order.handBackUntilOnPhone);
-  const showHandBack = !!onHandBack && canHandBack(order, Date.now());
-  const showLeaveWait = !!onLeaveWait && canLeaveWait(order, Date.now());
-  const removalOpen = order.removalRequest?.status === 'OPEN';
-  const splitOpen = isSplitOpen(order);
-  // Draw again each second while waiting at the restaurant or for a split, as the footer did, so
-  // Leave (and the button's dot) appears by itself when its time comes (row 138, a bug the tests found).
-  useWaitClock(order.arrivedAtOnPhone, isWaitingAtPickup(order));
-  useWaitClock(order.splitCreatedAtOnPhone, splitOpen);
+  const atDoor =
+    order.status === OrderStatus.courier_arrived_at_dropoff_location;
 
-  const actions: JobAction[] = [];
-  // Row 138 (operator, 23 Nov): only on the way to and at the restaurant, where the arrival starts
-  // the paid wait (spec 0033) and the phone may have missed it. At the customer the Delivered swipe
-  // records the arrival itself, and nothing is paid from it.
-  if (!jobOver && !arrived && stage === 'pickup') {
-    actions.push({
+  const rows: JobAction[] = [];
+  // Row 138 (operator, 23 Nov): only on the way to the restaurant, where the arrival starts the paid wait
+  // (spec 0033) and the phone may have missed it. At the customer the Delivered swipe records it.
+  if (!arrived && stage === 'pickup') {
+    rows.push({
       key: 'here',
+      icon: HandTapIcon,
       label: t('translations:im_here'),
+      line: t('translations:im_here_hint'),
       onPress: () => {
         imHere(order).catch(error =>
           console.log("Could not queue I'm here", error),
@@ -121,98 +195,116 @@ export const useJobActions = ({
       },
     });
   }
-  if (showHandBack) {
-    actions.push({
-      key: 'hand-back',
-      label: t('translations:hand_back_button', { seconds: handBackSeconds }),
-      onPress: () => onHandBack?.(order),
-      disabled: handingBack,
+  if (onNavigate && !navigateShown) {
+    rows.push({
+      key: 'navigate',
+      icon: NavigationArrowIcon,
+      label: t('translations:navigate'),
+      onPress: () => onNavigate(order),
     });
   }
-  if (showLeaveWait) {
-    actions.push({
-      key: 'leave-wait',
-      label: t('translations:leave_wait_button'),
-      onPress: () => onLeaveWait?.(order),
-      disabled: leavingWait,
+  if (onItems) {
+    rows.push({
+      key: 'items',
+      icon: ListChecksIcon,
+      label: t('translations:items_title'),
+      line: itemsLine,
+      onPress: onItems,
     });
   }
-  if (onCallDispatch && !jobOver) {
-    actions.push({
+  if (onCallRestaurant && order.pickupPhoneNumber) {
+    const name = order.pickupBusinessName || order.pickupName || '';
+    // The time the rider swiped Picked up on this phone, never pickupReadyAt: that is the restaurant's
+    // planned ready time. Unknown after a restart: the name only.
+    const pickedUpAt = getPickedUpAt(order.id);
+    rows.push({
+      key: 'call-restaurant',
+      icon: StorefrontIcon,
+      label: t('translations:call_restaurant'),
+      line:
+        pickedUpAt === undefined
+          ? name
+          : t('translations:picked_up_at', {
+              restaurant: name,
+              time: coopClock(pickedUpAt),
+            }),
+      onPress: () => onCallRestaurant(order),
+    });
+  }
+  if (onCallDispatch) {
+    rows.push({
       key: 'dispatch',
+      icon: PhoneIcon,
       label: t('translations:call_dispatch'),
       onPress: onCallDispatch,
     });
   }
-  // Spec 0034 (AC-12): beside Call dispatch, and offered even with no dispatch number.
-  if (onOpenChat && !jobOver) {
-    actions.push({
+  // Spec 0034 (AC-12): offered even with no dispatch number.
+  if (onOpenChat) {
+    rows.push({
       key: 'chat',
+      icon: ChatCircleIcon,
       label: t('translations:chat'),
+      line: chatUnseen ? t('translations:chat_unread') : undefined,
       onPress: () => onOpenChat(order),
       dot: chatUnseen,
     });
   }
-  // Spec 0035 (AC-3, AC-5): after the free hand back. Neither action is offered
-  // while a send or a withdraw is on its way, so it cannot be sent twice.
-  if (!jobOver && !removalBusy) {
-    if (removalOpen && onWithdrawRemoval) {
-      actions.push({
-        key: 'withdraw-removal',
-        label: t('translations:removal_withdraw'),
-        onPress: () => onWithdrawRemoval(order),
-      });
-    } else if (
-      !removalOpen &&
-      onRequestRemoval &&
-      canRequestRemoval(order, Date.now())
-    ) {
-      actions.push({
-        key: 'request-removal',
-        label: t('translations:request_removal'),
-        onPress: () => onRequestRemoval(order),
-      });
-    }
+  // Spec 0035 (AC-3, AC-5): neither while a send or a withdraw is on its way, so it cannot be sent twice.
+  const removalOpen = order.removalRequest?.status === 'OPEN';
+  if (removalOpen && onWithdrawRemoval && !removalBusy) {
+    rows.push({
+      key: 'withdraw-removal',
+      icon: HandPalmIcon,
+      label: t('translations:removal_withdraw'),
+      line: t('translations:removal_waiting'),
+      onPress: () => onWithdrawRemoval(order),
+    });
   }
-  // Spec 0047 (AC-1, AC-8): at the restaurant, "Doesn't fit one box"; once a
-  // request has waited past the co-op's limit, Leave. Neither while a send is on its way.
-  if (!jobOver && !splitBusy) {
-    if (splitOpen && onLeaveSplit && canLeaveSplit(order, Date.now())) {
-      actions.push({
-        key: 'leave-split',
-        label: t('translations:split_leave_button'),
-        onPress: () => onLeaveSplit(order),
-        tone: 'destructive',
-      });
-    } else if (!splitOpen && onRequestSplit && canRequestSplit(order)) {
-      actions.push({
-        key: 'request-split',
-        label: t('translations:split_doesnt_fit'),
-        onPress: () => onRequestSplit(order),
-      });
-    }
+  if (
+    !removalOpen &&
+    onRequestRemoval &&
+    !removalBusy &&
+    canRequestRemoval(order, Date.now())
+  ) {
+    rows.push({
+      key: 'request-removal',
+      icon: HandPalmIcon,
+      label: t('translations:request_removal'),
+      onPress: () => onRequestRemoval(order),
+    });
+  }
+  // Spec 0047 (AC-1): at the restaurant.
+  if (onRequestSplit && !splitBusy && canRequestSplit(order)) {
+    rows.push({
+      key: 'request-split',
+      icon: ArrowsSplitIcon,
+      label: t('translations:split_doesnt_fit'),
+      onPress: () => onRequestSplit(order),
+    });
+  }
+  if (onMovePin && !movingPin && canMoveDropoffPin(order)) {
+    rows.push({
+      key: 'move-pin',
+      icon: MapPinIcon,
+      label: t('translations:pin_wrong_button'),
+      onPress: () => onMovePin(order),
+    });
   }
   // Spec 0032: at the customer's door the rider can report a wrong or missing product.
-  if (
-    onReportProduct &&
-    order.status === OrderStatus.courier_arrived_at_dropoff_location
-  ) {
-    actions.push({
+  if (onReportProduct && atDoor) {
+    rows.push({
       key: 'report-product',
+      icon: PackageIcon,
       label: t('translations:report_product'),
       onPress: () => onReportProduct(order),
     });
   }
-  if (!jobOver) {
-    actions.push({
-      key: 'report',
-      label: t('translations:report_issue'),
-      onPress: () => onReportIssue(order),
-      tone: 'destructive',
-    });
-  }
-
-  const timed = actions.some(action => TIMED_ACTIONS.includes(action.key));
-  const attentionKind = timed ? 'timed' : chatUnseen ? 'unread' : null;
-  return { actions, attention: attentionKind !== null, attentionKind };
+  rows.push({
+    key: 'report',
+    icon: WarningIcon,
+    label: t('translations:report_issue'),
+    onPress: () => onReportIssue(order),
+  });
+  return rows;
 };

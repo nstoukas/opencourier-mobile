@@ -13,9 +13,12 @@ type Props = {
   readyAtOnPhone?: number | null;
 };
 
-// Spec 0023 (AC-7): "Preparing, ~8 min", "Preparing, due now" or "Ready" on the job card, before
-// pickup. Its own component with its own tick, so the rest of the card does not redraw every 30 s.
-export const ReadyLine = ({ foodReadyAt, readyAtOnPhone }: Props) => {
+// Spec 0023 (AC-7): "Preparing, ~8 min", "Preparing, due now" or "Ready", redrawn every 30 s while it
+// counts. '' when the order has no ready time.
+export const useReadyLine = ({
+  foodReadyAt,
+  readyAtOnPhone,
+}: Props): string => {
   const { t } = useTranslation();
   // A counter the timer bumps to redraw; the time itself is read on every draw, so a new ready time
   // (the refetch after a delay) or a return to the app never shows a minute up to 30 s old (row 21
@@ -38,13 +41,19 @@ export const ReadyLine = ({ foodReadyAt, readyAtOnPhone }: Props) => {
     return () => clearInterval(timer);
   }, [foodReadyAt, readyAtOnPhone]);
 
-  const line = readyLine({ foodReadyAt, readyAtOnPhone }, Date.now(), t);
+  return readyLine({ foodReadyAt, readyAtOnPhone }, Date.now(), t);
+};
+
+// The line on the way to the restaurant. Its own component, so the rest of the panel does not redraw
+// with it. At the restaurant the same words stand in a box (`JobBoxes`, spec 0086).
+export const ReadyLine = (props: Props) => {
+  const line = useReadyLine(props);
   if (line === '') {
     return null;
   }
   return (
     <Text
-      style={[styles.line, foodReadyAt ? styles.ready : null]}
+      style={[styles.line, props.foodReadyAt ? styles.ready : null]}
       testID="job-ready-line">
       {/* Row 237: «Έτοιμο» starts with a capital whose accent Android cut. */}
       {withRoomForAccent(line)}
