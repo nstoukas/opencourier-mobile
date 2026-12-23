@@ -17,6 +17,8 @@ export const styles = StyleSheet.create({
   // flexShrink lets the label wrap inside the button instead of running past its edge.
   textTitle: {
     flexShrink: 1,
+    // Room for rounding: without it Android could measure one line, draw two and lose the last word.
+    paddingHorizontal: 1,
     textAlign: 'center',
     fontSize: typeScale.body.fontSize,
     fontWeight: '800',

@@ -34,6 +34,33 @@ type Outcome = 'saved' | 'removed' | { failed: string };
 
 type Props = MainScreenProp<MainScreens.EmergencyContact>;
 
+const OutcomeBox = ({ outcome }: { outcome: Outcome }) => {
+  const { t } = useTranslation();
+  if (outcome === 'saved' || outcome === 'removed') {
+    return (
+      <StatusBox
+        tone={outcome === 'saved' ? 'green' : 'yellow'}
+        icon={CheckCircleIcon}
+        title={t(`translations:emergency_contact_${outcome}`)}
+        line={t(`translations:emergency_contact_${outcome}_line`)}
+        announce
+        testID={`emergency-contact-${outcome}`}
+      />
+    );
+  }
+  return (
+    <StatusBox
+      tone="red"
+      redWords
+      icon={XCircleIcon}
+      title={t('translations:emergency_contact_failed')}
+      line={outcome.failed}
+      announce
+      testID="emergency-contact-failed"
+    />
+  );
+};
+
 // Spec 0051 (cross check 12): the rider's emergency contact is kept on the server, so the co-op can see it
 // on the rider's page and when they send an SOS. The old screen saved nothing at all (its Save did
 // nothing), so there is no value on any phone to carry over. A name and a phone, both optional.
@@ -126,37 +153,6 @@ export const EmergencyContact = ({ navigation }: Props) => {
       ],
     });
 
-  const box =
-    outcome === null ? null : outcome === 'saved' ? (
-      <StatusBox
-        tone="green"
-        icon={CheckCircleIcon}
-        title={t('translations:emergency_contact_saved')}
-        line={t('translations:emergency_contact_saved_line')}
-        announce
-        testID="emergency-contact-saved"
-      />
-    ) : outcome === 'removed' ? (
-      <StatusBox
-        tone="yellow"
-        icon={CheckCircleIcon}
-        title={t('translations:emergency_contact_removed')}
-        line={t('translations:emergency_contact_removed_line')}
-        announce
-        testID="emergency-contact-removed"
-      />
-    ) : (
-      <StatusBox
-        tone="red"
-        redWords
-        icon={XCircleIcon}
-        title={t('translations:emergency_contact_failed')}
-        line={outcome.failed}
-        announce
-        testID="emergency-contact-failed"
-      />
-    );
-
   const editName = (text: string) => {
     setName(text);
     setOutcome(null);
@@ -189,13 +185,13 @@ export const EmergencyContact = ({ navigation }: Props) => {
         )
       ) : (
         <FormPage
+          message={outcome ? <OutcomeBox outcome={outcome} /> : null}
           button={{
             title: t('translations:save'),
             onPress: () => send(typed),
             disabled: !changed,
             busy,
           }}>
-          {box}
           <Text style={pageStyles.body}>
             {t('translations:emergency_contact_who')}
           </Text>

@@ -73,20 +73,23 @@ export const accountChangeLine = (
   }
 };
 
-// What stands in the grey box under the sentence: the old and the new value, or the reason. Nothing for a
+// What stands in the grey box under the sentence: the old and the new value, and the reason. Nothing for a
 // statement, whose value is already in the sentence, or for an erased or unknown change.
-export const accountChangeDetail = (
+const accountChangeDetail = (
   change: AccountChange,
   t: Translate,
 ): string | undefined => {
-  if (change.reason) {
-    return t('translations:account_change_reason', { reason: change.reason });
-  }
-  if (!change.field || (change.oldValue === null && change.newValue === null)) {
-    return undefined;
-  }
   const empty = t('translations:account_change_empty');
-  return `${change.oldValue ?? empty} → ${change.newValue ?? empty}`;
+  const hasValues =
+    !!change.field &&
+    change.kind !== 'STATEMENT_DOWNLOADED' &&
+    (change.oldValue !== null || change.newValue !== null);
+  const lines = [
+    hasValues && `${change.oldValue ?? empty} → ${change.newValue ?? empty}`,
+    change.reason &&
+      t('translations:account_change_reason', { reason: change.reason }),
+  ].filter(Boolean);
+  return lines.length > 0 ? lines.join('\n') : undefined;
 };
 
 const DOT: Record<string, ColorName> = {

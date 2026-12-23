@@ -12,6 +12,7 @@ import { pageStyles } from '@app/styles/page';
 import { TextField } from '@app/components/TextField/TextField';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { changePassword } from '@app/services/account/accountApi';
+import { refusalText } from '@app/localization/serverText';
 import { errorCodeOf } from '@app/services/account/sessionEndNotice';
 
 type Props = MainScreenProp<MainScreens.ChangePassword>;
@@ -64,9 +65,9 @@ export const ChangePassword = ({ navigation }: Props) => {
       });
       setDone(true);
     } catch (failure) {
-      // The server's sentence (wrong current password, the same password, too many tries) when it sent one.
+      // Why, in the rider's language (wrong current password, the same password, too many tries) when it sent one.
       setError(
-        errorCodeOf(failure).message ?? t('translations:try_again_line'),
+        refusalText(errorCodeOf(failure)) ?? t('translations:try_again_line'),
       );
     } finally {
       setBusy(false);
@@ -97,23 +98,25 @@ export const ChangePassword = ({ navigation }: Props) => {
         </FormPage>
       ) : (
         <FormPage
+          message={
+            error ? (
+              <StatusBox
+                tone="red"
+                redWords
+                icon={XCircleIcon}
+                title={t('translations:password_change_failed')}
+                line={error}
+                announce
+                testID="change-password-error"
+              />
+            ) : null
+          }
           button={{
             title: t('translations:change_password'),
             onPress: save,
             disabled: !canSave,
             busy,
           }}>
-          {error ? (
-            <StatusBox
-              tone="red"
-              redWords
-              icon={XCircleIcon}
-              title={t('translations:password_change_failed')}
-              line={error}
-              announce
-              testID="change-password-error"
-            />
-          ) : null}
           <TextField
             label={t('translations:password_current')}
             value={current}

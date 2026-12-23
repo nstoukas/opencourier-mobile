@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -13,6 +13,8 @@ import { color, space } from '@app/styles/theme';
 
 type Props = {
   children: React.ReactNode;
+  // What came of the last send (a StatusBox): at the top, and scrolled into view when it appears.
+  message?: React.ReactNode;
   // The one main button, always in reach at the bottom.
   button: {
     title: string;
@@ -24,7 +26,14 @@ type Props = {
 };
 
 // Spec 0089 (AC-5): a page whose main button stands at the bottom, above the keyboard. The rest scrolls.
-export const FormPage = ({ children, button }: Props) => {
+export const FormPage = ({ children, message, button }: Props) => {
+  const scroll = useRef<ScrollView>(null);
+  const hasMessage = !!message;
+  useEffect(() => {
+    if (hasMessage) {
+      scroll.current?.scrollTo({ y: 0 });
+    }
+  }, [hasMessage]);
   const bottom = usePageBottom();
   const keyboardShown = useKeyboardShown();
   const { fontScale } = useWindowDimensions();
@@ -46,10 +55,12 @@ export const FormPage = ({ children, button }: Props) => {
     // Android 15 draws edge to edge, so padding is needed on Android too (row 114).
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <ScrollView
+        ref={scroll}
         style={styles.fill}
         contentContainerStyle={styles.content}
         // A tap on a button counts at once, and does not only close the keyboard.
         keyboardShouldPersistTaps="handled">
+        {message}
         {children}
         {buttonScrolls ? mainButton : null}
       </ScrollView>

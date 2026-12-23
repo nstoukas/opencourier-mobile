@@ -119,6 +119,8 @@ const styles = StyleSheet.create({
   label: {
     ...typeScale.h4,
     color: color.foreground,
+    // Android shaved the accent of a bold Ό ("Όνομα") at the edge.
+    paddingLeft: 1,
   },
   box: {
     flexDirection: 'row',

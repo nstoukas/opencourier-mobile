@@ -34,7 +34,7 @@ export const licenceNameAndVersion = (
     : { name: key, version: '' };
 };
 
-export interface ILicense {
+interface ILicense {
   licenses: string;
   repository: string;
   licenseUrl: string;
