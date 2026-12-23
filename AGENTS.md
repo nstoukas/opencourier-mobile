@@ -157,6 +157,13 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   because the server answers a new start with the rider's still active SOS. Screens read the newest. Every age sent is capped
   at 7 days. While the newest is shared the phone sends no accept and auto accept skips offers (decision 73.10).
 
+- SOS (spec 0093): `beginSos` opens the dialer whatever happens, after at most `SOS_STORE_WAIT_MS` for the store; never put another wait before it. What
+  the SOS screen last said lives outside React (`sosClosed.ts`, `sosDialer.ts`, the sender's outcome) and is cleared by `clearSosNotices`, which both clear places call.
+- TalkBack reads a field's label in place of its text: every text field passes `spokenField(label, typed, note)` as its label, never for a password.
+  `adb shell input tap` and `uiautomator` go round TalkBack; use `adb emu event mouse`, and TalkBack's developer setting "Display speech output" to read it.
+- React Native 0.74 tells nobody when an open keyboard changes height; `KeyboardHeight.kt` sends `keyboardDidShow` again. A change there needs a native rebuild.
+  Before tapping keys on the emulator, check `dumpsys input_method` for `mInputShown=true`: with the keyboard closed the taps land on the screen.
+
 - notifee reads an Android notification's body and big text as HTML: a '\n' shows as a space (use `<br>`), and any
   text from outside the app (a restaurant's name) must be HTML escaped or its tags are swallowed (row 100, `offerAlert.ts`).
   iOS shows the body as plain text, so escape on Android only. The offer alert's lines come from the card's own
@@ -198,8 +205,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - Shift Offline records (spec 0049) come worded by the server in the schedule's optional `offlineRecords`; the Shifts screen
   shows them as sent and words nothing itself, and shows nothing when the field is missing (an older server).
 
-- A session the co-op ended (spec 0051) is said on the full screen `SessionEndedNotice`, driven by the error code
-  (`ACCOUNT_DEACTIVATED`, `CREDENTIALS_CHANGED`) from a refused renewal or a refused socket, never by message text.
+- A session the co-op ended (specs 0051, 0093) is said by `tellSessionEnded` (`services/session.ts`) in the dialog, driven by the error code
+  (`ACCOUNT_DEACTIVATED`, `CREDENTIALS_CHANGED`) from a refused renewal or a refused socket, never by message text. A session's end clears the dialog
+  queue, so it puts its own unread dialog back; once answered it is not said again until the next login.
   `saveSession` bumps a counter the socket provider watches, so new tokens reopen the live connection; a credential change
   runs inside `whileChangingCredentials`, so a request refused meanwhile retries with the new token.
 
