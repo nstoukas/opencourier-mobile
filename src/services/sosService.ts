@@ -32,14 +32,16 @@ export const SOS_CLOSED_CODE = 'SOS_CLOSED';
 export const SOS_STATE_TIMEOUT_MS = 3000;
 
 // What came back from one request: the server's answer, an error status with
-// its code, or nothing at all (no signal, a timeout).
+// its code, or nothing at all (no signal, a timeout, or an answer that is not
+// the server's own: a Wi-Fi login page answers for any address, row 350).
 export type SosAnswer<T> =
   | { kind: 'ok'; result: T }
   | { kind: 'error'; httpStatus: number; code?: string }
   | { kind: 'none' };
 
 // Turns a request into an answer the sender can sort, never a thrown error.
-// The server's error body looks like { error: true, result: [{ code, ... }] }.
+// The server's error body looks like { error: true, result: [{ code, ... }] },
+// and always holds a code. An error without one did not come from the server.
 const answerOf = async <T>(
   request: () => Promise<T>,
 ): Promise<SosAnswer<T>> => {
@@ -53,7 +55,9 @@ const answerOf = async <T>(
         Array.isArray(result) && typeof result[0]?.code === 'string'
           ? (result[0].code as string)
           : undefined;
-      return { kind: 'error', httpStatus: error.response.status, code };
+      if (code) {
+        return { kind: 'error', httpStatus: error.response.status, code };
+      }
     }
     return { kind: 'none' };
   }
@@ -62,6 +66,10 @@ const answerOf = async <T>(
 const isSosState = (state: unknown): state is SosIncidentState =>
   state === 'ACTIVE' || state === 'AWAITING_CLOSE' || state === 'CLOSED';
 
+// `is SosIncident` tells TypeScript that a value that passes is an incident.
+const isSosIncident = (value: any): value is SosIncident =>
+  typeof value?.id === 'string' && isSosState(value.state);
+
 // An answer that should hold an incident. A 200 that holds none (a Wi-Fi login
 // page answers 200 to anything) counts as no answer: read as the server's, it
 // would drop an SOS the co-op never got (row 345 review).
@@ -69,10 +77,9 @@ const incidentAnswerOf = async (
   request: () => Promise<SosIncident>,
 ): Promise<SosAnswer<SosIncident>> => {
   const answer = await answerOf(request);
-  const isIncident =
-    answer.kind !== 'ok' ||
-    (typeof answer.result?.id === 'string' && isSosState(answer.result.state));
-  return isIncident ? answer : { kind: 'none' };
+  return answer.kind !== 'ok' || isSosIncident(answer.result)
+    ? answer
+    : { kind: 'none' };
 };
 
 export interface SosService {
@@ -81,7 +88,8 @@ export interface SosService {
     tapAgeMs: number;
     deliveryId?: string;
   }) => Promise<SosAnswer<SosIncident>>;
-  // The rider's active SOS, or null. Throws on no signal (asked at launch).
+  // The rider's active SOS, or null. Throws when the server did not say (no
+  // signal, or an answer that is not its own); asked at launch, and again then.
   getActive: () => Promise<SosIncident | null>;
   // What the server says about this very SOS now (row 341). An answer that is
   // not the server's own shape (a Wi-Fi login page answers 200 to anything)
@@ -104,7 +112,14 @@ const sosService = (client: UClient): SosService => {
 
   const getActive = async (): Promise<SosIncident | null> => {
     const { data } = await client.get('sos/active');
-    return data.result ?? null;
+    // The server says "none" with an empty body, which arrives as ''.
+    if (data === '' || data?.result === null) {
+      return null;
+    }
+    if (!isSosIncident(data?.result)) {
+      throw new Error('Not the server that answered sos/active');
+    }
+    return data.result;
   };
 
   const getState: SosService['getState'] = async incidentId => {
@@ -123,11 +138,23 @@ const sosService = (client: UClient): SosService => {
     return isSosState(state) ? { kind: 'ok', result: state } : { kind: 'none' };
   };
 
-  const sendPoints: SosService['sendPoints'] = (incidentId, points) =>
-    answerOf(
+  const sendPoints: SosService['sendPoints'] = async (incidentId, points) => {
+    const answer = await answerOf(
       async () =>
-        (await client.post(`sos/${incidentId}/points`, { points })).data.result,
+        (
+          await client.post(`sos/${incidentId}/points`, { points })
+        ).data,
     );
+    if (answer.kind !== 'ok') {
+      return answer;
+    }
+    // Sent only when the server counts what it took. Anything else is no
+    // answer, so the phone keeps the positions and sends them again.
+    const accepted = answer.result?.result?.accepted;
+    return typeof accepted === 'number'
+      ? { kind: 'ok', result: { accepted } }
+      : { kind: 'none' };
+  };
 
   const end: SosService['end'] = (incidentId, kind, tapAgeMs) =>
     incidentAnswerOf(
