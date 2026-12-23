@@ -283,4 +283,45 @@ describe('useJobStepOutbox done notice (spec 0087)', () => {
       expect(done.current).not.toBeNull();
     });
   });
+
+  // Review fix: the answer to a step can arrive when its rider is no longer the one logged in.
+  describe.each([
+    ['the rider logged out', ''],
+    ['another rider logged in', 'courier-2'],
+  ])('an answer that arrives after %s', (_name, riderNow) => {
+    const answerLate = async (step: JobStep, answer: StepAnswer) => {
+      let finish!: (value: StepAnswer) => void;
+      send.mockReturnValue(
+        new Promise<StepAnswer>(resolve => {
+          finish = resolve;
+        }),
+      );
+      const view = render(host());
+      await tap(step, 'del-000bbb');
+      await waitFor(() => expect(send).toHaveBeenCalled());
+      view.rerender(host(riderNow));
+      await act(async () => {
+        finish(answer);
+      });
+      await settled();
+      await flushed();
+    };
+
+    it('a "delivered" sets no notice and reads no pay', async () => {
+      await answerLate('delivered', delivered);
+      expect(done.current).toBeNull();
+      expect(getDelivery).not.toHaveBeenCalled();
+    });
+
+    it('a "picked up" leaves the notice on Home alone', async () => {
+      act(() => {
+        setDoneNotice({ kind: 'delivered', deliveryId: 'del-000aaa' });
+      });
+      await answerLate('picked_up', pickedUp);
+      expect(done.current).toEqual({
+        kind: 'delivered',
+        deliveryId: 'del-000aaa',
+      });
+    });
+  });
 });

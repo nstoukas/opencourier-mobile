@@ -1,5 +1,13 @@
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import {
+  Keyboard,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+} from 'react-native';
 import {
   render,
   screen,
@@ -840,6 +848,64 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
         fireEvent.press(screen.getByText(t('cancelled_note_send')));
       });
       expect(sendFoodOutcome).toHaveBeenCalledTimes(2);
+    });
+
+    it('changes the contents of one sheet: the Modal never mounts again (AC-4)', async () => {
+      const utils = await showCard();
+      // The object React keeps for as long as the Modal stays mounted. Compared as true or false: printing
+      // two of them in a failure message runs Jest out of memory.
+      const modal = () => utils.UNSAFE_getByType(Modal).instance;
+      const first = modal();
+      expect(first).toBeTruthy();
+
+      openQuestion();
+      expect(screen.getByTestId('cancelled-job-note')).toBeTruthy();
+      expect(modal() === first).toBe(true);
+      fireEvent.press(screen.getByText(t('cancelled_back')));
+      expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      expect(modal() === first).toBe(true);
+      openQuestion();
+      androidBack(utils);
+      expect(modal() === first).toBe(true);
+    });
+
+    it('steps Back aside while the keyboard is up, keeping title, field, error box and Send (AC-10)', async () => {
+      const keyboard: [string, () => void][] = [];
+      jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((event, handler) => {
+          keyboard.push([event, handler as () => void]);
+          return { remove: jest.fn() } as any;
+        });
+      const emit = (name: string) =>
+        act(() => {
+          keyboard
+            .filter(([event]) => event === name)
+            .forEach(([, handler]) => handler());
+        });
+      (sendFoodOutcome as jest.Mock).mockRejectedValueOnce(
+        new Error('Network error'),
+      );
+      await showCard();
+      openQuestion();
+      fireEvent.changeText(screen.UNSAFE_getByType(TextInput), 'Shut');
+      await act(async () => {
+        fireEvent.press(screen.getByText(t('cancelled_note_send')));
+      });
+
+      emit('keyboardDidShow');
+      expect(screen.queryByText(t('cancelled_back'))).toBeNull();
+      for (const key of [
+        'cancelled_food_not_returned',
+        'cancelled_send_failed',
+        'cancelled_note_send',
+      ]) {
+        expect(screen.getByText(t(key))).toBeTruthy();
+      }
+      expect(typed()).toBe('Shut');
+
+      emit('keyboardDidHide');
+      expect(screen.getByText(t('cancelled_back'))).toBeTruthy();
     });
 
     describe('what it says on Home once taken (AC-12)', () => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,7 @@ import { act, render, fireEvent, within } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { JobSheet } from './JobSheet';
+import { space } from '@app/styles/theme';
 
 describe('JobSheet (spec 0021)', () => {
   it('renders modal content when visible is true', () => {
@@ -207,5 +209,28 @@ describe('JobSheet (spec 0021)', () => {
         insets.mockRestore();
       },
     );
+
+    it('drops the phone bottom strip while the keyboard is up, and takes it back (AC-10)', () => {
+      const keyboard: Record<string, () => void> = {};
+      jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((event, handler) => {
+          keyboard[event] = handler as () => void;
+          return { remove: jest.fn() } as any;
+        });
+      jest
+        .spyOn(safeArea, 'useSafeAreaInsets')
+        .mockReturnValue({ top: 47, bottom: 34, left: 0, right: 0 });
+      const { getByTestId } = show({});
+      const padding = () =>
+        StyleSheet.flatten(getByTestId('job-sheet').props.style).paddingBottom;
+
+      expect(padding()).toBe(34 + space['4']);
+      act(() => keyboard.keyboardDidShow());
+      expect(padding()).toBe(space['4']);
+      act(() => keyboard.keyboardDidHide());
+      expect(padding()).toBe(34 + space['4']);
+      jest.restoreAllMocks();
+    });
   });
 });
