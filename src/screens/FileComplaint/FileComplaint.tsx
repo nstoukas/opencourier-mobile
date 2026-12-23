@@ -92,7 +92,6 @@ export const FileComplaint = ({ navigation, route }: Props) => {
 
   // Opens the gallery for one photo.
   const pickPhoto = async () => {
-    clearFailure();
     let result;
     try {
       result = await launchImageLibrary({
@@ -112,6 +111,7 @@ export const FileComplaint = ({ navigation, route }: Props) => {
     if (result.didCancel) {
       return;
     }
+    clearFailure();
     const asset = result.assets?.[0];
     if (result.errorCode || !asset?.uri) {
       // The code only: an error message can carry a file path.
