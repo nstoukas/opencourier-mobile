@@ -1,7 +1,11 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { render, screen } from '@testing-library/react-native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
+import { act, render, screen } from '@testing-library/react-native';
 import { MainStack } from './MainNavigation';
+import { MainScreens, MainStackParamList } from './types';
 import { markJustLoggedIn, takeJustLoggedIn } from '@app/services/afterLogin';
 
 jest.mock('../tabs/TabNavigation', () => {
@@ -16,6 +20,33 @@ jest.mock('@app/screens/Permissions/Permissions', () => {
   return {
     Permissions: () => <View testID="mock-permissions-screen" />,
   };
+});
+
+jest.mock('@app/screens/ComplaintPage/ComplaintPage', () => {
+  const { View } = require('react-native');
+  return {
+    ComplaintPage: ({ route }: any) => (
+      <View testID={`mock-complaint-page-${route.params.complaintId}`} />
+    ),
+  };
+});
+
+describe('MainNavigation: the page of one complaint (spec 0092)', () => {
+  it('has a route that opens it with the complaint id', () => {
+    takeJustLoggedIn();
+    const ref = createNavigationContainerRef<MainStackParamList>();
+    render(
+      <NavigationContainer ref={ref}>
+        <MainStack />
+      </NavigationContainer>,
+    );
+
+    act(() =>
+      ref.navigate(MainScreens.ComplaintPage, { complaintId: 'comp-7' }),
+    );
+
+    expect(screen.getByTestId('mock-complaint-page-comp-7')).toBeTruthy();
+  });
 });
 
 describe('MainNavigation initial route decision (spec 0039, AC-15)', () => {

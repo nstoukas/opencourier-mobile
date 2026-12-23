@@ -1,13 +1,16 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import i18n from '@app/localization/i18n';
-import { Complaints } from './Complaints';
-import { useComplaints, useReplyToComplaint } from '@app/hooks/useComplaints';
+import { ComplaintPage } from './ComplaintPage';
+import {
+  useComplaintsInView,
+  useReplyToComplaint,
+} from '@app/hooks/useComplaints';
 import { Complaint } from '@app/types/types';
 
 jest.mock('@app/hooks/useComplaints', () => ({
-  useComplaints: jest.fn(),
+  useComplaintsInView: jest.fn(),
   useReplyToComplaint: jest.fn(),
 }));
 
@@ -15,7 +18,7 @@ jest.mock('@app/services/complaintNotice', () => ({
   clearComplaintNotice: jest.fn(),
 }));
 
-// Spec 0078 (AC-7), decisions 46.50 and 46.60: on the Complaints screen, a complaint whose words the co-op
+// Spec 0078 (AC-7), decisions 46.50 and 46.60, moved to the complaint's page by spec 0092 (AC-15): there, a complaint whose words the co-op
 // erased says "(text erased)" / «(το κείμενο διαγράφηκε)» only where there surely were words: the complaint
 // itself, a reply that has a reply date, the note of an upheld complaint, an old decision (only text) and
 // the reason of a withdrawal. A "No fault" decision gets no erased line. The photo line is gone. The
@@ -70,7 +73,7 @@ const filedByYou: Complaint = {
 };
 
 const showList = (list: Complaint[]) => {
-  (useComplaints as jest.Mock).mockReturnValue({
+  (useComplaintsInView as jest.Mock).mockReturnValue({
     data: { pages: [{ data: list }] },
     isLoading: false,
     isError: false,
@@ -85,25 +88,39 @@ const renderIn = async (lang: Lang, list: Complaint[]) => {
   await act(async () => {
     await i18n.changeLanguage(lang);
   });
-  render(<Complaints navigation={navigation} route={{} as any} />);
+  list.forEach(({ id }) => {
+    const view = render(
+      <ComplaintPage
+        navigation={navigation}
+        route={{ params: { complaintId: id } } as any}
+      />,
+    );
+    pages.set(id, view);
+  });
 };
+
+// One page is rendered for each complaint of the list; each is read on its own.
+const pages = new Map<string, ReturnType<typeof render>>();
 
 // The words of every Text inside one card, top to bottom.
 const textOf = (node: ReactTestInstance): string =>
   node.children
     .map(child => (typeof child === 'string' ? child : textOf(child)))
     .join('');
+// The words of every Text under the header, top to bottom.
 const cardTexts = (complaintId: string): string[] =>
-  screen
-    .getByTestId(`complaint-${complaintId}`)
-    .findAll(node => (node.type as unknown) === 'Text')
-    .map(textOf);
+  pages
+    .get(complaintId)!
+    .UNSAFE_root.findAll(node => (node.type as unknown) === 'Text')
+    .map(textOf)
+    .slice(1);
 const erasedLines = (complaintId: string, lang: Lang) =>
   cardTexts(complaintId).filter(text => text === ERASED[lang]);
 
-describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', () => {
+describe('Complaint page: erased words (spec 0078, AC-7, decision 46.60)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    pages.clear();
     (useReplyToComplaint as jest.Mock).mockReturnValue({
       mutate: jest.fn(),
       isPending: false,
@@ -119,12 +136,14 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
 
     expect(cardTexts('about-1')).toEqual([
       'About you, from the restaurant',
-      'Late',
       'Pizza Bistro, 20 Nov',
       'Made 20 Nov, 13:00',
+      'What happened?',
+      'Late',
       '(text erased)',
       'Your reply',
       '(text erased)',
+      'Outcome',
       'Upheld',
       '(text erased)',
       'On 21 Nov, 18:00',
@@ -156,7 +175,7 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
       { ...aboutYou, repliedAt: null, finding: 'NO_FAULT' },
     ]);
 
-    expect(screen.queryByText('Your reply')).toBeNull();
+    expect(cardTexts('about-1')).not.toContain('Your reply');
     expect(erasedLines('about-1', 'en')).toHaveLength(1);
   });
 
@@ -165,14 +184,15 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
 
     const texts = cardTexts('filed-1');
     expect(texts).toContain('Long wait');
-    expect(texts.slice(0, 5)).toEqual([
+    expect(texts.slice(0, 6)).toEqual([
       'Your complaint about the restaurant',
-      'Long wait',
       'Pizza Bistro, 20 Nov',
       'Made 20 Nov, 13:00',
+      'What happened?',
+      'Long wait',
       '(text erased)',
     ]);
-    expect(screen.queryByText('Photo attached')).toBeNull();
+    expect(texts).not.toContain('Photo attached');
   });
 
   it('a withdrawn complaint: the reason reads as erased, the date stays', async () => {
@@ -186,8 +206,9 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
       },
     ]);
 
-    expect(cardTexts('filed-1').slice(-3)).toEqual([
-      'Withdrawn by the co-op',
+    expect(cardTexts('filed-1').slice(-4)).toEqual([
+      'Withdrawn',
+      'By the co-op.',
       '(text erased)',
       'On 22 Nov, 10:00',
     ]);
@@ -204,7 +225,9 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
       },
     ]);
 
-    expect(screen.queryByTestId('complaint-reply-about-1')).toBeNull();
+    const view = pages.get('about-1')!;
+    expect(view.queryByTestId('complaint-reply-about-1')).toBeNull();
+    expect(view.queryByText('Send reply')).toBeNull();
   });
 
   it('in Greek the erased line reads «(το κείμενο διαγράφηκε)», never the English words', async () => {
@@ -213,10 +236,11 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
     expect(erasedLines('about-1', 'el')).toHaveLength(3);
     // The rider's own complaint, decided "No fault": only the complaint itself says erased.
     expect(erasedLines('filed-1', 'el')).toHaveLength(1);
-    expect(screen.getByText('Βάσιμη')).toBeTruthy();
-    expect(screen.getByText('Χωρίς υπαιτιότητα')).toBeTruthy();
-    expect(screen.queryByText('Η φωτογραφία επισυνάφθηκε')).toBeNull();
-    expect(screen.queryByText(ERASED.en)).toBeNull();
+    expect(cardTexts('about-1')).toContain('Βάσιμη');
+    expect(cardTexts('filed-1')).toContain('Χωρίς υπαιτιότητα');
+    const all = [...cardTexts('about-1'), ...cardTexts('filed-1')];
+    expect(all).not.toContain('Η φωτογραφία επισυνάφθηκε');
+    expect(all).not.toContain(ERASED.en);
   });
 
   describe('a complaint whose words are kept', () => {
@@ -239,7 +263,7 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
         'The kitchen had a power cut.',
         'On 21 Nov, 18:00',
       ]);
-      expect(screen.queryByText(ERASED.en)).toBeNull();
+      expect(pages.get('filed-1')!.queryByText(ERASED.en)).toBeNull();
     });
 
     it('an older server that sends no textErasedAt field shows them the same way', async () => {
@@ -247,11 +271,11 @@ describe('Complaints screen: erased words (spec 0078, AC-7, decision 46.60)', ()
       delete older.textErasedAt;
       await renderIn('en', [older]);
 
-      expect(
-        screen.getByText('Waited 25 minutes at the counter.'),
-      ).toBeTruthy();
-      expect(screen.getByText('Photo attached')).toBeTruthy();
-      expect(screen.queryByText(ERASED.en)).toBeNull();
+      expect(cardTexts('filed-1')).toContain(
+        'Waited 25 minutes at the counter.',
+      );
+      expect(cardTexts('filed-1')).toContain('Photo attached');
+      expect(pages.get('filed-1')!.queryByText(ERASED.en)).toBeNull();
     });
   });
 });

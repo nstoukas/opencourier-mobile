@@ -115,14 +115,17 @@ describe('Value 5 complaint guard (spec 0052, AC-8)', () => {
     expect(violations).toEqual([]);
   });
 
-  it("only the Complaints screen reads a complaint's finding (row 267)", () => {
-    // The finding is worded on the card of the complaint it belongs to, nowhere else: no other screen,
-    // hook, push handler or service reads it.
+  it("only the complaint's page and its words read a complaint's finding (row 267, spec 0092)", () => {
+    // The finding is worded on the page of the complaint it belongs to, nowhere else: not in the list, and no
+    // other screen, hook, push handler or service reads it.
+    const reads = /\.finding\b|\{[^{}]*\bfinding\b[^{}]*\}\s*=\s*complaint\b/;
     const readers = getSourceFiles(srcDir)
-      .filter(file => /\.finding\b/.test(fs.readFileSync(file, 'utf-8')))
-      .map(file => path.relative(srcDir, file));
+      .filter(file => reads.test(fs.readFileSync(file, 'utf-8')))
+      .map(file => path.relative(srcDir, file))
+      .sort();
     expect(readers).toEqual([
-      path.join('screens', 'Complaints', 'Complaints.tsx'),
+      path.join('screens', 'ComplaintPage', 'ComplaintPage.tsx'),
+      path.join('utilities', 'complaints.ts'),
     ]);
   });
 });

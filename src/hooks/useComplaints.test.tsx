@@ -7,9 +7,10 @@ import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { services } from '@app/services/service';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
+import { clearComplaintNotice } from '@app/services/complaintNotice';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import {
-  useComplaints,
+  useComplaintsInView,
   useFileComplaint,
   useReplyToComplaint,
 } from './useComplaints';
@@ -18,7 +19,11 @@ jest.mock('@app/services/complaintPhotoFiles', () => ({
   tidyPickedPhotos: jest.fn(),
 }));
 
-// Spec 0052 (row 83): useComplaints, useFileComplaint, useReplyToComplaint.
+// Spec 0052 (row 83): useComplaintsInView, useFileComplaint, useReplyToComplaint. Since spec 0092 (AC-16) the reply
+// hands its words over, as the other forms' hooks do, so none of these opens a dialog itself.
+jest.mock('@app/services/complaintNotice', () => ({
+  clearComplaintNotice: jest.fn(),
+}));
 describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
@@ -48,7 +53,7 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
     queryClient?.clear();
   });
 
-  describe('useComplaints (AC-4, AC-7, AC-8)', () => {
+  describe('useComplaintsInView (AC-4, AC-7, AC-8, spec 0092 AC-17)', () => {
     it('loads paged complaints and advances with fetchNextPage (ComplaintPage without totalItems)', async () => {
       // Row 83 review (AC-8): pagination carries only currentPage and nextPage, never totalItems.
       const page1 = {
@@ -65,7 +70,8 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockResolvedValueOnce(page1 as any)
         .mockResolvedValueOnce(page2 as any);
 
-      const { result } = renderHook(() => useComplaints(), {
+      const navigation = { addListener: jest.fn(() => jest.fn()) };
+      const { result } = renderHook(() => useComplaintsInView(navigation), {
         wrapper: createWrapper(),
       });
 
@@ -82,6 +88,39 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         expect(getSpy).toHaveBeenCalledWith(2);
         expect(result.current.data?.pages).toHaveLength(2);
       });
+    });
+  });
+
+  describe('useComplaintsInView on coming into view (spec 0092, AC-17)', () => {
+    it('reads the list again and takes the notice away, and stops listening when the screen goes', async () => {
+      const getSpy = jest
+        .spyOn(services.complaintService, 'getComplaints')
+        .mockResolvedValue({
+          data: [],
+          pagination: { currentPage: 1, nextPage: null },
+        } as any);
+      let focus: () => void = () => {};
+      const unsubscribe = jest.fn();
+      const navigation = {
+        addListener: jest.fn((_type: 'focus', listener: () => void) => {
+          focus = listener;
+          return unsubscribe;
+        }),
+      };
+      const { result, unmount } = renderHook(
+        () => useComplaintsInView(navigation),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(clearComplaintNotice).not.toHaveBeenCalled();
+
+      await act(async () => focus());
+
+      expect(clearComplaintNotice).toHaveBeenCalledTimes(1);
+      expect(getSpy).toHaveBeenCalledTimes(2);
+      unmount();
+      expect(unsubscribe).toHaveBeenCalled();
     });
   });
 
@@ -326,7 +365,7 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
   });
 
   describe('useReplyToComplaint (AC-5)', () => {
-    it('calls replyToComplaint, updates complaint in query cache, alerts Reply sent, and invalidates complaints cache on success (row 83 review)', async () => {
+    it('calls replyToComplaint, updates complaint in query cache, says Reply sent, and invalidates complaints cache on success (row 83 review)', async () => {
       const replied = {
         id: 'comp-1',
         status: 'OPEN',
@@ -351,7 +390,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
 
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-      const { result } = renderHook(() => useReplyToComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useReplyToComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         await result.current.mutateAsync({
@@ -364,17 +406,18 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       // Major ruling (83.19): the updated complaint is placed into cache immediately
       const cache = queryClient.getQueryData<any>([QueryKeys.complaints]);
       expect(cache?.pages[0].data[0]).toEqual(replied);
-      // Alerts "Reply sent"
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:complaint_reply_sent_title'),
-        i18n.t('translations:complaint_reply_sent_body'),
-      );
+      // Says "Reply sent"
+      expect(tellSent).toHaveBeenCalledWith({
+        title: i18n.t('translations:complaint_reply_sent_title'),
+        line: i18n.t('translations:complaint_reply_sent_body'),
+      });
+      expect(alertSpy).not.toHaveBeenCalled();
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [QueryKeys.complaints],
       });
     });
 
-    it('shows Alert with complaint_reply_conflict on 409 conflict when complaint has no reply yet', async () => {
+    it('says complaint_reply_conflict on 409 conflict when complaint has no reply yet', async () => {
       const error409 = new axios.AxiosError(
         'Conflict',
         '409',
@@ -400,7 +443,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         pageParams: [1],
       });
 
-      const { result } = renderHook(() => useReplyToComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useReplyToComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -410,14 +456,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_reply_conflict'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_reply_conflict'),
+        });
       });
     });
 
-    it('suppresses "Not sent" alert on 409 conflict when complaint in cache already has a reply (second tap / double tap, Major ruling)', async () => {
+    it('says no "Not sent" on 409 conflict when complaint in cache already has a reply (second tap / double tap, Major ruling)', async () => {
       const error409 = new axios.AxiosError(
         'Conflict',
         '409',
@@ -448,7 +494,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         pageParams: [1],
       });
 
-      const { result } = renderHook(() => useReplyToComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useReplyToComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -456,12 +505,16 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
           text: 'Second tap reply',
         });
       });
+      await waitFor(() => expect(result.current.isError).toBe(true));
 
-      // No alert should be shown
+      // Nothing is said: the rider's own reply is stored.
+      expect(result.current.isError).toBe(true);
+      expect(tellFailure).not.toHaveBeenCalled();
+      expect(tellSent).not.toHaveBeenCalled();
       expect(alertSpy).not.toHaveBeenCalled();
     });
 
-    it('shows Alert with complaint_not_found on 404', async () => {
+    it('says complaint_not_found on 404', async () => {
       const error404 = new axios.AxiosError(
         'Not Found',
         '404',
@@ -475,7 +528,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(error404);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useReplyToComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useReplyToComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -485,14 +541,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_not_found'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_not_found'),
+        });
       });
     });
 
-    it('shows Alert with complaint_no_connection when replying with no network', async () => {
+    it('says complaint_no_connection when replying with no network', async () => {
       const networkError = new axios.AxiosError(
         'Network Error',
         'ERR_NETWORK',
@@ -506,7 +562,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(networkError);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useReplyToComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useReplyToComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -516,10 +575,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_no_connection'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_no_connection'),
+        });
       });
     });
   });

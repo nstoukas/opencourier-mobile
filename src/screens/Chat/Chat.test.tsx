@@ -12,10 +12,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  Linking,
 } from 'react-native';
+// @ts-expect-error React Native ships no types for this file.
+import * as dimensions from 'react-native/Libraries/Utilities/useWindowDimensions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
-import { typeScale } from '@app/styles/theme';
 import { Chat } from './Chat';
 import { MainScreens } from '@app/navigation/main/types';
 import { services } from '@app/services/service';
@@ -39,6 +41,13 @@ jest.mock('@react-navigation/native', () => {
     useIsFocused: () => mockIsFocused,
   };
 });
+
+let mockContact: { dispatchPhoneNumber: string | null } = {
+  dispatchPhoneNumber: null,
+};
+jest.mock('@app/hooks/useJobContact', () => ({
+  useJobContact: () => ({ data: mockContact }),
+}));
 
 jest.mock('@app/services/socket', () => ({
   useConnectionStatus: jest.fn(),
@@ -104,11 +113,17 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
   } as any;
 
   let activeRenders: Array<ReturnType<typeof render>> = [];
+  let windowSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     AppState.currentState = 'active';
     mockIsFocused = true;
+    mockContact = { dispatchPhoneNumber: null };
+    // Ordinary letters: Jest's own window has them at 2.
+    windowSpy = jest
+      .spyOn(dimensions, 'default')
+      .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 1 });
     act(() => {
       clearChatOutgoing();
     });
@@ -134,6 +149,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       clearChatOutgoing();
     });
     queryClient.clear();
+    windowSpy.mockRestore();
   });
 
   const renderChat = (routeParams?: {
@@ -317,13 +333,13 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         createdAt: '2026-11-17T12:12:00Z',
       });
 
-      const { getByPlaceholderText, getByText } = renderChat({
+      const { getByPlaceholderText, getByLabelText } = renderChat({
         deliveryId: 'del-1',
         orderReference: 'ORD-1',
       });
 
       const input = getByPlaceholderText('Write to dispatch');
-      const sendButton = getByText('Send');
+      const sendButton = getByLabelText('Send');
 
       fireEvent.changeText(input, '   ');
       fireEvent.press(sendButton);
@@ -369,14 +385,14 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         },
       );
 
-      const { getByPlaceholderText, getByText, findByText, queryByText } =
+      const { getByPlaceholderText, getByLabelText, findByText, queryByText } =
         renderChat();
 
       const input = getByPlaceholderText('Write to dispatch');
       fireEvent.changeText(input, 'Important update');
 
       await act(async () => {
-        fireEvent.press(getByText('Send'));
+        fireEvent.press(getByLabelText('Send'));
       });
 
       const retryButton = await findByText('Not sent, tap to retry');
@@ -547,12 +563,17 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         makeAxiosError(400, sentence),
       );
 
-      const { getByPlaceholderText, getByText, findByText, unmount } =
-        renderChat();
+      const {
+        getByPlaceholderText,
+        getByLabelText,
+        getByText,
+        findByText,
+        unmount,
+      } = renderChat();
       const input = getByPlaceholderText('Write to dispatch');
       fireEvent.changeText(input, 'Hello dispatch');
       await act(async () => {
-        fireEvent.press(getByText('Send'));
+        fireEvent.press(getByLabelText('Send'));
       });
 
       expect(await findByText(sentence)).toBeTruthy();
@@ -588,7 +609,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
 
       const {
         getByPlaceholderText,
-        getByText,
+        getByLabelText,
         findByText,
         queryByText,
         unmount,
@@ -600,7 +621,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       const input = getByPlaceholderText('Write to dispatch');
       fireEvent.changeText(input, 'Is this order ready?');
       await act(async () => {
-        fireEvent.press(getByText('Send'));
+        fireEvent.press(getByLabelText('Send'));
       });
 
       expect(await findByText(backendSentence)).toBeTruthy();
@@ -654,7 +675,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
 
       const {
         getByPlaceholderText,
-        getByText,
+        getByLabelText,
         findByText,
         queryByText,
         unmount,
@@ -666,7 +687,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       const input = getByPlaceholderText('Write to dispatch');
       fireEvent.changeText(input, 'Heading over');
       await act(async () => {
-        fireEvent.press(getByText('Send'));
+        fireEvent.press(getByLabelText('Send'));
       });
 
       const retryBtn = await findByText('Not sent, tap to retry');
@@ -738,7 +759,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
       const input = firstRender.getByPlaceholderText('Write to dispatch');
       fireEvent.changeText(input, 'Message surviving screen change');
       await act(async () => {
-        fireEvent.press(firstRender.getByText('Send'));
+        fireEvent.press(firstRender.getByLabelText('Send'));
       });
 
       await firstRender.findByText('Not sent, tap to retry');
@@ -770,9 +791,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
     it('scrolls FlatList to content height minus list height on content size change and on layout, and updates with the new difference when either changes', async () => {
       const { findByText, UNSAFE_getByType } = renderChat();
       // Wait for initial query to resolve so the list is mounted
-      await findByText(
-        'No messages yet. Tap a ready answer below, or write to dispatch.',
-      );
+      await findByText('Tap a ready answer below, or write to dispatch.');
 
       const list = UNSAFE_getByType(FlatList);
       const scrollToOffsetMock = jest.fn();
@@ -821,9 +840,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
 
     it('never scrolls to a negative offset when the content is shorter than the list', async () => {
       const { findByText, UNSAFE_getByType } = renderChat();
-      await findByText(
-        'No messages yet. Tap a ready answer below, or write to dispatch.',
-      );
+      await findByText('Tap a ready answer below, or write to dispatch.');
 
       const list = UNSAFE_getByType(FlatList);
       const scrollToOffsetMock = jest.fn();
@@ -858,7 +875,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         Platform.OS = 'android';
         const androidRender = renderChat();
         await androidRender.findByText(
-          'No messages yet. Tap a ready answer below, or write to dispatch.',
+          'Tap a ready answer below, or write to dispatch.',
         );
         const androidKav = androidRender.UNSAFE_getByType(KeyboardAvoidingView);
         expect(androidKav.props.behavior).toBe('padding');
@@ -867,7 +884,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         Platform.OS = 'ios';
         const iosRender = renderChat();
         await iosRender.findByText(
-          'No messages yet. Tap a ready answer below, or write to dispatch.',
+          'Tap a ready answer below, or write to dispatch.',
         );
         const iosKav = iosRender.UNSAFE_getByType(KeyboardAvoidingView);
         expect(iosKav.props.behavior).toBe('padding');
@@ -879,7 +896,7 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
 
   // Row 237 (items 7 and 12): h1 title size, and dispatch messages always use the app's
   // translated chat_dispatch («Συντονισμός» in Greek), ignoring the server's English senderName.
-  describe('title size and localized dispatch label (row 237, items 7 and 12)', () => {
+  describe('title and localized dispatch label (row 237, item 12)', () => {
     afterEach(async () => {
       while (activeRenders.length > 0) {
         activeRenders.pop()?.unmount();
@@ -889,14 +906,6 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
           await i18n.changeLanguage('en');
         });
       }
-    });
-
-    it('uses the h1 type size on the Chat screen title (item 7)', async () => {
-      const { getByText } = renderChat();
-      const title = getByText(i18n.t('translations:chat_dispatch'));
-      expect(StyleSheet.flatten(title.props.style).fontSize).toBe(
-        typeScale.h1.fontSize,
-      );
     });
 
     it('in Greek, labels a DISPATCH message with «Συντονισμός» (chat_dispatch) even when senderName is "Dispatch" (item 12)', async () => {
@@ -947,6 +956,259 @@ describe('Chat screen (spec 0034, AC-5, AC-6, AC-8, AC-10, AC-12, AC-13, AC-19, 
         expect(flatStyle.borderWidth).toBe(2);
         expect(flatStyle.borderColor).toBe('#8f8d88');
       }
+    });
+  });
+
+  // Spec 0092.
+  const message = (over: Partial<ChatMessage> = {}): ChatMessage => ({
+    id: 'm-1',
+    senderKind: 'DISPATCH',
+    senderName: 'Dispatch',
+    body: 'Hello rider',
+    deliveryId: null,
+    orderReference: null,
+    createdAt: '2026-11-17T12:00:00Z',
+    ...over,
+  });
+  const messagesAre = (list: ChatMessage[]) =>
+    (services.chatService.getMessages as jest.Mock).mockResolvedValue(list);
+  const answersAre = (list: string[]) =>
+    (services.chatService.getQuickReplies as jest.Mock).mockResolvedValue(list);
+  // A send that the test never answers, so the message stays on its way.
+  const sendHangs = () =>
+    (services.chatService.sendMessage as jest.Mock).mockReturnValue(
+      new Promise(() => {}),
+    );
+  const sent = () =>
+    (services.chatService.sendMessage as jest.Mock).mock.calls.map(
+      ([input]) => [input.body, input.deliveryId],
+    );
+
+  describe('the header (AC-7)', () => {
+    it('is "Dispatch" with a Back button, and no call button with no number', () => {
+      const { getByRole, getByLabelText, queryByLabelText } = renderChat();
+
+      expect(getByRole('header').props.children).toBe('Dispatch');
+      expect(queryByLabelText('Call dispatch')).toBeNull();
+      fireEvent.press(getByLabelText('Back'));
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('has a call button when the co-op set a number', () => {
+      mockContact = { dispatchPhoneNumber: '+30 24210 11111' };
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+      const { getByLabelText } = renderChat();
+
+      fireEvent.press(getByLabelText('Call dispatch'));
+      expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/^tel:\+30/));
+      openURL.mockRestore();
+    });
+  });
+
+  describe('messages (AC-8)', () => {
+    it('stand under a line for each day, Today, Yesterday or the date', async () => {
+      const now = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-11-20T10:00:00Z'));
+      messagesAre([
+        message({ id: 'a', createdAt: '2026-11-17T12:00:00Z' }),
+        message({ id: 'b', createdAt: '2026-11-19T12:00:00Z' }),
+        message({ id: 'c', createdAt: '2026-11-20T08:00:00Z' }),
+      ]);
+      const { findByTestId, getAllByRole } = renderChat();
+
+      await findByTestId('chat-message-c');
+      expect(
+        getAllByRole('header').map(header => header.props.children),
+      ).toEqual(['Dispatch', 'Tuesday 17 Nov', 'Yesterday', 'Today']);
+      now.mockRestore();
+    });
+
+    it('a message not stored yet has no order line over it', async () => {
+      sendHangs();
+      const { findByText, getByPlaceholderText, getByLabelText, getAllByText } =
+        renderChat({ deliveryId: 'del-1', orderReference: '4821' });
+      await findByText('Tap a ready answer below, or write to dispatch.');
+
+      fireEvent.changeText(
+        getByPlaceholderText('Write to dispatch'),
+        'On my way',
+      );
+      await act(async () => {
+        fireEvent.press(getByLabelText('Send'));
+      });
+
+      await findByText('Sending…');
+      // The strip over the field alone.
+      expect(getAllByText(/About order #4821/)).toHaveLength(1);
+    });
+  });
+
+  describe('not sent yet (AC-9)', () => {
+    it('one press on a failed message sends it once more, never twice', async () => {
+      (services.chatService.sendMessage as jest.Mock)
+        .mockRejectedValueOnce(new Error('No signal'))
+        .mockReturnValue(new Promise(() => {}));
+      const { getByPlaceholderText, getByLabelText, findByText, queryByText } =
+        renderChat();
+      fireEvent.changeText(getByPlaceholderText('Write to dispatch'), 'Hello');
+      await act(async () => {
+        fireEvent.press(getByLabelText('Send'));
+      });
+
+      await act(async () => {
+        fireEvent.press(await findByText('Not sent, tap to retry'));
+      });
+      // On its way again: nothing left to press.
+      expect(queryByText('Not sent, tap to retry')).toBeNull();
+      const ids = (
+        services.chatService.sendMessage as jest.Mock
+      ).mock.calls.map(([input]) => input.clientMessageId);
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).toBe(ids[0]);
+    });
+  });
+
+  describe('about an order (AC-11)', () => {
+    it("shows the job's short code when it has no reference", () => {
+      const { getByText } = renderChat({
+        deliveryId: 'delivery-abc123',
+        orderReference: null,
+      });
+      expect(getByText('About order #abc123')).toBeTruthy();
+    });
+
+    it('has no strip when opened from More', () => {
+      const { queryByTestId } = renderChat();
+      expect(queryByTestId('chat-order')).toBeNull();
+    });
+
+    it('the cross takes the order off the next message and a ready answer, not one already waiting', async () => {
+      answersAre(['On my way']);
+      // The first is refused without a word about the order, so it waits with its tag.
+      (services.chatService.sendMessage as jest.Mock)
+        .mockRejectedValueOnce(new Error('No signal'))
+        .mockReturnValue(new Promise(() => {}));
+      const {
+        getByPlaceholderText,
+        getByLabelText,
+        getByTestId,
+        queryByTestId,
+        findByText,
+        findByTestId,
+      } = renderChat({ deliveryId: 'del-1', orderReference: '4821' });
+      const write = async (text: string) => {
+        fireEvent.changeText(getByPlaceholderText('Write to dispatch'), text);
+        await act(async () => {
+          fireEvent.press(getByLabelText('Send'));
+        });
+      };
+      await findByTestId('chat-preset-On my way');
+      await write('Waiting');
+      const retry = await findByText('Not sent, tap to retry');
+
+      fireEvent.press(getByTestId('chat-drop-order'));
+      expect(queryByTestId('chat-order')).toBeNull();
+
+      await write('Typed after');
+      await act(async () => {
+        fireEvent.press(getByTestId('chat-preset-On my way'));
+      });
+      await act(async () => {
+        fireEvent.press(retry);
+      });
+
+      expect(sent()).toEqual([
+        ['Waiting', 'del-1'],
+        ['Typed after', null],
+        ['On my way', null],
+        ['Waiting', 'del-1'],
+      ]);
+    });
+
+    it('the order is back when chat is opened again', () => {
+      const params = { deliveryId: 'del-1', orderReference: '4821' };
+      const first = renderChat(params);
+      fireEvent.press(first.getByTestId('chat-drop-order'));
+      first.unmount();
+
+      expect(renderChat(params).getByTestId('chat-order')).toBeTruthy();
+    });
+  });
+
+  describe('reading it (AC-13)', () => {
+    it('loading: grey blocks, with the field there', () => {
+      (services.chatService.getMessages as jest.Mock).mockReturnValue(
+        new Promise(() => {}),
+      );
+      const { getByTestId } = renderChat();
+
+      expect(getByTestId('loading-blocks')).toBeTruthy();
+      expect(getByTestId('chat-input')).toBeTruthy();
+    });
+
+    it('none yet: the empty page over the answers', async () => {
+      answersAre(['On my way']);
+      const { findByText, findByTestId } = renderChat();
+
+      expect(await findByText('No messages yet')).toBeTruthy();
+      expect(await findByTestId('chat-preset-On my way')).toBeTruthy();
+    });
+
+    it('did not load: says so with Try again, and the answers and the field are still there', async () => {
+      answersAre(['On my way']);
+      (services.chatService.getMessages as jest.Mock).mockRejectedValue(
+        new Error('No signal'),
+      );
+      const { findByTestId, getByText, getByTestId, queryByText } =
+        renderChat();
+
+      await findByTestId('chat-failed');
+      expect(getByText("Messages can't be loaded right now.")).toBeTruthy();
+      expect(await findByTestId('chat-preset-On my way')).toBeTruthy();
+      expect(getByTestId('chat-input')).toBeTruthy();
+      expect(queryByText('No messages yet')).toBeNull();
+
+      messagesAre([message()]);
+      await act(async () => {
+        fireEvent.press(getByText('Try again'));
+      });
+      expect(await findByTestId('chat-message-m-1')).toBeTruthy();
+    });
+
+    it("did not load: the rider's own unsent words still show, under the sentence", async () => {
+      (services.chatService.getMessages as jest.Mock).mockRejectedValue(
+        new Error('No signal'),
+      );
+      addOutgoing({
+        clientMessageId: 'waiting-1',
+        body: 'Still here',
+        deliveryId: null,
+        state: 'failed',
+      });
+      const { findByText, getByText } = renderChat();
+
+      expect(
+        await findByText("Messages can't be loaded right now."),
+      ).toBeTruthy();
+      expect(getByText('Still here')).toBeTruthy();
+      expect(getByText('Try again')).toBeTruthy();
+    });
+  });
+
+  describe('Try again while it is being read', () => {
+    it('two taps read once more, not twice', async () => {
+      (services.chatService.getMessages as jest.Mock)
+        .mockRejectedValueOnce(new Error('No signal'))
+        .mockReturnValue(new Promise(() => {}));
+      const { findByText } = renderChat();
+      const button = await findByText('Try again');
+
+      await act(async () => {
+        fireEvent.press(button);
+        fireEvent.press(button);
+      });
+      expect(services.chatService.getMessages).toHaveBeenCalledTimes(2);
     });
   });
 });

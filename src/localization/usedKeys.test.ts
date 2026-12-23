@@ -35,7 +35,7 @@ const used = [
 describe('every translation key the app names exists', () => {
   it('finds the keys', () => {
     expect(used.length).toBeGreaterThan(300);
-    expect(used).toContain('earnings_pull_to_retry');
+    expect(used).toContain('shift_read_failed_line');
   });
 
   it.each([

@@ -87,15 +87,9 @@ type ConversationProps = {
   onRetry: (item: OutgoingChat) => void;
   // Nothing could be read, so the rows are only the rider's own unsent words.
   onReadAgain: (() => void) | null;
-  isReading: boolean;
 };
 
-const Conversation = ({
-  rows,
-  onRetry,
-  onReadAgain,
-  isReading,
-}: ConversationProps) => {
+const Conversation = ({ rows, onRetry, onReadAgain }: ConversationProps) => {
   const { t } = useTranslation();
   const listRef = useRef<FlatList<ChatListRow>>(null);
   // The height of all the rows together, and of the box they scroll in, as last laid out.
@@ -142,9 +136,6 @@ const Conversation = ({
               type={ButtonType.white}
               title={t('translations:removal_try_again')}
               onPress={onReadAgain}
-              disabled={isReading}
-              isLoading={isReading}
-              accessibilityLabel={t('translations:removal_try_again')}
             />
           </View>
         ) : null
@@ -193,7 +184,6 @@ export const Chat = ({ navigation, route }: Props) => {
           rows={rows}
           onRetry={retry}
           onReadAgain={failed ? readAgain : null}
-          isReading={messages.isFetching}
         />
       );
     }
@@ -205,7 +195,6 @@ export const Chat = ({ navigation, route }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: readAgain,
-            busy: messages.isFetching,
           }}
           testID="chat-failed"
         />

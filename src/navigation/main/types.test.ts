@@ -29,6 +29,7 @@ describe('MainScreens navigation routes (Row 18, spec 0021: no photos, trimmed s
     'Tabs',
     'Shifts',
     'Complaints',
+    'ComplaintPage',
     'Permissions',
     'Statements',
     'Licences',

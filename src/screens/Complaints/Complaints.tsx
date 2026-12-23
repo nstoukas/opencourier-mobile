@@ -61,7 +61,6 @@ export const Complaints = ({ navigation }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => complaints.refetch(),
-            busy: complaints.isFetching,
           }}
           testID="complaints-failed"
         />

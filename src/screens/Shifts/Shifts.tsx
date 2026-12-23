@@ -84,7 +84,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
   const queryClient = useQueryClient();
   // It polls only while in front (row 78 review).
   const isFocused = useIsFocused();
-  const { data, isError, isFetching, isFetchedAfterMount, shiftsOff, refetch } =
+  const { data, isError, isFetchedAfterMount, shiftsOff, refetch } =
     useShifts(isFocused);
   const { days, day, setChosen } = useChosenDay(
     data,
@@ -283,7 +283,6 @@ export const ShiftsScreen = ({ navigation }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => refetch(),
-            busy: isFetching,
           }}
           testID="shifts-failed"
         />

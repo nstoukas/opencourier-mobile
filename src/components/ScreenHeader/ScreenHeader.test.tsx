@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import { color, control, typeScale } from '@app/styles/theme';
@@ -41,5 +41,16 @@ describe('ScreenHeader', () => {
     expect(bar.minHeight).toBe(56);
     expect(bar.borderBottomWidth).toBe(1);
     expect(bar.borderBottomColor).toBe(color.border);
+  });
+
+  // Spec 0092: Chat puts its call button there.
+  it('draws what it is given at its end, after the title', () => {
+    render(<ScreenHeader title="Dispatch" end={<View testID="at-end" />} />);
+
+    const parts = (screen.toJSON() as any).children;
+    expect(parts.map((part: any) => part.props.testID)).toEqual([
+      undefined,
+      'at-end',
+    ]);
   });
 });

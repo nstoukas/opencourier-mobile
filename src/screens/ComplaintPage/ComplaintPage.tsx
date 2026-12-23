@@ -244,7 +244,6 @@ export const ComplaintPage = ({ navigation, route }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => complaints.refetch(),
-            busy: complaints.isFetching,
           }}
         />
       ) : (

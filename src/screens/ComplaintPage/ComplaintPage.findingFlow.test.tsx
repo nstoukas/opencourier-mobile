@@ -3,15 +3,15 @@ import { act, cleanup, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import { client } from '@app/services/Client';
-import { Complaints } from './Complaints';
+import { ComplaintPage } from './ComplaintPage';
 
 jest.mock('@app/services/complaintNotice', () => ({
   clearComplaintNotice: jest.fn(),
 }));
 
-// Row 267 (spec 0075, AC-4 and AC-7) through the path the app uses: the real useComplaints hook and the
-// real complaintService, with only the HTTP client's GET answered as the backend's courier DTO would
-// answer it. The finding must arrive as sent (no step picks fields by hand) and be worded on the card.
+// Row 267 (spec 0075, AC-4 and AC-7) through the path the app uses: the real useComplaintsInView hook and the
+// real complaintService (the page reads its complaint from the list, spec 0092), with only the HTTP client's GET answered as the backend's courier DTO would
+// answer it. The finding must arrive as sent (no step picks fields by hand) and be worded on the page.
 
 const courierDto = (over: Record<string, unknown>) => ({
   id: 'c-1',
@@ -44,7 +44,7 @@ const navigation: any = {
   addListener: jest.fn(() => jest.fn()),
 };
 
-describe('Complaints screen through the real hook and service: the finding (row 267)', () => {
+describe('Complaint page through the real hook and service: the finding (row 267)', () => {
   let queryClient: QueryClient;
   let getSpy: jest.SpyInstance;
 
@@ -66,7 +66,10 @@ describe('Complaints screen through the real hook and service: the finding (row 
     });
     render(
       <QueryClientProvider client={queryClient}>
-        <Complaints navigation={navigation} route={{} as any} />
+        <ComplaintPage
+          navigation={navigation}
+          route={{ params: { complaintId: 'c-1' } } as any}
+        />
       </QueryClientProvider>,
     );
   };
@@ -96,7 +99,7 @@ describe('Complaints screen through the real hook and service: the finding (row 
       expect(
         screen.getByText('Left the food at the wrong door twice.'),
       ).toBeTruthy();
-      expect(screen.queryByText(outcome)).toBeNull();
+      expect(screen.getByText(outcome)).toBeTruthy();
       expect(getSpy).toHaveBeenCalledWith('complaints', {
         params: { page: 1, perPage: 20 },
       });

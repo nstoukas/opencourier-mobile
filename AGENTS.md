@@ -145,6 +145,10 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - A form (spec 0091) is `OrderLine`, `ChoiceGroup` or `ChoiceButtons`, `TextField multiline`, and `useFormOutcome` for what came of the send: `FormFailure` as
   `FormPage`'s `message`, `SentPage` in the form's place, or the dialog when the rider left first. The hook that sends takes `tellFailure`; it never opens a
   dialog itself. A field focused while a sheet is still closing gets no keyboard on Android: focus it after about half a second (`AddNote`).
+- Shifts, chat, complaints (spec 0092): which day shows which shift is decided in `utilities/shiftStrip.ts`, on the server's clock (`clockOffsetMs`); the server leaves out started
+  shifts, so the rider's own are put back there. `utilities/chatRows.ts` makes the one list `ChatRow` draws. `ComplaintPage` reads its complaint from the list
+  (`useComplaintsInView`) and keeps the last copy it saw. A state in a word or two is a `Tag`. A mutation that waits for a re-read in `onSettled` must not wait when
+  `gotNoAnswer(error)`: with no signal that read hangs for most of a minute. A query that never had data goes back to `pending` on a refetch, so `LoadingBlocks` shows, not `isError`.
 - The emergency contact is another person's data: only `useEmergencyContact` and its own screen read it, never a saved query, a log or the user query.
 - On the emulator, a `timeout` around `./devup.sh` kills the emulator with it and can leave a saved state that hangs at boot; start it once with `-no-snapshot-load`.
 

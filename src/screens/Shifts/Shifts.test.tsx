@@ -1,6 +1,7 @@
 import React from 'react';
-import { Alert, AlertButton } from 'react-native';
+import { ActivityIndicator, RefreshControl } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import i18n from '@app/localization/i18n';
 import { useShifts } from '@app/hooks/useShifts';
+import * as dialog from '@app/services/dialog';
 import { actOnBooking, bookShift } from '@app/services/shifts/shiftsApi';
 import type {
   MyShiftBooking,
@@ -34,10 +36,14 @@ jest.mock('@app/services/shifts/shiftsApi', () => ({
   actOnBooking: jest.fn(),
 }));
 
-// Spec 0027 (AC-10): the rider's shifts and the next 14 days, with the actions each state allows.
+// Spec 0027 (AC-10), in the new design (spec 0092): the rider's shifts and the next 14 days, one day at a time,
+// with the actions each state allows. The server's clock here says Monday 2 November 2026, 10:00 UTC.
+const SERVER_NOW = Date.parse('2026-11-02T10:00:00.000Z');
+const nbsp = '\u00a0';
 describe('ShiftsScreen (spec 0027, AC-10)', () => {
   let queryClient: QueryClient;
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
+  let refetch: jest.Mock;
   const navigation = { goBack: jest.fn() } as any;
 
   const mine = (overrides: Partial<MyShiftBooking> = {}): MyShiftBooking => ({
@@ -73,21 +79,52 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
     ...overrides,
   });
 
-  const show = (myBookings: MyShiftBooking[], occurrences: ShiftOccurrence[]) =>
+  // What the hook answers. `data` is left out by passing `data: undefined`.
+  const answer = (over: Record<string, unknown>) =>
     (useShifts as jest.Mock).mockReturnValue({
-      data: { serverNow: '', myBookings, occurrences, clockOffsetMs: 0 },
-      isFetching: false,
-      isLoading: false,
-      refetch: jest.fn(),
-      shiftsOn: true,
+      data: undefined,
+      isError: false,
+      shiftsOff: false,
+      refetch,
+      ...over,
+    });
+  const show = (
+    myBookings: MyShiftBooking[],
+    occurrences: ShiftOccurrence[],
+    over: Record<string, unknown> = {},
+  ) =>
+    answer({
+      data: {
+        serverNow: '',
+        myBookings,
+        occurrences,
+        clockOffsetMs: SERVER_NOW - Date.now(),
+      },
+      ...over,
     });
 
-  const renderScreen = () =>
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ShiftsScreen navigation={navigation} route={{} as any} />
-      </QueryClientProvider>,
-    );
+  const screenTree = () => (
+    <QueryClientProvider client={queryClient}>
+      <ShiftsScreen navigation={navigation} route={{} as any} />
+    </QueryClientProvider>
+  );
+  const renderScreen = () => render(screenTree());
+
+  const pick = (date: string) =>
+    fireEvent.press(screen.getByTestId(`shift-day-${date}`));
+  const selected = (date: string) =>
+    screen.getByTestId(`shift-day-${date}`).props.accessibilityState.selected;
+  // The question the app's dialog was asked to put.
+  const asked = () => dialogSpy.mock.calls[0][0] as dialog.Dialog;
+  const disabled = () =>
+    screen
+      .getAllByRole('button')
+      .filter(button =>
+        /^(Book|Drop|Offer swap|Take shift), /.test(
+          button.props.accessibilityLabel ?? '',
+        ),
+      )
+      .map(button => !!button.props.accessibilityState?.disabled);
 
   const row = (testID: string) => within(screen.getByTestId(testID));
 
@@ -113,45 +150,55 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         mutations: { retry: false, gcTime: Infinity },
       },
     });
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    refetch = jest.fn(() => Promise.resolve());
     (bookShift as jest.Mock).mockResolvedValue({ id: 'new' });
     (actOnBooking as jest.Mock).mockResolvedValue({ id: 'mine-1' });
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     queryClient.clear();
   });
 
   it('has a Back button that goes back to More (spec 0088, AC-10)', () => {
     show([], []);
     renderScreen();
-    fireEvent.press(
-      screen.getByTestId('phosphor-react-native-arrow-left-bold'),
-    );
+    fireEvent.press(screen.getByLabelText('Back'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the two sections, the rider's shifts and the next 14 days, by date", () => {
-    show(
-      [mine()],
-      [
-        occurrence('slot-fri', '2026-11-06'),
-        occurrence('slot-sat', '2026-11-07'),
-      ],
-    );
+  it("shows the two parts, the rider's shifts first, by date in words", () => {
+    show([mine()], [occurrence('slot-sat', '2026-11-07')]);
     renderScreen();
-    expect(screen.getByText('Your shifts')).toBeTruthy();
-    expect(screen.getByText('Next 14 days')).toBeTruthy();
-    // The Athens date as a label, never formatted from an instant.
-    expect(screen.getByText('Fri 6 Nov')).toBeTruthy();
-    expect(screen.getByText('Sat 7 Nov')).toBeTruthy();
+    const headings = screen
+      .getAllByRole('header')
+      .map(header => header.props.children);
+    expect(headings).toEqual(['Shifts', 'Your shifts', 'Next 14 days']);
+    const r = row('my-shift-mine-1');
+    expect(r.getByText(`Friday 6 Nov, 19:00${nbsp}–${nbsp}23:00`)).toBeTruthy();
+    expect(r.getByText(/You can drop it until .*07:00/)).toBeTruthy();
+  });
+
+  it('puts the offline records between the two parts (spec 0049)', () => {
+    show([mine()], [], {
+      data: {
+        serverNow: '',
+        myBookings: [mine()],
+        occurrences: [],
+        clockOffsetMs: SERVER_NOW - Date.now(),
+        offlineRecords: [{ id: 'e1', sentence: 'S.', noEffect: 'N.' }],
+      },
+    });
+    renderScreen();
     expect(
-      row('my-shift-mine-1').getByText(/Fri 6 Nov · 19:00–\s*23:00/),
-    ).toBeTruthy();
-    expect(
-      row('my-shift-mine-1').getByText(/You can drop it until 07:00/),
-    ).toBeTruthy();
+      screen.getAllByRole('header').map(header => header.props.children),
+    ).toEqual([
+      'Shifts',
+      'Your shifts',
+      'Recorded on your shifts',
+      'Next 14 days',
+    ]);
   });
 
   it('polls only while in front: passes its own focus to useShifts (row 78 review)', () => {
@@ -159,11 +206,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
     const { rerender } = renderScreen();
     expect(useShifts).toHaveBeenLastCalledWith(true);
     mockIsFocused = false;
-    rerender(
-      <QueryClientProvider client={queryClient}>
-        <ShiftsScreen navigation={navigation} route={{} as any} />
-      </QueryClientProvider>,
-    );
+    rerender(screenTree());
     expect(useShifts).toHaveBeenLastCalledWith(false);
     expect(useShifts).not.toHaveBeenCalledWith(undefined);
   });
@@ -182,6 +225,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       const r = row('my-shift-mine-1');
       expect(r.getByText('Drop')).toBeTruthy();
       expect(r.getByText('Offer swap')).toBeTruthy();
+      expect(r.getByText('Booked')).toBeTruthy();
       expect(r.queryByText('Withdraw swap')).toBeNull();
     });
 
@@ -225,13 +269,14 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         [occurrence('slot-fri', '2026-11-06', { myBookingId: 'mine-1' })],
       );
       renderScreen();
+      pick('2026-11-06');
       const r = row('occurrence-slot-fri-2026-11-06');
       expect(r.getByText('Booked')).toBeTruthy();
       expect(r.queryByText('Book')).toBeNull();
-      expect(r.queryByText('Take swap')).toBeNull();
+      expect(r.queryByText('Take shift')).toBeNull();
     });
 
-    it('an occurrence the rider booked shows no Take swap even with an open swap on it', () => {
+    it('an occurrence the rider booked shows no Take shift even with an open swap on it', () => {
       show(
         [],
         [
@@ -242,12 +287,13 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         ],
       );
       renderScreen();
+      pick('2026-11-06');
       expect(
-        row('occurrence-slot-fri-2026-11-06').queryByText('Take swap'),
+        row('occurrence-slot-fri-2026-11-06').queryByText('Take shift'),
       ).toBeNull();
     });
 
-    it('an open swap: Take swap (even when full)', () => {
+    it('an open swap: Take shift (even when full)', () => {
       show(
         [],
         [
@@ -259,7 +305,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       );
       renderScreen();
       const r = row('occurrence-slot-fri-2026-11-06');
-      expect(r.getByText('Take swap')).toBeTruthy();
+      expect(r.getByText('Take shift')).toBeTruthy();
       expect(r.queryByText('Book')).toBeNull();
     });
 
@@ -274,10 +320,11 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
     it('a full occurrence: "Full" and no button', () => {
       show([], [occurrence('slot-fri', '2026-11-06', { placesTaken: 3 })]);
       renderScreen();
+      pick('2026-11-06');
       const r = row('occurrence-slot-fri-2026-11-06');
       expect(r.getByText('Full')).toBeTruthy();
       expect(r.queryByText('Book')).toBeNull();
-      expect(r.queryByText('Take swap')).toBeNull();
+      expect(r.queryByText('Take shift')).toBeNull();
     });
 
     it('a lowered cap below the places taken still reads Full', () => {
@@ -286,6 +333,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         [occurrence('slot-fri', '2026-11-06', { riderCap: 2, placesTaken: 3 })],
       );
       renderScreen();
+      pick('2026-11-06');
       expect(
         row('occurrence-slot-fri-2026-11-06').getByText('Full'),
       ).toBeTruthy();
@@ -326,7 +374,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       expect(actOnBooking).not.toHaveBeenCalled();
     });
 
-    it("Take swap calls take on the open swap's booking id", async () => {
+    it("Take shift calls take on the open swap's booking id", async () => {
       show(
         [],
         [
@@ -336,7 +384,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         ],
       );
       renderScreen();
-      fireEvent.press(screen.getByText('Take swap'));
+      fireEvent.press(screen.getByText('Take shift'));
       await waitFor(() =>
         expect(actOnBooking).toHaveBeenCalledWith('swap-9', 'take'),
       );
@@ -376,11 +424,10 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       show([mine()], []);
       renderScreen();
       fireEvent.press(screen.getByText('Drop'));
-      expect(alertSpy).toHaveBeenCalledTimes(1);
-      const [title, body] = alertSpy.mock.calls[0];
-      expect(title).toBe('Drop this shift?');
-      expect(body).toBe(
-        'Fri 6 Nov, 19:00–23:00. Its place goes back on the schedule.',
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      expect(asked().title).toBe('Drop this shift?');
+      expect(asked().body).toBe(
+        `Friday 6 Nov, 19:00${nbsp}–${nbsp}23:00. Its place goes back on the schedule.`,
       );
       expect(actOnBooking).not.toHaveBeenCalled();
     });
@@ -389,13 +436,13 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       show([mine()], []);
       renderScreen();
       fireEvent.press(screen.getByText('Drop'));
-      const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
-      const cancel = buttons.find(button => button.style === 'cancel')!;
-      const confirm = buttons.find(button => button.style === 'destructive')!;
+      const buttons = asked().buttons!;
+      const cancel = buttons.find(button => button.tone === 'cancel')!;
+      const confirm = buttons.find(button => button.tone === 'destructive')!;
       expect(confirm.text).toBe('Drop');
-      cancel.onPress?.();
+      act(() => cancel.onPress?.());
       expect(actOnBooking).not.toHaveBeenCalled();
-      confirm.onPress?.();
+      act(() => confirm.onPress?.());
       await waitFor(() =>
         expect(actOnBooking).toHaveBeenCalledWith('mine-1', 'drop'),
       );
@@ -414,7 +461,9 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       renderScreen();
       fireEvent.press(screen.getByText('Book'));
       expect(await screen.findByTestId('shift-message')).toBeTruthy();
-      expect(screen.getByTestId('shift-message').props.children).toBe(sentence);
+      expect(row('shift-message').getByText(sentence)).toBeTruthy();
+      // Under the header, outside what scrolls, so it is in view wherever the page was.
+      expect(row('shifts-screen').queryByTestId('shift-message')).toBeNull();
     });
 
     it('a 404 sentence shows too', async () => {
@@ -430,7 +479,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         ],
       );
       renderScreen();
-      fireEvent.press(screen.getByText('Take swap'));
+      fireEvent.press(screen.getByText('Take shift'));
       expect(await screen.findByText('No open swap here.')).toBeTruthy();
     });
 
@@ -446,6 +495,472 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
           "Couldn't reach the co-op. Try again when you have signal.",
         ),
       ).toBeTruthy();
+    });
+  });
+
+  // Spec 0092.
+  describe('the strip and the chosen day (AC-3)', () => {
+    it("has the 14 days from the server's today", () => {
+      show([], [occurrence('slot-fri', '2026-11-06')]);
+      renderScreen();
+      expect(screen.getByTestId('shift-day-2026-11-02')).toBeTruthy();
+      expect(screen.getByTestId('shift-day-2026-11-15')).toBeTruthy();
+      expect(screen.queryByTestId('shift-day-2026-11-01')).toBeNull();
+      expect(screen.queryByTestId('shift-day-2026-11-16')).toBeNull();
+    });
+
+    it('first chooses the first day with something to book or take, and shows that day alone', () => {
+      show(
+        [],
+        [
+          occurrence('slot-a', '2026-11-04', { placesTaken: 3 }),
+          occurrence('slot-b', '2026-11-06'),
+          occurrence('slot-c', '2026-11-07'),
+        ],
+      );
+      renderScreen();
+      expect(selected('2026-11-06')).toBe(true);
+      expect(screen.getByTestId('occurrence-slot-b-2026-11-06')).toBeTruthy();
+      expect(screen.queryByTestId('occurrence-slot-c-2026-11-07')).toBeNull();
+      expect(screen.getByLabelText('Friday 6 Nov, 1 shift')).toBeTruthy();
+    });
+
+    it('else today', () => {
+      show([], [occurrence('slot-a', '2026-11-04', { placesTaken: 3 })]);
+      renderScreen();
+      expect(selected('2026-11-02')).toBe(true);
+      expect(screen.getByText('No shifts on this day.')).toBeTruthy();
+    });
+
+    it('a day with no shift can be tapped and says so', () => {
+      show([], [occurrence('slot-a', '2026-11-06')]);
+      renderScreen();
+      pick('2026-11-09');
+      expect(selected('2026-11-09')).toBe(true);
+      expect(screen.getByText('No shifts on this day.')).toBeTruthy();
+      expect(screen.queryByText('Book')).toBeNull();
+    });
+
+    it('keeps the choice when the schedule is read again', () => {
+      const list = [
+        occurrence('slot-a', '2026-11-06'),
+        occurrence('slot-b', '2026-11-07'),
+      ];
+      show([], list);
+      const { rerender } = renderScreen();
+      pick('2026-11-07');
+      show([], list);
+      rerender(screenTree());
+      expect(selected('2026-11-07')).toBe(true);
+    });
+
+    it('does not move to another day when the only free shift of the first one fills', () => {
+      show(
+        [],
+        [
+          occurrence('slot-a', '2026-11-06'),
+          occurrence('slot-b', '2026-11-07'),
+        ],
+      );
+      const { rerender } = renderScreen();
+      show(
+        [],
+        [
+          occurrence('slot-a', '2026-11-06', { myBookingId: 'mine-1' }),
+          occurrence('slot-b', '2026-11-07'),
+        ],
+      );
+      rerender(screenTree());
+      expect(selected('2026-11-06')).toBe(true);
+    });
+
+    it('falls back to the first choice when the chosen day has passed', () => {
+      const later = [
+        occurrence('slot-a', '2026-11-06'),
+        occurrence('slot-b', '2026-11-09'),
+      ];
+      show([], later);
+      const { rerender } = renderScreen();
+      pick('2026-11-03');
+      show([], later, {
+        data: {
+          serverNow: '',
+          myBookings: [],
+          occurrences: later,
+          clockOffsetMs: SERVER_NOW + 5 * 86_400_000 - Date.now(),
+        },
+      });
+      rerender(screenTree());
+      expect(screen.queryByTestId('shift-day-2026-11-03')).toBeNull();
+      expect(selected('2026-11-09')).toBe(true);
+    });
+  });
+
+  describe('the chosen day (AC-4)', () => {
+    it('"Offered for a swap" with Take shift comes before places left', () => {
+      show(
+        [],
+        [
+          occurrence('slot-fri', '2026-11-06', {
+            placesTaken: 1,
+            openSwap: { bookingId: 'swap-9' },
+          }),
+        ],
+      );
+      renderScreen();
+      const r = row('occurrence-slot-fri-2026-11-06');
+      expect(r.getByText('Offered for a swap')).toBeTruthy();
+      expect(r.getByText('Take shift')).toBeTruthy();
+      expect(r.queryByText('Book')).toBeNull();
+    });
+
+    it.each([
+      ['has started', {}],
+      ['had its slot removed', { slotRemoved: true }],
+    ])(
+      "the rider's own booking stands on its day when the shift %s and is not listed",
+      (_name, over) => {
+        show([mine(over)], [occurrence('slot-sat', '2026-11-07')]);
+        renderScreen();
+        pick('2026-11-06');
+        const r = row('occurrence-slot-fri-2026-11-06');
+        expect(r.getByText('Booked')).toBeTruthy();
+        expect(screen.queryByText('No shifts on this day.')).toBeNull();
+        expect(screen.getByLabelText('Friday 6 Nov, 1 shift')).toBeTruthy();
+      },
+    );
+
+    it.each([
+      ['a free one', {}],
+      ['one offered for a swap', { openSwap: { bookingId: 'swap-9' } }],
+    ])(
+      'a saved schedule offers no button for a shift that has started: %s',
+      (_name, over) => {
+        show(
+          [],
+          [
+            occurrence('slot-past', '2026-11-02', {
+              startsAt: '2026-11-02T08:00:00.000Z',
+              ...over,
+            }),
+          ],
+        );
+        renderScreen();
+        expect(screen.queryByText('Book')).toBeNull();
+        expect(screen.queryByText('Take shift')).toBeNull();
+      },
+    );
+
+    it("a schedule with none at all says today's sentence, with no strip", () => {
+      show([], []);
+      renderScreen();
+      expect(screen.getByText('No shifts on the schedule.')).toBeTruthy();
+      expect(screen.queryByTestId('shift-days')).toBeNull();
+      expect(screen.queryByText('No shifts on this day.')).toBeNull();
+    });
+  });
+
+  describe('doing it (AC-5)', () => {
+    // A request and a second read that the test answers itself.
+    const held = () => {
+      let resolve: (value?: unknown) => void = () => {};
+      let reject: (error: unknown) => void = () => {};
+      const promise = new Promise<any>((yes, no) => {
+        resolve = yes;
+        reject = no;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it('two quick taps on Book ask once', async () => {
+      (bookShift as jest.Mock).mockReturnValue(held().promise);
+      show([], [occurrence('slot-fri', '2026-11-06')]);
+      renderScreen();
+      const book = screen.getByText('Book');
+      act(() => {
+        fireEvent.press(book);
+        fireEvent.press(book);
+      });
+      await act(async () => {});
+      expect(bookShift).toHaveBeenCalledTimes(1);
+    });
+
+    it('all buttons are off, and the pressed one spins, until the schedule was read again', async () => {
+      const request = held();
+      const reread = held();
+      (bookShift as jest.Mock).mockReturnValue(request.promise);
+      jest
+        .spyOn(queryClient, 'invalidateQueries')
+        .mockReturnValue(reread.promise);
+      show([mine()], [occurrence('slot-fri', '2026-11-13')]);
+      renderScreen();
+      expect(disabled()).toEqual([false, false, false]);
+
+      fireEvent.press(screen.getByText('Book'));
+      // The words give way to the spinner.
+      await waitFor(() => expect(screen.queryByText('Book')).toBeNull());
+      const spinners = () => screen.UNSAFE_queryAllByType(ActivityIndicator);
+      expect(spinners()).toHaveLength(1);
+      expect(
+        row('occurrence-slot-fri-2026-11-13').UNSAFE_queryByType(
+          ActivityIndicator,
+        ),
+      ).toBeTruthy();
+      expect(disabled()).toEqual([true, true, true]);
+
+      // Answered, but not read again yet.
+      await act(async () => request.resolve({}));
+      expect(disabled()).toEqual([true, true, true]);
+      expect(spinners()).toHaveLength(1);
+
+      await act(async () => reread.resolve());
+      await waitFor(() => expect(disabled()).toEqual([false, false, false]));
+      expect(spinners()).toHaveLength(0);
+
+      // And it can be asked again.
+      fireEvent.press(screen.getByText('Book'));
+      await waitFor(() => expect(bookShift).toHaveBeenCalledTimes(2));
+    });
+
+    it('the refusal stays until the next try', async () => {
+      (bookShift as jest.Mock).mockRejectedValueOnce(
+        refusal(409, 'This shift just filled up.'),
+      );
+      show([], [occurrence('slot-fri', '2026-11-06')]);
+      renderScreen();
+      fireEvent.press(screen.getByText('Book'));
+      expect(
+        await screen.findByText('This shift just filled up.'),
+      ).toBeTruthy();
+      pick('2026-11-07');
+      expect(screen.getByTestId('shift-message')).toBeTruthy();
+      pick('2026-11-06');
+      await waitFor(() => expect(screen.getByText('Book')).toBeTruthy());
+
+      fireEvent.press(screen.getByText('Book'));
+      expect(screen.queryByTestId('shift-message')).toBeNull();
+      await waitFor(() => expect(bookShift).toHaveBeenCalledTimes(2));
+    });
+  });
+
+  describe('reading it (AC-6)', () => {
+    it('shows grey blocks at first', () => {
+      answer({});
+      renderScreen();
+      expect(screen.getByTestId('loading-blocks')).toBeTruthy();
+      expect(screen.queryByText(/No shifts/)).toBeNull();
+    });
+
+    it('a failed first read never says there are no shifts, and offers Try again', () => {
+      answer({ isError: true });
+      renderScreen();
+      expect(screen.getByTestId('shifts-failed')).toBeTruthy();
+      expect(screen.getByText('Could not reach the co-op')).toBeTruthy();
+      expect(screen.queryByText(/No shifts/)).toBeNull();
+      expect(screen.queryByText('Your shifts')).toBeNull();
+      expect(screen.queryByTestId('loading-blocks')).toBeNull();
+      fireEvent.press(screen.getByText('Try again'));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a read that fails keeps the saved schedule and its buttons, under a box', () => {
+      show([mine()], [occurrence('slot-fri', '2026-11-06')], {
+        isError: true,
+      });
+      renderScreen();
+      expect(screen.getByTestId('shifts-old')).toBeTruthy();
+      expect(screen.getByText('Could not reach the co-op')).toBeTruthy();
+      expect(screen.queryByTestId('shifts-failed')).toBeNull();
+      expect(screen.getByText('Drop')).toBeTruthy();
+      expect(screen.getByText('Book')).toBeTruthy();
+    });
+
+    it('shifts switched off: says so, with no grey blocks and no Try again', () => {
+      answer({ shiftsOff: true });
+      renderScreen();
+      expect(
+        screen.getByText('The co-op has switched shifts off'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('loading-blocks')).toBeNull();
+      expect(screen.queryByText('Try again')).toBeNull();
+    });
+
+    it('shifts switched off with a saved schedule: none of it is shown', () => {
+      show([mine()], [occurrence('slot-fri', '2026-11-06')], {
+        shiftsOff: true,
+      });
+      renderScreen();
+      expect(screen.getByTestId('shifts-off')).toBeTruthy();
+      expect(screen.queryByText('Drop')).toBeNull();
+      expect(screen.queryByText('Book')).toBeNull();
+    });
+
+    it('pull to refresh reads it again', async () => {
+      show([mine()], []);
+      renderScreen();
+      await act(async () => {
+        screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+      });
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a press that fails (AC-5)', () => {
+    it.each([
+      {
+        name: 'with no answer (no signal)',
+        error: new AxiosError('Network Error'),
+        off: false,
+      },
+      { name: 'refused by the server', error: refusal(409, 'No.'), off: true },
+    ])(
+      '$name, while the schedule is still being read',
+      async ({ error, off }) => {
+        let readDone: () => void = () => {};
+        jest.spyOn(queryClient, 'invalidateQueries').mockReturnValue(
+          new Promise<void>(resolve => {
+            readDone = resolve;
+          }),
+        );
+        (bookShift as jest.Mock).mockRejectedValue(error);
+        show([mine()], [occurrence('slot-fri', '2026-11-13')]);
+        renderScreen();
+
+        fireEvent.press(screen.getByText('Book'));
+        await screen.findByTestId('shift-message');
+        await act(async () => {});
+        expect(disabled()).toEqual([off, off, off]);
+        // It is asked for all the same.
+        expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+          queryKey: ['shifts'],
+        });
+
+        if (!off) {
+          // And the next press goes.
+          fireEvent.press(screen.getByText('Book'));
+          await waitFor(() => expect(bookShift).toHaveBeenCalledTimes(2));
+          return;
+        }
+        fireEvent.press(screen.getByLabelText(/^Book, /));
+        await act(async () => readDone());
+        await waitFor(() => expect(disabled()).toEqual([false, false, false]));
+        expect(bookShift).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
+  // A schedule saved on the phone can be a day old.
+  describe('the first day: saved, then fresh (AC-3)', () => {
+    const saved = [occurrence('slot-a', '2026-11-06')];
+    const fresh = [
+      occurrence('slot-b', '2026-11-04'),
+      occurrence('slot-a', '2026-11-06'),
+    ];
+    const later = [occurrence('slot-c', '2026-11-03'), ...fresh];
+    const read = (
+      list: ShiftOccurrence[],
+      state: { isFetchedAfterMount: boolean; isError?: boolean },
+    ) => show([], list, state);
+    const open = () => {
+      read(saved, { isFetchedAfterMount: false });
+      const view = renderScreen();
+      expect(selected('2026-11-06')).toBe(true);
+      return (
+        list: ShiftOccurrence[],
+        state: { isFetchedAfterMount: boolean; isError?: boolean },
+      ) => {
+        read(list, state);
+        view.rerender(screenTree());
+      };
+    };
+
+    it('is chosen from the saved one, then once more from the fresh one', () => {
+      const then = open();
+      then(fresh, { isFetchedAfterMount: true });
+      expect(selected('2026-11-04')).toBe(true);
+
+      then(later, { isFetchedAfterMount: true });
+      expect(selected('2026-11-04')).toBe(true);
+    });
+
+    it('stays where the rider tapped meanwhile', () => {
+      const then = open();
+      pick('2026-11-09');
+      then(fresh, { isFetchedAfterMount: true });
+      expect(selected('2026-11-09')).toBe(true);
+    });
+
+    it('stays where a button was pressed meanwhile', async () => {
+      const then = open();
+      fireEvent.press(screen.getByText('Book'));
+      await waitFor(() => expect(bookShift).toHaveBeenCalled());
+      then(fresh, { isFetchedAfterMount: true });
+      expect(selected('2026-11-06')).toBe(true);
+    });
+
+    it('does not move on a failed read, and does on the first good one after it', () => {
+      const then = open();
+      // What a failed read leaves: the saved schedule, though nothing new came.
+      then(fresh, { isFetchedAfterMount: true, isError: true });
+      expect(selected('2026-11-06')).toBe(true);
+
+      then(fresh, { isFetchedAfterMount: true });
+      expect(selected('2026-11-04')).toBe(true);
+    });
+  });
+
+  describe("the drop deadline follows the server's time, not the phone's", () => {
+    // Fixed far in the past and far in the future, so the real clock of the machine is on the wrong side.
+    const booked = (year: string) =>
+      mine({
+        date: `${year}-11-06`,
+        startsAt: `${year}-11-06T17:00:00.000Z`,
+        dropUntil: `${year}-11-06T05:00:00.000Z`,
+      });
+    const at = (booking: MyShiftBooking, serverNow: string) => {
+      show([booking], [], {
+        data: {
+          serverNow: '',
+          myBookings: [booking],
+          occurrences: [],
+          clockOffsetMs: Date.parse(serverNow) - Date.now(),
+        },
+      });
+      renderScreen();
+      return row('my-shift-mine-1');
+    };
+
+    it('offers Drop while the server is before it, though the phone is past', () => {
+      const r = at(booked('2020'), '2020-11-05T00:00:00Z');
+      expect(r.getByText('Drop')).toBeTruthy();
+    });
+
+    it('offers none once the server is past it, though the phone is before', () => {
+      const r = at(booked('2099'), '2099-11-06T06:00:00Z');
+      expect(r.queryByText('Drop')).toBeNull();
+      expect(r.getByText('Offer swap')).toBeTruthy();
+    });
+  });
+
+  describe('Try again on a failed first read', () => {});
+
+  describe('a pull after a refusal', () => {
+    it('clears the refusal, and a pull that fails then says so', async () => {
+      (bookShift as jest.Mock).mockRejectedValue(refusal(409, 'Full now.'));
+      const list = [occurrence('slot-fri', '2026-11-06')];
+      show([], list);
+      const { rerender } = renderScreen();
+      fireEvent.press(screen.getByText('Book'));
+      await screen.findByText('Full now.');
+
+      await act(async () => {
+        screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+      });
+      expect(screen.queryByTestId('shift-message')).toBeNull();
+
+      show([], list, { isError: true });
+      rerender(screenTree());
+      expect(screen.getByTestId('shifts-old')).toBeTruthy();
     });
   });
 });

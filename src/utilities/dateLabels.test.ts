@@ -1,6 +1,12 @@
 import { spawnSync } from 'child_process';
 import { setAppLocale } from './locale';
-import { coopDayAndClock, monthLabel, withMonthLabel } from './dateLabels';
+import {
+  coopDayAndClock,
+  dayLabel,
+  monthLabel,
+  shortDayLabel,
+  withMonthLabel,
+} from './dateLabels';
 
 // Row 237 (item 5): rider-facing month and date labels in the app's language and on the co-op's clock
 // (Europe/Athens), never raw "2026-11" or ISO timestamps.
@@ -118,6 +124,84 @@ describe('dateLabels (row 237, item 5)', () => {
       expect(result.offset).toBe(0);
       expect(result.en).toBe('1 December 2026, 00:30');
       expect(result.el).toBe('1 Δεκεμβρίου 2026, 00:30');
+    });
+  });
+});
+
+// Spec 0027 and row 237, moved from shiftDays.ts by spec 0092: an Athens date in words, which the phone's own
+// time zone must never move.
+describe('dayLabel and shortDayLabel (spec 0092)', () => {
+  afterEach(() => {
+    setAppLocale('en');
+  });
+
+  it.each([
+    ['2026-11-07', 'Saturday 7 Nov', '7 Nov'],
+    ['2026-12-31', 'Thursday 31 Dec', '31 Dec'],
+    ['2027-01-01', 'Friday 1 Jan', '1 Jan'],
+    ['2026-10-25', 'Sunday 25 Oct', '25 Oct'],
+    ['2027-03-28', 'Sunday 28 Mar', '28 Mar'],
+    ['2028-02-29', 'Tuesday 29 Feb', '29 Feb'],
+  ])('%s is %s, and short %s', (date, long, short) => {
+    expect(dayLabel(date)).toBe(long);
+    expect(shortDayLabel(date)).toBe(short);
+  });
+
+  it.each([
+    ['2026-11-07', 'Σάββατο 7 Νοε'],
+    ['2026-12-31', 'Πέμπτη 31 Δεκ'],
+    ['2027-01-01', 'Παρασκευή 1 Ιαν'],
+  ])('in Greek, %s is %s', (date, label) => {
+    setAppLocale('el');
+    expect(dayLabel(date)).toBe(label);
+  });
+
+  // Setting process.env.TZ inside a Jest test does not change the zone, so the real source runs in a child
+  // Node process started in each zone. Only moment is handed to it: these two need nothing else.
+  describe('in the phone zones furthest from UTC', () => {
+    const ts = require('typescript');
+    const source = require('fs').readFileSync(
+      require('path').join(__dirname, 'dateLabels.ts'),
+      'utf8',
+    );
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2019,
+        esModuleInterop: true,
+      },
+    }).outputText;
+    const dates = ['2026-11-07', '2026-12-31', '2027-01-01', '2026-10-25'];
+
+    it.each([
+      ['Pacific/Kiritimati', -14 * 60],
+      ['America/Adak', 10 * 60],
+    ])('%s', (zone, expectedOffset) => {
+      const script = `
+        const module = { exports: {} };
+        const load = id => (id === 'moment' ? require('moment') : {});
+        new Function('require', 'module', 'exports', ${JSON.stringify(
+          compiled,
+        )})(load, module, module.exports);
+        process.stdout.write(JSON.stringify({
+          offset: new Date(Date.UTC(2026, 10, 7)).getTimezoneOffset(),
+          labels: ${JSON.stringify(dates)}.map(module.exports.dayLabel),
+        }));
+      `;
+      const run = spawnSync(process.execPath, ['-e', script], {
+        env: { ...process.env, TZ: zone },
+        encoding: 'utf8',
+      });
+      expect(run.stderr).toBe('');
+      expect(JSON.parse(run.stdout)).toEqual({
+        offset: expectedOffset,
+        labels: [
+          'Saturday 7 Nov',
+          'Thursday 31 Dec',
+          'Friday 1 Jan',
+          'Sunday 25 Oct',
+        ],
+      });
     });
   });
 });

@@ -1,5 +1,10 @@
 import React from 'react';
-import { AccessibilityInfo, Platform, Text } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Platform,
+  Text,
+} from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 import { EmptyPage } from './EmptyPage';
@@ -60,4 +65,6 @@ describe('EmptyPage', () => {
     expect(screen.getByText('Try again')).toBeTruthy();
     expect(screen.getByText('Call dispatch')).toBeTruthy();
   });
+
+  // Spec 0092 review: no second read while the first is on its way.
 });

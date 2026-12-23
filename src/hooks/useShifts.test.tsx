@@ -246,4 +246,20 @@ describe('useShifts (spec 0027, AC-1, AC-9)', () => {
     });
     await waitFor(() => expect(getsOf('shifts')).toBeGreaterThan(before));
   });
+
+  // Spec 0092 (AC-6): the screen must tell "switched off" from "not known yet".
+  it('says shifts are off only once the switch was read and says so', async () => {
+    contact = new Promise<never>(() => {});
+    const unknown = renderHook(() => useShifts(true), { wrapper });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(unknown.result.current.shiftsOff).toBe(false);
+    unknown.unmount();
+    queryClient.clear();
+
+    contact = { dispatchPhoneNumber: null, shiftsEnabled: false };
+    const { result } = renderHook(() => useShifts(true), { wrapper });
+    await waitFor(() => expect(result.current.shiftsOff).toBe(true));
+  });
 });
