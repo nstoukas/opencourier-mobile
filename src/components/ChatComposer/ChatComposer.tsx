@@ -52,6 +52,8 @@ export const ChatComposer = ({
   const large = fontScale > 1.3;
   // Several rows would leave no room for the conversation.
   const oneRow = keyboardShown || large;
+  // Large letters and the keyboard: a rider who writes needs the room more than the answers.
+  const showAnswers = answers.length > 0 && !(keyboardShown && large);
 
   return (
     <View
@@ -59,7 +61,7 @@ export const ChatComposer = ({
         styles.composer,
         { paddingBottom: (keyboardShown ? 0 : bottom) + space['3'] },
       ]}>
-      {answers.length > 0 ? (
+      {showAnswers ? (
         <ScrollView
           // The phone cannot turn a sideways list into the other kind, so each is its own.
           key={oneRow ? 'one-row' : 'rows'}
@@ -88,8 +90,10 @@ export const ChatComposer = ({
       {order ? (
         <View style={styles.order} testID="chat-order">
           <Icon icon={PackageIcon} size={20} />
-          <Text style={styles.orderWords}>
-            {t('translations:chat_about_order', { order })}
+          <Text
+            style={styles.orderWords}
+            accessibilityLabel={t('translations:chat_about_order', { order })}>
+            {large ? order : t('translations:chat_about_order', { order })}
           </Text>
           <Pressable
             style={styles.square}
@@ -108,7 +112,7 @@ export const ChatComposer = ({
             {
               maxHeight:
                 typeScale.body.lineHeight * fontScale * (large ? 2 : 4) +
-                space['3'] * 2,
+                space['2'] * 2,
             },
           ]}
           value={text}
@@ -205,7 +209,7 @@ const styles = StyleSheet.create({
     borderColor: color.input,
     borderRadius: radius.md,
     paddingHorizontal: space['3'],
-    paddingVertical: space['3'],
+    paddingVertical: space['2'],
     fontSize: typeScale.body.fontSize,
     color: color.foreground,
   },

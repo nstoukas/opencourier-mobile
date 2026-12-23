@@ -230,7 +230,8 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     if (data) {
       return (
         <>
-          {isError ? (
+          {/* A failed press already says it above. */}
+          {isError && !refusal ? (
             <StatusBox
               tone="yellow"
               icon={CloudSlashIcon}
