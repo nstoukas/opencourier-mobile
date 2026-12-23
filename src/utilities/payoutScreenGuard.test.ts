@@ -185,7 +185,7 @@ describe('Payout screen & card-fields guard (scope row 223)', () => {
     expect(sourceFiles.length).toBeGreaterThan(60);
     for (const file of [
       'screens/More/More.tsx',
-      'screens/More/MoreRow.tsx',
+      'components/SettingRow/SettingRow.tsx',
       'components/TabBar/TabBar.tsx',
       'navigation/tabs/TabNavigation.tsx',
       'navigation/tabs/types.ts',

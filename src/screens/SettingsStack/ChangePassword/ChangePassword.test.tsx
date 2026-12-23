@@ -1,15 +1,20 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { StyleSheet } from 'react-native';
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import messaging from '@react-native-firebase/messaging';
 import i18n from '@app/localization/i18n';
 import { Button } from '@app/components/Button/Button';
 import { changePassword } from '@app/services/account/accountApi';
+import { renderServerText } from '@app/localization/serverText';
+import { color } from '@app/styles/theme';
 import { ChangePassword, PASSWORD_MAX, PASSWORD_MIN } from './ChangePassword';
 
 jest.mock('@app/services/account/accountApi', () => ({
@@ -22,25 +27,24 @@ const mockChangePassword = changePassword as jest.Mock;
 // The new one follows the existing rules (8 to 72 characters); a refusal is shown in the server's own
 // sentence; this phone's push token goes along so it keeps its offer pushes.
 describe('ChangePassword screen (spec 0051, AC-8)', () => {
-  let alertSpy: jest.SpyInstance;
   const navigation: any = { goBack: jest.fn() };
 
-  const refusal = (message: string, status = 400) => ({
+  const refusal = (message: string, status = 400, code = 'BAD_REQUEST') => ({
     response: {
       status,
       data: {
         error: true,
-        result: [{ code: 'BAD_REQUEST', message, statusCode: status }],
+        result: [{ code, message, statusCode: status }],
       },
     },
   });
 
-  const currentBox = () =>
-    screen.getByPlaceholderText(i18n.t('translations:password_current'));
-  const newBox = () =>
-    screen.getByPlaceholderText(i18n.t('translations:password_new'));
-  const againBox = () =>
-    screen.getByPlaceholderText(i18n.t('translations:password_new_again'));
+  const fieldBox = (key: string) => () =>
+    screen.getByLabelText(new RegExp(`^${i18n.t(key)}(,|$)`));
+  const currentBox = fieldBox('translations:password_current');
+  const newBox = fieldBox('translations:password_new');
+  const againBox = fieldBox('translations:password_new_again');
+  const errorText = () => screen.getByTestId('change-password-error');
   const saveButton = () => screen.UNSAFE_getByType(Button);
   const fill = (current: string, next: string, again: string) => {
     fireEvent.changeText(currentBox(), current);
@@ -49,16 +53,21 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
   };
   const renderScreen = () =>
     render(<ChangePassword navigation={navigation} route={{} as any} />);
+  const done = () => screen.findByTestId('password-changed');
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockChangePassword.mockResolvedValue(undefined);
     (messaging().getToken as jest.Mock).mockResolvedValue('token-this-phone');
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
 
-  afterEach(() => {
-    alertSpy.mockRestore();
+  afterEach(async () => {
+    cleanup();
+    if (i18n.language !== 'en') {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 
   describe('the length rule: 8 to 72 characters', () => {
@@ -67,23 +76,46 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       expect(PASSWORD_MAX).toBe(72);
     });
 
-    it('a new password of 7 characters cannot be saved and says "8 to 72 characters"', () => {
+    it('the rule stands under the new password before anything is typed (AC-17)', () => {
+      renderScreen();
+
+      expect(screen.getByText('8 to 72 characters')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('says too short, as an error, only after the rider leaves the field', () => {
+      renderScreen();
+
+      fireEvent.changeText(newBox(), '1234567');
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      fireEvent(newBox(), 'blur', {});
+      expect(screen.getByRole('alert').props.children).toBe(
+        '8 to 72 characters',
+      );
+
+      // Back in the field, it is the quiet hint again.
+      fireEvent(newBox(), 'focus', {});
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('a new password of 7 characters cannot be saved', () => {
       renderScreen();
 
       fill('current-password', '1234567', '1234567');
 
       expect(saveButton().props.disabled).toBe(true);
-      expect(screen.getByText('8 to 72 characters')).toBeTruthy();
       fireEvent(saveButton(), 'press');
       expect(mockChangePassword).not.toHaveBeenCalled();
     });
 
-    it('8 characters and 72 characters can be saved, with no rule shown', () => {
+    it('8 characters and 72 characters can be saved, with no error', () => {
       renderScreen();
 
       fill('current-password', '12345678', '12345678');
       expect(saveButton().props.disabled).toBe(false);
-      expect(screen.queryByText('8 to 72 characters')).toBeNull();
+      fireEvent(newBox(), 'blur', {});
+      expect(screen.queryByRole('alert')).toBeNull();
 
       fill('current-password', 'x'.repeat(72), 'x'.repeat(72));
       expect(saveButton().props.disabled).toBe(false);
@@ -102,7 +134,7 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       renderScreen();
 
       expect(saveButton().props.disabled).toBe(true);
-      expect(screen.queryByText('8 to 72 characters')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(
         screen.queryByText('The two new passwords are not the same.'),
       ).toBeNull();
@@ -122,6 +154,17 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       ).toBeTruthy();
       fireEvent(saveButton(), 'press');
       expect(mockChangePassword).not.toHaveBeenCalled();
+    });
+
+    it('a shorter repeat is not called wrong until it is as long, or the rider leaves it (AC-17)', () => {
+      renderScreen();
+      const words = 'The two new passwords are not the same.';
+
+      fill('current-password', 'a-new-password', 'a-new-passwor');
+      expect(screen.queryByText(words)).toBeNull();
+
+      fireEvent(againBox(), 'blur', {});
+      expect(screen.getByText(words)).toBeTruthy();
     });
 
     it('once they match, the words go and it can be saved', () => {
@@ -176,17 +219,20 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       });
     });
 
-    it('on success says the password is changed and the other phones are signed out, then goes back', async () => {
+    it('on success says so on a page of its own, and OK goes back (AC-17)', async () => {
       renderScreen();
       fill('current-password', 'a-new-password', 'a-new-password');
 
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Your password is changed. Your other phones are signed out.',
-      );
+      const page = within(await done());
+      expect(page.getByText('Your password is changed')).toBeTruthy();
+      expect(page.getByText('Your other phones are signed out.')).toBeTruthy();
       expect(screen.queryByTestId('change-password-error')).toBeNull();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByText('OK'));
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
     });
 
     it('a phone with no push token still changes the password, sending none', async () => {
@@ -219,10 +265,11 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
 
         fireEvent(saveButton(), 'press');
 
-        const error = await screen.findByTestId('change-password-error');
-        expect(error.props.children).toBe(sentence);
-        expect(navigation.goBack).not.toHaveBeenCalled();
-        expect(alertSpy).not.toHaveBeenCalled();
+        await screen.findByTestId('change-password-error');
+        expect(within(errorText()).getByText(sentence)).toBeTruthy();
+        expect(screen.queryByTestId('password-changed')).toBeNull();
+        // What was typed stays.
+        expect(currentBox().props.value).toBe('current-password');
         // The rider can try again.
         await waitFor(() => expect(saveButton().props.disabled).toBe(false));
       },
@@ -235,11 +282,52 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
 
       fireEvent(saveButton(), 'press');
 
-      const error = await screen.findByTestId('change-password-error');
-      expect(error.props.children).toBe(
+      await screen.findByTestId('change-password-error');
+      expect(errorText().props.accessibilityLabel).toBe(
         'The password could not be changed. Try again.',
       );
-      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('password-changed')).toBeNull();
+    });
+
+    it('a refusal with a code the app knows is worded in Greek when the app is Greek', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      mockChangePassword.mockRejectedValue(
+        refusal(
+          'Your current password is not right.',
+          400,
+          'ACCOUNT_WRONG_CURRENT_PASSWORD',
+        ),
+      );
+      renderScreen();
+      fill('not-it', 'a-new-password', 'a-new-password');
+
+      fireEvent(saveButton(), 'press');
+
+      await screen.findByTestId('change-password-error');
+      expect(errorText().props.accessibilityLabel).toContain(
+        renderServerText('server.error.ACCOUNT_WRONG_CURRENT_PASSWORD'),
+      );
+      expect(errorText().props.accessibilityLabel).not.toContain(
+        'Your current password',
+      );
+      // Read words, not the key.
+      expect(errorText().props.accessibilityLabel).toMatch(/[Α-Ωα-ω]/);
+    });
+
+    it('the failure box has red words', async () => {
+      mockChangePassword.mockRejectedValue(new Error('Network Error'));
+      renderScreen();
+      fill('current-password', 'a-new-password', 'a-new-password');
+      fireEvent(saveButton(), 'press');
+
+      const words = await screen.findByText(
+        'The password could not be changed',
+      );
+      expect(StyleSheet.flatten(words.props.style).color).toBe(
+        color.destructive,
+      );
     });
 
     it('an old refusal is cleared when the rider saves again and it works', async () => {
@@ -255,7 +343,7 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       await waitFor(() => expect(saveButton().props.disabled).toBe(false));
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      await done();
       expect(screen.queryByTestId('change-password-error')).toBeNull();
       expect(mockChangePassword).toHaveBeenCalledTimes(2);
     });
@@ -271,9 +359,12 @@ describe('ChangePassword screen (spec 0051, AC-8)', () => {
       fireEvent(saveButton(), 'press');
 
       await waitFor(() => expect(saveButton().props.disabled).toBe(true));
-      fireEvent(saveButton(), 'press');
-      finish();
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      expect(saveButton().props.isLoading).toBe(true);
+      fireEvent.press(screen.getByLabelText('Change password'));
+      await act(async () => {
+        finish();
+      });
+      await done();
       expect(mockChangePassword).toHaveBeenCalledTimes(1);
     });
   });

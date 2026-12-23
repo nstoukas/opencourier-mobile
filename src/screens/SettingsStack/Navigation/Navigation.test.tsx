@@ -1,9 +1,7 @@
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
-import i18n from '@app/localization/i18n';
 import { NavigationScreen } from './Navigation';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { MapLinkingOptions } from '@app/types/types';
 import * as mapPreferences from '@app/services/mapPreferences';
 import * as useNavigateToModule from '@app/hooks/useNavigateTo';
@@ -67,9 +65,9 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
       getByTestId(`navigation-app-${MapLinkingOptions.waze}`).props
         .accessibilityState,
     ).toEqual({ checked: false });
-    expect(
-      getByTestId('navigation-app-ask').props.accessibilityState,
-    ).toEqual({ checked: false });
+    expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
+      checked: false,
+    });
   });
 
   it('saves the choice when an app is chosen', async () => {
@@ -112,13 +110,13 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
     });
     expect(setNavigationAppSpy).toHaveBeenCalledWith(null);
 
-    expect(
-      getByTestId('navigation-app-ask').props.accessibilityState,
-    ).toEqual({ checked: true });
+    expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
+      checked: true,
+    });
   });
 
   it('back button calls navigation.goBack()', async () => {
-    const { UNSAFE_getByType, getByTestId } = render(
+    const { getByTestId } = render(
       <NavigationScreen navigation={mockNavigation} route={{} as any} />,
     );
 
@@ -128,7 +126,7 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
       ).toBeTruthy();
     });
 
-    const backBtn = UNSAFE_getByType(BackNavButton);
+    const backBtn = getByTestId('screen-back');
     fireEvent.press(backBtn);
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
@@ -155,31 +153,26 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
     ).toEqual({ checked: false });
 
     // "Ask every time" is checked
-    expect(
-      getByTestId('navigation-app-ask').props.accessibilityState,
-    ).toEqual({ checked: true });
+    expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
+      checked: true,
+    });
   });
 
-  it('shows "No navigation app found on this phone. Install Google Maps or Waze." when no app is installed', async () => {
+  it('with no app installed, says to install one and draws no choice (spec 0089, AC-11)', async () => {
     installedAppsSpy.mockResolvedValue([]);
     getNavigationAppSpy.mockResolvedValue(null);
 
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getByText, queryByTestId, queryByText } = render(
       <NavigationScreen navigation={mockNavigation} route={{} as any} />,
     );
 
     await waitFor(() => {
-      expect(getByTestId('navigation-app-ask')).toBeTruthy();
+      expect(getByTestId('navigation-app-none')).toBeTruthy();
     });
-
-    expect(getByTestId('navigation-app-none')).toBeTruthy();
-    expect(
-      getByText(
-        'No navigation app found on this phone. Install Google Maps or Waze.',
-      ),
-    ).toBeTruthy();
-    expect(
-      getByTestId('navigation-app-ask').props.accessibilityState,
-    ).toEqual({ checked: true });
+    expect(getByText('No navigation app found')).toBeTruthy();
+    expect(getByText('Install Google Maps or Waze.')).toBeTruthy();
+    // "Ask every time" alone would be a choice between nothing and nothing.
+    expect(queryByTestId('navigation-app-ask')).toBeNull();
+    expect(queryByText('Ask every time')).toBeNull();
   });
 });

@@ -57,8 +57,8 @@ describe('Value 5 complaint guard (spec 0052, AC-8)', () => {
       path.join(srcDir, 'screens/More/More.tsx'),
       'utf-8',
     );
-    // Each row is one self closing <MoreRow ... />.
-    const rows = more.match(/<MoreRow\b[\s\S]*?\/>/g) ?? [];
+    // Each row is one self closing <SettingRow ... />.
+    const rows = more.match(/<SettingRow\b[\s\S]*?\/>/g) ?? [];
     const complaints = rows.filter(row => /translations:complaints'/.test(row));
 
     expect(complaints).toHaveLength(1);

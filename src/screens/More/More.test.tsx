@@ -24,7 +24,7 @@ import { MainScreens } from '@app/navigation/main/types';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { color } from '@app/styles/theme';
 import { More } from './More';
-import { MoreRow } from './MoreRow';
+import { SettingRow } from '@app/components/SettingRow/SettingRow';
 
 // Spec 0088 (AC-5, AC-7, AC-8, AC-10): the More tab. These checks were on the side menu before
 // (SideMenu.*.test.tsx and SideMenuItemSwitch.test.tsx).
@@ -60,7 +60,7 @@ const tree = () => (
 );
 
 const rowTitles = (view: ReturnType<typeof render>) =>
-  view.UNSAFE_getAllByType(MoreRow).map(row => row.props.title);
+  view.UNSAFE_getAllByType(SettingRow).map(row => row.props.title);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -285,7 +285,10 @@ describe('the location row (AC-8, rows 67 and 233)', () => {
     const row = view.getByTestId('more-location');
     expect(within(row).getByText('Off. You get no offers.')).toBeTruthy();
     expect(row.props.accessibilityRole).toBe('switch');
-    expect(row.props.accessibilityState).toEqual({ checked: false });
+    expect(row.props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
     expect(view.UNSAFE_getByType(Switch).props.value).toBe(false);
 
     fireEvent.press(within(row).getByText('Location permission'));
@@ -302,7 +305,10 @@ describe('the location row (AC-8, rows 67 and 233)', () => {
       within(row).getByText('For dispatch, delivery and SOS'),
     ).toBeTruthy();
     expect(within(row).queryByText('Off. You get no offers.')).toBeNull();
-    expect(row.props.accessibilityState).toEqual({ checked: true });
+    expect(row.props.accessibilityState).toEqual({
+      checked: true,
+      disabled: false,
+    });
     expect(view.UNSAFE_getByType(Switch).props.value).toBe(true);
 
     fireEvent.press(row);

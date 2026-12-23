@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import * as notices from '@app/services/privacyNotice';
 import { PrivacyNoticeScreen } from './PrivacyNotice';
 
@@ -116,7 +115,23 @@ describe('Privacy notice screen (spec 0078, AC-22, AC-25)', () => {
     });
     renderScreen();
     await screen.findByText('x');
-    fireEvent.press(screen.UNSAFE_getByType(BackNavButton));
+    fireEvent.press(screen.getByTestId('screen-back'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Try again when it could not load, and that reads it again (spec 0089, AC-20)', async () => {
+    fetchSpy.mockRejectedValueOnce(new Error('offline'));
+    renderScreen();
+    await screen.findByText(i18n.t('translations:privacy_notice_failed'));
+
+    fetchSpy.mockResolvedValue({
+      content: 'Back again',
+      isDraft: false,
+      approvedAt: null,
+    });
+    fireEvent.press(screen.getByText(i18n.t('translations:removal_try_again')));
+
+    expect(await screen.findByText('Back again')).toBeTruthy();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

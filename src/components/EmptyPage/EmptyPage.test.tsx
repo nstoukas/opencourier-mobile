@@ -1,0 +1,31 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
+import { EmptyPage } from './EmptyPage';
+
+// Spec 0089 (AC-7): a page with one thing to say.
+describe('EmptyPage', () => {
+  it('shows a title, a line and its button, and the button works', () => {
+    const onPress = jest.fn();
+    render(
+      <EmptyPage
+        icon={KeyIcon}
+        title="Did not load"
+        line="One line"
+        button={{ title: 'Try again', onPress }}
+      />,
+    );
+
+    expect(screen.getByRole('header').props.children).toBe('Did not load');
+    expect(screen.getByText('One line')).toBeTruthy();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no line and no button draws the title only', () => {
+    render(<EmptyPage icon={KeyIcon} title="Nothing here" />);
+
+    expect(screen.getByText('Nothing here')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});

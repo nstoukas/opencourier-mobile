@@ -1,10 +1,17 @@
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { LicencesScreen, licenceNameAndVersion } from './Licences';
 
 // Row 237 (item 6 & item 2): licence keys split at the last "@", preserving scoped "@" and digits
-// inside package names; Greek "Έκδοση: ..." gets the leading hair space.
+// inside package names.
 describe('Licences (row 237, items 6 and 2)', () => {
   const mockNavigation: any = { goBack: jest.fn(), navigate: jest.fn() };
 
@@ -51,30 +58,24 @@ describe('Licences (row 237, items 6 and 2)', () => {
     });
   });
 
-  describe('LicencesScreen rendering (items 6 and 2)', () => {
-    it('shows "@notifee/react-native" with its "@" and English "Version: 7.9.0" with no hair space', () => {
+  describe('LicencesScreen rendering (items 6 and 2, spec 0089 AC-20)', () => {
+    it('shows "@notifee/react-native" with its "@", over its version and licence', () => {
       render(<LicencesScreen navigation={mockNavigation} route={{} as any} />);
 
       expect(screen.getByText('@notifee/react-native')).toBeTruthy();
-      const versionNode = screen.getByText('Version: 7.9.0', {
-        normalizer: s => s,
-      });
-      expect(versionNode.props.children).toBe('Version: 7.9.0');
-      expect(versionNode.props.children.charCodeAt(0)).not.toBe(0x200a);
+      expect(screen.getByText(/^7\.9\.0 · .+/)).toBeTruthy();
     });
 
-    it('in Greek, prepends a hair space (U+200A) to "Έκδοση: 7.9.0" (item 2)', async () => {
-      await act(async () => {
-        await i18n.changeLanguage('el');
-      });
-
+    it("opens the project's page when a row is tapped", async () => {
+      jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
       render(<LicencesScreen navigation={mockNavigation} route={{} as any} />);
 
-      const versionNode = screen.getByText('\u200AΈκδοση: 7.9.0', {
-        normalizer: s => s,
+      await act(async () => {
+        fireEvent.press(screen.getByText('@notifee/react-native'));
       });
-      expect(versionNode.props.children).toBe('\u200AΈκδοση: 7.9.0');
-      expect(versionNode.props.children.charCodeAt(0)).toBe(0x200a);
+
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https?:/));
     });
   });
 });

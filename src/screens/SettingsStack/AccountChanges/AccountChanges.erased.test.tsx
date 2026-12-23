@@ -74,25 +74,19 @@ describe('AccountChanges: a change whose values were erased (spec 0078, AC-11, d
         change({ oldValue: null, newValue: '+306900000000' }),
         t,
       ),
-    ).toBe(
-      'Emergency contact phone changed by the co-op: empty → +306900000000',
-    );
+    ).toBe('Emergency contact phone changed by the co-op');
     expect(
       accountChangeLine(
         change({ oldValue: '+306900000000', newValue: null }),
         t,
       ),
-    ).toBe(
-      'Emergency contact phone changed by the co-op: +306900000000 → empty',
-    );
+    ).toBe('Emergency contact phone changed by the co-op');
     expect(
       accountChangeLine(
         change({ oldValue: '+306900000000', newValue: '+306911111111' }),
         t,
       ),
-    ).toBe(
-      'Emergency contact phone changed by the co-op: +306900000000 → +306911111111',
-    );
+    ).toBe('Emergency contact phone changed by the co-op');
   });
 
   // Review fix (ea9d76a): only a change of a named field can have been erased. A kind this app does not know,
@@ -145,8 +139,11 @@ describe('AccountChanges: a change whose values were erased (spec 0078, AC-11, d
         'Emergency contact name changed by the co-op (erased)',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Phone changed by the co-op: 1 → 2')).toBeTruthy();
-    expect(screen.queryByText(/empty → empty/)).toBeNull();
+    expect(screen.getByText('Phone changed by the co-op')).toBeTruthy();
+    expect(screen.getByText('1 → 2')).toBeTruthy();
+    // The erased one has no box at all.
+    expect(screen.queryAllByText(/→/)).toHaveLength(1);
+    expect(screen.queryByText(/empty/)).toBeNull();
 
     cleanup();
     queryClient.clear();

@@ -51,18 +51,14 @@ describe('ForgotPassword screen (spec 0039, AC-6)', () => {
   it('opens with the typed email filled in from navigation params (AC-6)', () => {
     renderScreen('typed-rider@example.com');
 
-    const emailField = screen.getByPlaceholderText(
-      i18n.t('translations:email'),
-    );
+    const emailField = screen.getByLabelText(i18n.t('translations:email'));
     expect(emailField.props.value).toBe('typed-rider@example.com');
   });
 
   it('Send code is disabled until the email looks like a valid email (AC-6)', () => {
     renderScreen('');
 
-    const emailField = screen.getByPlaceholderText(
-      i18n.t('translations:email'),
-    );
+    const emailField = screen.getByLabelText(i18n.t('translations:email'));
     const getButton = () => screen.UNSAFE_getByType(Button);
 
     // Empty

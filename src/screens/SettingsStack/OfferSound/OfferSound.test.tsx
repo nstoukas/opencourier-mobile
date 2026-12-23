@@ -10,11 +10,10 @@ import {
 import { Linking, Platform, StyleSheet } from 'react-native';
 import notifee from '@notifee/react-native';
 import i18n from 'i18next';
-import { typeScale } from '@app/styles/theme';
+import { color, typeScale } from '@app/styles/theme';
 import { OfferSound } from './OfferSound';
 import * as phone from '@app/services/offerPush/phone';
 import * as offerAlert from '@app/services/offerPush/offerAlert';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 
 describe('OfferSound screen (row 84, decision 84.3)', () => {
   const originalPlatform = Platform.OS;
@@ -42,8 +41,14 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
     render(<OfferSound navigation={mockNavigation} route={{} as any} />);
 
     expect(screen.getByText(i18n.t('translations:offer_sound'))).toBeTruthy();
+    // Spec 0089 (AC-12): one line, naming both alerts that ring.
     expect(
-      screen.getByText(i18n.t('translations:offer_sound_explained')),
+      screen.getByText(
+        i18n.t('translations:offer_sound_change_explained', {
+          offers: i18n.t('translations:offer_alert_channel'),
+          waiting: i18n.t('translations:offer_alert_channel_insistent'),
+        }),
+      ),
     ).toBeTruthy();
     expect(
       screen.getByText(i18n.t('translations:offer_sound_play')),
@@ -59,7 +64,7 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
   it('navigates back when back button pressed', () => {
     render(<OfferSound navigation={mockNavigation} route={{} as any} />);
 
-    fireEvent.press(screen.UNSAFE_getByType(BackNavButton));
+    fireEvent.press(screen.getByTestId('screen-back'));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
@@ -172,9 +177,9 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
     });
   });
 
-  // Row 237 (item 7, item 2, Offer sound title ruling): h1 title size, Greek title «Ήχος προτάσεων»
+  // Row 237 (item 2, Offer sound title ruling), spec 0089 (AC-1): h3 title size, Greek title «Ήχος προτάσεων»
   // with leading U+200A, English title unchanged with no hair space.
-  it('uses h1 size on the title, shows «Ήχος προτάσεων» with U+200A in Greek, and keeps English unchanged (row 237)', async () => {
+  it('uses h3 size on the title, shows «Ήχος προτάσεων» with U+200A in Greek, and keeps English unchanged (row 237)', async () => {
     const enView = render(
       <OfferSound navigation={mockNavigation} route={{} as any} />,
     );
@@ -182,7 +187,7 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
       normalizer: s => s,
     });
     expect(StyleSheet.flatten(enTitle.props.style).fontSize).toBe(
-      typeScale.h1.fontSize,
+      typeScale.h3.fontSize,
     );
     expect(enTitle.props.children).toBe('Offer sound and volume');
     expect(enTitle.props.children.charCodeAt(0)).not.toBe(0x200a);
@@ -200,5 +205,53 @@ describe('OfferSound screen (row 84, decision 84.3)', () => {
     expect(elTitle.props.children).toBe('\u200AΉχος προτάσεων');
     expect(elTitle.props.children.charCodeAt(0)).toBe(0x200a);
     expect(elView.queryByText(/Ήχος και ένταση προτάσεων/)).toBeNull();
+  });
+
+  it('on iPhone there is only Volume (AC-12)', () => {
+    (Platform as any).OS = 'ios';
+    render(<OfferSound navigation={mockNavigation} route={{} as any} />);
+
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByLabelText('Back')).toBeTruthy();
+    expect(screen.getByText('Change the volume')).toBeTruthy();
+    expect(screen.queryByText('Play the offer ring')).toBeNull();
+    expect(screen.queryByText('Change the offer sound')).toBeNull();
+    expect(screen.queryByText(/Two alerts ring/)).toBeNull();
+  });
+
+  it('on silent the message is yellow, above the buttons (AC-12)', async () => {
+    jest.spyOn(phone, 'getRingerState').mockResolvedValueOnce({
+      ringerMode: 'silent',
+      doNotDisturb: false,
+    });
+    render(<OfferSound navigation={mockNavigation} route={{} as any} />);
+
+    fireEvent.press(screen.getByText('Play the offer ring'));
+
+    const box = await screen.findByTestId('offer-sound-silenced');
+    expect(StyleSheet.flatten(box.props.style).backgroundColor).toBe(
+      color['warning-soft'],
+    );
+    expect(box.props.accessibilityLiveRegion).toBe('polite');
+  });
+
+  it('with no sound chosen the message is red (AC-12)', async () => {
+    jest.spyOn(phone, 'getRingerState').mockResolvedValueOnce({
+      ringerMode: 'normal',
+      doNotDisturb: false,
+    });
+    jest.spyOn(phone, 'playOfferSound').mockResolvedValueOnce('no_sound');
+    render(<OfferSound navigation={mockNavigation} route={{} as any} />);
+
+    fireEvent.press(screen.getByText('Play the offer ring'));
+
+    const box = await screen.findByTestId('offer-sound-none');
+    expect(StyleSheet.flatten(box.props.style).backgroundColor).toBe(
+      color['destructive-soft'],
+    );
+    expect(
+      StyleSheet.flatten(screen.getByText('Offers will not ring').props.style)
+        .color,
+    ).toBe(color.destructive);
   });
 });

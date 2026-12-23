@@ -132,11 +132,11 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
     it('"Set password and log in" is disabled until code is 6 digits and password is 8 to 72 characters', () => {
       renderScreen();
 
-      const codeField = screen.getByPlaceholderText(
+      const codeField = screen.getByLabelText(
         i18n.t('translations:code_label'),
       );
-      const passwordField = screen.getByPlaceholderText(
-        i18n.t('translations:new_password'),
+      const passwordField = screen.getByLabelText(
+        new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
       );
       const getSubmitButton = () => screen.UNSAFE_getByType(Button);
 
@@ -168,11 +168,13 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:code_label')),
+        screen.getByLabelText(i18n.t('translations:code_label')),
         '004219',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:new_password')),
+        screen.getByLabelText(
+          new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
+        ),
         'my-new-password-123',
       );
 
@@ -209,11 +211,13 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:code_label')),
+        screen.getByLabelText(i18n.t('translations:code_label')),
         '004219',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:new_password')),
+        screen.getByLabelText(
+          new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
+        ),
         'my-new-password-123',
       );
 
@@ -228,8 +232,8 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
 
       // Pressing again or submitting via keyboard does NOT call resetPassword a second time
       fireEvent.press(submitButton);
-      const passwordField = screen.getByPlaceholderText(
-        i18n.t('translations:new_password'),
+      const passwordField = screen.getByLabelText(
+        new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
       );
       fireEvent(passwordField, 'submitEditing');
       expect(resetSpy).toHaveBeenCalledTimes(1);
@@ -262,11 +266,13 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:code_label')),
+        screen.getByLabelText(i18n.t('translations:code_label')),
         '123456',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:new_password')),
+        screen.getByLabelText(
+          new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
+        ),
         'new-password-123',
       );
 
@@ -292,11 +298,13 @@ describe('EnterCode screen (spec 0039, AC-6, AC-10, AC-11)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:code_label')),
+        screen.getByLabelText(i18n.t('translations:code_label')),
         '123456',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:new_password')),
+        screen.getByLabelText(
+          new RegExp(`^${i18n.t('translations:new_password')}(,|$)`),
+        ),
         'new-password-123',
       );
 

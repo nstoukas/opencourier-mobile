@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import i18n from '@app/localization/i18n';
 import { HowItWorks } from './HowItWorks';
@@ -26,6 +26,24 @@ jest.mock('@react-navigation/native', () => ({
 // "(text erased)" / «(το κείμενο διαγράφηκε)» in place of the rider's note and of the answer. The outcome
 // ("Changed and put right"), the amount and the dates stay. A request with no `textErasedAt` (an older
 // server) shows its words as before.
+// Spec 0089 (AC-19): every part is folded until its title is tapped.
+const openParts = () =>
+  [
+    'how_offers',
+    'how_pay',
+    'how_person_decides',
+    'how_app_records',
+    'how_time_worked',
+    'how_earnings_figures',
+    'how_what_changed',
+    'how_your_reviews',
+  ].forEach(id => {
+    const part = screen.queryByTestId(id);
+    if (part && !part.props.accessibilityState.expanded) {
+      fireEvent.press(part);
+    }
+  });
+
 describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
   const ERASED = { en: '(text erased)', el: '(το κείμενο διαγράφηκε)' };
   const navigation: any = { goBack: jest.fn(), navigate: jest.fn() };
@@ -118,6 +136,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
   it('the note and the answer read "(text erased)"; the outcome, the amount and the dates stay', () => {
     show([answered]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     const texts = requestTexts('rev-1');
     expect(texts).toEqual([
@@ -137,6 +156,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
     });
     show([answered]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     const texts = requestTexts('rev-1');
     expect(texts.filter(text => text === ERASED.el)).toHaveLength(2);
@@ -148,6 +168,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
   it('a withdrawn erased request says erased for the note only (it has no answer)', () => {
     show([{ ...answered, id: 'rev-w', status: 'WITHDRAWN', outcome: null }]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     expect(
       requestTexts('rev-w').filter(text => text === ERASED.en),
@@ -164,6 +185,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
       },
     ]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     expect(screen.getByText('The waiting pay is missing.')).toBeTruthy();
     expect(screen.getByText('Added the 8 minutes you waited.')).toBeTruthy();
@@ -179,6 +201,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
     delete older.textErasedAt;
     show([older]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     expect(screen.getByText('The waiting pay is missing.')).toBeTruthy();
     expect(screen.getByText('Added the 8 minutes you waited.')).toBeTruthy();
@@ -195,6 +218,7 @@ describe('HowItWorks: erased review requests (spec 0078, AC-7)', () => {
       },
     ]);
     render(<HowItWorks navigation={navigation} {...({} as any)} />);
+    openParts();
 
     expect(screen.queryByText(ERASED.en)).toBeNull();
     expect(requestTexts('rev-1')).not.toContain('');

@@ -1,8 +1,17 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import React, { useState } from 'react';
+import { Switch } from 'react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SettingsScreen, SETTINGS_ROWS } from './Settings';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { fetchEmergencyContact } from '@app/services/account/accountApi';
 import { MainScreens } from '@app/navigation/main/types';
 import i18n from '@app/localization/i18n';
 import { MapLinkingOptions, SettingsOptions } from '@app/types/types';
@@ -13,6 +22,22 @@ import { useRingCheck } from '@app/hooks/useRingCheck';
 
 jest.mock('@app/hooks/useUser');
 jest.mock('@app/hooks/useRingCheck');
+jest.mock('@app/services/account/accountApi', () => ({
+  fetchEmergencyContact: jest.fn(),
+}));
+
+const mockFetchContact = fetchEmergencyContact as jest.Mock;
+const AUTO_ROW = `setting-${SettingsOptions.autoAccept}`;
+const CONTACT_ROW = `setting-${SettingsOptions.emergencyContact}`;
+
+let queryClient: QueryClient;
+const render = (ui: React.ReactElement) =>
+  renderBare(ui, {
+    // The contact is read with React Query, so the screen needs a client.
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 
 describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', () => {
   let focusListeners: Array<() => void> = [];
@@ -61,6 +86,16 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
     }));
 
     jest.spyOn(mapPreferences, 'getNavigationApp').mockResolvedValue(null);
+    // Never answers, unless a test says otherwise.
+    mockFetchContact.mockReturnValue(new Promise(() => {}));
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, retryDelay: 0 } },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
   });
 
   it('SETTINGS_ROWS contains exactly six rows in order', () => {
@@ -73,6 +108,15 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       SettingsOptions.ringCheck,
     ]);
     expect(SETTINGS_ROWS.length).toBe(6);
+  });
+
+  it('draws the six rows in order (AC-8)', () => {
+    render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
+
+    const ids = screen.getAllByTestId(/^setting-/).map(row => row.props.testID);
+    expect(Array.from(new Set(ids))).toEqual(
+      SETTINGS_ROWS.map(row => `setting-${row}`),
+    );
   });
 
   it('renders all six settings rows and none of the removed ones', () => {
@@ -211,75 +255,180 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
     });
 
     it('has no back button, being a tab (spec 0088, AC-10)', () => {
-      const { UNSAFE_queryByType } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      expect(UNSAFE_queryByType(BackNavButton)).toBeNull();
+      render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
+      expect(screen.queryByTestId('screen-back')).toBeNull();
     });
   });
 
   describe('auto accept setting', () => {
+    const show = () =>
+      render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
+    const row = () => screen.getByTestId(AUTO_ROW);
+    const knob = () => screen.UNSAFE_getByType(Switch);
+
     it('shows switch reflecting server state (off when manual)', () => {
-      mockUser.deliverySetting = OrderSetting.manual;
-      const { getByRole } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      const switchElement = getByRole('switch');
-      expect(switchElement.props.value).toBe(false);
+      show();
+      expect(row().props.accessibilityRole).toBe('switch');
+      expect(row().props.accessibilityState.checked).toBe(false);
+      expect(knob().props.value).toBe(false);
     });
 
     it('shows switch reflecting server state (on when auto_accept)', () => {
       mockUser.deliverySetting = OrderSetting.auto_accept;
-      const { getByRole } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      const switchElement = getByRole('switch');
-      expect(switchElement.props.value).toBe(true);
+      show();
+      expect(row().props.accessibilityState.checked).toBe(true);
+      expect(knob().props.value).toBe(true);
     });
 
-    it('toggling switch calls updateDeliverySettings with new setting', () => {
-      mockUser.deliverySetting = OrderSetting.manual;
-      const { getByRole } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      const switchElement = getByRole('switch');
-      fireEvent(switchElement, 'valueChange', true);
+    it('a tap on the row calls updateDeliverySettings with the new setting, and opens no screen', () => {
+      show();
+      fireEvent.press(row());
 
       expect(mockUpdateDeliverySettings).toHaveBeenCalledWith(
         OrderSetting.auto_accept,
       );
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    });
+
+    it('turns it off again from on', () => {
+      mockUser.deliverySetting = OrderSetting.auto_accept;
+      show();
+      fireEvent.press(row());
+      expect(mockUpdateDeliverySettings).toHaveBeenCalledWith(
+        OrderSetting.manual,
+      );
+    });
+
+    it('two quick taps send one change, and the switch shows the choice while it is on its way (AC-8)', () => {
+      (useUser as jest.Mock).mockImplementation(() => {
+        const [saving, setSaving] = useState(false);
+        return {
+          user: mockUser,
+          updateDeliverySettings: (value: OrderSetting) => {
+            mockUpdateDeliverySettings(value);
+            setSaving(true);
+          },
+          isSavingDeliverySetting: saving,
+        };
+      });
+      show();
+
+      fireEvent.press(row());
+      fireEvent.press(row());
+
+      expect(mockUpdateDeliverySettings).toHaveBeenCalledTimes(1);
+      expect(knob().props.value).toBe(true);
+      expect(row().props.accessibilityState).toEqual({
+        disabled: true,
+        checked: true,
+      });
     });
 
     it('ignores taps and disables switch while save is in flight (isSavingDeliverySetting)', () => {
       mockIsSavingDeliverySetting = true;
-      (useUser as jest.Mock).mockImplementation(() => ({
-        user: mockUser,
-        updateDeliverySettings: mockUpdateDeliverySettings,
-        isSavingDeliverySetting: true,
-      }));
+      show();
+      expect(row().props.accessibilityState.disabled).toBe(true);
+      expect(knob().props.disabled).toBe(true);
 
-      const { getByRole } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      const switchElement = getByRole('switch');
-      expect(switchElement.props.disabled).toBe(true);
-
-      fireEvent(switchElement, 'valueChange', true);
+      fireEvent.press(row());
       expect(mockUpdateDeliverySettings).not.toHaveBeenCalled();
     });
 
     it('disables switch when no user is loaded', () => {
-      (useUser as jest.Mock).mockImplementation(() => ({
-        user: undefined,
-        updateDeliverySettings: mockUpdateDeliverySettings,
-        isSavingDeliverySetting: false,
-      }));
+      mockUser = undefined;
+      show();
+      expect(row().props.accessibilityState.disabled).toBe(true);
+      fireEvent.press(row());
+      expect(mockUpdateDeliverySettings).not.toHaveBeenCalled();
+    });
+  });
 
-      const { getByRole } = render(
-        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
-      );
-      const switchElement = getByRole('switch');
-      expect(switchElement.props.disabled).toBe(true);
+  describe('emergency contact line (spec 0089, AC-9)', () => {
+    const show = () =>
+      render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
+    const spoken = () =>
+      screen.getByTestId(CONTACT_ROW).props.accessibilityLabel;
+    const title = () => i18n.t('translations:emergency_contact');
+    const todaysLine = () => i18n.t('translations:emergency_contact_more');
+    const focus = () =>
+      act(async () => {
+        focusListeners.forEach(listener => listener());
+      });
+
+    it("shows the contact's name", async () => {
+      mockFetchContact.mockResolvedValue({
+        name: 'Maria Rider',
+        phone: '+306922222222',
+      });
+      show();
+      await screen.findByText('Maria Rider');
+      expect(spoken()).toBe(`${title()}, Maria Rider`);
+      expect(screen.queryByText(/6922222222/)).toBeNull();
+    });
+
+    it('says "Set" for a phone with no name, and never shows the number', async () => {
+      mockFetchContact.mockResolvedValue({
+        name: null,
+        phone: '+306922222222',
+      });
+      show();
+      await screen.findByText('Set');
+      expect(spoken()).toBe(`${title()}, Set`);
+      expect(screen.queryByText(/6922222222/)).toBeNull();
+    });
+
+    it('says "Not set" when nobody is stored', async () => {
+      mockFetchContact.mockResolvedValue({ name: null, phone: null });
+      show();
+      await screen.findByText('Not set');
+    });
+
+    it("shows today's line while it has never been read", () => {
+      show();
+      expect(spoken()).toBe(`${title()}, ${todaysLine()}`);
+    });
+
+    it("shows today's line when the read fails", async () => {
+      mockFetchContact.mockRejectedValue(new Error('offline'));
+      show();
+      // One try and one retry.
+      await waitFor(() => expect(mockFetchContact).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+      expect(spoken()).toBe(`${title()}, ${todaysLine()}`);
+    });
+
+    it('reads again each time Settings comes to the front, and a failed read keeps the last answer', async () => {
+      mockFetchContact.mockResolvedValueOnce({
+        name: 'Maria Rider',
+        phone: null,
+      });
+      show();
+      await screen.findByText('Maria Rider');
+
+      mockFetchContact.mockResolvedValueOnce({
+        name: 'Eleni Rider',
+        phone: null,
+      });
+      await focus();
+      await screen.findByText('Eleni Rider');
+
+      mockFetchContact.mockRejectedValue(new Error('offline'));
+      await focus();
+      await waitFor(() => expect(mockFetchContact).toHaveBeenCalledTimes(4));
+      await act(async () => {});
+      expect(screen.getByText('Eleni Rider')).toBeTruthy();
+    });
+
+    it('keeps the contact under its own key only', async () => {
+      mockFetchContact.mockResolvedValue({ name: 'Maria Rider', phone: null });
+      show();
+      await screen.findByText('Maria Rider');
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map(query => query.queryKey),
+      ).toEqual([['emergencyContact']]);
     });
   });
 

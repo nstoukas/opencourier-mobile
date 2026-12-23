@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, RefreshControl } from 'react-native';
+import { RefreshControl } from 'react-native';
 import {
   act,
   cleanup,
@@ -17,6 +17,7 @@ import { setAppLocale } from '@app/utilities/locale';
 import { EarningsDelivery } from './EarningsDelivery';
 import { useEarningsDelivery } from '@app/hooks/useEarnings';
 import { client } from '@app/services/Client';
+import * as dialog from '@app/services/dialog';
 import { MainScreens } from '@app/navigation/main/types';
 import { EarningsDeliveryDetail } from '@app/types/earnings';
 import { PagedList, ReviewRequest } from '@app/types/types';
@@ -35,7 +36,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
   let queryClient: QueryClient;
   let clientGetSpy: jest.SpyInstance;
   let clientPostSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
 
   const mockNavigation: any = {
@@ -156,7 +157,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
 
     clientGetSpy = jest.spyOn(client, 'get');
     clientPostSpy = jest.spyOn(client, 'post');
-    alertSpy = jest.spyOn(Alert, 'alert');
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
@@ -166,7 +167,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
     queryClient.clear();
     clientGetSpy.mockRestore();
     clientPostSpy.mockRestore();
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     consoleLogSpy.mockRestore();
     await useLanguage('en');
     jest.useRealTimers();
@@ -398,23 +399,25 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       fireEvent.press(reviewCard.getByText('Withdraw'));
 
       // Confirm dialog must open first; no network POST yet.
-      expect(alertSpy).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:review_withdraw_title'),
-        i18n.t('translations:review_withdraw_body'),
-        expect.any(Array),
-      );
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:review_withdraw_title'),
+        body: i18n.t('translations:review_withdraw_body'),
+        buttons: expect.any(Array),
+      });
       expect(clientPostSpy).not.toHaveBeenCalled();
 
-      // Confirm withdrawal in the Alert buttons ([Keep it, Withdraw]).
-      const buttons = alertSpy.mock.calls[0][2];
-      expect(buttons[0].text).toBe(i18n.t('translations:review_withdraw_keep'));
-      expect(buttons[1].text).toBe(
+      // Confirm withdrawal in the Alert buttons ([Withdraw, Keep it]).
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
+      expect(buttons![0].text).toBe(
         i18n.t('translations:review_withdraw_confirm'),
+      );
+      expect(buttons![1].text).toBe(
+        i18n.t('translations:review_withdraw_keep'),
       );
 
       act(() => {
-        buttons[1].onPress();
+        buttons![0].onPress!();
       });
       await settle();
 
@@ -443,7 +446,7 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       const reviewCard = within(screen.getByTestId('earnings-review'));
       fireEvent.press(reviewCard.getByText('Withdraw'));
 
-      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
       // Cancel button has no onPress; nothing is sent and the open review stays shown.
       expect(clientPostSpy).not.toHaveBeenCalled();
       expect(reviewCard.getByText('Review request open')).toBeTruthy();
@@ -463,16 +466,16 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       fireEvent.press(
         within(screen.getByTestId('earnings-review')).getByText('Withdraw'),
       );
-      const buttons = alertSpy.mock.calls[0][2];
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
-        buttons[1].onPress();
+        buttons![0].onPress!();
       });
       await settle();
 
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:review_withdraw_failed_title'),
-        i18n.t('translations:review_send_no_connection'),
-      );
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:review_withdraw_failed_title'),
+        body: i18n.t('translations:review_send_no_connection'),
+      });
       const reviewCard = within(screen.getByTestId('earnings-review'));
       expect(reviewCard.getByText('Review request open')).toBeTruthy();
       expect(reviewCard.queryByText('Ask for a review')).toBeNull();
@@ -512,10 +515,10 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
 
       // Tap Withdraw and confirm in the dialog.
       fireEvent.press(withdrawButton);
-      expect(alertSpy).toHaveBeenCalledTimes(1);
-      const buttons = alertSpy.mock.calls[0][2];
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
-        buttons[1].onPress();
+        buttons![0].onPress!();
       });
       // Let the withdraw POST resolve and trigger the reread, while the reread stays pending.
       await settle();
@@ -534,14 +537,14 @@ describe('EarningsDelivery: open review request on its job (scope row 229)', () 
       );
 
       fireEvent.press(pendingWithdrawButton);
-      if (alertSpy.mock.calls.length > 1) {
-        const secondButtons = alertSpy.mock.calls[1][2];
+      if (dialogSpy.mock.calls.length > 1) {
+        const secondButtons = dialogSpy.mock.calls[1][0].buttons;
         act(() => {
-          secondButtons[1].onPress();
+          secondButtons![0].onPress!();
         });
         await settle();
       }
-      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
       expect(clientPostSpy).toHaveBeenCalledTimes(1);
 
       // Now let the reread resolve with no open request: Ask for a review returns.

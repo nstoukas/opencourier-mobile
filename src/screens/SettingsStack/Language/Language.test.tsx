@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import {
   act,
@@ -15,7 +15,6 @@ import i18n from 'i18next';
 import { LanguageScreen } from './Language';
 import * as appLanguage from '@app/localization/appLanguage';
 import * as languageApi from '@app/localization/languageApi';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { useEarningsDelivery, useEarningsMonth } from '@app/hooks/useEarnings';
 import { client } from '@app/services/Client';
 import { queryClient } from '@app/services/queryClient';
@@ -51,7 +50,7 @@ describe('LanguageScreen (spec 0054 AC-1, decisions 47.34, 47.35, row 84)', () =
   it('navigates back when back button pressed', () => {
     render(<LanguageScreen navigation={mockNavigation} route={{} as any} />);
 
-    fireEvent.press(screen.UNSAFE_getByType(BackNavButton));
+    fireEvent.press(screen.getByTestId('screen-back'));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
@@ -290,6 +289,8 @@ describe('LanguageScreen (spec 0054 AC-1, decisions 47.34, 47.35, row 84)', () =
     });
 
     it("keeps the list's end clear of Android's bottom bar", () => {
+      // An iPhone's strip is already left by ScreenSafeArea (spec 0089, `usePageBottom`).
+      jest.replaceProperty(Platform, 'OS', 'android');
       render(
         <SafeAreaInsetsContext.Provider
           value={{ top: 24, bottom: 48, left: 0, right: 0 }}>

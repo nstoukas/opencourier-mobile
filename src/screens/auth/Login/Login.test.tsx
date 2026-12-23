@@ -66,10 +66,8 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       const getButton = () => screen.UNSAFE_getByType(Button);
-      const emailField = screen.getByPlaceholderText(
-        i18n.t('translations:email'),
-      );
-      const passwordField = screen.getByPlaceholderText(
+      const emailField = screen.getByLabelText(i18n.t('translations:email'));
+      const passwordField = screen.getByLabelText(
         i18n.t('translations:password'),
       );
 
@@ -101,11 +99,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:email')),
+        screen.getByLabelText(i18n.t('translations:email')),
         'rider@example.com',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:password')),
+        screen.getByLabelText(i18n.t('translations:password')),
         'secret123',
       );
 
@@ -138,11 +136,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:email')),
+        screen.getByLabelText(i18n.t('translations:email')),
         'rider@example.com',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:password')),
+        screen.getByLabelText(i18n.t('translations:password')),
         'wrongpass',
       );
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
@@ -163,11 +161,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:email')),
+        screen.getByLabelText(i18n.t('translations:email')),
         'rider@example.com',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:password')),
+        screen.getByLabelText(i18n.t('translations:password')),
         'password123',
       );
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
@@ -188,11 +186,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:email')),
+        screen.getByLabelText(i18n.t('translations:email')),
         'rider@example.com',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:password')),
+        screen.getByLabelText(i18n.t('translations:password')),
         'password123',
       );
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
@@ -213,11 +211,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       renderScreen();
 
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:email')),
+        screen.getByLabelText(i18n.t('translations:email')),
         'rider@example.com',
       );
       fireEvent.changeText(
-        screen.getByPlaceholderText(i18n.t('translations:password')),
+        screen.getByLabelText(i18n.t('translations:password')),
         'password123',
       );
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
@@ -239,11 +237,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
     renderScreen();
 
     fireEvent.changeText(
-      screen.getByPlaceholderText(i18n.t('translations:email')),
+      screen.getByLabelText(i18n.t('translations:email')),
       'rider@example.com',
     );
     fireEvent.changeText(
-      screen.getByPlaceholderText(i18n.t('translations:password')),
+      screen.getByLabelText(i18n.t('translations:password')),
       'goodpassword',
     );
     fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
@@ -258,7 +256,7 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
     renderScreen();
 
     fireEvent.changeText(
-      screen.getByPlaceholderText(i18n.t('translations:email')),
+      screen.getByLabelText(i18n.t('translations:email')),
       '  rider@example.com  ',
     );
     fireEvent.press(screen.getByText(i18n.t('translations:forgot_password')));
@@ -300,10 +298,8 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
           ),
         ).toBeTruthy();
 
-        const emailField = screen.getByPlaceholderText(
-          i18n.t('translations:email'),
-        );
-        const passwordField = screen.getByPlaceholderText(
+        const emailField = screen.getByLabelText(i18n.t('translations:email'));
+        const passwordField = screen.getByLabelText(
           i18n.t('translations:password'),
         );
         expect(emailField.props.editable).toBe(false);

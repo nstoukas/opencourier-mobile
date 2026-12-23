@@ -1,9 +1,11 @@
 import React from 'react';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { HowItWorks } from './HowItWorks';
 import {
+  useHasNewReviewAnswer,
   useHowItWorks,
   useReviewRequests,
   useSettingChanges,
@@ -11,6 +13,7 @@ import {
 } from '@app/hooks/useReviewRequests';
 import { markReviewsSeen, useReviewSeen } from '@app/services/reviewSeen';
 import { clearReviewNotice } from '@app/services/reviewNotice';
+import { color } from '@app/styles/theme';
 import { MainScreens } from '@app/navigation/main/types';
 import { ReviewRequest, SettingChangeLine } from '@app/types/types';
 
@@ -34,6 +37,24 @@ jest.mock('@react-navigation/native', () => {
     },
   };
 });
+
+// Spec 0089 (AC-19): every part is folded until its title is tapped.
+const openParts = () =>
+  [
+    'how_offers',
+    'how_pay',
+    'how_person_decides',
+    'how_app_records',
+    'how_time_worked',
+    'how_earnings_figures',
+    'how_what_changed',
+    'how_your_reviews',
+  ].forEach(id => {
+    const part = screen.queryByTestId(id);
+    if (part && !part.props.accessibilityState.expanded) {
+      fireEvent.press(part);
+    }
+  });
 
 describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => {
   const mockNavigation: any = {
@@ -114,6 +135,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
   describe('Server explanation sections (AC-11)', () => {
     it('renders the 4 server sections verbatim from howItWorks data', () => {
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       // Section titles
       expect(screen.getByText(i18n.t('translations:how_offers'))).toBeTruthy();
@@ -168,6 +190,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       // Section title must not be present, and no spinner
       expect(
@@ -175,7 +198,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       ).toBeNull();
     });
 
-    it('shows time worked card with a spinner while loading (AC-13)', () => {
+    it('shows one spinner and no part of the sentences while they load (spec 0089, AC-19)', () => {
       (useHowItWorks as jest.Mock).mockReturnValue({
         data: undefined,
         isLoading: true,
@@ -186,10 +209,9 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
 
       render(<HowItWorks {...defaultProps} />);
 
-      // Section title is shown while loading
-      expect(
-        screen.getByText(i18n.t('translations:how_time_worked')),
-      ).toBeTruthy();
+      expect(screen.UNSAFE_getAllByType(ActivityIndicator)).toHaveLength(1);
+      expect(screen.queryByTestId('how_time_worked')).toBeNull();
+      expect(screen.queryByTestId('how_offers')).toBeNull();
     });
 
     it('renders the "How your time worked is counted" section from howItWorks.timeWorked (spec 0040, AC-13)', () => {
@@ -209,6 +231,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       // Section title
       expect(
@@ -233,6 +256,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
 
     it('pressing "Ask for a review" button navigates to RequestReview with empty params', () => {
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       // The card header and the button both say "Ask for a review"
       const askElements = screen.getAllByText(
@@ -257,6 +281,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:how_maybe_stale')),
@@ -273,6 +298,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.queryByText(i18n.t('translations:how_maybe_stale')),
@@ -310,6 +336,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(screen.getByText('Pay, Pizza Bistro')).toBeTruthy();
       expect(screen.getByText('Where is my wait fee?')).toBeTruthy();
@@ -352,6 +379,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(`An offer, ${i18n.t('translations:review_general')}`),
@@ -390,6 +418,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:review_outcome_changed')),
@@ -434,6 +463,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:review_outcome_stands')),
@@ -471,6 +501,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:review_withdrawn')),
@@ -479,6 +510,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
 
     it('clears answer notice when the screen is focused (opened)', () => {
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(clearReviewNotice).toHaveBeenCalledTimes(1);
     });
@@ -510,6 +542,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       // Shows "New" badge
       expect(
@@ -552,6 +585,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.queryByText(i18n.t('translations:review_new_answer')),
@@ -590,6 +624,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       const showOlderButtons = screen.getAllByText(
         i18n.t('translations:show_older'),
@@ -618,6 +653,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:how_what_changed')),
@@ -645,6 +681,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:how_no_changes')),
@@ -672,6 +709,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.getByText(i18n.t('translations:how_earnings_figures')),
@@ -694,10 +732,143 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       });
 
       render(<HowItWorks {...defaultProps} />);
+      openParts();
 
       expect(
         screen.queryByText(i18n.t('translations:how_earnings_figures')),
       ).toBeNull();
+    });
+  });
+
+  describe('the folded parts (spec 0089, AC-19)', () => {
+    const answered = {
+      id: 'rev-a',
+      topic: 'PAY',
+      note: 'Check pay',
+      status: 'ANSWERED',
+      createdAt: '2026-11-18T10:00:00Z',
+      dueAt: '2026-12-02T10:00:00Z',
+      overdue: false,
+      outcome: 'STANDS',
+      answer: 'Decision stands.',
+      answeredAt: '2026-11-19T09:00:00Z',
+      withdrawnAt: null,
+      correctionCents: null,
+      correctionCurrency: null,
+      delivery: null,
+    };
+    const withRequests = () =>
+      (useReviewRequests as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [answered] }] },
+        hasNextPage: false,
+        refetch: mockRefetchRequests,
+      });
+    const expanded = (id: string) =>
+      screen.getByTestId(id).props.accessibilityState.expanded;
+
+    beforeEach(() => {
+      (useHasNewReviewAnswer as jest.Mock).mockReturnValue(false);
+    });
+
+    it('has every part of the old screen, each folded', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: {
+          ...sampleHowItWorks,
+          timeWorked: ['Time line'],
+          earningsFigures: ['Figure line'],
+        },
+        isError: false,
+        refetch: mockRefetchHow,
+      });
+      withRequests();
+      render(<HowItWorks {...defaultProps} />);
+
+      const ids = [
+        'how_offers',
+        'how_pay',
+        'how_person_decides',
+        'how_app_records',
+        'how_time_worked',
+        'how_earnings_figures',
+        'how_what_changed',
+        'how_your_reviews',
+      ];
+      for (const id of ids) {
+        expect([id, expanded(id)]).toEqual([id, false]);
+      }
+      expect(screen.queryByText('Time line')).toBeNull();
+      expect(screen.queryByText('Decision stands.')).toBeNull();
+      // Asking for a review is not folded away.
+      expect(screen.getByText('Ask for a review')).toBeTruthy();
+    });
+
+    it('leaves out time worked and the Earnings figures when an older server sends neither', () => {
+      render(<HowItWorks {...defaultProps} />);
+
+      expect(screen.queryByTestId('how_time_worked')).toBeNull();
+      expect(screen.queryByTestId('how_earnings_figures')).toBeNull();
+      expect(screen.getByTestId('how_app_records')).toBeTruthy();
+    });
+
+    it('opens the requests by itself only when an answer is new', () => {
+      withRequests();
+      const view = render(<HowItWorks {...defaultProps} />);
+      expect(expanded('how_your_reviews')).toBe(false);
+
+      (useHasNewReviewAnswer as jest.Mock).mockReturnValue(true);
+      view.rerender(<HowItWorks {...defaultProps} />);
+
+      expect(expanded('how_your_reviews')).toBe(true);
+      expect(screen.getByText('Decision stands.')).toBeTruthy();
+      expect(expanded('how_offers')).toBe(false);
+    });
+
+    it('when the sentences did not load: one page with Try again, above the requests and the changes', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: undefined,
+        isError: true,
+        refetch: mockRefetchHow,
+      });
+      withRequests();
+      render(<HowItWorks {...defaultProps} />);
+
+      expect(screen.getByTestId('how-failed')).toBeTruthy();
+      expect(screen.queryByTestId('how_offers')).toBeNull();
+      expect(screen.getByTestId('how_what_changed')).toBeTruthy();
+      expect(screen.getByTestId('how_your_reviews')).toBeTruthy();
+
+      fireEvent.press(screen.getByText('Try again'));
+      expect(mockRefetchHow).toHaveBeenCalledTimes(1);
+      expect(mockRefetchRequests).toHaveBeenCalledTimes(1);
+      expect(mockRefetchChanges).toHaveBeenCalledTimes(1);
+    });
+
+    it('older figures are said in a yellow box', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: sampleHowItWorks,
+        isError: true,
+        refetch: mockRefetchHow,
+      });
+      render(<HowItWorks {...defaultProps} />);
+
+      expect(
+        StyleSheet.flatten(screen.getByTestId('how-stale').props.style)
+          .backgroundColor,
+      ).toBe(color['warning-soft']);
+    });
+
+    it('a list of requests that failed still has its part', () => {
+      (useReviewRequests as jest.Mock).mockReturnValue({
+        data: undefined,
+        isError: true,
+        hasNextPage: false,
+      });
+      render(<HowItWorks {...defaultProps} />);
+
+      fireEvent.press(screen.getByTestId('how_your_reviews'));
+      expect(
+        screen.getByText(i18n.t('translations:review_list_failed')),
+      ).toBeTruthy();
     });
   });
 });

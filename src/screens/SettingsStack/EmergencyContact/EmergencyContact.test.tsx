@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { AxiosError } from 'axios';
 import {
   act,
@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { Button } from '@app/components/Button/Button';
@@ -15,6 +16,8 @@ import {
   fetchEmergencyContact,
   saveEmergencyContact,
 } from '@app/services/account/accountApi';
+import * as dialog from '@app/services/dialog';
+import { color } from '@app/styles/theme';
 import { EmergencyContact } from './EmergencyContact';
 
 jest.mock('@app/services/account/accountApi', () => ({
@@ -28,14 +31,31 @@ const mockSave = saveEmergencyContact as jest.Mock;
 // Spec 0051 (AC-4, cross check 12): the rider's emergency contact is kept on the server. The screen loads
 // the stored name and phone and saves both there.
 describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   const navigation: any = { goBack: jest.fn() };
 
-  const nameBox = () =>
-    screen.getByPlaceholderText(i18n.t('translations:emergency_contact_name'));
-  const phoneBox = () =>
-    screen.getByPlaceholderText(i18n.t('translations:emergency_contact_phone'));
-  const saveButton = () => screen.UNSAFE_getByType(Button);
+  const box = (key: string) => () =>
+    screen.getByLabelText(new RegExp(`^${i18n.t(key)}(,|$)`));
+  const nameBox = box('translations:emergency_contact_name');
+  const phoneBox = box('translations:emergency_contact_phone');
+  const saveButton = () =>
+    screen
+      .UNSAFE_getAllByType(Button)
+      .find(b => b.props.title === i18n.t('translations:save'))!;
+  const change = (name?: string, phone?: string) => {
+    if (name !== undefined) {
+      fireEvent.changeText(nameBox(), name);
+    }
+    if (phone !== undefined) {
+      fireEvent.changeText(phoneBox(), phone);
+    }
+  };
+  const outcome = (name: 'saved' | 'removed' | 'failed') =>
+    screen.findByTestId(`emergency-contact-${name}`);
+  const noOutcome = () =>
+    expect(
+      screen.queryByTestId(/^emergency-contact-(saved|removed|failed)$/),
+    ).toBeNull();
   const renderScreen = () =>
     render(<EmergencyContact navigation={navigation} route={{} as any} />);
   const loaded = async (name: string, phone: string) => {
@@ -52,13 +72,13 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       phone: '+306922222222',
     });
     mockSave.mockImplementation(async contact => contact);
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
   });
 
   afterEach(async () => {
     // Unmount before resetting i18n so a mounted useTranslation hook does not update outside act().
     cleanup();
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     if (i18n.language !== 'en') {
       await i18n.changeLanguage('en');
     }
@@ -95,17 +115,31 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
     });
   });
 
-  it('saving what was loaded sends both parts back unchanged', async () => {
+  it('Save is off while nothing changed, and off again when the change is undone (AC-13)', async () => {
+    renderScreen();
+    await loaded('Maria Rider', '+306922222222');
+    expect(saveButton().props.disabled).toBe(true);
+    fireEvent.press(screen.getByText('Save'));
+    expect(mockSave).not.toHaveBeenCalled();
+
+    change('Eleni Rider');
+    expect(saveButton().props.disabled).toBe(false);
+    change('  Maria Rider  ');
+    expect(saveButton().props.disabled).toBe(true);
+  });
+
+  it('says who sees it, keeps the country code hint, and lets the name start with a capital', async () => {
     renderScreen();
     await loaded('Maria Rider', '+306922222222');
 
-    fireEvent(saveButton(), 'press');
-
-    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    expect(mockSave).toHaveBeenCalledWith({
-      name: 'Maria Rider',
-      phone: '+306922222222',
-    });
+    expect(
+      screen.getByText(
+        'The co-op sees it on your page and when you send an SOS.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(i18n.t('translations:include_code'))).toBeTruthy();
+    expect(nameBox().props.autoCapitalize).toBe('words');
+    expect(phoneBox().props.keyboardType).toBe('phone-pad');
   });
 
   it('an emptied box is saved as null: both parts are optional', async () => {
@@ -120,35 +154,140 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
     expect(mockSave).toHaveBeenCalledWith({ name: null, phone: null });
   });
 
-  // Row 108 review (ruling: "The co-op sees it if you send an SOS"): the SOS screen does not show the
-  // contact yet (decision 108.5), so the sentence says only that the co-op can see it.
-  it('on success says it is saved and that the co-op can see it, promising nothing about an SOS, then goes back', async () => {
+  it('after a save the screen stays and says it is saved, promising nothing more (AC-13)', async () => {
     renderScreen();
     await loaded('Maria Rider', '+306922222222');
+    change('Eleni Rider');
 
     fireEvent(saveButton(), 'press');
 
-    await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
-    expect(alertSpy).toHaveBeenCalledTimes(1);
-    expect(alertSpy).toHaveBeenCalledWith('Saved. The co-op can see it.');
-    expect(String(alertSpy.mock.calls[0][0])).not.toMatch(/SOS/i);
+    const message = within(await outcome('saved'));
+    expect(message.getByText('Saved')).toBeTruthy();
+    expect(message.getByText('The co-op can see it.')).toBeTruthy();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(nameBox().props.value).toBe('Eleni Rider');
+    // What the server holds is now what is shown, so there is nothing to save.
+    expect(saveButton().props.disabled).toBe(true);
   });
 
-  it('when the save fails, says so in words and stays, keeping what was typed', async () => {
+  it('typing again takes the saved message away', async () => {
+    renderScreen();
+    await loaded('Maria Rider', '+306922222222');
+    change('Eleni Rider');
+    fireEvent(saveButton(), 'press');
+    await outcome('saved');
+
+    change('Eleni R');
+    noOutcome();
+  });
+
+  it('a double tap on Save sends once, with a spinner while it is on its way (AC-5)', async () => {
+    let finish: () => void = () => {};
+    mockSave.mockImplementation(
+      () => new Promise<void>(resolve => (finish = resolve)),
+    );
+    renderScreen();
+    await loaded('Maria Rider', '+306922222222');
+    change('Eleni Rider');
+
+    fireEvent.press(screen.getByText('Save'));
+    expect(saveButton().props.isLoading).toBe(true);
+    fireEvent.press(screen.getByLabelText('Save'));
+
+    await act(async () => {
+      finish();
+    });
+    expect(mockSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('when the save fails, says so in a red box and stays, keeping what was typed', async () => {
     mockSave.mockRejectedValue(new Error('Network Error'));
     renderScreen();
     await loaded('Maria Rider', '+306922222222');
-    fireEvent.changeText(nameBox(), 'Eleni Rider');
+    change('Eleni Rider');
 
     fireEvent(saveButton(), 'press');
 
-    await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Could not save. Try again.'),
-    );
+    const message = within(await outcome('failed'));
+    const words = message.getByText('Could not save');
+    expect(StyleSheet.flatten(words.props.style).color).toBe(color.destructive);
+    expect(message.getByText('Try again.')).toBeTruthy();
     expect(navigation.goBack).not.toHaveBeenCalled();
     expect(nameBox().props.value).toBe('Eleni Rider');
     // The rider can try again.
-    await waitFor(() => expect(saveButton().props.disabled).toBe(false));
+    expect(saveButton().props.disabled).toBe(false);
+  });
+
+  describe('Remove contact (spec 0089, AC-13)', () => {
+    const remove = () => screen.getByText('Remove contact');
+    const question = () => dialogSpy.mock.calls[0][0];
+    const press = (text: string) =>
+      act(async () => {
+        question()
+          .buttons.find((b: any) => b.text === text)
+          .onPress?.();
+      });
+
+    it('is not drawn when nothing is stored', async () => {
+      mockFetch.mockResolvedValue({ name: null, phone: null });
+      renderScreen();
+      await loaded('', '');
+      expect(screen.queryByText('Remove contact')).toBeNull();
+    });
+
+    it('asks first, and Cancel sends nothing', async () => {
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.press(remove());
+
+      expect(question().title).toBe('Remove contact?');
+      expect(mockSave).not.toHaveBeenCalled();
+      await press('Cancel');
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(nameBox().props.value).toBe('Maria Rider');
+    });
+
+    it.each([
+      ['a name and a phone', { name: 'Maria Rider', phone: '+306922222222' }],
+      ['only a name', { name: 'Maria Rider', phone: null }],
+      ['only a phone', { name: null, phone: '+306922222222' }],
+    ])(
+      'with %s stored, confirm sends both empty, clears both fields and says Removed',
+      async (_label, contact) => {
+        mockFetch.mockResolvedValue(contact);
+        renderScreen();
+        await loaded(contact.name ?? '', contact.phone ?? '');
+
+        fireEvent.press(remove());
+        await press('Remove contact');
+
+        expect(mockSave).toHaveBeenCalledTimes(1);
+        expect(mockSave).toHaveBeenCalledWith({ name: null, phone: null });
+        const message = within(await outcome('removed'));
+        expect(message.getByText('Removed')).toBeTruthy();
+        expect(
+          message.getByText('The co-op has no number to call.'),
+        ).toBeTruthy();
+        await loaded('', '');
+        expect(screen.queryByText('Remove contact')).toBeNull();
+        expect(saveButton().props.disabled).toBe(true);
+        expect(navigation.goBack).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a removal that fails keeps the fields and the button', async () => {
+      mockSave.mockRejectedValue(new Error('Network Error'));
+      renderScreen();
+      await loaded('Maria Rider', '+306922222222');
+
+      fireEvent.press(remove());
+      await press('Remove contact');
+
+      await outcome('failed');
+      expect(nameBox().props.value).toBe('Maria Rider');
+      expect(remove()).toBeTruthy();
+    });
   });
 
   it('the boxes take what the server takes: a name up to 120 characters, a phone up to 32', async () => {
@@ -159,40 +298,37 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
     expect(phoneBox().props.maxLength).toBe(32);
   });
 
-  // Row 108 review (ruling: "Save can blank a stored contact"): the boxes start empty, so a Save pressed
-  // before the stored contact arrived, or after it failed to arrive, would write blanks over it. Save stays
-  // off until the load succeeds; a failed load says so and is tried again on a tap.
+  // Row 108 review (ruling: "Save can blank a stored contact"), spec 0089 (AC-13): there is no form, so no
+  // Save, until the stored contact has loaded.
   describe('Save waits for the stored contact (row 108 review)', () => {
-    const LOAD_FAILED = 'Could not load your contact. Tap here to try again.';
+    const LOAD_FAILED = 'Your contact did not load';
+    const noForm = () => {
+      expect(screen.queryByText('Save')).toBeNull();
+      expect(screen.UNSAFE_queryByType(Button)?.props.title).not.toBe('Save');
+    };
     // A load the test finishes by hand.
     const pendingLoad = () => {
       let resolve!: (contact: {
         name: string | null;
         phone: string | null;
       }) => void;
-      let reject!: (error: Error) => void;
       const promise = new Promise<{
         name: string | null;
         phone: string | null;
-      }>((res, rej) => {
+      }>(res => {
         resolve = res;
-        reject = rej;
       });
-      return { promise, resolve, reject };
+      return { promise, resolve };
     };
-    // The button as the rider's finger meets it: a disabled one takes no press.
-    const pressSave = () =>
-      fireEvent.press(screen.getByText(i18n.t('translations:save')));
 
-    it('Save is off while the contact is loading, and on once it has loaded', async () => {
+    it('has no Save while the contact is loading', async () => {
       const load = pendingLoad();
       mockFetch.mockReturnValue(load.promise);
 
       renderScreen();
 
-      expect(saveButton().props.disabled).toBe(true);
-      pressSave();
-      expect(mockSave).not.toHaveBeenCalled();
+      noForm();
+      expect(screen.UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
       expect(screen.queryByText(LOAD_FAILED)).toBeNull();
 
       await act(async () => {
@@ -200,98 +336,52 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       });
 
       await loaded('Maria Rider', '+306922222222');
-      expect(saveButton().props.disabled).toBe(false);
+      expect(saveButton()).toBeTruthy();
     });
 
-    it('a rider with no contact stored can save once that (empty) answer has loaded', async () => {
-      mockFetch.mockResolvedValue({ name: null, phone: null });
-
-      renderScreen();
-
-      await waitFor(() => expect(saveButton().props.disabled).toBe(false));
-      expect(screen.queryByText(LOAD_FAILED)).toBeNull();
-    });
-
-    it('a load that succeeds shows no "could not load" line', async () => {
-      renderScreen();
-      await loaded('Maria Rider', '+306922222222');
-
-      expect(screen.queryByText(LOAD_FAILED)).toBeNull();
-    });
-
-    it('a failed load says so in words, keeps Save off, and never sends the empty boxes', async () => {
+    it('a failed load says so, offers Try again, and nothing can be saved', async () => {
       mockFetch.mockRejectedValue(new Error('Network Error'));
 
       renderScreen();
 
-      const line = await screen.findByText(LOAD_FAILED);
-      expect(line.props.accessibilityRole).toBe('alert');
-      expect(saveButton().props.disabled).toBe(true);
-
-      pressSave();
-      pressSave();
-      // Give a save that should never start the time to start.
-      await act(async () => {
-        await Promise.resolve();
-      });
-
+      expect(await screen.findByText(LOAD_FAILED)).toBeTruthy();
+      expect(screen.getByText('Try again')).toBeTruthy();
+      noForm();
       expect(mockSave).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
-      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
 
-    it('typing after a failed load still does not let blanks or a half filled form be saved', async () => {
-      mockFetch.mockRejectedValue(new Error('Network Error'));
-      renderScreen();
-      await screen.findByText(LOAD_FAILED);
-
-      fireEvent.changeText(nameBox(), 'Eleni Rider');
-      pressSave();
-
-      expect(saveButton().props.disabled).toBe(true);
-      expect(mockSave).not.toHaveBeenCalled();
-    });
-
-    it('tapping the line tries the load again: the line goes, Save stays off until it answers, then the stored contact fills the boxes', async () => {
+    it('Try again reads it again, and the stored contact fills the boxes', async () => {
       const second = pendingLoad();
       mockFetch
         .mockRejectedValueOnce(new Error('Network Error'))
         .mockReturnValueOnce(second.promise);
       renderScreen();
+      await screen.findByText(LOAD_FAILED);
 
-      fireEvent.press(await screen.findByText(LOAD_FAILED));
+      fireEvent.press(screen.getByText('Try again'));
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(screen.queryByText(LOAD_FAILED)).toBeNull();
-      expect(saveButton().props.disabled).toBe(true);
+      noForm();
 
       await act(async () => {
         second.resolve({ name: 'Maria Rider', phone: '+306922222222' });
       });
-
       await loaded('Maria Rider', '+306922222222');
-      expect(saveButton().props.disabled).toBe(false);
-      expect(screen.queryByText(LOAD_FAILED)).toBeNull();
-
-      pressSave();
-      await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-      expect(mockSave).toHaveBeenCalledWith({
-        name: 'Maria Rider',
-        phone: '+306922222222',
-      });
+      expect(saveButton().props.disabled).toBe(true);
     });
 
-    it('a retry that fails too shows the line again and keeps Save off', async () => {
+    it('a retry that fails too shows the page again', async () => {
       mockFetch.mockRejectedValue(new Error('Network Error'));
       renderScreen();
+      await screen.findByText(LOAD_FAILED);
 
-      fireEvent.press(await screen.findByText(LOAD_FAILED));
+      fireEvent.press(screen.getByText('Try again'));
 
       await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
       expect(await screen.findByText(LOAD_FAILED)).toBeTruthy();
-      expect(saveButton().props.disabled).toBe(true);
-      pressSave();
-      expect(mockSave).not.toHaveBeenCalled();
+      noForm();
     });
   });
 
@@ -302,9 +392,6 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       'Write the number with + and the country code, for example +30 691 234 5678.';
     const EL_REFUSAL =
       'Γράψτε τον αριθμό με + και τον κωδικό χώρας, για παράδειγμα +30 691 234 5678.';
-    const EN_REMOVED = 'Removed. The co-op has no number to call.';
-    const EL_REMOVED = 'Αφαιρέθηκε. Ο συνεταιρισμός δεν έχει αριθμό για κλήση.';
-    const EN_SAVED = 'Saved. The co-op can see it.';
 
     // Builds an AxiosError with the backend's ResponseFormatMiddleware shape ({ error, result }).
     const serverRefusal = (
@@ -322,8 +409,8 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       return error;
     };
 
-    const phoneErrorLine = () =>
-      screen.getByTestId('emergency-contact-phone-error');
+    const phoneErrorLine = () => screen.getByRole('alert');
+    const noPhoneError = () => expect(screen.queryByRole('alert')).toBeNull();
 
     it('refuses "123" on the phone without sending and shows the English sentence', async () => {
       renderScreen();
@@ -333,7 +420,6 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       fireEvent(saveButton(), 'press');
 
       expect(mockSave).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
       expect(navigation.goBack).not.toHaveBeenCalled();
       expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
     });
@@ -347,7 +433,6 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       fireEvent(saveButton(), 'press');
 
       expect(mockSave).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
       expect(phoneErrorLine().props.children).toBe(EL_REFUSAL);
     });
 
@@ -355,82 +440,74 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
 
-      fireEvent.changeText(phoneBox(), '  +30 691 234 5678  ');
+      change(undefined, '  +30 691 234 5678  ');
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      await outcome('saved');
       expect(mockSave).toHaveBeenCalledWith({
         name: 'Maria Rider',
         phone: '+30 691 234 5678',
       });
-      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
-      expect(alertSpy).toHaveBeenCalledWith(EN_SAVED);
-    });
-
-    it('emptying a stored phone says it was removed and the co-op has no number to call', async () => {
-      renderScreen();
-      await loaded('Maria Rider', '+306922222222');
-
-      fireEvent.changeText(phoneBox(), '');
-      fireEvent(saveButton(), 'press');
-
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
-      expect(mockSave).toHaveBeenCalledWith({
-        name: 'Maria Rider',
-        phone: null,
-      });
-      expect(alertSpy).toHaveBeenCalledWith(EN_REMOVED);
-    });
-
-    it('emptying a stored phone says it was removed in Greek when the rider uses Greek', async () => {
-      await i18n.changeLanguage('el');
-      renderScreen();
-      await loaded('Maria Rider', '+306922222222');
-
-      fireEvent.changeText(phoneBox(), '');
-      fireEvent(saveButton(), 'press');
-
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
-      expect(alertSpy).toHaveBeenCalledWith(EL_REMOVED);
+      noPhoneError();
     });
 
     it.each([
-      ['only spaces', '   ', null],
-      ['only dashes', ' - - ', '- -'],
+      ['en', 'Removed', 'The co-op has no number to call.'],
+      ['el', 'Αφαιρέθηκε', 'Ο συνεταιρισμός δεν έχει αριθμό για κλήση.'],
     ])(
+      'emptying a stored phone says it was removed (%s)',
+      async (language, title, line) => {
+        await i18n.changeLanguage(language);
+        renderScreen();
+        await loaded('Maria Rider', '+306922222222');
+
+        change(undefined, '');
+        fireEvent(saveButton(), 'press');
+
+        const message = within(await outcome('removed'));
+        expect(mockSave).toHaveBeenCalledWith({
+          name: 'Maria Rider',
+          phone: null,
+        });
+        expect(message.getByText(title)).toBeTruthy();
+        expect(message.getByText(line)).toBeTruthy();
+      },
+    );
+
+    it.each([['only spaces', '   ', null]])(
       'replacing a stored phone with %s also says it was removed',
       async (_label, typed, expectedSent) => {
         renderScreen();
         await loaded('Maria Rider', '+306922222222');
 
-        fireEvent.changeText(phoneBox(), typed);
+        change(undefined, typed);
         fireEvent(saveButton(), 'press');
 
-        await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+        await outcome('removed');
         expect(mockSave).toHaveBeenCalledWith({
           name: 'Maria Rider',
           phone: expectedSent,
         });
-        expect(alertSpy).toHaveBeenCalledWith(EN_REMOVED);
       },
     );
 
-    it('a rider with no stored phone who saves empty sees Saved, not Removed', async () => {
+    it('a rider with no stored phone who saves a new name sees Saved, not Removed', async () => {
       mockFetch.mockResolvedValue({ name: 'Maria Rider', phone: null });
       renderScreen();
       await loaded('Maria Rider', '');
 
+      change('Eleni Rider');
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() => expect(navigation.goBack).toHaveBeenCalledTimes(1));
+      await outcome('saved');
       expect(mockSave).toHaveBeenCalledWith({
-        name: 'Maria Rider',
+        name: 'Eleni Rider',
         phone: null,
       });
-      expect(alertSpy).toHaveBeenCalledWith(EN_SAVED);
+      expect(screen.queryByTestId('emergency-contact-removed')).toBeNull();
     });
 
-    it('a server 400 with EMERGENCY_PHONE_NOT_INTERNATIONAL puts the refusal on the line with no pop up', async () => {
+    it('a server 400 with EMERGENCY_PHONE_NOT_INTERNATIONAL puts the refusal under the field, with no message box', async () => {
       mockSave.mockRejectedValueOnce(
         serverRefusal(400, {
           code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL',
@@ -439,13 +516,14 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       );
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
+      change('Eleni Rider');
 
       fireEvent(saveButton(), 'press');
 
       await waitFor(() =>
         expect(phoneErrorLine().props.children).toBe(EN_REFUSAL),
       );
-      expect(alertSpy).not.toHaveBeenCalled();
+      noOutcome();
       expect(navigation.goBack).not.toHaveBeenCalled();
     });
 
@@ -459,17 +537,17 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       );
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
+      change('Eleni Rider');
 
       fireEvent(saveButton(), 'press');
 
       await waitFor(() =>
         expect(phoneErrorLine().props.children).toBe(EL_REFUSAL),
       );
-      expect(alertSpy).not.toHaveBeenCalled();
       expect(navigation.goBack).not.toHaveBeenCalled();
     });
 
-    it('a server 400 with another code shows its message in a pop up, not on the phone line', async () => {
+    it('a server 400 with another code shows its message in the red box, not under the field', async () => {
       mockSave.mockRejectedValueOnce(
         serverRefusal(400, {
           code: 'OTHER_REFUSAL_CODE',
@@ -478,15 +556,15 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       );
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
+      change('Eleni Rider');
 
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith(
-          'Contact updates are paused right now.',
-        ),
-      );
-      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      const message = within(await outcome('failed'));
+      expect(
+        message.getByText('Contact updates are paused right now.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(navigation.goBack).not.toHaveBeenCalled();
     });
 
@@ -499,13 +577,14 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       );
       renderScreen();
       await loaded('Maria Rider', '+306922222222');
+      change('Eleni Rider');
 
       fireEvent(saveButton(), 'press');
 
-      await waitFor(() =>
-        expect(alertSpy).toHaveBeenCalledWith('Could not save. Try again.'),
-      );
-      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      const message = within(await outcome('failed'));
+      expect(message.getByText('Try again.')).toBeTruthy();
+      expect(message.queryByText('Unexpected server failure')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(navigation.goBack).not.toHaveBeenCalled();
     });
 
@@ -521,7 +600,7 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
       expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
 
       fireEvent.changeText(phoneBox(), '+306912345678');
-      expect(screen.queryByTestId('emergency-contact-phone-error')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     // Review ruling (c2131af): an old uncallable number stored before row 227 is flagged on load.
@@ -531,10 +610,11 @@ describe('EmergencyContact screen (spec 0051, AC-4, cross check 12)', () => {
 
       await loaded('Maria Rider', '123');
       expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
+      expect(phoneBox().props.accessibilityLabel).toBe(`Phone, ${EN_REFUSAL}`);
 
+      change('Eleni Rider');
       fireEvent(saveButton(), 'press');
       expect(mockSave).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
       expect(navigation.goBack).not.toHaveBeenCalled();
       expect(phoneErrorLine().props.children).toBe(EN_REFUSAL);
     });

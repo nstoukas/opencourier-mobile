@@ -12,7 +12,6 @@ import { typeScale } from '@app/styles/theme';
 import { RingCheck } from './RingCheck';
 import * as useRingCheckModule from '@app/hooks/useRingCheck';
 import * as ringCheckService from '@app/services/ringCheck';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 
 describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
   const mockNavigation: any = {
@@ -151,11 +150,11 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
 
     render(<RingCheck navigation={mockNavigation} route={{} as any} />);
 
-    fireEvent.press(screen.UNSAFE_getByType(BackNavButton));
+    fireEvent.press(screen.getByTestId('screen-back'));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  // Row 237 (item 7 & item 2): h1 title size, and Greek «Ήχος» / «Έλεγχος…» get U+200A.
+  // Row 237 (item 2), spec 0089 (AC-1): h3 title size, and Greek «Ήχος» gets U+200A.
   describe('title size and leading accent room (row 237, items 2 and 7)', () => {
     afterEach(async () => {
       cleanup();
@@ -166,7 +165,7 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
       }
     });
 
-    it('uses h1 size on the screen title and adds no hair space in English', () => {
+    it('uses h3 size on the screen title and adds no hair space in English', () => {
       jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
         items: [{ id: 'sound', problem: null }],
         recheck: jest.fn(),
@@ -174,33 +173,18 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
 
       render(<RingCheck navigation={mockNavigation} route={{} as any} />);
 
-      const title = screen.getByText(i18n.t('translations:ring_check'));
+      const title = screen.getByText(i18n.t('translations:ring_check_short'));
       expect(StyleSheet.flatten(title.props.style).fontSize).toBe(
-        typeScale.h1.fontSize,
+        typeScale.h3.fontSize,
       );
       const soundLabel = screen.getByText('Sound', { normalizer: s => s });
       expect(soundLabel.props.children.charCodeAt(0)).not.toBe(0x200a);
     });
 
-    it('in Greek, prepends U+200A to the «Ήχος» card title and the «Έλεγχος…» checking summary', async () => {
+    it('in Greek, prepends U+200A to the «Ήχος» row name', async () => {
       await act(async () => {
         await i18n.changeLanguage('el');
       });
-      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
-        items: null,
-        recheck: jest.fn(),
-      });
-
-      const checkingView = render(
-        <RingCheck navigation={mockNavigation} route={{} as any} />,
-      );
-      const summary = checkingView.getByText(
-        `\u200A${i18n.t('translations:ring_check_checking')}`,
-        { normalizer: s => s },
-      );
-      expect(summary.props.children.charCodeAt(0)).toBe(0x200a);
-      checkingView.unmount();
-
       jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
         items: [{ id: 'sound', problem: null }],
         recheck: jest.fn(),

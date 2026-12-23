@@ -318,3 +318,23 @@ describe('the question and what follows it', () => {
     expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 });
+
+// Spec 0089 (AC-9): the emergency contact is another person's name and phone.
+describe('More: Log out drops the emergency contact (spec 0089, AC-9)', () => {
+  it('takes the contact out of the cache, not only back to empty', async () => {
+    queryClient.setQueryData(['emergencyContact'], {
+      name: 'Maria Rider',
+      phone: '+306922222222',
+    });
+    const view = draw();
+
+    await pressLogOut(view);
+    await press(i18n.t('translations:logout_confirm_button'));
+
+    await waitFor(() => expect(mockLogout).toHaveBeenCalled());
+    expect(
+      queryClient.getQueryCache().find({ queryKey: ['emergencyContact'] }),
+    ).toBeUndefined();
+    view.unmount();
+  });
+});

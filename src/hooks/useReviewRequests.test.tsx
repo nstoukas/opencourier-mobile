@@ -6,9 +6,11 @@ import axios from 'axios';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { services } from '@app/services/service';
+import * as dialog from '@app/services/dialog';
 import { client } from '@app/services/Client';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import {
+  useHasNewReviewAnswer,
   useHowItWorks,
   useOpenReview,
   useReviewRequests,
@@ -16,10 +18,12 @@ import {
   useSendReviewRequest,
   useWithdrawReviewRequest,
 } from './useReviewRequests';
+import * as reviewSeen from '@app/services/reviewSeen';
 
 describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
 
   const createWrapper = () => {
     queryClient = new QueryClient({
@@ -36,11 +40,13 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
   beforeEach(() => {
     jest.clearAllMocks();
     alertSpy = jest.spyOn(Alert, 'alert');
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
     alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     queryClient?.clear();
   });
 
@@ -362,9 +368,9 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       act(() => {
         result.current.withdraw.confirmWithdraw('rev-to-withdraw');
       });
-      const buttons = alertSpy.mock.calls[0][2];
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       await waitFor(() => {
@@ -490,9 +496,9 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       act(() => {
         result.current.withdraw.confirmWithdraw('rev-pending-reread');
       });
-      const buttons = alertSpy.mock.calls[0][2];
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       // Wait until the withdraw resolved, onSettled started the reread (2nd GET), and React Query's
@@ -561,9 +567,9 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       act(() => {
         result.current.withdraw.confirmWithdraw('rev-fail-reread');
       });
-      const buttons = alertSpy.mock.calls[0][2];
+      const buttons = dialogSpy.mock.calls[0][0].buttons;
       act(() => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       await waitFor(() => expect(clientGetSpy).toHaveBeenCalledTimes(2));
@@ -830,6 +836,41 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
     });
   });
 
+  describe('useHasNewReviewAnswer (spec 0089, AC-16)', () => {
+    const run = async (requests: unknown[], seen: string[]) => {
+      jest.spyOn(reviewSeen, 'useReviewSeen').mockReturnValue(seen);
+      const get = jest
+        .spyOn(services.reviewService, 'getReviewRequests')
+        .mockResolvedValue({ data: requests, pagination: {} } as any);
+      const wrapper = createWrapper();
+      const view = renderHook(() => useHasNewReviewAnswer(), { wrapper });
+      await waitFor(() => expect(get).toHaveBeenCalled());
+      await act(async () => {});
+      return view;
+    };
+
+    it('is true for an answered request this phone has not shown', async () => {
+      const view = await run([{ id: 'a', status: 'ANSWERED' }], []);
+      await waitFor(() => expect(view.result.current).toBe(true));
+    });
+
+    it('is false once it was shown', async () => {
+      const view = await run([{ id: 'a', status: 'ANSWERED' }], ['a']);
+      expect(view.result.current).toBe(false);
+    });
+
+    it('is false for open and withdrawn requests', async () => {
+      const view = await run(
+        [
+          { id: 'a', status: 'OPEN' },
+          { id: 'b', status: 'WITHDRAWN' },
+        ],
+        [],
+      );
+      expect(view.result.current).toBe(false);
+    });
+  });
+
   describe('useWithdrawReviewRequest (AC-8)', () => {
     it('confirmWithdraw prompts user with Keep and Confirm; Confirm triggers withdrawal mutation', async () => {
       const withdrawSpy = jest
@@ -848,24 +889,28 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         result.current.confirmWithdraw('rev-1');
       });
 
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:review_withdraw_title'),
-        i18n.t('translations:review_withdraw_body'),
-        expect.any(Array),
-      );
+      // Spec 0089 (AC-21): the app's own question box, not Alert.alert.
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:review_withdraw_title'),
+        body: i18n.t('translations:review_withdraw_body'),
+        buttons: [
+          {
+            text: i18n.t('translations:review_withdraw_confirm'),
+            onPress: expect.any(Function),
+          },
+          {
+            text: i18n.t('translations:review_withdraw_keep'),
+            tone: 'cancel',
+          },
+        ],
+      });
+      expect(withdrawSpy).not.toHaveBeenCalled();
 
-      // Buttons passed to Alert.alert: [Keep, Confirm]
-      const alertButtons = alertSpy.mock.calls[0][2];
-      expect(alertButtons[0].text).toBe(
-        i18n.t('translations:review_withdraw_keep'),
-      );
-      expect(alertButtons[1].text).toBe(
-        i18n.t('translations:review_withdraw_confirm'),
-      );
-
+      const alertButtons = dialogSpy.mock.calls[0][0].buttons;
       // Press confirm button
       await act(async () => {
-        await alertButtons[1].onPress();
+        await alertButtons![0].onPress!();
       });
 
       expect(withdrawSpy).toHaveBeenCalledWith('rev-1');
@@ -874,7 +919,7 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       });
     });
 
-    it('shows Alert with server error if withdrawal fails (e.g. 409 already closed)', async () => {
+    it('shows a box with the server error if withdrawal fails (e.g. 409 already closed)', async () => {
       const axios409Error = new axios.AxiosError(
         'Request failed with status code 409',
         '409',
@@ -901,16 +946,16 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         result.current.confirmWithdraw('rev-1');
       });
 
-      const alertButtons = alertSpy.mock.calls[0][2];
+      const alertButtons = dialogSpy.mock.calls[0][0].buttons;
       await act(async () => {
-        await alertButtons[1].onPress();
+        await alertButtons![0].onPress!();
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:review_withdraw_failed_title'),
-          'This request is no longer open.',
-        );
+        expect(dialogSpy).toHaveBeenCalledWith({
+          title: i18n.t('translations:review_withdraw_failed_title'),
+          body: 'This request is no longer open.',
+        });
       });
     });
   });

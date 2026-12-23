@@ -16,6 +16,7 @@ jest.mock('@app/hooks/useTimeWorked', () => ({
 }));
 jest.mock('@app/hooks/useReviewRequests', () => ({
   useReviewRequests: jest.fn(() => ({ data: { pages: [] } })),
+  useHasNewReviewAnswer: jest.fn(() => false),
 }));
 jest.mock('@app/services/reviewSeen', () => ({
   useReviewSeen: jest.fn(() => []),
