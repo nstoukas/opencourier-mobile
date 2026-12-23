@@ -270,7 +270,8 @@ const sendOne = async (
 };
 
 // Row 341: nothing waits to be sent and the rider has not ended the SOS. Asks
-// the server whether it is still active, unless it said so a moment ago.
+// the server how it stands, unless it said so a moment ago. Only the server's
+// own word ends it here: an error, a 404 included, leaves everything as it is.
 const askIfActive = async (
   courierId: string,
   clientId: string,
@@ -287,13 +288,13 @@ const askIfActive = async (
   if (silentFor >= 0 && silentFor < SOS_ASK_AFTER_MS) {
     return 'idle';
   }
-  const answer = await api.isActive(incidentId);
+  const answer = await api.getState(incidentId);
   if (answer.kind !== 'ok') {
     // Not known: the screen stays as it is, and the next round asks again. Not
     // 'noSignal', whose words promise a saved position there may not be.
     return 'idle';
   }
-  if (answer.result) {
+  if (answer.result === 'ACTIVE') {
     lastSaidActive = { incidentId, at: now() };
     return 'idle';
   }
@@ -302,6 +303,11 @@ const askIfActive = async (
   const record = await find();
   if (!record || record.end) {
     return 'idle';
+  }
+  if (answer.result === 'AWAITING_CLOSE') {
+    // The rider ended it on another phone. The co-op closed nothing.
+    await clearSos(courierId, clientId);
+    return 'ended';
   }
   setSosClosedByCoop(true);
   await clearSos(courierId, clientId);

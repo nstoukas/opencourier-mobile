@@ -27,6 +27,10 @@ export type SosPointToSend = {
 export const SOS_NOT_ACTIVE_CODE = 'SOS_NOT_ACTIVE';
 export const SOS_CLOSED_CODE = 'SOS_CLOSED';
 
+// The question about an SOS's state waits less than other requests: an "I'm
+// safe" tapped meanwhile goes out only after it.
+export const SOS_STATE_TIMEOUT_MS = 3000;
+
 // What came back from one request: the server's answer, an error status with
 // its code, or nothing at all (no signal, a timeout).
 export type SosAnswer<T> =
@@ -63,10 +67,10 @@ export interface SosService {
   }) => Promise<SosAnswer<SosIncident>>;
   // The rider's active SOS, or null. Throws on no signal (asked at launch).
   getActive: () => Promise<SosIncident | null>;
-  // Whether the server still holds this very SOS as active (row 341). An
-  // answer that is not the server's own shape (a Wi-Fi login page answers
-  // 200 to anything) counts as no answer, never as "closed".
-  isActive: (incidentId: string) => Promise<SosAnswer<boolean>>;
+  // What the server says about this very SOS now (row 341). An answer that is
+  // not the server's own shape (a Wi-Fi login page answers 200 to anything)
+  // counts as no answer.
+  getState: (incidentId: string) => Promise<SosAnswer<SosIncidentState>>;
   sendPoints: (
     incidentId: string,
     points: SosPointToSend[],
@@ -87,22 +91,24 @@ const sosService = (client: UClient): SosService => {
     return data.result ?? null;
   };
 
-  const isActive: SosService['isActive'] = async incidentId => {
+  const getState: SosService['getState'] = async incidentId => {
     const answer = await answerOf(
-      async () => (await client.get('sos/active')).data,
+      async () =>
+        (
+          await client.get(`sos/${incidentId}`, {
+            timeout: SOS_STATE_TIMEOUT_MS,
+          })
+        ).data,
     );
     if (answer.kind !== 'ok') {
       return answer;
     }
-    // "None" is an empty 200: that is how NestJS sends a route's null.
-    if (answer.result === '') {
-      return { kind: 'ok', result: false };
-    }
-    const activeId = answer.result?.result?.id;
-    if (typeof activeId !== 'string') {
-      return { kind: 'none' };
-    }
-    return { kind: 'ok', result: activeId === incidentId };
+    const state = answer.result?.result?.state;
+    return state === 'ACTIVE' ||
+      state === 'AWAITING_CLOSE' ||
+      state === 'CLOSED'
+      ? { kind: 'ok', result: state }
+      : { kind: 'none' };
   };
 
   const sendPoints: SosService['sendPoints'] = (incidentId, points) =>
@@ -122,7 +128,7 @@ const sosService = (client: UClient): SosService => {
         ).data.result,
     );
 
-  return { start, getActive, isActive, sendPoints, end };
+  return { start, getActive, getState, sendPoints, end };
 };
 
 export default sosService;
