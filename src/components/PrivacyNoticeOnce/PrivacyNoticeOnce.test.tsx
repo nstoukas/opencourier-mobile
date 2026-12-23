@@ -85,7 +85,7 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
     mockSosRecord = undefined;
     routeName = 'Home';
     queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
     fetchSpy = jest
       .spyOn(notices, 'fetchRiderNotice')
