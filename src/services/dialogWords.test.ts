@@ -70,3 +70,23 @@ it('the stage strip and its words are gone', () => {
     expect(Object.keys(words)).not.toContain('stage_customer');
   }
 });
+
+// Row 333: the action sheet package is gone. Its name is put together so that this file does not say it.
+it('nothing in src, package.json or jest.setup.js names the action sheet package', () => {
+  const name = ['react-native', 'action', 'sheet'].join('-');
+  const root = path.join(src, '..');
+  const under = (folder: string): string[] =>
+    fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+      const file = path.join(folder, entry.name);
+      return entry.isDirectory() ? under(file) : [file];
+    });
+  const files = [
+    ...under(src),
+    path.join(root, 'package.json'),
+    path.join(root, 'jest.setup.js'),
+  ];
+  expect(files.length).toBeGreaterThan(100);
+  expect(
+    files.filter(file => fs.readFileSync(file, 'utf8').includes(name)),
+  ).toEqual([]);
+});

@@ -1,6 +1,7 @@
 import userService from './userService';
 import { UClient } from './Client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as dialog from './dialog';
 
 describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
   beforeEach(async () => {
@@ -188,5 +189,54 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
     // AsyncStorage does not save any token on failure
     expect(await AsyncStorage.getItem('token')).toBeNull();
     expect(await AsyncStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  // Row 333: a late answer to the last rider's question may have left a dialog open.
+  describe.each([
+    [
+      'login',
+      (service: ReturnType<typeof userService>) =>
+        service.login({ email: 'next@example.com', password: 'password123' }),
+    ],
+    [
+      'reset password',
+      (service: ReturnType<typeof userService>) =>
+        service.resetPassword({
+          email: 'next@example.com',
+          code: '123456',
+          password: 'password123',
+        }),
+    ],
+  ])('%s and the last rider’s dialogs', (_name, signIn) => {
+    const theirs = { text: 'Give it back', onPress: jest.fn() };
+
+    it('drops them, running none of their buttons nor onDismiss', async () => {
+      dialog.clearDialogs();
+      const onDismiss = jest.fn();
+      dialog.showDialog({ body: 'theirs', buttons: [theirs], onDismiss });
+      dialog.showDialog({ body: 'theirs too', onDismiss });
+      const clear = jest.spyOn(dialog, 'clearDialogs');
+      const client = {
+        post: jest.fn().mockResolvedValue({
+          data: {
+            result: {
+              session: { accessToken: 'next', refreshToken: 'next-refresh' },
+            },
+          },
+        }),
+        defaults: { headers: { common: {} } },
+      } as unknown as UClient;
+
+      await signIn(userService(client));
+
+      expect(clear).toHaveBeenCalledTimes(1);
+      // The ids are handed out in order, so every one asked so far is tried.
+      for (let id = 1; id <= 100; id += 1) {
+        expect(dialog.pressDialogButton(id, theirs)).toBe(false);
+      }
+      expect(theirs.onPress).not.toHaveBeenCalled();
+      expect(onDismiss).not.toHaveBeenCalled();
+      clear.mockRestore();
+    });
   });
 });

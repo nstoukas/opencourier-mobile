@@ -167,4 +167,57 @@ describe('Home screen going Online gate (spec 0039, AC-16)', () => {
     expect(mockUpdateStatus).not.toHaveBeenCalled();
     checks.mockRestore();
   });
+
+  // Row 333: a screen reader's second double tap must not start the questions again.
+  it('Go online activated twice asks once and updates once', async () => {
+    const location = jest
+      .spyOn(locationForOnline, 'confirmLocationForOnline')
+      .mockResolvedValue(true);
+    let answer!: () => void;
+    const checks = jest
+      .spyOn(goOnlineChecks, 'prepareToGoOnline')
+      .mockReturnValue(
+        new Promise<void>(resolve => {
+          answer = resolve;
+        }),
+      );
+    location.mockClear();
+
+    renderHome();
+    const { onGoOnline } = screen.UNSAFE_getByType(HomeCard).props;
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    await act(async () => {
+      first = onGoOnline(true);
+      second = onGoOnline(true);
+    });
+    await act(async () => {
+      answer();
+      await Promise.all([first, second]);
+    });
+
+    expect(location).toHaveBeenCalledTimes(1);
+    expect(checks).toHaveBeenCalledTimes(1);
+    expect(mockUpdateStatus).toHaveBeenCalledTimes(1);
+    checks.mockRestore();
+  });
+
+  it('Go online works again after a refusal', async () => {
+    const location = jest
+      .spyOn(locationForOnline, 'confirmLocationForOnline')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+
+    renderHome();
+    await act(async () => {
+      await screen.UNSAFE_getByType(HomeCard).props.onGoOnline(true);
+    });
+    expect(mockUpdateStatus).not.toHaveBeenCalled();
+    await act(async () => {
+      await screen.UNSAFE_getByType(HomeCard).props.onGoOnline(true);
+    });
+
+    expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Online);
+    location.mockRestore();
+  });
 });

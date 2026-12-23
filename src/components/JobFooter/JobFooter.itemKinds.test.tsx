@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { View } from 'react-native';
+import { PixelRatio, View } from 'react-native';
+// @ts-expect-error React Native ships no types for this file.
+import * as dimensions from 'react-native/Libraries/Utilities/useWindowDimensions';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -50,6 +52,11 @@ describe('the Picked up swipe never waits on the checklist (spec 0028)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Ordinary letters: React Native's Jest window has font scale 2, where Items says the count only.
+    jest
+      .spyOn(dimensions, 'default')
+      .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 1 });
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
     resetItemTicksForTests();
     mockPickedUp.mockResolvedValue(true);
   });

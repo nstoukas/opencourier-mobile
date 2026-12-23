@@ -1,4 +1,7 @@
 import React from 'react';
+import { PixelRatio } from 'react-native';
+// @ts-expect-error React Native ships no types for this file.
+import * as dimensions from 'react-native/Libraries/Utilities/useWindowDimensions';
 import { render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
@@ -52,6 +55,11 @@ describe('InProgressCell orderItems resilience (row 159)', () => {
   };
 
   beforeEach(() => {
+    // Ordinary letters: React Native's Jest window has font scale 2, where Items says the count only.
+    jest
+      .spyOn(dimensions, 'default')
+      .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 1 });
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
     jest.useFakeTimers();
     clearPickedUpTimes();
     resetItemTicksForTests();

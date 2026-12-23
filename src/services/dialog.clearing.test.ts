@@ -32,7 +32,8 @@ describe('the dialogs of the last rider', () => {
     };
     dialog.clearDialogs();
     dialog.showDialog(asked);
-    dialog.showDialog(asked);
+    // A second one waiting behind it (the same words again would be ignored).
+    dialog.showDialog({ ...asked, body: 'The other order.' });
   });
 
   // Pressing a button of a dropped dialog answers false and runs nothing. The ids are handed out in

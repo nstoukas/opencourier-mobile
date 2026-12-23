@@ -107,12 +107,6 @@
         "licenseUrl": "https://github.com/i18next/react-i18next/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "react-native-action-sheet@2.2.0": {
-        "licenses": "MIT",
-        "repository": "https://github.com/yfuks/react-native-action-sheet",
-        "licenseUrl": "https://github.com/yfuks/react-native-action-sheet/raw/master/LICENSE",
-        "parents": "opencourier"
-    },
     "react-native-blob-util@0.19.11": {
         "licenses": "MIT",
         "repository": "https://github.com/RonRadtke/react-native-blob-util",

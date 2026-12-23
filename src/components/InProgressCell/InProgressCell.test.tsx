@@ -162,6 +162,27 @@ describe('on the way to the restaurant (spec 0086, AC-4)', () => {
       'Iasonos 12, Volos 382 21', // the whole address
     ],
     ['no street at all', '', '', 'Iasonos 12, Volos 382 21'],
+    ['a letter after the number', 'Ιάσονος 50Α', '', 'Ιάσονος 50Α'],
+    ['a range of numbers', 'Ιάσονος 50-52', '', 'Ιάσονος 50-52'],
+    ['a number typed in the street, in Greek', 'Ιάσονος 50', '', 'Ιάσονος 50'],
+    [
+      'a street named for a day ("28ης"), no number',
+      '28ης Οκτωβρίου',
+      '',
+      'Iasonos 12, Volos 382 21',
+    ],
+    [
+      'a street named for a day ("28"), no number',
+      '28 Οκτωβρίου',
+      '',
+      'Iasonos 12, Volos 382 21',
+    ],
+    [
+      'a street named for a day, with its number',
+      '28 Οκτωβρίου',
+      '45',
+      '28 Οκτωβρίου 45',
+    ],
   ])('title with %s', (_name, street, houseNumber, expected) => {
     const view = draw({
       pickupLocation: { street, houseNumber },
@@ -500,4 +521,39 @@ it('never draws a route unavailable line (spec 0084, AC-19)', () => {
   expect(
     view.queryByText(i18n.t('translations:route_not_available')),
   ).toBeNull();
+});
+
+describe('the Items button at large letters (row 333)', () => {
+  it.each([
+    [1, false],
+    [1.3, false],
+    [1.31, true],
+    [2, true],
+  ])(
+    'at font scale %d says only the count: %p; a screen reader always hears the whole line',
+    (fontScale, countOnly) => {
+      jest
+        .spyOn(dimensions, 'default')
+        .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale });
+      jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(fontScale);
+      const view = draw({
+        status: OrderStatus.courier_arrived_at_pickup_location,
+        orderItems: [
+          { name: 'Gyros', quantity: 2 },
+          { name: 'Cola', quantity: 1, kind: 'DRINK' },
+        ],
+      } as unknown as Partial<Order>);
+
+      const items = view
+        .UNSAFE_queryAllByType(Button)
+        .find(button => button.props.icon && button.props.accessibilityLabel)!;
+      const line: string = items.props.accessibilityLabel;
+      const count = i18n.t('translations:items_count', { count: 2 });
+      // The whole line says more than the count: the drink to check.
+      expect(line).toContain(count);
+      expect(line.length).toBeGreaterThan(count.length);
+      expect(items.props.title).toBe(countOnly ? count : line);
+      expect(view.getByRole('button', { name: line })).toBeTruthy();
+    },
+  );
 });

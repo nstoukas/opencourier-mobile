@@ -8429,7 +8429,6 @@ __metadata:
     react: "npm:18.2.0"
     react-i18next: "npm:^13.5.0"
     react-native: "npm:0.74.0"
-    react-native-action-sheet: "npm:^2.2.0"
     react-native-blob-util: "npm:0.19.11"
     react-native-date-picker: "npm:^4.3.5"
     react-native-dotenv: "npm:^3.4.9"
@@ -8963,13 +8962,6 @@ __metadata:
   version: 17.0.2
   resolution: "react-is@npm:17.0.2"
   checksum: 10/73b36281e58eeb27c9cc6031301b6ae19ecdc9f18ae2d518bdb39b0ac564e65c5779405d623f1df9abf378a13858b79442480244bd579968afc1faf9a2ce5e05
-  languageName: node
-  linkType: hard
-
-"react-native-action-sheet@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "react-native-action-sheet@npm:2.2.0"
-  checksum: 10/e0689f90c53a27186593f40211485d7788631f53d0747ad0b2eefe49dba1dfcf7ad43125d6dedce68bc214bc74e9d813ee00968cbf4d7dab8bcd9dd77968365d
   languageName: node
   linkType: hard
 

@@ -165,12 +165,6 @@ jest.mock('react-native-geolocation-service', () => ({
   },
 }));
 
-// The action sheet opens a native menu (Home's "open in maps" choice).
-jest.mock('react-native-action-sheet', () => ({
-  __esModule: true,
-  default: { showActionSheetWithOptions: jest.fn() },
-}));
-
 // The date picker is a native wheel; a View stands in.
 jest.mock('react-native-date-picker', () => {
   const React = require('react');

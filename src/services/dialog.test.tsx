@@ -219,6 +219,61 @@ it('two at once wait their turn, the older first, and the newer has its own 300 
   expect(view.toJSON()).toBeNull();
 });
 
+// Row 333: a double tap on what opened a dialog must not ask the same thing twice.
+describe('the same question asked again (same title and body)', () => {
+  const texts = (view: View) =>
+    view.UNSAFE_queryAllByType(Button).map(b => b.props.title);
+
+  it('is ignored while it is open: one answer closes it and nothing is left', () => {
+    const view = draw();
+    const first = question();
+    const again = question();
+    show(first.dialog);
+    show(again.dialog);
+    wait();
+    press(view, 'Give it back');
+    expect(view.toJSON()).toBeNull();
+    expect(first.yes).toHaveBeenCalledTimes(1);
+    expect(again.yes).not.toHaveBeenCalled();
+    expect(again.onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('is ignored while it still waits its turn behind another', () => {
+    const view = draw();
+    show({ title: 'First' });
+    show(question().dialog);
+    show(question().dialog);
+    wait();
+    press(view, 'OK');
+    wait();
+    expect(view.getByText('Give this order back?')).toBeTruthy();
+    press(view, 'Keep it');
+    expect(view.toJSON()).toBeNull();
+  });
+
+  it('can be asked again once it is closed', () => {
+    const view = draw();
+    const q = question();
+    show(q.dialog);
+    wait();
+    press(view, 'Keep it');
+    show(q.dialog);
+    expect(texts(view)).toEqual(['Give it back', 'Keep it']);
+  });
+
+  it.each([
+    ['title', { title: 'Another', body: 'same' }],
+    ['body', { title: 'same', body: 'Another' }],
+  ])('a different %s is another question', (_part, other) => {
+    const view = draw();
+    show({ title: 'same', body: 'same' });
+    show(other);
+    wait();
+    press(view, 'OK');
+    expect(view.getByText('Another')).toBeTruthy();
+  });
+});
+
 it('a button can open the next dialog', () => {
   const view = draw();
   show({
