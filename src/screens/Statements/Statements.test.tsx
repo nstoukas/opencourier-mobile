@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
 import {
+  fetchStatementAmounts,
   fetchStatementMonths,
   openStatement,
 } from '@app/services/statements/statementsApi';
@@ -23,13 +24,20 @@ import { Statements } from './Statements';
 // months the server offers, each with PDF and CSV, and a line saying it is not an invoice.
 
 jest.mock('@app/services/statements/statementsApi', () => ({
+  fetchStatementAmounts: jest.fn(),
   fetchStatementMonths: jest.fn(),
   openStatement: jest.fn(),
 }));
 
 const mockMonths = fetchStatementMonths as jest.Mock;
+const mockAmounts = fetchStatementAmounts as jest.Mock;
 const mockOpen = openStatement as jest.Mock;
 
+// Row 352: amounts by month, as fetchStatementAmounts gives them.
+const AMOUNTS = {
+  '2026-10': { amountCents: 84210, currencyCode: 'EUR' },
+  '2026-09': { amountCents: 999, currencyCode: 'EUR' },
+};
 const NOTE = 'A record of your work, not an invoice.';
 const FAILED = 'The statement did not open';
 const NONE = 'No statement yet';
@@ -64,6 +72,7 @@ describe('Statements screen (specs 0050 and 0090)', () => {
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
     mockMonths.mockResolvedValue(['2026-10', '2026-09']);
+    mockAmounts.mockResolvedValue({});
     mockOpen.mockResolvedValue('opened');
   });
 
@@ -413,16 +422,100 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     expect(mockMonths).toHaveBeenCalledTimes(2);
   });
 
-  // Value 5, cross check 16.
-  it('shows no figure at all: no money, no count, no comparison with other riders (value 5)', async () => {
+  // Value 5, cross check 16. Since row 352 each month has its own amount, and nothing else is a figure.
+  it('compares with nobody: no average, no rank, no other riders (value 5)', async () => {
+    mockAmounts.mockResolvedValue(AMOUNTS);
     renderSection();
 
-    await screen.findByTestId('statement-2026-10');
+    await screen.findByText('€842.10');
     const text = screen
       .getAllByText(/.*/s)
       .map(node => [node.props.children].flat().join(''))
       .join(' ');
-    expect(text).not.toMatch(/€|average|other riders|rank/i);
+    expect(text).not.toMatch(/average|other riders|rank/i);
+    expect(screen.getAllByText(/€/)).toHaveLength(2);
+  });
+
+  describe('an amount per month (row 352)', () => {
+    const inRow = (month: string) =>
+      within(screen.getByTestId(`statement-${month}`));
+    // Every amount on the screen holds the euro sign.
+    const noAmount = (month: string) =>
+      expect(inRow(month).queryByText(/€/)).toBeNull();
+    // Both buttons still open their month.
+    const filesWork = async () => {
+      fireEvent.press(screen.getByLabelText('Statement, October 2026, PDF'));
+      await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText('Statement, September 2026, CSV').props
+            .accessibilityState?.disabled,
+        ).toBeFalsy(),
+      );
+      fireEvent.press(screen.getByLabelText('Statement, September 2026, CSV'));
+      await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(2));
+      expect(mockOpen.mock.calls.map(call => call.slice(0, 2))).toEqual([
+        ['2026-10', 'pdf'],
+        ['2026-09', 'csv'],
+      ]);
+      expect(screen.queryByText(FAILED)).toBeNull();
+    };
+
+    it('each month shows its own amount, and a month with no work shows €0.00', async () => {
+      mockMonths.mockResolvedValue(['2026-10', '2026-09', '2026-08']);
+      mockAmounts.mockResolvedValue({
+        ...AMOUNTS,
+        '2026-08': { amountCents: 0, currencyCode: 'EUR' },
+      });
+      renderSection();
+
+      await screen.findByText('€842.10');
+      expect(inRow('2026-10').getByText('€842.10')).toBeTruthy();
+      expect(inRow('2026-09').getByText('€9.99')).toBeTruthy();
+      expect(inRow('2026-08').getByText('€0.00')).toBeTruthy();
+    });
+
+    it('in Greek the amount is written the Greek way', async () => {
+      setAppLocale('el');
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      mockAmounts.mockResolvedValue(AMOUNTS);
+      renderSection();
+
+      expect(await screen.findByText(/^842,10\s€$/)).toBeTruthy();
+    });
+
+    it('a month the server left out shows no amount, never 0, beside one that has it', async () => {
+      mockAmounts.mockResolvedValue({ '2026-10': AMOUNTS['2026-10'] });
+      renderSection();
+
+      await screen.findByText('€842.10');
+      expect(inRow('2026-09').getByText('September 2026')).toBeTruthy();
+      noAmount('2026-09');
+      await filesWork();
+    });
+
+    it.each([
+      ['are still loading', () => new Promise(() => undefined)],
+      ['fail', () => Promise.reject(new Error('Network Error'))],
+    ])(
+      'while the amounts %s, the list and its files work, with no amount and no error',
+      async (_what, answer) => {
+        mockAmounts.mockImplementation(answer);
+        renderSection();
+
+        await screen.findByTestId('statement-2026-10');
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 20));
+        });
+        expect(mockAmounts).toHaveBeenCalledTimes(1);
+        noAmount('2026-10');
+        noAmount('2026-09');
+        expect(screen.queryByText(LOAD_FAILED)).toBeNull();
+        await filesWork();
+      },
+    );
   });
 
   // Spec 0082 (AC-7, row 306): PDF and CSV outline buttons take a 2 px input (#8f8d88) edge.

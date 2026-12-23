@@ -4,6 +4,7 @@ import { Platform, Share } from 'react-native';
 import { client } from '@app/services/Client';
 import {
   clearStatementFiles,
+  fetchStatementAmounts,
   fetchStatementMonths,
   openStatement,
   statementUrl,
@@ -91,6 +92,49 @@ describe('statementsApi (spec 0050)', () => {
       mockGet.mockRejectedValue(new Error('Network Error'));
 
       await expect(fetchStatementMonths()).rejects.toThrow('Network Error');
+    });
+  });
+
+  describe('fetchStatementAmounts (row 352)', () => {
+    it("asks GET 'earnings/statements/amounts' with no rider id and gives the amounts by month, a 0 kept", async () => {
+      const october = {
+        month: '2026-10',
+        amountCents: 84210,
+        currencyCode: 'EUR',
+      };
+      const august = { month: '2026-08', amountCents: 0, currencyCode: 'EUR' };
+      mockGet.mockResolvedValue({
+        data: { error: null, result: { amounts: [october, august] } },
+      });
+
+      const amounts = await fetchStatementAmounts();
+
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(mockGet).toHaveBeenCalledWith('earnings/statements/amounts');
+      expect(Object.keys(amounts)).toEqual(['2026-10', '2026-08']);
+      expect(amounts['2026-10']).toMatchObject({
+        amountCents: 84210,
+        currencyCode: 'EUR',
+      });
+      expect(amounts['2026-08'].amountCents).toBe(0);
+      // Left out by the server, so left out here.
+      expect(amounts['2026-09']).toBeUndefined();
+    });
+
+    it.each([
+      ['no result', { error: null, result: null }],
+      ['no amounts', { error: null, result: {} }],
+      ['a Wi-Fi login page', '<html>Sign in</html>'],
+    ])('an answer with %s gives no amount at all', async (_what, data) => {
+      mockGet.mockResolvedValue({ data });
+
+      await expect(fetchStatementAmounts()).resolves.toEqual({});
+    });
+
+    it('a failed request throws', async () => {
+      mockGet.mockRejectedValue(new Error('Network Error'));
+
+      await expect(fetchStatementAmounts()).rejects.toThrow('Network Error');
     });
   });
 
