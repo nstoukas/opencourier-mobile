@@ -53,6 +53,7 @@ export const LanguageScreen = ({ navigation }: Props) => {
         title={t('translations:language')}
         onBack={() => navigation.goBack()}
       />
+      {/* Row 287: scrolls, so English can be reached under large letters, clear of Android's bottom bar. */}
       <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>
         {APP_LANGUAGES.map(language => (
           <ChoiceRow

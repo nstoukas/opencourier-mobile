@@ -53,12 +53,11 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-// The opened answers, for a screen. Empty until the phone's list has loaded.
-export function useReviewSeen(): string[] {
+// The opened answers, for a screen. Undefined until the phone's list has loaded: until then no answer may
+// be called new.
+export function useReviewSeen(): string[] | undefined {
   useEffect(() => {
     loadReviewSeen().catch(() => undefined);
   }, []);
-  return useSyncExternalStore(subscribe, () => cached ?? EMPTY);
+  return useSyncExternalStore(subscribe, () => cached);
 }
-
-const EMPTY: string[] = [];

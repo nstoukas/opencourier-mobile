@@ -1,17 +1,11 @@
-import React, { useEffect } from 'react';
-import {
-  AccessibilityInfo,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 // `import type`: a TypeScript type only, removed when the app is built.
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 import { Icon } from '@app/components/Icon/Icon';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { useAnnounce } from '@app/hooks/useAnnounce';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
 type BoxTone = 'green' | 'blue' | 'red' | 'yellow';
@@ -52,12 +46,7 @@ export const StatusBox = ({
   const look = TONES[tone];
   const words = line ? `${title}. ${line}` : title;
   const tint = color[redWords ? 'destructive' : 'foreground'];
-  // An iPhone has no live region: there the app says it itself.
-  useEffect(() => {
-    if (announce && Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(words);
-    }
-  }, [announce, words]);
+  useAnnounce(words, announce);
   // Only a box a tap opens is a button; a screen reader would call the others "disabled".
   const Box: React.ElementType = onPress ? Pressable : View;
   return (

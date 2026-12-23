@@ -60,7 +60,10 @@ export const useNavigateTo = () => {
       }
       const installed = await installedNavigationApps();
       if (installed.length === 0) {
-        showDialog({ title: t('translations:navigation_app_none') });
+        showDialog({
+          title: t('translations:navigation_app_none'),
+          body: t('translations:navigation_app_none_line'),
+        });
         return;
       }
       pickNavigationApp(installed, t, app => {

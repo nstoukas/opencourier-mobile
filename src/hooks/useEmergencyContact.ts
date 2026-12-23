@@ -3,7 +3,7 @@ import { fetchEmergencyContact } from '@app/services/account/accountApi';
 import { QueryKeys } from '@app/utilities/queryKeys';
 
 // Spec 0089 (AC-9): the rider's emergency contact, in memory only (it is another person's name and phone).
-// `gcTime: 0` forgets it as soon as no screen shows it.
+// Settings is a tab and stays open, so logout drops it by hand; `gcTime: 0` covers every other end.
 export const useEmergencyContact = () =>
   useQuery({
     queryKey: [QueryKeys.emergencyContact],

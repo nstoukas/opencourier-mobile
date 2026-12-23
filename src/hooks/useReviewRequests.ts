@@ -14,6 +14,7 @@ import {
 } from '@app/services/reviewService';
 import { useReviewSeen } from '@app/services/reviewSeen';
 import { showDialog } from '@app/services/dialog';
+import { ReviewRequest } from '@app/types/types';
 import { findOpenReview } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
@@ -43,14 +44,20 @@ export const useReviewRequests = () =>
     getNextPageParam: last => last.pagination?.nextPage ?? undefined,
   });
 
+export const isNewAnswer = (
+  request: ReviewRequest,
+  seen: string[] | undefined,
+): boolean =>
+  request.status === 'ANSWERED' &&
+  seen !== undefined &&
+  !seen.includes(request.id);
+
 // Spec 0038: an answered review request this phone has not shown yet. Earnings and Account mark it.
 export const useHasNewReviewAnswer = (): boolean => {
   const { data } = useReviewRequests();
   const seen = useReviewSeen();
   return (data?.pages ?? []).some(page =>
-    page.data.some(
-      request => request.status === 'ANSWERED' && !seen.includes(request.id),
-    ),
+    page.data.some(request => isNewAnswer(request, seen)),
   );
 };
 

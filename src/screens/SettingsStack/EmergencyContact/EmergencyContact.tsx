@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
+import { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
@@ -11,6 +12,7 @@ import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
 import { FormPage } from '@app/components/FormPage/FormPage';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { showDialog } from '@app/services/dialog';
+import { useStillOpen } from '@app/hooks/useStillOpen';
 import { pageStyles } from '@app/styles/page';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { TextField } from '@app/components/TextField/TextField';
@@ -34,29 +36,36 @@ type Outcome = 'saved' | 'removed' | { failed: string };
 
 type Props = MainScreenProp<MainScreens.EmergencyContact>;
 
+const TONE = { saved: 'green', removed: 'yellow', failed: 'red' } as const;
+
+// Another person's name and number: the phone's autofill neither fills nor keeps them.
+const NO_AUTOFILL = {
+  autoComplete: 'off',
+  importantForAutofill: 'no',
+} as const;
+
+const wordsOf = (outcome: Outcome, t: TFunction) =>
+  typeof outcome === 'string'
+    ? {
+        title: t(`translations:emergency_contact_${outcome}`),
+        line: t(`translations:emergency_contact_${outcome}_line`),
+      }
+    : {
+        title: t('translations:emergency_contact_failed'),
+        line: outcome.failed,
+      };
+
 const OutcomeBox = ({ outcome }: { outcome: Outcome }) => {
   const { t } = useTranslation();
-  if (outcome === 'saved' || outcome === 'removed') {
-    return (
-      <StatusBox
-        tone={outcome === 'saved' ? 'green' : 'yellow'}
-        icon={CheckCircleIcon}
-        title={t(`translations:emergency_contact_${outcome}`)}
-        line={t(`translations:emergency_contact_${outcome}_line`)}
-        announce
-        testID={`emergency-contact-${outcome}`}
-      />
-    );
-  }
+  const kind = typeof outcome === 'string' ? outcome : 'failed';
   return (
     <StatusBox
-      tone="red"
-      redWords
-      icon={XCircleIcon}
-      title={t('translations:emergency_contact_failed')}
-      line={outcome.failed}
+      tone={TONE[kind]}
+      redWords={kind === 'failed'}
+      icon={kind === 'failed' ? XCircleIcon : CheckCircleIcon}
+      {...wordsOf(outcome, t)}
       announce
-      testID="emergency-contact-failed"
+      testID={`emergency-contact-${kind}`}
     />
   );
 };
@@ -76,6 +85,17 @@ export const EmergencyContact = ({ navigation }: Props) => {
   const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const stillOpen = useStillOpen();
+
+  // On the page, or in a dialog when the rider went back before the answer came.
+  const tell = (result: Outcome) => {
+    if (stillOpen()) {
+      setOutcome(result);
+    } else {
+      const { title, line } = wordsOf(result, t);
+      showDialog({ title, body: line });
+    }
+  };
 
   const load = () => {
     setLoadFailed(false);
@@ -120,7 +140,7 @@ export const EmergencyContact = ({ navigation }: Props) => {
       }
       // No number left is said plainly: the co-op now has nobody to call (row 227).
       const removed = !contact.phone && (!!stored?.phone || !contact.name);
-      setOutcome(removed ? 'removed' : 'saved');
+      tell(removed ? 'removed' : 'saved');
     } catch (failure) {
       // A 400 carries the server's coded refusal, in the rider's language when the app knows the code.
       const result =
@@ -129,10 +149,10 @@ export const EmergencyContact = ({ navigation }: Props) => {
           : undefined;
       const refusal = Array.isArray(result) ? result[0] : undefined;
       const words = refusalText(refusal);
-      if (words && refusal?.code === NOT_INTERNATIONAL) {
+      if (words && refusal?.code === NOT_INTERNATIONAL && stillOpen()) {
         setPhoneError(words);
       } else {
-        setOutcome({ failed: words ?? t('translations:try_again_line') });
+        tell({ failed: words ?? t('translations:try_again_line') });
       }
     } finally {
       setBusy(false);
@@ -199,6 +219,7 @@ export const EmergencyContact = ({ navigation }: Props) => {
             label={t('translations:emergency_contact_name')}
             value={name}
             onChangeText={editName}
+            {...NO_AUTOFILL}
             autoCapitalize="words"
             maxLength={120}
           />
@@ -208,6 +229,7 @@ export const EmergencyContact = ({ navigation }: Props) => {
             error={phoneError}
             value={phone}
             onChangeText={editPhone}
+            {...NO_AUTOFILL}
             keyboardType="phone-pad"
             maxLength={32}
           />

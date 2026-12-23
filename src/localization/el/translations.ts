@@ -61,8 +61,8 @@ const translations: typeof en = {
   email: 'Email',
   password: 'Κωδικός πρόσβασης',
   remember_login: 'Διατήρηση σύνδεσης για 2 εβδομάδες',
-  show: 'εμφάνιση',
-  hide: 'απόκρυψη',
+  show: 'Εμφάνιση κωδικού',
+  hide: 'Απόκρυψη κωδικού',
   online: 'Σε σύνδεση',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'Αυτή η βάρδια: {{money}}, {{time}}',
@@ -371,7 +371,7 @@ const translations: typeof en = {
   emergency_contact_name: 'Όνομα',
   emergency_contact_phone: 'Τηλέφωνο',
   emergency_contact_saved: 'Αποθηκεύτηκε',
-  emergency_contact_saved_line: 'Ο συνεταιρισμός μπορεί να το δει.',
+  emergency_contact_saved_line: 'Ο συνεταιρισμός μπορεί να τη δει.',
   emergency_contact_load_failed: 'Η επαφή σας δεν φορτώθηκε',
   emergency_contact_failed: 'Δεν ήταν δυνατή η αποθήκευση',
   emergency_contact_who:
@@ -395,8 +395,6 @@ const translations: typeof en = {
   no_payout_activity_more:
     'Δεν έχετε πρόσφατες πληρωμές.\nΚάντε μια διανομή για να αρχίσετε να πληρώνεστε.',
   licenses: 'Άδειες χρήσης',
-  version: 'Έκδοση',
-  license: 'Άδεια χρήσης',
   all_time: 'Από την αρχή',
   last_12_months: 'Τελευταίοι 12 μήνες',
   pay_tips_breakdown: '{{pay}} αμοιβή + {{tips}} φιλοδωρήματα',
@@ -1016,7 +1014,6 @@ const translations: typeof en = {
   how_pay: 'Πώς υπολογίζεται η αμοιβή σας',
   how_person_decides: 'Τι αποφασίζει ένας άνθρωπος, ποτέ η εφαρμογή',
   how_app_records: 'Τι καταγράφει η εφαρμογή για εσάς',
-  how_ask_review: 'Ζητήστε επανεξέταση',
   how_ask_review_body:
     'Αν πιστεύετε ότι μια απόφαση για τη δουλειά σας ήταν λάθος, ζητήστε από έναν άνθρωπο να την ξανακοιτάξει. Ένας εκπρόσωπος απαντά γραπτώς μέσα σε {{days}} ημέρες.',
   how_ask_review_body_plain:

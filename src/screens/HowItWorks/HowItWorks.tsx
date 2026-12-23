@@ -23,7 +23,7 @@ import { Button, ButtonType } from '@app/components/Button/Button';
 import { CaseText } from '@app/components/CaseText/CaseText';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import {
-  useHasNewReviewAnswer,
+  isNewAnswer,
   useHowItWorks,
   useReviewRequests,
   useSettingChanges,
@@ -61,9 +61,11 @@ export const HowItWorks = ({ navigation }: Props) => {
     useWithdrawReviewRequest();
   const seen = useReviewSeen();
 
-  const hasNewAnswer = useHasNewReviewAnswer();
-
   const allRequests = requests.data?.pages.flatMap(page => page.data) ?? [];
+  const newAnswers = allRequests
+    .filter(request => isNewAnswer(request, seen))
+    .map(request => request.id)
+    .join(',');
   const allChanges = changes.data?.pages.flatMap(page => page.data) ?? [];
 
   // An answer stays marked "New" while the rider is on this page, and counts as opened once they
@@ -103,7 +105,7 @@ export const HowItWorks = ({ navigation }: Props) => {
     ) : null;
 
   const renderRequest = (request: ReviewRequest) => {
-    const isNew = request.status === 'ANSWERED' && !seen.includes(request.id);
+    const isNew = isNewAnswer(request, seen);
     return (
       <View
         key={request.id}
@@ -260,6 +262,16 @@ export const HowItWorks = ({ navigation }: Props) => {
 
         <FoldedPart
           title={t('translations:how_what_changed')}
+          // The day of the newest change, so the rider sees at once whether it is news.
+          note={
+            allChanges[0]
+              ? moment(allChanges[0].at).format(formatSpaced)
+              : undefined
+          }
+          // Not loaded: said in the open.
+          opensFor={
+            changes.isError && allChanges.length === 0 ? 'failed' : undefined
+          }
           testID="how_what_changed">
           {allChanges.length === 0 ? (
             changes.isLoading ? (
@@ -296,9 +308,10 @@ export const HowItWorks = ({ navigation }: Props) => {
         {allRequests.length > 0 || requests.isError ? (
           <FoldedPart
             title={t('translations:how_your_reviews')}
-            news={
-              hasNewAnswer ? t('translations:review_new_answer') : undefined
+            opensFor={
+              newAnswers || (allRequests.length === 0 ? 'failed' : undefined)
             }
+            news={newAnswers ? t('translations:review_new_answer') : undefined}
             testID="how_your_reviews">
             {allRequests.length === 0 ? (
               <Text style={pageStyles.small}>

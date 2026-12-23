@@ -50,8 +50,8 @@ export default {
   email: 'Email',
   password: 'Password',
   remember_login: 'Remember login for 2 weeks',
-  show: 'show',
-  hide: 'hide',
+  show: 'Show password',
+  hide: 'Hide password',
   online: 'Online',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'This shift: {{money}}, {{time}}',
@@ -375,8 +375,6 @@ export default {
   no_payout_activity_more:
     'You don’t have any recent payouts.\nMake a delivery to start getting paid.',
   licenses: 'Licenses',
-  version: 'Version',
-  license: 'License',
   all_time: 'All time',
   last_12_months: 'Last 12 months',
   pay_tips_breakdown: '{{pay}} pay + {{tips}} tips',
@@ -976,7 +974,6 @@ export default {
   how_pay: 'How your pay is worked out',
   how_person_decides: 'What a person decides, never the app',
   how_app_records: 'What the app records about you',
-  how_ask_review: 'Ask for a review',
   how_ask_review_body:
     'If you think a decision about your work was wrong, ask a person to look at it again. A representative answers in writing within {{days}} days.',
   how_ask_review_body_plain:

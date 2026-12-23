@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { Icon } from '@app/components/Icon/Icon';
+import { useAnnounce } from '@app/hooks/useAnnounce';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { color, space, typeScale } from '@app/styles/theme';
 
@@ -16,22 +17,25 @@ type Props = {
 };
 
 // Spec 0089 (AC-7): a page with one thing to say: nothing here, did not load, or done.
-export const EmptyPage = ({ icon, title, line, button, testID }: Props) => (
-  <View style={styles.page} accessibilityLiveRegion="polite" testID={testID}>
-    <Icon icon={icon} size={32} tone="muted-foreground" />
-    <Text style={styles.title} accessibilityRole="header">
-      {withRoomForAccent(title)}
-    </Text>
-    {line ? <Text style={styles.line}>{withRoomForAccent(line)}</Text> : null}
-    {button ? (
-      <Button
-        type={ButtonType.white}
-        title={button.title}
-        onPress={button.onPress}
-      />
-    ) : null}
-  </View>
-);
+export const EmptyPage = ({ icon, title, line, button, testID }: Props) => {
+  useAnnounce(line ? `${title}. ${line}` : title);
+  return (
+    <View style={styles.page} accessibilityLiveRegion="polite" testID={testID}>
+      <Icon icon={icon} size={32} tone="muted-foreground" />
+      <Text style={styles.title} accessibilityRole="header">
+        {withRoomForAccent(title)}
+      </Text>
+      {line ? <Text style={styles.line}>{withRoomForAccent(line)}</Text> : null}
+      {button ? (
+        <Button
+          type={ButtonType.white}
+          title={button.title}
+          onPress={button.onPress}
+        />
+      ) : null}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   page: {

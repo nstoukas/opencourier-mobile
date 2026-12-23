@@ -8,6 +8,8 @@ import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
 import { FormPage } from '@app/components/FormPage/FormPage';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import { useStillOpen } from '@app/hooks/useStillOpen';
+import { showDialog } from '@app/services/dialog';
 import { pageStyles } from '@app/styles/page';
 import { TextField } from '@app/components/TextField/TextField';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -49,6 +51,7 @@ export const ChangePassword = ({ navigation }: Props) => {
     again !== next &&
     (leftAgain || again.length >= Math.max(next.length, PASSWORD_MIN));
   const [done, setDone] = useState(false);
+  const stillOpen = useStillOpen();
   const canSave = current.length > 0 && lengthOk && again === next && !busy;
 
   const save = async () => {
@@ -63,12 +66,27 @@ export const ChangePassword = ({ navigation }: Props) => {
         newPassword: next,
         pushToken: await thisPhonesPushToken(),
       });
-      setDone(true);
+      if (stillOpen()) {
+        setDone(true);
+      } else {
+        // The rider went back before the answer came.
+        showDialog({
+          title: t('translations:password_changed'),
+          body: t('translations:password_changed_line'),
+        });
+      }
     } catch (failure) {
       // Why, in the rider's language (wrong current password, the same password, too many tries) when it sent one.
-      setError(
-        refusalText(errorCodeOf(failure)) ?? t('translations:try_again_line'),
-      );
+      const why =
+        refusalText(errorCodeOf(failure)) ?? t('translations:try_again_line');
+      if (stillOpen()) {
+        setError(why);
+      } else {
+        showDialog({
+          title: t('translations:password_change_failed'),
+          body: why,
+        });
+      }
     } finally {
       setBusy(false);
     }
