@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Modal, StyleSheet } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -7,7 +7,10 @@ import en from '@app/localization/en/translations';
 import el from '@app/localization/el/translations';
 import { OrderStatus } from '@app/types/enums';
 import { Order, SplitRequest } from '@app/types/types';
-import { JobActionProps } from '@app/components/JobFooter/useJobActions';
+import {
+  JobActionProps,
+  useJobActionRows,
+} from '@app/components/JobFooter/useJobActions';
 import { JobActionsButton } from './JobActionsButton';
 
 const mockImHere = jest.fn();
@@ -18,9 +21,16 @@ jest.mock('@app/hooks/useOrder', () => () => ({
   delivered: jest.fn().mockResolvedValue(true),
 }));
 
-// Row 138: one round ⋯ button beside the address opens a sheet with the job's actions,
-// each a full width button; a dot on the ⋯ says a timed action or an unread message waits.
-describe('JobActionsButton (row 138)', () => {
+// The ⋯ button as the panel draws it: the rows come from the job's own hook.
+const JobMore = (props: JobActionProps) => (
+  <JobActionsButton
+    actions={useJobActionRows({ ...props, navigateShown: true })}
+  />
+);
+
+// Row 138 and spec 0086 (AC-13): one ⋯ button opens a sheet with one row per action; a red dot
+// on the ⋯ says only that a chat message is unread. Timed actions are not in here (AC-10).
+describe('JobActionsButton (row 138, spec 0086)', () => {
   // The phone's clock in these tests.
   const NOW = 1_800_000_000_000;
 
@@ -35,9 +45,7 @@ describe('JobActionsButton (row 138)', () => {
     } as unknown as Order);
 
   const draw = (order: Order, props: Partial<JobActionProps> = {}) =>
-    render(
-      <JobActionsButton order={order} onReportIssue={jest.fn()} {...props} />,
-    );
+    render(<JobMore order={order} onReportIssue={jest.fn()} {...props} />);
 
   type View = ReturnType<typeof draw>;
 
@@ -51,12 +59,9 @@ describe('JobActionsButton (row 138)', () => {
       .map(row => String(row.props.testID).replace('job-action-', ''))
       .filter(key => !key.endsWith('-dot'));
 
-  // Taps the words on a sheet button, as a finger would: the press goes to the button
-  // around them, so a disabled button swallows it.
+  // Taps a row of the sheet.
   const choose = (view: View, key: string) =>
-    fireEvent.press(
-      within(view.getByTestId(`job-action-${key}`)).UNSAFE_getByType(Text),
-    );
+    fireEvent.press(view.getByTestId(`job-action-${key}`));
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -104,7 +109,7 @@ describe('JobActionsButton (row 138)', () => {
     });
 
     // Spec 0082 (AC-7, row 306): round outline button has a 2 px edge in the input colour (#8f8d88).
-    it('renders the round actions button with a 2 px input (#8f8d88) edge', () => {
+    it('renders the actions button with a 2 px input (#8f8d88) edge', () => {
       const view = draw(job());
       const flatStyle = StyleSheet.flatten(
         view.getByTestId('job-actions-button').props.style,
@@ -112,46 +117,6 @@ describe('JobActionsButton (row 138)', () => {
       expect(flatStyle.borderWidth).toBe(2);
       expect(flatStyle.borderColor).toBe('#8f8d88');
     });
-
-    // Row 138 review: with the dot, the name says which of the two it is.
-    it.each([
-      [
-        'the hand back',
-        { handBackUntilOnPhone: NOW + 45_000 },
-        { onHandBack: jest.fn() },
-      ],
-      [
-        'leaving a late restaurant',
-        {
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          leaveFromOnPhone: NOW - 1000,
-        },
-        { onLeaveWait: jest.fn() },
-      ],
-      [
-        'leaving an unsplit order',
-        {
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitLeaveFromOnPhone: NOW - 1000,
-        },
-        { onLeaveSplit: jest.fn() },
-      ],
-    ] as const)(
-      'with the dot for %s, a screen reader hears that an action is open for a short time',
-      (_name, overrides, props) => {
-        const view = draw(job(overrides as Partial<Order>), props);
-        expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-        const button = view.getByTestId('job-actions-button');
-        expect(button.props.accessibilityRole).toBe('button');
-        expect(button.props.accessibilityLabel).toBe(
-          'Job actions, one is open for a short time',
-        );
-        expect(button.props.accessibilityLabel).toBe(
-          i18n.t('translations:job_actions_button_timed'),
-        );
-      },
-    );
 
     it('with the dot for an unread chat only, a screen reader hears that a message is unread', () => {
       const view = draw(job(), { onOpenChat: jest.fn(), chatUnseen: true });
@@ -166,7 +131,39 @@ describe('JobActionsButton (row 138)', () => {
       );
     });
 
-    // The timed action is the one that runs out, so it is the one named.
+    it('both languages have the three keys, each with its own words', () => {
+      const keys = [
+        'job_actions_button',
+        'job_actions_button_unread',
+        'job_actions_title',
+      ] as const;
+      for (const key of keys) {
+        expect(en[key].trim()).not.toBe('');
+        // Greek words, not the English ones copied over.
+        expect(el[key]).toMatch(/[Ͱ-Ͽ]/);
+      }
+      for (const words of [en, el]) {
+        expect(
+          words.job_actions_button_unread.startsWith(words.job_actions_button),
+        ).toBe(true);
+        expect(words.job_actions_button_unread).not.toBe(
+          words.job_actions_button,
+        );
+      }
+    });
+
+    it('the words for a timed action on the button are gone from both languages (spec 0086)', () => {
+      for (const words of [en, el]) {
+        expect(Object.keys(words)).not.toContain('job_actions_button_timed');
+        expect(Object.keys(words)).not.toContain(
+          'job_actions_button_attention',
+        );
+      }
+    });
+  });
+
+  describe('the dot on the ⋯ button', () => {
+    // Spec 0086 (AC-13): the timed actions have buttons of their own now, so no dot for them.
     it.each([
       [
         'the hand back',
@@ -191,119 +188,16 @@ describe('JobActionsButton (row 138)', () => {
         { onLeaveSplit: jest.fn() },
       ],
     ] as const)(
-      'with %s open and the chat unread as well, the name is the timed one',
+      'does not show for %s, which is not in the sheet either',
       (_name, overrides, props) => {
-        const view = draw(job(overrides as Partial<Order>), {
-          ...props,
-          onOpenChat: jest.fn(),
-          chatUnseen: true,
-        });
-        expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-        expect(
-          view.getByTestId('job-actions-button').props.accessibilityLabel,
-        ).toBe('Job actions, one is open for a short time');
+        const view = draw(job(overrides as Partial<Order>), props);
+        expect(view.queryByTestId('job-actions-button-dot')).toBeNull();
+        openSheet(view);
+        for (const key of keysInSheet(view)) {
+          expect(['hand-back', 'leave-wait', 'leave-split']).not.toContain(key);
+        }
       },
     );
-
-    it('when the hand back window closes with the chat still unread, the name turns to the unread one', () => {
-      const view = draw(job({ handBackUntilOnPhone: NOW + 3000 }), {
-        onHandBack: jest.fn(),
-        onOpenChat: jest.fn(),
-        chatUnseen: true,
-      });
-      expect(
-        view.getByTestId('job-actions-button').props.accessibilityLabel,
-      ).toBe('Job actions, one is open for a short time');
-
-      act(() => {
-        jest.advanceTimersByTime(3000);
-      });
-
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-      expect(
-        view.getByTestId('job-actions-button').props.accessibilityLabel,
-      ).toBe('Job actions, a message is unread');
-    });
-
-    it('both languages have the four keys, each with its own words', () => {
-      const keys = [
-        'job_actions_button',
-        'job_actions_button_timed',
-        'job_actions_button_unread',
-        'job_actions_title',
-      ] as const;
-      for (const key of keys) {
-        expect(typeof en[key]).toBe('string');
-        expect(en[key].trim()).not.toBe('');
-        expect(typeof el[key]).toBe('string');
-        expect(el[key].trim()).not.toBe('');
-        // Greek words, not the English ones copied over.
-        expect(el[key]).not.toBe(en[key]);
-        expect(el[key]).toMatch(/[Ͱ-Ͽ]/);
-      }
-      // Plain, timed and unread must not sound the same, in either language.
-      for (const words of [en, el]) {
-        expect(
-          new Set([
-            words.job_actions_button,
-            words.job_actions_button_timed,
-            words.job_actions_button_unread,
-          ]).size,
-        ).toBe(3);
-        // Each longer name starts with the plain one, so the button is named first.
-        expect(
-          words.job_actions_button_timed.startsWith(words.job_actions_button),
-        ).toBe(true);
-        expect(
-          words.job_actions_button_unread.startsWith(words.job_actions_button),
-        ).toBe(true);
-      }
-    });
-
-    it('the one sentence for both cases is gone from both languages', () => {
-      expect(Object.keys(en)).not.toContain('job_actions_button_attention');
-      expect(Object.keys(el)).not.toContain('job_actions_button_attention');
-    });
-  });
-
-  describe('the dot on the ⋯ button', () => {
-    it('shows while the hand back is available, and goes when its window closes', () => {
-      const view = draw(job({ handBackUntilOnPhone: NOW + 3000 }), {
-        onHandBack: jest.fn(),
-      });
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-
-      act(() => {
-        jest.advanceTimersByTime(3000);
-      });
-      expect(view.queryByTestId('job-actions-button-dot')).toBeNull();
-      expect(
-        view.getByTestId('job-actions-button').props.accessibilityLabel,
-      ).toBe('Job actions');
-    });
-
-    it('shows while leaving a late restaurant is available', () => {
-      const view = draw(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          leaveFromOnPhone: NOW - 1000,
-        }),
-        { onLeaveWait: jest.fn() },
-      );
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-    });
-
-    it('shows while leaving an unsplit order is available', () => {
-      const view = draw(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitLeaveFromOnPhone: NOW - 1000,
-        }),
-        { onLeaveSplit: jest.fn() },
-      );
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-    });
 
     it('shows while the chat is unread, and not once it is read', () => {
       const unread = draw(job(), { onOpenChat: jest.fn(), chatUnseen: true });
@@ -339,49 +233,6 @@ describe('JobActionsButton (row 138)', () => {
         view.unmount();
       }
     });
-
-    // The footer's Leave appeared by itself when the limit came (spec 0033, AC-6: the card's
-    // clock ticked). Behind the button, the dot is the only thing that tells the rider.
-    it('comes on by itself when the leave time of a late restaurant arrives, with no prop change', () => {
-      const view = draw(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          arrivedAtOnPhone: NOW - 300_000,
-          leaveFromOnPhone: NOW + 1000,
-        }),
-        { onLeaveWait: jest.fn() },
-      );
-      expect(view.queryByTestId('job-actions-button-dot')).toBeNull();
-
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-      openSheet(view);
-      expect(keysInSheet(view)).toContain('leave-wait');
-    });
-
-    it('comes on by itself when the leave time of an unsplit order arrives, with no prop change', () => {
-      const view = draw(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitCreatedAtOnPhone: NOW - 60_000,
-          splitLeaveFromOnPhone: NOW + 1000,
-        }),
-        { onLeaveSplit: jest.fn() },
-      );
-      expect(view.queryByTestId('job-actions-button-dot')).toBeNull();
-
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-
-      expect(view.getByTestId('job-actions-button-dot')).toBeTruthy();
-      openSheet(view);
-      expect(keysInSheet(view)).toContain('leave-split');
-    });
   });
 
   describe('the sheet', () => {
@@ -415,16 +266,10 @@ describe('JobActionsButton (row 138)', () => {
       });
       openSheet(view);
 
-      expect(keysInSheet(view)).toEqual([
-        'here',
-        'hand-back',
-        'dispatch',
-        'chat',
-        'report',
-      ]);
+      expect(keysInSheet(view)).toEqual(['here', 'dispatch', 'chat', 'report']);
       const sheet = within(view.getByTestId('job-actions-sheet'));
       expect(sheet.getByText("I'm here")).toBeTruthy();
-      expect(sheet.getByText('Hand back · 49 s')).toBeTruthy();
+      expect(sheet.queryByText(/Hand back/)).toBeNull();
       expect(sheet.getByText('Call dispatch')).toBeTruthy();
       expect(sheet.getByText('Chat')).toBeTruthy();
       expect(sheet.getByText('Report Issue')).toBeTruthy();
@@ -444,24 +289,9 @@ describe('JobActionsButton (row 138)', () => {
       }
     });
 
-    it('the hand back seconds count down while the sheet is open', () => {
-      const view = draw(job({ handBackUntilOnPhone: NOW + 49_000 }), {
-        onHandBack: jest.fn(),
-      });
-      openSheet(view);
-      expect(view.getByText('Hand back · 49 s')).toBeTruthy();
-
-      act(() => {
-        jest.advanceTimersByTime(2000);
-      });
-      expect(view.getByText('Hand back · 47 s')).toBeTruthy();
-    });
-
     // The pressable inside a sheet row: the thing a screen reader lands on.
     const pressableOf = (view: View, key: string) =>
-      within(view.getByTestId(`job-action-${key}`)).UNSAFE_getByType(
-        TouchableOpacity,
-      );
+      view.getByTestId(`job-action-${key}`);
 
     it('the chat button carries the unread dot only while the chat is unread', () => {
       const unread = draw(job(), { onOpenChat: jest.fn(), chatUnseen: true });
@@ -477,7 +307,7 @@ describe('JobActionsButton (row 138)', () => {
 
     // Row 138 review: "unread" is part of the chat button's own name, not a separate thing
     // a screen reader may or may not land on.
-    it('while the chat is unread, a screen reader hears "Chat, New message" on the chat button itself', () => {
+    it('while the chat is unread, a screen reader hears "Chat. New message" on the chat button itself', () => {
       const onOpenChat = jest.fn();
       const order = job();
       const view = draw(order, { onOpenChat, chatUnseen: true });
@@ -485,9 +315,9 @@ describe('JobActionsButton (row 138)', () => {
 
       const chat = pressableOf(view, 'chat');
       expect(chat.props.accessibilityRole).toBe('button');
-      expect(chat.props.accessibilityLabel).toBe('Chat, New message');
+      expect(chat.props.accessibilityLabel).toBe('Chat. New message');
       expect(chat.props.accessibilityLabel).toBe(
-        `${i18n.t('translations:chat')}, ${i18n.t('translations:chat_unread')}`,
+        `${i18n.t('translations:chat')}. ${i18n.t('translations:chat_unread')}`,
       );
       // The dot is only a mark: the unread words are said once, by the button.
       expect(
@@ -496,9 +326,11 @@ describe('JobActionsButton (row 138)', () => {
       expect(
         view.queryAllByLabelText(i18n.t('translations:chat_unread')),
       ).toHaveLength(0);
+      // It is also the row's second line (AC-13).
+      expect(view.getByText(i18n.t('translations:chat_unread'))).toBeTruthy();
 
       // The thing with that name is the thing that opens the chat.
-      fireEvent.press(view.getByLabelText('Chat, New message'));
+      fireEvent.press(view.getByLabelText('Chat. New message'));
       expect(onOpenChat).toHaveBeenCalledTimes(1);
       expect(onOpenChat).toHaveBeenCalledWith(order);
     });
@@ -509,7 +341,7 @@ describe('JobActionsButton (row 138)', () => {
 
       const chat = pressableOf(view, 'chat');
       expect(chat.props.accessibilityRole).toBe('button');
-      expect(chat.props.accessibilityLabel).toBeUndefined();
+      expect(chat.props.accessibilityLabel).toBe('Chat');
       expect(view.queryByLabelText(/New message/)).toBeNull();
       expect(view.getByRole('button', { name: 'Chat' })).toBeTruthy();
     });
@@ -522,40 +354,36 @@ describe('JobActionsButton (row 138)', () => {
       openSheet(view);
 
       const keys = keysInSheet(view);
-      expect(keys).toEqual(['here', 'hand-back', 'dispatch', 'chat', 'report']);
+      expect(keys).toEqual(['here', 'dispatch', 'chat', 'report']);
       for (const key of keys) {
-        const pressable = pressableOf(view, key);
-        expect(pressable.props.accessibilityRole).toBe('button');
-        if (key !== 'chat') {
-          // No other name than the words drawn on it.
-          expect(pressable.props.accessibilityLabel).toBeUndefined();
-        }
+        expect(pressableOf(view, key).props.accessibilityRole).toBe('button');
       }
       for (const name of [
-        "I'm here",
-        'Hand back · 49 s',
+        "I'm here. If it was not noted by itself",
         'Call dispatch',
-        'Chat, New message',
+        'Chat. New message',
         'Report Issue',
       ]) {
         expect(view.getByRole('button', { name })).toBeTruthy();
       }
     });
 
+    it('every row is at least 56 high to touch (AC-13)', () => {
+      const view = draw(job(), everything());
+      openSheet(view);
+      for (const key of keysInSheet(view)) {
+        const style = StyleSheet.flatten(pressableOf(view, key).props.style);
+        expect(style.minHeight).toBeGreaterThanOrEqual(56);
+      }
+    });
+
     it.each([
       ['dispatch', 'onCallDispatch', OrderStatus.dispatched, false],
       ['chat', 'onOpenChat', OrderStatus.dispatched, true],
-      ['hand-back', 'onHandBack', OrderStatus.dispatched, true],
       ['request-removal', 'onRequestRemoval', OrderStatus.picked_up, true],
       [
         'request-split',
         'onRequestSplit',
-        OrderStatus.courier_arrived_at_pickup_location,
-        true,
-      ],
-      [
-        'leave-wait',
-        'onLeaveWait',
         OrderStatus.courier_arrived_at_pickup_location,
         true,
       ],
@@ -572,10 +400,7 @@ describe('JobActionsButton (row 138)', () => {
         const handlers = everything();
         const order = job({
           status,
-          handBackUntilOnPhone:
-            status === OrderStatus.dispatched && key === 'hand-back'
-              ? NOW + 45_000
-              : NOW - 60_000,
+          handBackUntilOnPhone: NOW - 60_000,
           leaveFromOnPhone: NOW - 1000,
         });
         const view = draw(order, handlers);
@@ -626,53 +451,6 @@ describe('JobActionsButton (row 138)', () => {
       expect(handlers.onWithdrawRemoval).toHaveBeenCalledWith(order);
       expect(handlers.onRequestRemoval).not.toHaveBeenCalled();
       expect(view.queryByTestId('job-actions-sheet')).toBeNull();
-    });
-
-    it('choosing Leave on an unsplit order runs it and closes the sheet', () => {
-      const handlers = everything();
-      const order = job({
-        status: OrderStatus.courier_arrived_at_pickup_location,
-        splitRequest: { status: 'OPEN' } as SplitRequest,
-        splitLeaveFromOnPhone: NOW - 1000,
-      });
-      const view = draw(order, handlers);
-      openSheet(view);
-
-      choose(view, 'leave-split');
-
-      expect(handlers.onLeaveSplit).toHaveBeenCalledTimes(1);
-      expect(handlers.onLeaveSplit).toHaveBeenCalledWith(order);
-      expect(handlers.onLeaveWait).not.toHaveBeenCalled();
-      expect(view.queryByTestId('job-actions-sheet')).toBeNull();
-    });
-
-    it('a hand back on its way cannot be sent again: its button ignores the tap', () => {
-      const onHandBack = jest.fn();
-      const view = draw(job({ handBackUntilOnPhone: NOW + 45_000 }), {
-        onHandBack,
-        handingBack: true,
-      });
-      openSheet(view);
-
-      choose(view, 'hand-back');
-
-      expect(onHandBack).not.toHaveBeenCalled();
-    });
-
-    it('a leave on its way cannot be sent again: its button ignores the tap', () => {
-      const onLeaveWait = jest.fn();
-      const view = draw(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          leaveFromOnPhone: NOW - 1000,
-        }),
-        { onLeaveWait, leavingWait: true },
-      );
-      openSheet(view);
-
-      choose(view, 'leave-wait');
-
-      expect(onLeaveWait).not.toHaveBeenCalled();
     });
 
     it('closes on Android’s Back without running anything', () => {
@@ -729,7 +507,7 @@ describe('JobActionsButton (row 138)', () => {
         view: View,
         order: Order,
         handlers: ReturnType<typeof everything>,
-      ) => view.rerender(<JobActionsButton order={order} {...handlers} />);
+      ) => view.rerender(<JobMore order={order} {...handlers} />);
 
       it.each([OrderStatus.dropped_off, OrderStatus.canceled])(
         'it goes with the button (%s), and does not open by itself when the actions return',

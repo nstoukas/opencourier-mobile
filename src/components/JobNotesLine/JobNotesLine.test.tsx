@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { render, fireEvent, act, cleanup } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
@@ -13,7 +14,7 @@ import { capitals } from '@app/utilities/capitals';
 // With addressNotes (spec 0053), riders can add notes, upvote colleague notes,
 // flag notes for admin review, edit/delete their own notes, and learn how notes work.
 describe('JobNotesLine (spec 0021, spec 0053)', () => {
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
 
   const mockActions: AddressNoteActions = {
     onAdd: jest.fn(),
@@ -26,11 +27,18 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
   });
 
   describe('no notes state (spec 0021 vs spec 0053)', () => {
@@ -478,5 +486,46 @@ describe('JobNotesLine (spec 0021, spec 0053)', () => {
         `\u200A${i18n.t('translations:address_note_flag_body')}`,
       );
     });
+  });
+
+  // Spec 0086 (AC-15): every control of the notes sheet is at least 48 high to touch.
+  it('every control of the notes sheet is at least 48 high (spec 0086, AC-15)', () => {
+    const otherRiderNote = {
+      id: 'note-theirs',
+      note: 'Ring twice',
+      upvotes: 0,
+      upvotedByMe: false,
+      flaggedByMe: false,
+      mine: false,
+    } as unknown as Note;
+    const mine: Note = { ...otherRiderNote, id: 'note-mine', mine: true };
+    const view = render(
+      <JobNotesLine
+        notes={[
+          {
+            author: 'riders',
+            text: otherRiderNote.note,
+            addressNote: otherRiderNote,
+          },
+          { author: 'riders', text: mine.note, addressNote: mine },
+        ]}
+        addressNotes={mockActions}
+      />,
+    );
+    fireEvent.press(view.getByTestId('job-notes-line'));
+
+    const controls = [
+      view.getByTestId(`address-note-upvote-${otherRiderNote.id}`),
+      view.getByTestId(`address-note-flag-${otherRiderNote.id}`),
+      view.getByLabelText(i18n.t('translations:address_note_edit')),
+      view.getByLabelText(i18n.t('translations:address_note_delete')),
+      view.getByTestId('address-note-add'),
+      view.getByTestId('address-note-how'),
+    ];
+    for (const control of controls) {
+      expect(
+        StyleSheet.flatten(control.props.style).minHeight,
+      ).toBeGreaterThanOrEqual(48);
+    }
   });
 });

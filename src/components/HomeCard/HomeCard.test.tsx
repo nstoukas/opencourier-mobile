@@ -277,33 +277,42 @@ describe('HomeCard (spec 0084 AC-7, AC-10; spec 0018 AC-8)', () => {
     });
   });
 
-  describe('Row 217: live window height cap for a job (half the window height)', () => {
-    it('updates ScrollView maxHeight to half the window height on live resize', () => {
-      setWindow(844, 390);
+  // Spec 0086 (AC-1): a job's panel is capped as an offer's is, replacing half the screen (spec 0018).
+  describe("a job's panel (spec 0086, AC-1)", () => {
+    const jobCard = () => (
+      <HomeCard
+        {...defaultProps}
+        mode={HomeCardMode.Job}
+        footer={<Text testID="job-foot">Swipe</Text>}>
+        <Text testID="job-details">Details</Text>
+      </HomeCard>
+    );
 
-      const { UNSAFE_getByType, getByTestId, unmount } = render(
-        <HomeCard {...defaultProps} mode={HomeCardMode.Job}>
-          <Text>Card Content</Text>
-        </HomeCard>,
-      );
-
-      const scrollMaxHeight = () =>
-        StyleSheet.flatten(UNSAFE_getByType(RNGHScrollView).props.style)
+    it('takes at most 78% of the window height, live', () => {
+      setWindow(360, 640);
+      const screen = render(jobCard());
+      const maxHeight = () =>
+        StyleSheet.flatten(screen.getByTestId('home-card-job').props.style)
           .maxHeight;
 
-      expect(scrollMaxHeight()).toBeCloseTo(390 / 2);
+      expect(maxHeight()).toBeCloseTo(640 * 0.78);
+      setWindow(640, 360);
+      expect(maxHeight()).toBeCloseTo(360 * 0.78);
+    });
 
-      setWindow(390, 844);
-      expect(scrollMaxHeight()).toBeCloseTo(844 / 2);
-
-      setWindow(390, 500);
-      expect(scrollMaxHeight()).toBeCloseTo(250);
-      // The panel itself has no cap for a job (spec 0085, AC-1).
-      expect(
-        StyleSheet.flatten(getByTestId('home-card-job').props.style).maxHeight,
-      ).toBeUndefined();
-
-      unmount();
+    it('lets the details give way first, never under 48, and keeps the footer outside what scrolls', () => {
+      const screen = render(jobCard());
+      const scroll = screen.UNSAFE_getByType(RNGHScrollView);
+      const style = StyleSheet.flatten(scroll.props.style);
+      expect(style.minHeight).toBe(48);
+      expect(style.flexShrink).toBe(1);
+      expect(style.flexGrow).toBe(0);
+      expect(style.maxHeight).toBeUndefined();
+      expect(scroll.findAllByProps({ testID: 'job-details' })).not.toHaveLength(
+        0,
+      );
+      expect(scroll.findAllByProps({ testID: 'job-foot' })).toHaveLength(0);
+      expect(screen.getByTestId('job-foot')).toBeTruthy();
     });
   });
 

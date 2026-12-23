@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
+
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -18,7 +19,7 @@ jest.mock('@app/services/jobStepOutbox', () => ({
 
 describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
   let queryClient: QueryClient;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let leaveWaitSpy: jest.SpyInstance;
   let getInProgressOrdersSpy: jest.SpyInstance;
 
@@ -43,7 +44,14 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert');
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     leaveWaitSpy = jest
       .spyOn(services.orderService, 'leaveWait')
       .mockResolvedValue({ status: 'ASSIGNING_COURIER' });
@@ -54,7 +62,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     leaveWaitSpy.mockRestore();
     getInProgressOrdersSpy.mockRestore();
   });
@@ -148,7 +156,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
         expect.arrayContaining([
           expect.objectContaining({
             text: i18n.t('translations:leave_wait_cancel'),
-            style: 'cancel',
+            tone: 'cancel',
           }),
           expect.objectContaining({
             text: i18n.t('translations:leave_wait_confirm'),
@@ -400,7 +408,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
 
       // Shows translated not-yours message
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_not_yours'),
       );
 
@@ -452,7 +460,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       });
 
       // Shows the server's sentence
-      expect(alertSpy).toHaveBeenCalledWith('', serverErrorMessage);
+      expect(alertSpy).toHaveBeenCalledWith(undefined, serverErrorMessage);
 
       // Keeps the job in cache
       const cachedJobs = queryClient.getQueryData<Order[]>([
@@ -499,7 +507,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
 
       // Shows no connection message
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_no_connection'),
       );
 
@@ -539,7 +547,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:leave_wait_failed'),
       );
     });
@@ -686,7 +694,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         'No connection. Try again when you have signal.',
       );
 
@@ -734,16 +742,16 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         'No connection. Check your jobs when you have signal.',
       );
       // Never shows a failure sentence when the outcome is unknown.
       expect(alertSpy).not.toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_no_connection'),
       );
       expect(alertSpy).not.toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:leave_wait_failed'),
       );
 
@@ -791,7 +799,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
         await triggerLeaveAndWait(result, invalidateSpy);
 
         expect(alertSpy).toHaveBeenLastCalledWith(
-          '',
+          undefined,
           'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
         );
       } finally {
@@ -865,7 +873,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
         await triggerLeaveAndWait(result, invalidateSpy);
 
         expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
-        expect(alertSpy).toHaveBeenLastCalledWith('', expectedAlert);
+        expect(alertSpy).toHaveBeenLastCalledWith(undefined, expectedAlert);
         expect(dropWaitingSteps).not.toHaveBeenCalled();
         expect(
           queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
@@ -955,7 +963,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         i18n.t('translations:leave_wait_failed'),
       );
       expect(dropWaitingSteps).not.toHaveBeenCalled();
@@ -998,7 +1006,7 @@ describe('useLeaveWait & useWaitClock (spec 0033, AC-5, AC-6)', () => {
       expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         i18n.t('translations:leave_wait_failed'),
       );
       expect(dropWaitingSteps).not.toHaveBeenCalled();

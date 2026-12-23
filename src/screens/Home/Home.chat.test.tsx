@@ -7,7 +7,6 @@ import { HomeScreen } from './Home';
 import { Order, User, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
-import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import { DrawerScreens } from '@app/navigation/drawer/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { useChatUnseen } from '@app/hooks/useChat';
@@ -143,10 +142,10 @@ describe('HomeScreen chat wiring (spec 0034, AC-12)', () => {
     return currentRender;
   };
 
-  it('wires onOpenChat on the job’s ⋯ button to navigate to MainScreens.Chat with { deliveryId, orderReference } of that job', async () => {
+  it('wires onOpenChat for the job’s ⋯ button to navigate to MainScreens.Chat with { deliveryId, orderReference } of that job', async () => {
     const { UNSAFE_getByType } = renderHome();
 
-    const actions = UNSAFE_getByType(JobActionsButton);
+    const actions = UNSAFE_getByType(JobFooter);
     expect(actions.props.onOpenChat).toBeDefined();
 
     await act(async () => {
@@ -166,7 +165,7 @@ describe('HomeScreen chat wiring (spec 0034, AC-12)', () => {
     };
     const { UNSAFE_getByType } = renderHome();
 
-    const actions = UNSAFE_getByType(JobActionsButton);
+    const actions = UNSAFE_getByType(JobFooter);
     await act(async () => {
       actions.props.onOpenChat!(jobWithNullRef);
     });
@@ -177,26 +176,22 @@ describe('HomeScreen chat wiring (spec 0034, AC-12)', () => {
     });
   });
 
-  it('passes chatUnseen from useChatUnseen to the job’s ⋯ button, which shows its dot', () => {
+  it('passes chatUnseen from useChatUnseen to the job, whose ⋯ button shows its dot', () => {
     (useChatUnseen as jest.Mock).mockReturnValue(true);
     const { UNSAFE_getByType, getByTestId } = renderHome();
 
-    const actions = UNSAFE_getByType(JobActionsButton);
+    const actions = UNSAFE_getByType(JobFooter);
     expect(actions.props.chatUnseen).toBe(true);
     expect(actions.props.order.id).toBe('del-job-chat-1');
     expect(getByTestId('job-actions-button-dot')).toBeTruthy();
   });
 
-  it('with nothing unread the ⋯ button has no dot, and the footer takes no chat props (row 138)', () => {
+  it('with nothing unread the ⋯ button has no dot', () => {
     (useChatUnseen as jest.Mock).mockReturnValue(false);
     const { UNSAFE_getByType, getByTestId, queryByTestId } = renderHome();
 
-    expect(UNSAFE_getByType(JobActionsButton).props.chatUnseen).toBe(false);
+    expect(UNSAFE_getByType(JobFooter).props.chatUnseen).toBe(false);
     expect(getByTestId('job-actions-button')).toBeTruthy();
     expect(queryByTestId('job-actions-button-dot')).toBeNull();
-
-    const footer = UNSAFE_getByType(JobFooter);
-    expect(footer.props.onOpenChat).toBeUndefined();
-    expect(footer.props.chatUnseen).toBeUndefined();
   });
 });

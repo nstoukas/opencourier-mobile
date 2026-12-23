@@ -9,7 +9,26 @@ import i18n from '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
 import { clearPickedUpTimes } from '@app/services/pickupTimes';
-import { InProgressCell } from './InProgressCell';
+import { InProgressCell as Panel } from './InProgressCell';
+
+jest.mock('@app/hooks/useOrder', () => () => ({ imHere: jest.fn() }));
+
+// The panel takes the job's handlers in one object (spec 0086); these tests name them one by one.
+const InProgressCell = ({
+  order,
+  onCallCustomer = jest.fn(),
+  onTextCustomer = jest.fn(),
+  addressNotesFor,
+  ...handlers
+}: Record<string, any>) => (
+  <Panel
+    order={order}
+    onCallCustomer={onCallCustomer}
+    onTextCustomer={onTextCustomer}
+    addressNotesFor={addressNotesFor}
+    jobActions={{ order, onReportIssue: jest.fn(), ...handlers }}
+  />
+);
 
 // Row 235 (mobile half), on the real job card: at the drop off the rider sees
 // the customer's note and the restaurant's note once each, under the right

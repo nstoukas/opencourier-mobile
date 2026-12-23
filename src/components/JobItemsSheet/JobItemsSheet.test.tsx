@@ -3,9 +3,38 @@ import { render, fireEvent } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { OrderItem } from '@app/types/types';
-import { JobItemsLine, resetItemTicksForTests } from './JobItemsLine';
+import { JobItemsSheet, resetItemTicksForTests } from './JobItemsSheet';
+import { Text, TouchableOpacity } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { itemsCountLine } from '@app/utilities/itemKinds';
 
-describe('JobItemsLine (spec 0021, AC-7)', () => {
+// The panel's Items button and the sheet it opens, put together as InProgressCell does. The button
+// itself is tested with the panel.
+const JobItemsLine = ({
+  deliveryId,
+  items,
+}: {
+  deliveryId: string;
+  items: OrderItem[];
+}) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <TouchableOpacity testID="job-items-line" onPress={() => setOpen(true)}>
+        <Text>{itemsCountLine(items, t)}</Text>
+      </TouchableOpacity>
+      <JobItemsSheet
+        deliveryId={deliveryId}
+        items={items}
+        visible={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+};
+
+describe('JobItemsSheet (spec 0021, AC-7; spec 0086, AC-15)', () => {
   const sampleItems: OrderItem[] = [
     { name: 'Cheeseburger', quantity: 2, size: 'Large' },
     { name: 'French Fries', quantity: 1 },
@@ -17,25 +46,6 @@ describe('JobItemsLine (spec 0021, AC-7)', () => {
 
   afterEach(() => {
     resetItemTicksForTests();
-  });
-
-  it('renders null when items is null, undefined, or empty (no items, no row)', () => {
-    const { toJSON: toJSONNull, queryByTestId: queryByTestIdNull } = render(
-      <JobItemsLine deliveryId="del-1" items={null} />,
-    );
-    expect(toJSONNull()).toBeNull();
-    expect(queryByTestIdNull('job-items-line')).toBeNull();
-
-    const { toJSON: toJSONEmpty, queryByTestId: queryByTestIdEmpty } = render(
-      <JobItemsLine deliveryId="del-1" items={[]} />,
-    );
-    expect(toJSONEmpty()).toBeNull();
-    expect(queryByTestIdEmpty('job-items-line')).toBeNull();
-
-    const { toJSON: toJSONUndefined, queryByTestId: queryByTestIdUndefined } =
-      render(<JobItemsLine deliveryId="del-1" items={undefined} />);
-    expect(toJSONUndefined()).toBeNull();
-    expect(queryByTestIdUndefined('job-items-line')).toBeNull();
   });
 
   it('renders compact line with items count and opens sheet on press', () => {

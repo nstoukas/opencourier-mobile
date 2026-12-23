@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
+
 import { renderHook, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -19,7 +20,7 @@ import useAddressNotes, {
 describe('useAddressNotes (spec 0053)', () => {
   let queryClient: QueryClient;
   let invalidateSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
 
   const createWrapper = () => {
     queryClient = new QueryClient({
@@ -36,12 +37,19 @@ describe('useAddressNotes (spec 0053)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
   });
 
   afterEach(() => {
     queryClient?.clear();
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
   });
 
   describe('isPersonalDataWarning (AC-4)', () => {

@@ -1,4 +1,5 @@
-import { Alert, Linking } from 'react-native';
+import * as dialog from '@app/services/dialog';
+import { Linking } from 'react-native';
 import {
   confirmLocationForOnline,
   showLocationOffAlert,
@@ -7,13 +8,20 @@ import * as permissionsUtil from '@app/utilities/permissions';
 import i18n from '@app/localization/i18n';
 
 describe('confirmLocationForOnline and showLocationOffAlert (spec 0039, AC-16, decision 17.22, Clause 4)', () => {
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let openSettingsSpy: jest.SpyInstance;
   let isApproximateSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert');
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     openSettingsSpy = jest
       .spyOn(Linking, 'openSettings')
       .mockImplementation(() => Promise.resolve() as any);
@@ -23,7 +31,7 @@ describe('confirmLocationForOnline and showLocationOffAlert (spec 0039, AC-16, d
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     openSettingsSpy.mockRestore();
     isApproximateSpy.mockRestore();
   });
@@ -38,7 +46,7 @@ describe('confirmLocationForOnline and showLocationOffAlert (spec 0039, AC-16, d
         i18n.t('translations:location_off_title'),
         "Location is off. Dispatch needs your position to offer you jobs, so you can't go Online without it.",
         expect.arrayContaining([
-          expect.objectContaining({ text: 'Not now', style: 'cancel' }),
+          expect.objectContaining({ text: 'Not now', tone: 'cancel' }),
           expect.objectContaining({ text: 'Open settings' }),
         ]),
       );
@@ -61,7 +69,7 @@ describe('confirmLocationForOnline and showLocationOffAlert (spec 0039, AC-16, d
         i18n.t('translations:location_off_title'),
         'Choose Precise location: dispatch and arrival need it.',
         expect.arrayContaining([
-          expect.objectContaining({ text: 'Not now', style: 'cancel' }),
+          expect.objectContaining({ text: 'Not now', tone: 'cancel' }),
           expect.objectContaining({ text: 'Open settings' }),
         ]),
       );

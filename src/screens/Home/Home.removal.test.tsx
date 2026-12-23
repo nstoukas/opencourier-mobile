@@ -6,7 +6,7 @@ import '@app/localization/i18n';
 import { HomeScreen } from './Home';
 import { Order, User, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
-import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
+import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import {
   clearRemovalNotices,
   showRemovalDecision,
@@ -171,7 +171,7 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
   it("wires the job’s ⋯ button's onRequestRemoval to navigate to MainScreens.RequestRemoval with { order }", async () => {
     const { UNSAFE_getByType } = renderHome();
 
-    const footer = UNSAFE_getByType(JobActionsButton);
+    const footer = UNSAFE_getByType(JobFooter);
     expect(footer.props.onRequestRemoval).toBeDefined();
 
     await act(async () => {
@@ -186,7 +186,7 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
   it("wires the job’s ⋯ button's onWithdrawRemoval to the hook's function", () => {
     const { UNSAFE_getByType } = renderHome();
 
-    const footer = UNSAFE_getByType(JobActionsButton);
+    const footer = UNSAFE_getByType(JobFooter);
     expect(footer.props.onWithdrawRemoval).toBe(mockWithdrawFn);
   });
 
@@ -198,7 +198,7 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
 
     const { UNSAFE_getByType, rerender } = renderHome();
 
-    let footer = UNSAFE_getByType(JobActionsButton);
+    let footer = UNSAFE_getByType(JobFooter);
     expect(footer.props.removalBusy).toBe(true);
     expect(useRemovalBusy).toHaveBeenCalledWith('delivery-job-removal-wiring');
 
@@ -212,7 +212,7 @@ describe('HomeScreen removal wiring (spec 0035, AC-3, AC-5, AC-11, decision 24.2
       </QueryClientProvider>,
     );
 
-    footer = UNSAFE_getByType(JobActionsButton);
+    footer = UNSAFE_getByType(JobFooter);
     expect(footer.props.removalBusy).toBe(false);
   });
 

@@ -3,7 +3,12 @@ import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
 import { Order, SplitRequest } from '@app/types/types';
-import { JobActionProps, useJobActions } from './useJobActions';
+import {
+  JobActionProps,
+  useJobActionRows,
+  useTimedJobActions,
+} from './useJobActions';
+import { clearPickedUpTimes, setPickedUpAt } from '@app/services/pickupTimes';
 
 const mockImHere = jest.fn();
 
@@ -14,9 +19,9 @@ jest.mock('@app/hooks/useOrder', () => () => ({
 }));
 
 // Row 138: the job's small actions, which the footer listed as links until they moved
-// behind the ⋯ button beside the address. Every rule the footer's tests pinned is kept
-// here, with one change the operator chose: Έφτασα is offered only at the pickup stage.
-describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
+// behind the ⋯ button. Since spec 0086 the actions open only for a while (hand back, the two
+// Leaves) are `useTimedJobActions` (buttons above the swipe), the rest `useJobActionRows` (⋯).
+describe('the job actions: the ⋯ rows and the timed buttons (row 138, spec 0086)', () => {
   // The phone's clock in these tests.
   const NOW = 1_800_000_000_000;
 
@@ -30,23 +35,31 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
       ...overrides,
     } as unknown as Order);
 
-  // The hook's answer for one job; `props` are the handlers Home gives.
+  // Both hooks' answers for one job; `props` are the handlers Home gives. Navigate is on
+  // the panel here (`navigateShown`), so it is no row unless a test says otherwise.
   const actionsFor = (order: Order, props: Partial<JobActionProps> = {}) =>
     renderHook(
-      (current: JobActionProps) => useJobActions(current),
+      (current: JobActionProps) => ({
+        rows: useJobActionRows({ ...current, navigateShown: true }),
+        timed: useTimedJobActions(current),
+      }),
       // `initialProps` is what the hook is called with on the first draw.
       { initialProps: { order, onReportIssue: jest.fn(), ...props } },
     );
 
   const keysOf = (view: ReturnType<typeof actionsFor>): string[] =>
-    view.result.current.actions.map(action => action.key);
+    view.result.current.rows.map(action => action.key);
+
+  const timedKeysOf = (view: ReturnType<typeof actionsFor>): string[] =>
+    view.result.current.timed.map(action => action.key);
 
   const actionOf = (view: ReturnType<typeof actionsFor>, key: string) => {
-    const found = view.result.current.actions.find(
-      action => action.key === key,
-    );
+    const { rows, timed } = view.result.current;
+    const found = [...timed, ...rows].find(action => action.key === key);
     if (!found) {
-      throw new Error(`No action "${key}" in ${keysOf(view).join(', ')}`);
+      throw new Error(
+        `No action "${key}" in ${[...timedKeysOf(view), ...keysOf(view)]}`,
+      );
     }
     return found;
   };
@@ -273,16 +286,15 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         onHandBack: jest.fn(),
         onRequestRemoval: jest.fn(),
       });
-      expect(keysOf(view)).toContain('hand-back');
+      expect(timedKeysOf(view)).toContain('hand-back');
       expect(keysOf(view)).not.toContain('request-removal');
 
       act(() => {
         jest.advanceTimersByTime(3000);
       });
 
-      expect(keysOf(view)).not.toContain('hand-back');
+      expect(timedKeysOf(view)).not.toContain('hand-back');
       expect(keysOf(view)).toContain('request-removal');
-      expect(view.result.current.attention).toBe(false);
     });
 
     it('is disabled while a hand back is on its way, and not otherwise', () => {
@@ -304,13 +316,13 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         const view = actionsFor(job({ handBackUntilOnPhone }), {
           onHandBack: jest.fn(),
         });
-        expect(keysOf(view)).not.toContain('hand-back');
+        expect(timedKeysOf(view)).not.toContain('hand-back');
       }
     });
 
     it('is not offered when the screen gave no handler', () => {
       const view = actionsFor(inWindow());
-      expect(keysOf(view)).not.toContain('hand-back');
+      expect(timedKeysOf(view)).not.toContain('hand-back');
     });
 
     it('is not offered once the rider has arrived at the restaurant, or later', () => {
@@ -321,7 +333,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         const view = actionsFor(inWindow({ status }), {
           onHandBack: jest.fn(),
         });
-        expect(keysOf(view)).not.toContain('hand-back');
+        expect(timedKeysOf(view)).not.toContain('hand-back');
       }
     });
   });
@@ -342,7 +354,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
           onLeaveWait,
         },
       );
-      expect(keysOf(before)).not.toContain('leave-wait');
+      expect(timedKeysOf(before)).not.toContain('leave-wait');
 
       const order = atRestaurant({ leaveFromOnPhone: NOW });
       const atLimit = actionsFor(order, { onLeaveWait });
@@ -359,7 +371,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         const view = actionsFor(atRestaurant({ leaveFromOnPhone }), {
           onLeaveWait: jest.fn(),
         });
-        expect(keysOf(view)).not.toContain('leave-wait');
+        expect(timedKeysOf(view)).not.toContain('leave-wait');
       }
     });
 
@@ -368,7 +380,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         atRestaurant({ leaveFromOnPhone: NOW - 10_000, waitingToSend: true }),
         { onLeaveWait: jest.fn() },
       );
-      expect(keysOf(view)).not.toContain('leave-wait');
+      expect(timedKeysOf(view)).not.toContain('leave-wait');
     });
 
     it('is disabled while a leave is on its way, and not otherwise', () => {
@@ -385,7 +397,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
 
     it('is not offered when the screen gave no handler', () => {
       const view = actionsFor(atRestaurant({ leaveFromOnPhone: NOW - 10_000 }));
-      expect(keysOf(view)).not.toContain('leave-wait');
+      expect(timedKeysOf(view)).not.toContain('leave-wait');
     });
 
     it('is not offered away from the restaurant, however late it is', () => {
@@ -396,7 +408,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
           job({ status, leaveFromOnPhone: NOW - 10_000 }),
           { onLeaveWait: jest.fn() },
         );
-        expect(keysOf(view)).not.toContain('leave-wait');
+        expect(timedKeysOf(view)).not.toContain('leave-wait');
       }
     });
   });
@@ -523,7 +535,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         }),
         { onHandBack: jest.fn(), onRequestRemoval: jest.fn() },
       );
-      expect(keysOf(view)).toContain('hand-back');
+      expect(timedKeysOf(view)).toContain('hand-back');
       expect(keysOf(view)).not.toContain('request-removal');
     });
 
@@ -636,7 +648,7 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
     describe('Leave, once the split’s limit has passed', () => {
       it('is not offered before the leave time', () => {
         const view = actionsFor(waiting(), both);
-        expect(keysOf(view)).not.toContain('leave-split');
+        expect(timedKeysOf(view)).not.toContain('leave-split');
       });
 
       it('is offered from the leave time, marked as the red choice, and leaves this order', () => {
@@ -654,10 +666,10 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         expect(onLeaveSplit).toHaveBeenCalledWith(order);
       });
 
-      it('is not offered while a leave is on its way', () => {
+      it('is drawn but off while a leave is on its way (spec 0086, AC-10)', () => {
         jest.setSystemTime(LEAVE_FROM_ON_PHONE + 1000);
         const view = actionsFor(waiting(), { ...both, splitBusy: true });
-        expect(keysOf(view)).not.toContain('leave-split');
+        expect(actionOf(view, 'leave-split').disabled).toBe(true);
       });
 
       it('is not offered for a request that is no longer open, however late it is', () => {
@@ -667,14 +679,14 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
             waiting({ splitRequest: request(status) }),
             both,
           );
-          expect(keysOf(view)).not.toContain('leave-split');
+          expect(timedKeysOf(view)).not.toContain('leave-split');
         }
       });
 
       it('is not offered when the screen gave no handler', () => {
         jest.setSystemTime(LEAVE_FROM_ON_PHONE + 1000);
         const view = actionsFor(waiting());
-        expect(keysOf(view)).not.toContain('leave-split');
+        expect(timedKeysOf(view)).not.toContain('leave-split');
       });
     });
 
@@ -685,14 +697,14 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
       const order = waiting({ leaveFromOnPhone: NOW - 60_000 });
 
       const early = actionsFor(order, props);
-      expect(keysOf(early)).not.toContain('leave-wait');
-      expect(keysOf(early)).not.toContain('leave-split');
+      expect(timedKeysOf(early)).not.toContain('leave-wait');
+      expect(timedKeysOf(early)).not.toContain('leave-split');
       early.unmount();
 
       jest.setSystemTime(LEAVE_FROM_ON_PHONE + 1000);
       const late = actionsFor(order, props);
-      expect(keysOf(late)).not.toContain('leave-wait');
-      expect(keysOf(late)).toContain('leave-split');
+      expect(timedKeysOf(late)).not.toContain('leave-wait');
+      expect(timedKeysOf(late)).toContain('leave-split');
       late.unmount();
 
       const refused = actionsFor(
@@ -702,8 +714,8 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         }),
         props,
       );
-      expect(keysOf(refused)).toContain('leave-wait');
-      expect(keysOf(refused)).not.toContain('leave-split');
+      expect(timedKeysOf(refused)).toContain('leave-wait');
+      expect(timedKeysOf(refused)).not.toContain('leave-split');
     });
   });
 
@@ -730,12 +742,12 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
           },
         );
         expect(keysOf(view)).toEqual([]);
-        expect(view.result.current.attention).toBe(false);
+        expect(timedKeysOf(view)).toEqual([]);
       },
     );
   });
 
-  describe('the list as a whole: exactly what the footer listed, in its order', () => {
+  describe('the list as a whole: the rows in the order of spec 0086, the timed buttons apart', () => {
     const everything = {
       onReportProduct: jest.fn(),
       onCallDispatch: jest.fn(),
@@ -753,13 +765,8 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         job({ handBackUntilOnPhone: NOW + 45_000 }),
         everything,
       );
-      expect(keysOf(view)).toEqual([
-        'here',
-        'hand-back',
-        'dispatch',
-        'chat',
-        'report',
-      ]);
+      expect(keysOf(view)).toEqual(['here', 'dispatch', 'chat', 'report']);
+      expect(timedKeysOf(view)).toEqual(['hand-back']);
     });
 
     it('on the way to the restaurant, after the hand back window', () => {
@@ -782,13 +789,13 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         everything,
       );
       expect(keysOf(view)).toEqual([
-        'leave-wait',
         'dispatch',
         'chat',
         'request-removal',
         'request-split',
         'report',
       ]);
+      expect(timedKeysOf(view)).toEqual(['leave-wait']);
     });
 
     it('on the way to the customer', () => {
@@ -821,190 +828,11 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
     it('with only the handler every job has, Report a problem is the one action', () => {
       const view = actionsFor(job({ status: OrderStatus.picked_up }));
       expect(keysOf(view)).toEqual(['report']);
-      expect(actionOf(view, 'report').tone).toBe('destructive');
+      expect(timedKeysOf(view)).toEqual([]);
     });
   });
 
-  describe('attention: what lights the dot on the ⋯ button', () => {
-    it('is on while the hand back is available', () => {
-      const view = actionsFor(job({ handBackUntilOnPhone: NOW + 45_000 }), {
-        onHandBack: jest.fn(),
-      });
-      expect(view.result.current.attention).toBe(true);
-    });
-
-    it('is on while leaving a late restaurant is available', () => {
-      const view = actionsFor(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          leaveFromOnPhone: NOW - 1000,
-        }),
-        { onLeaveWait: jest.fn() },
-      );
-      expect(view.result.current.attention).toBe(true);
-    });
-
-    it('is on while leaving an unsplit order is available', () => {
-      const view = actionsFor(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitLeaveFromOnPhone: NOW - 1000,
-        }),
-        { onLeaveSplit: jest.fn() },
-      );
-      expect(view.result.current.attention).toBe(true);
-    });
-
-    it('is on while the chat has something unread', () => {
-      const view = actionsFor(job(), {
-        onOpenChat: jest.fn(),
-        chatUnseen: true,
-      });
-      expect(view.result.current.attention).toBe(true);
-    });
-
-    it('is off for the everyday actions alone, at every step', () => {
-      for (const status of ALL_STATUSES) {
-        const view = actionsFor(job({ status }), {
-          onReportProduct: jest.fn(),
-          onCallDispatch: jest.fn(),
-          onHandBack: jest.fn(),
-          onLeaveWait: jest.fn(),
-          onRequestRemoval: jest.fn(),
-          onWithdrawRemoval: jest.fn(),
-          onRequestSplit: jest.fn(),
-          onLeaveSplit: jest.fn(),
-          onOpenChat: jest.fn(),
-          chatUnseen: false,
-        });
-        expect(view.result.current.attention).toBe(false);
-      }
-    });
-
-    it('is off for an open removal request or an open split still inside its limit', () => {
-      const view = actionsFor(
-        job({
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          removalRequest: { status: 'OPEN' },
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitLeaveFromOnPhone: NOW + 60_000,
-        } as Partial<Order>),
-        {
-          onWithdrawRemoval: jest.fn(),
-          onRequestRemoval: jest.fn(),
-          onLeaveSplit: jest.fn(),
-          onRequestSplit: jest.fn(),
-        },
-      );
-      expect(view.result.current.attention).toBe(false);
-    });
-  });
-
-  // Row 138 review: the ⋯ button's name says which kind of thing waits.
-  describe('attentionKind: what the ⋯ button tells a screen reader', () => {
-    const TIMED = [
-      [
-        'the hand back',
-        'hand-back',
-        { handBackUntilOnPhone: NOW + 45_000 },
-        { onHandBack: jest.fn() },
-      ],
-      [
-        'leaving a late restaurant',
-        'leave-wait',
-        {
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          leaveFromOnPhone: NOW - 1000,
-        },
-        { onLeaveWait: jest.fn() },
-      ],
-      [
-        'leaving an unsplit order',
-        'leave-split',
-        {
-          status: OrderStatus.courier_arrived_at_pickup_location,
-          splitRequest: { status: 'OPEN' } as SplitRequest,
-          splitLeaveFromOnPhone: NOW - 1000,
-        },
-        { onLeaveSplit: jest.fn() },
-      ],
-    ] as const;
-
-    it.each(TIMED)(
-      'is "timed" while %s is available',
-      (_name, key, overrides, props) => {
-        const view = actionsFor(job(overrides as Partial<Order>), props);
-        expect(keysOf(view)).toContain(key);
-        expect(view.result.current.attentionKind).toBe('timed');
-        expect(view.result.current.attention).toBe(true);
-      },
-    );
-
-    it.each(TIMED)(
-      'stays "timed" while %s is available and the chat is unread too',
-      (_name, key, overrides, props) => {
-        const view = actionsFor(job(overrides as Partial<Order>), {
-          ...props,
-          onOpenChat: jest.fn(),
-          chatUnseen: true,
-        });
-        expect(keysOf(view)).toContain(key);
-        expect(view.result.current.attentionKind).toBe('timed');
-        expect(view.result.current.attention).toBe(true);
-      },
-    );
-
-    it('is "unread" when only the chat has something unread', () => {
-      const view = actionsFor(job(), {
-        onOpenChat: jest.fn(),
-        onHandBack: jest.fn(),
-        onLeaveWait: jest.fn(),
-        onLeaveSplit: jest.fn(),
-        chatUnseen: true,
-      });
-      expect(view.result.current.attentionKind).toBe('unread');
-      expect(view.result.current.attention).toBe(true);
-    });
-
-    it('goes from "timed" to "unread" when the hand back window closes over an unread chat', () => {
-      const view = actionsFor(job({ handBackUntilOnPhone: NOW + 3000 }), {
-        onHandBack: jest.fn(),
-        onOpenChat: jest.fn(),
-        chatUnseen: true,
-      });
-      expect(view.result.current.attentionKind).toBe('timed');
-
-      act(() => {
-        jest.advanceTimersByTime(3000);
-      });
-
-      expect(keysOf(view)).not.toContain('hand-back');
-      expect(view.result.current.attentionKind).toBe('unread');
-    });
-
-    it('is null exactly when attention is off, at every step', () => {
-      for (const status of ALL_STATUSES) {
-        const view = actionsFor(job({ status }), {
-          onReportProduct: jest.fn(),
-          onCallDispatch: jest.fn(),
-          onHandBack: jest.fn(),
-          onLeaveWait: jest.fn(),
-          onRequestRemoval: jest.fn(),
-          onWithdrawRemoval: jest.fn(),
-          onRequestSplit: jest.fn(),
-          onLeaveSplit: jest.fn(),
-          onOpenChat: jest.fn(),
-          chatUnseen: false,
-        });
-        expect(view.result.current.attentionKind).toBeNull();
-        expect(view.result.current.attention).toBe(false);
-      }
-    });
-  });
-
-  // The footer's Leave appeared by itself when its time came, because the card's clock
-  // drew it each second. Behind the ⋯ button the hook keeps that clock itself.
+  // The hook keeps the clock itself, so a Leave button appears with no new props.
   describe('the waiting clock: Leave appears by itself, with no new props', () => {
     it('at a late restaurant, when the leave time arrives', () => {
       const view = actionsFor(
@@ -1015,19 +843,17 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         }),
         { onLeaveWait: jest.fn() },
       );
-      expect(keysOf(view)).not.toContain('leave-wait');
-      expect(view.result.current.attentionKind).toBeNull();
+      expect(timedKeysOf(view)).not.toContain('leave-wait');
 
       act(() => {
         jest.advanceTimersByTime(1000);
       });
-      expect(keysOf(view)).not.toContain('leave-wait');
+      expect(timedKeysOf(view)).not.toContain('leave-wait');
 
       act(() => {
         jest.advanceTimersByTime(1000);
       });
-      expect(keysOf(view)).toContain('leave-wait');
-      expect(view.result.current.attentionKind).toBe('timed');
+      expect(timedKeysOf(view)).toContain('leave-wait');
     });
 
     it('on an unsplit order, when its leave time arrives', () => {
@@ -1040,14 +866,12 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
         }),
         { onLeaveSplit: jest.fn() },
       );
-      expect(keysOf(view)).not.toContain('leave-split');
-      expect(view.result.current.attentionKind).toBeNull();
+      expect(timedKeysOf(view)).not.toContain('leave-split');
 
       act(() => {
         jest.advanceTimersByTime(2000);
       });
-      expect(keysOf(view)).toContain('leave-split');
-      expect(view.result.current.attentionKind).toBe('timed');
+      expect(timedKeysOf(view)).toContain('leave-split');
     });
 
     it('keeps no clock running away from the restaurant, and stops it when the card goes', () => {
@@ -1069,6 +893,163 @@ describe('useJobActions (row 138: the actions behind the ⋯ button)', () => {
       expect(jest.getTimerCount()).toBe(1);
       waiting.unmount();
       expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  // Spec 0086 (AC-10, AC-13, AC-14): what each timed button and each new row carries.
+  describe('the timed buttons (AC-10)', () => {
+    it('the split Leave is the only red one', () => {
+      const view = actionsFor(
+        job({
+          status: OrderStatus.courier_arrived_at_pickup_location,
+          splitRequest: { status: 'OPEN' } as SplitRequest,
+          splitLeaveFromOnPhone: NOW - 1000,
+        }),
+        { onLeaveSplit: jest.fn() },
+      );
+      expect(view.result.current.timed.map(a => [a.key, a.tone])).toEqual([
+        ['leave-split', 'destructive'],
+      ]);
+    });
+
+    it('Leave appears by itself when 15 minutes at the restaurant are up', () => {
+      const view = actionsFor(
+        job({
+          status: OrderStatus.courier_arrived_at_pickup_location,
+          arrivedAtOnPhone: NOW,
+          leaveFromOnPhone: NOW + 15 * 60_000,
+        }),
+        { onLeaveWait: jest.fn() },
+      );
+      act(() => {
+        jest.advanceTimersByTime(15 * 60_000 - 1000);
+      });
+      expect(timedKeysOf(view)).toEqual([]);
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(timedKeysOf(view)).toEqual(['leave-wait']);
+      expect(keysOf(view)).not.toContain('leave-wait');
+    });
+  });
+
+  describe('the rows of spec 0086 (AC-13, AC-14)', () => {
+    const rowsFor = (
+      order: Order,
+      extra: Record<string, unknown> = {},
+      navigateShown = false,
+    ) =>
+      renderHook(() =>
+        useJobActionRows({
+          order,
+          onReportIssue: jest.fn(),
+          navigateShown,
+          ...extra,
+        }),
+      ).result.current;
+    const find = (rows: ReturnType<typeof rowsFor>, key: string) =>
+      rows.find(row => row.key === key);
+
+    it("I'm here carries its second line", () => {
+      expect(find(rowsFor(job()), 'here')?.line).toBe(
+        i18n.t('translations:im_here_hint'),
+      );
+    });
+
+    it('Navigate is a row only while the panel has no Navigate button, and navigates this order', () => {
+      const onNavigate = jest.fn();
+      const order = job();
+      find(rowsFor(order, { onNavigate }), 'navigate')?.onPress();
+      expect(onNavigate).toHaveBeenCalledWith(order);
+      expect(
+        find(rowsFor(order, { onNavigate }, true), 'navigate'),
+      ).toBeUndefined();
+    });
+
+    it('Items is a row with the counts, only when the panel hands the sheet over', () => {
+      const onItems = jest.fn();
+      const row = find(
+        rowsFor(job(), { onItems, itemsLine: '3 items · 1 drink' }),
+        'items',
+      );
+      expect(row?.line).toBe('3 items · 1 drink');
+      row?.onPress();
+      expect(onItems).toHaveBeenCalledTimes(1);
+      expect(find(rowsFor(job()), 'items')).toBeUndefined();
+    });
+
+    it.each(ALL_STATUSES.slice(0, 6))(
+      'Call the restaurant is offered at %s while the job has its number, by name',
+      status => {
+        const onCallRestaurant = jest.fn();
+        const order = job({ status, pickupPhoneNumber: '+302421000000' });
+        const row = find(
+          rowsFor(order, { onCallRestaurant }),
+          'call-restaurant',
+        );
+        expect(row?.label).toBe(i18n.t('translations:call_restaurant'));
+        expect(row?.line).toBe('Acropolis Grill');
+        row?.onPress();
+        expect(onCallRestaurant).toHaveBeenCalledWith(order);
+      },
+    );
+
+    it('Call the restaurant adds when the rider picked up on this phone', () => {
+      // 10:41 UTC in January is 12:41 in Athens.
+      setPickedUpAt('del-actions-1', Date.UTC(2027, 0, 15, 10, 41));
+      const row = find(
+        rowsFor(
+          job({
+            status: OrderStatus.picked_up,
+            pickupPhoneNumber: '+302421000000',
+          }),
+          { onCallRestaurant: jest.fn() },
+        ),
+        'call-restaurant',
+      );
+      expect(row?.line).toBe('Acropolis Grill · picked up 12:41');
+      clearPickedUpTimes();
+    });
+
+    it('Call the restaurant is left out with no number', () => {
+      expect(
+        find(
+          rowsFor(job(), { onCallRestaurant: jest.fn() }),
+          'call-restaurant',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('Withdraw request says "Waiting for dispatch" under it', () => {
+      const row = find(
+        rowsFor(job({ removalRequest: { status: 'OPEN' } } as Partial<Order>), {
+          onWithdrawRemoval: jest.fn(),
+        }),
+        'withdraw-removal',
+      );
+      expect(row?.line).toBe(i18n.t('translations:removal_waiting'));
+    });
+
+    it('Pin wrong? is at the door only, while not moved and not moving', () => {
+      const onMovePin = jest.fn();
+      const door = OrderStatus.courier_arrived_at_dropoff_location;
+      const order = job({ status: door });
+      find(rowsFor(order, { onMovePin }), 'move-pin')?.onPress();
+      expect(onMovePin).toHaveBeenCalledWith(order);
+      const without = [
+        rowsFor(order, { onMovePin, movingPin: true }),
+        rowsFor(
+          job({
+            status: door,
+            dropoffPointCorrectedAt: '2027-01-15T10:00:00Z',
+          } as Partial<Order>),
+          { onMovePin },
+        ),
+        rowsFor(job({ status: OrderStatus.on_the_way }), { onMovePin }),
+      ];
+      for (const rows of without) {
+        expect(find(rows, 'move-pin')).toBeUndefined();
+      }
     });
   });
 });

@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
+
 import { renderHook, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -20,7 +21,7 @@ import '@app/localization/i18n';
 describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
   let queryClient: QueryClient;
   let invalidateSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let consoleLogSpy: jest.SpyInstance;
   let moveDropoffPinSpy: jest.SpyInstance;
 
@@ -47,13 +48,20 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert');
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     moveDropoffPinSpy = jest.spyOn(services.orderService, 'moveDropoffPin');
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     consoleLogSpy.mockRestore();
     moveDropoffPinSpy.mockRestore();
   });
@@ -112,18 +120,18 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
         "Move the customer's pin to where you stand now? The restaurant's saved customer is updated for next time.",
       );
       expect(buttons).toHaveLength(2);
-      expect(buttons[0]).toEqual({ text: 'Cancel', style: 'cancel' });
-      expect(buttons[1].text).toBe('Move pin');
-      expect(typeof buttons[1].onPress).toBe('function');
+      expect(buttons[1]).toEqual({ text: 'Cancel', tone: 'cancel' });
+      expect(buttons[0].text).toBe('Move pin');
+      expect(typeof buttons[0].onPress).toBe('function');
 
       // GPS location was NOT read on initial tap
       expect(Geolocation.getCurrentPosition).not.toHaveBeenCalled();
       expect(moveDropoffPinSpy).not.toHaveBeenCalled();
 
       // Cancel button does nothing
-      if (buttons[0].onPress) {
+      if (buttons[1].onPress) {
         act(() => {
-          buttons[0].onPress();
+          buttons[1].onPress();
         });
       }
       expect(Geolocation.getCurrentPosition).not.toHaveBeenCalled();
@@ -146,7 +154,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(PIN_FIX_TIMEOUT_MS).toBe(15000);
@@ -177,7 +185,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(alertSpy).toHaveBeenCalledTimes(2);
@@ -218,7 +226,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
         const buttons = alertSpy.mock.calls[0][2];
         await act(async () => {
-          buttons[1].onPress();
+          buttons[0].onPress();
         });
 
         expect(alertSpy).toHaveBeenCalledTimes(2);
@@ -258,7 +266,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(moveDropoffPinSpy).toHaveBeenCalledTimes(1);
@@ -307,7 +315,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
         const buttons = alertSpy.mock.calls[0][2];
         await act(async () => {
-          buttons[1].onPress();
+          buttons[0].onPress();
         });
 
         expect(moveDropoffPinSpy).toHaveBeenCalledWith({
@@ -353,7 +361,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(alertSpy).toHaveBeenLastCalledWith(
@@ -406,7 +414,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(alertSpy).toHaveBeenLastCalledWith(
@@ -453,7 +461,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(alertSpy).toHaveBeenLastCalledWith(
@@ -504,7 +512,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       // Spec 0016 AC-8 & ruling: 5xx text is NEVER shown to the rider
@@ -541,7 +549,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
       const buttons = alertSpy.mock.calls[0][2];
       // 2. Rider confirms: send starts and sets movingId
       act(() => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
       expect(result.current.movingId).toBe(mockOrder.id);
 
@@ -581,7 +589,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
       });
 
       const buttons = alertSpy.mock.calls[0][2];
-      const confirmOnPress = buttons[1].onPress;
+      const confirmOnPress = buttons[0].onPress;
 
       // Rider taps confirm twice in the same microtask (e.g. fast double-tap on dialog)
       act(() => {
@@ -644,7 +652,7 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
       const buttons = alertSpy.mock.calls[0][2];
       await act(async () => {
-        buttons[1].onPress();
+        buttons[0].onPress();
       });
 
       expect(consoleLogSpy).toHaveBeenCalled();

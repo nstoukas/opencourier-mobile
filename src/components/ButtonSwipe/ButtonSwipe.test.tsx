@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Dimensions, StyleSheet } from 'react-native';
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { PanGestureHandler } from 'react-native-gesture-handler';
 import * as Reanimated from 'react-native-reanimated';
 import ButtonSwipe from './ButtonSwipe';
@@ -111,6 +111,41 @@ describe('ButtonSwipe (spec 0084 AC-8, spec 0018, row 217)', () => {
     expect(queryByTestId('button-swipe-knob')).toBeNull();
     expect(queryByText('Slide to go online')).toBeNull();
   });
+
+  // Spec 0086 (AC-3): a screen reader cannot drag; the same component is "Go online".
+  it.each([
+    ['on', true, false, 1],
+    ['off', false, false, 0],
+    ['loading', true, true, 0],
+  ])(
+    'for a screen reader, %s: a button with its word, and its double tap does the step only while it can',
+    (_name, enabled, isLoading, times) => {
+      const onSwiped = jest.fn();
+      const { getByRole } = render(
+        <ButtonSwipe
+          isSwiped={false}
+          onSwiped={onSwiped}
+          enabled={enabled}
+          title="Slide to go online"
+          isLoading={isLoading}
+        />,
+      );
+      const button = getByRole('button', { name: 'Slide to go online' });
+      expect(button.props.accessibilityState).toEqual({
+        disabled: !enabled,
+        busy: isLoading,
+      });
+      fireEvent(button, 'accessibilityAction', {
+        nativeEvent: { actionName: 'activate' },
+      });
+      expect(onSwiped).toHaveBeenCalledTimes(times);
+      // No other action does the step.
+      fireEvent(button, 'accessibilityAction', {
+        nativeEvent: { actionName: 'longpress' },
+      });
+      expect(onSwiped).toHaveBeenCalledTimes(times);
+    },
+  );
 
   it('Critical scenario (AC-8): swipe let go at 80% springs back, at 85% and 86% it counts, and a tap does nothing', () => {
     let capturedHandlers: any = null;

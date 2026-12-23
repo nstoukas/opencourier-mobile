@@ -9,7 +9,26 @@ import {
   jobEditMarksFor,
   markJobEdited,
 } from '@app/services/jobEdits/jobEditMarks';
-import { InProgressCell } from './InProgressCell';
+import { InProgressCell as Panel } from './InProgressCell';
+
+jest.mock('@app/hooks/useOrder', () => () => ({ imHere: jest.fn() }));
+
+// The panel takes the job's handlers in one object (spec 0086); these tests name them one by one.
+const InProgressCell = ({
+  order,
+  onCallCustomer = jest.fn(),
+  onTextCustomer = jest.fn(),
+  addressNotesFor,
+  ...handlers
+}: Record<string, any>) => (
+  <Panel
+    order={order}
+    onCallCustomer={onCallCustomer}
+    onTextCustomer={onTextCustomer}
+    addressNotesFor={addressNotesFor}
+    jobActions={{ order, onReportIssue: jest.fn(), ...handlers }}
+  />
+);
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -63,37 +82,47 @@ describe('InProgressCell job edited line (row 164, AC-1, AC-5)', () => {
     OrderStatus.accepted,
     OrderStatus.dispatched,
     OrderStatus.courier_arrived_at_pickup_location,
-  ])('shows "Restaurant changed: notes, times" in pickup stage (%s)', status => {
-    markJobEdited({
-      deliveryId,
-      restaurantName: 'R73 Kitchen',
-      changed: ['NOTES', 'TIMES'],
-      editedAt: '2026-11-25T14:00:00.000Z',
-    });
+  ])(
+    'shows "Restaurant changed: notes, times" in pickup stage (%s)',
+    status => {
+      markJobEdited({
+        deliveryId,
+        restaurantName: 'R73 Kitchen',
+        changed: ['NOTES', 'TIMES'],
+        editedAt: '2026-11-25T14:00:00.000Z',
+      });
 
-    const screen = render(<InProgressCell {...props} order={order(status)} />);
-    expect(screen.getByTestId('job-edited-line').props.children).toBe(
-      'Restaurant changed: notes, times',
-    );
-  });
+      const screen = render(
+        <InProgressCell {...props} order={order(status)} />,
+      );
+      expect(screen.getByTestId('job-edited-line').props.children).toBe(
+        'Restaurant changed: notes, times',
+      );
+    },
+  );
 
   it.each([
     OrderStatus.picked_up,
     OrderStatus.on_the_way,
     OrderStatus.courier_arrived_at_dropoff_location,
-  ])('shows "Restaurant changed: notes, times" in dropoff stage (%s)', status => {
-    markJobEdited({
-      deliveryId,
-      restaurantName: 'R73 Kitchen',
-      changed: ['NOTES', 'TIMES'],
-      editedAt: '2026-11-25T14:00:00.000Z',
-    });
+  ])(
+    'shows "Restaurant changed: notes, times" in dropoff stage (%s)',
+    status => {
+      markJobEdited({
+        deliveryId,
+        restaurantName: 'R73 Kitchen',
+        changed: ['NOTES', 'TIMES'],
+        editedAt: '2026-11-25T14:00:00.000Z',
+      });
 
-    const screen = render(<InProgressCell {...props} order={order(status)} />);
-    expect(screen.getByTestId('job-edited-line').props.children).toBe(
-      'Restaurant changed: notes, times',
-    );
-  });
+      const screen = render(
+        <InProgressCell {...props} order={order(status)} />,
+      );
+      expect(screen.getByTestId('job-edited-line').props.children).toBe(
+        'Restaurant changed: notes, times',
+      );
+    },
+  );
 
   it('shows Greek text when language is el', async () => {
     await i18n.changeLanguage('el');

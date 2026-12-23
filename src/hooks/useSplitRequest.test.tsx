@@ -1,5 +1,5 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -25,7 +25,7 @@ import {
 // split in time. Online only: sent once, and a send already on its way ignores a tap.
 describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
   let queryClient: QueryClient;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let consoleLogSpy: jest.SpyInstance;
 
   const created: SplitRequest = {
@@ -85,12 +85,19 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     consoleLogSpy.mockRestore();
     jest.restoreAllMocks();
     queryClient?.clear();
@@ -430,8 +437,8 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         i18n.t('translations:split_leave_body'),
       );
       expect(lastAlertButtons().map(button => button.text)).toEqual([
-        i18n.t('translations:split_leave_keep'),
         i18n.t('translations:split_leave_confirm'),
+        i18n.t('translations:split_leave_keep'),
       ]);
       await settle();
       expect(leaveSpy).not.toHaveBeenCalled();
@@ -454,7 +461,7 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         result.current(job('del-A'));
       });
       act(() => {
-        lastAlertButtons()[0]?.onPress?.();
+        lastAlertButtons()[1]?.onPress?.();
       });
 
       await settle();
@@ -481,7 +488,7 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         result.current(job('del-A'));
       });
       act(() => {
-        lastAlertButtons()[1]?.onPress?.();
+        lastAlertButtons()[0]?.onPress?.();
       });
 
       await waitFor(() => expect(leaveSpy).toHaveBeenCalledTimes(1));
@@ -527,7 +534,7 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         result.current(job('del-A'));
       });
       act(() => {
-        lastAlertButtons()[1]?.onPress?.();
+        lastAlertButtons()[0]?.onPress?.();
       });
 
       await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(2));
@@ -548,7 +555,7 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         result.current(job('del-A'));
       });
       act(() => {
-        lastAlertButtons()[1]?.onPress?.();
+        lastAlertButtons()[0]?.onPress?.();
       });
 
       await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(2));
@@ -574,7 +581,7 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       act(() => {
         result.current(job('del-A'));
       });
-      const confirm = lastAlertButtons()[1]?.onPress;
+      const confirm = lastAlertButtons()[0]?.onPress;
       act(() => {
         confirm?.();
       });

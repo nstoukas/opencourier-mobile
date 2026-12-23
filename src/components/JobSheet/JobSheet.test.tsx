@@ -47,7 +47,7 @@ describe('JobSheet (spec 0021)', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  describe('Row 217: live window height cap (60% of window height)', () => {
+  describe('Row 217: live window height cap (spec 0086, AC-13: 88% of window height)', () => {
     const initialWindow = Dimensions.get('window');
     const initialScreen = Dimensions.get('screen');
 
@@ -64,11 +64,11 @@ describe('JobSheet (spec 0021)', () => {
       });
     };
 
-    it('updates ScrollView maxHeight to 60% of window height when the window resizes', () => {
-      // Start sideways (height 390 -> maxHeight 234).
+    it("updates the sheet's maxHeight to 88% of window height when the window resizes", () => {
+      // Start sideways.
       setWindowSize(844, 390);
 
-      const { UNSAFE_getByType, unmount } = render(
+      const { getByTestId, UNSAFE_getByType, unmount } = render(
         <JobSheet
           visible={true}
           title="Order items"
@@ -79,17 +79,22 @@ describe('JobSheet (spec 0021)', () => {
       );
 
       const scrollMaxHeight = () =>
-        StyleSheet.flatten(UNSAFE_getByType(ScrollView).props.style).maxHeight;
+        StyleSheet.flatten(getByTestId('job-sheet').props.style).maxHeight;
+      // The list gives way, so the title and its cross stay.
+      const scroll = StyleSheet.flatten(
+        UNSAFE_getByType(ScrollView).props.style,
+      );
+      expect([scroll.flexGrow, scroll.flexShrink]).toEqual([0, 1]);
 
-      expect(scrollMaxHeight()).toBeCloseTo(390 * 0.6);
+      expect(scrollMaxHeight()).toBeCloseTo(390 * 0.88);
 
-      // Rotate upright (height 844 -> maxHeight 506.4).
+      // Rotate upright.
       setWindowSize(390, 844);
-      expect(scrollMaxHeight()).toBeCloseTo(844 * 0.6);
+      expect(scrollMaxHeight()).toBeCloseTo(844 * 0.88);
 
-      // Shorter window (height 500 -> maxHeight 300).
+      // Shorter window.
       setWindowSize(390, 500);
-      expect(scrollMaxHeight()).toBeCloseTo(500 * 0.6);
+      expect(scrollMaxHeight()).toBeCloseTo(500 * 0.88);
 
       unmount();
     });

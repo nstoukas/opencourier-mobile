@@ -4,7 +4,26 @@ import '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
 import { JobNotesLine } from '@app/components/JobNotesLine/JobNotesLine';
-import { InProgressCell } from './InProgressCell';
+import { InProgressCell as Panel } from './InProgressCell';
+
+jest.mock('@app/hooks/useOrder', () => () => ({ imHere: jest.fn() }));
+
+// The panel takes the job's handlers in one object (spec 0086); these tests name them one by one.
+const InProgressCell = ({
+  order,
+  onCallCustomer = jest.fn(),
+  onTextCustomer = jest.fn(),
+  addressNotesFor,
+  ...handlers
+}: Record<string, any>) => (
+  <Panel
+    order={order}
+    onCallCustomer={onCallCustomer}
+    onTextCustomer={onTextCustomer}
+    addressNotesFor={addressNotesFor}
+    jobActions={{ order, onReportIssue: jest.fn(), ...handlers }}
+  />
+);
 
 // Mock JobNotesLine to inspect the props passed to it
 jest.mock('@app/components/JobNotesLine/JobNotesLine', () => ({

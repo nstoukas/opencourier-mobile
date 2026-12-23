@@ -1,4 +1,5 @@
-import { Alert, AppState, PermissionsAndroid, Platform } from 'react-native';
+import * as dialog from '@app/services/dialog';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import notifee from '@notifee/react-native';
 import '@app/localization/i18n';
@@ -22,7 +23,7 @@ const flushMicrotasks = async () => {
 describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () => {
   const originalOS = Platform.OS;
   const originalVersion = Platform.Version;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let appStateListeners: Array<(state: string) => void> = [];
 
   beforeEach(async () => {
@@ -65,7 +66,14 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       .spyOn(PermissionsAndroid, 'request')
       .mockResolvedValue('granted' as any);
 
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
   });
 
   afterEach(() => {
@@ -76,7 +84,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       configurable: true,
       writable: true,
     });
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
   });
 
   const triggerAppState = (state: string) => {
@@ -109,7 +117,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       expect(buttonTexts).toContain('Turn sound on');
 
       // Dismiss / answer dialog
-      buttons[0].onPress();
+      buttons[1].onPress();
       await promise;
     });
 
@@ -127,7 +135,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
         'Your phone is on silent. You may miss offers.',
       );
 
-      alertSpy.mock.calls[0][2][0].onPress();
+      alertSpy.mock.calls[0][2][1].onPress();
       await promise;
     });
 
@@ -145,7 +153,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
         'Your phone is on silent. You may miss offers.',
       );
 
-      alertSpy.mock.calls[0][2][0].onPress();
+      alertSpy.mock.calls[0][2][1].onPress();
       await promise;
     });
 
@@ -229,7 +237,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       expect(buttonTexts).toContain('Open settings');
 
       // Dismiss dialog
-      buttons[0].onPress();
+      buttons[1].onPress();
       await promise;
 
       // Recorded flag in AsyncStorage
@@ -454,7 +462,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       expect(buttonTexts).toContain('Turn on notifications');
 
       // Dismiss dialog
-      buttons[0].onPress();
+      buttons[1].onPress();
       await promise;
     });
 
@@ -534,7 +542,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       expect(alertSpy.mock.calls[0][0]).toBe('Notifications are off');
 
       // Rider answers first question
-      alertSpy.mock.calls[0][2][0].onPress();
+      alertSpy.mock.calls[0][2][1].onPress();
       await flushMicrotasks();
 
       // Second question is phone silent warning
@@ -544,7 +552,7 @@ describe('goOnlineChecks (spec 0003, AC-8, AC-9, Decisions 58.22, 58.23)', () =>
       );
 
       // Rider answers second question
-      alertSpy.mock.calls[1][2][0].onPress();
+      alertSpy.mock.calls[1][2][1].onPress();
       await promise;
     });
   });

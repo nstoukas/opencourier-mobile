@@ -6,6 +6,7 @@ import { User, UserStatus } from '@app/types/types';
 import { OrderSetting } from '@app/types/enums';
 import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import * as locationForOnline from '@app/services/locationForOnline';
+import * as goOnlineChecks from '@app/services/offerPush/goOnlineChecks';
 import '@app/localization/i18n';
 
 let mockIsFocused = true;
@@ -133,5 +134,37 @@ describe('Home screen going Online gate (spec 0039, AC-16)', () => {
     });
 
     expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Online);
+  });
+
+  // Spec 0086 (AC-19): logout swaps Home away while a question of the going Online checks is open.
+  it('a rider who logged out while the questions were open is not set Online', async () => {
+    jest
+      .spyOn(locationForOnline, 'confirmLocationForOnline')
+      .mockResolvedValue(true);
+    let answer!: () => void;
+    const checks = jest
+      .spyOn(goOnlineChecks, 'prepareToGoOnline')
+      .mockReturnValue(
+        new Promise<void>(resolve => {
+          answer = resolve;
+        }),
+      );
+
+    const view = renderHome();
+    const homeCard = screen.UNSAFE_getByType(HomeCard);
+    let going!: Promise<void>;
+    await act(async () => {
+      going = homeCard.props.onGoOnline(true);
+    });
+    expect(checks).toHaveBeenCalled();
+
+    view.unmount();
+    await act(async () => {
+      answer();
+      await going;
+    });
+
+    expect(mockUpdateStatus).not.toHaveBeenCalled();
+    checks.mockRestore();
   });
 });

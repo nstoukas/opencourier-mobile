@@ -12,7 +12,6 @@ import {
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MapView from 'react-native-maps';
-import ActionSheet from 'react-native-action-sheet';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { HomeScreen } from './Home';
@@ -27,7 +26,6 @@ import { StackStopList } from '@app/components/StackStopList/StackStopList';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
 import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
-import { JobActionsButton } from '@app/components/JobActionsButton/JobActionsButton';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
 import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
 import { DrawerScreens } from '@app/navigation/drawer/types';
@@ -664,7 +662,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(openURLSpy).toHaveBeenCalledWith('tel:444555666');
 
       await act(async () => {
-        cell.props.onCallRestaurant(mockJob);
+        cell.props.jobActions.onCallRestaurant(mockJob);
       });
       expect(openURLSpy).toHaveBeenCalledWith('tel:111222333');
     });
@@ -672,7 +670,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     it('wires onCallDispatch when dispatchPhoneNumber is set', async () => {
       const { UNSAFE_getByType } = renderHome();
 
-      const footer = UNSAFE_getByType(JobActionsButton);
+      const footer = UNSAFE_getByType(JobFooter);
       expect(footer.props.onCallDispatch).toBeDefined();
 
       await act(async () => {
@@ -684,7 +682,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     it('wires onReportProduct to navigate to ReportProduct screen with the order (spec 0032, AC-9)', async () => {
       const { UNSAFE_getByType } = renderHome();
 
-      const footer = UNSAFE_getByType(JobActionsButton);
+      const footer = UNSAFE_getByType(JobFooter);
       expect(footer.props.onReportProduct).toBeDefined();
 
       await act(async () => {
@@ -698,7 +696,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     it('wires onReportIssue to navigate to ReportIssue screen with the order', async () => {
       const { UNSAFE_getByType } = renderHome();
 
-      const footer = UNSAFE_getByType(JobActionsButton);
+      const footer = UNSAFE_getByType(JobFooter);
       expect(footer.props.onReportIssue).toBeDefined();
 
       await act(async () => {
@@ -709,20 +707,18 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       });
     });
 
-    it('wires onLeaveWait and leavingWait to the ⋯ button, and leavingWait to JobFooter (spec 0033, AC-6)', () => {
+    it('wires onLeaveWait and leavingWait to the job’s actions (spec 0033, AC-6)', () => {
       const { UNSAFE_getByType } = renderHome();
 
-      const footer = UNSAFE_getByType(JobActionsButton);
+      const footer = UNSAFE_getByType(JobFooter);
       expect(footer.props.onLeaveWait).toBeDefined();
       expect(footer.props.leavingWait).toBe(false);
-      // The swipe still waits while a leave is on its way.
-      expect(UNSAFE_getByType(JobFooter).props.leavingWait).toBe(false);
     });
 
-    it('wires the hand back and the split to the ⋯ button (spec 0020, spec 0047)', async () => {
+    it('wires the hand back and the split to the job’s actions (spec 0020, spec 0047)', async () => {
       const { UNSAFE_getByType } = renderHome();
 
-      const actions = UNSAFE_getByType(JobActionsButton);
+      const actions = UNSAFE_getByType(JobFooter);
       expect(typeof actions.props.onHandBack).toBe('function');
       expect(actions.props.handingBack).toBe(false);
       expect(typeof actions.props.onLeaveSplit).toBe('function');
@@ -736,27 +732,21 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       });
     });
 
-    // Row 138: the actions sit behind one ⋯ button on the card, beside the address;
-    // the footer under the card keeps the swipe only.
-    it('draws the ⋯ button for the shown job inside the job card, and gives the footer no action', () => {
+    // Row 138 and spec 0086: the actions sit behind one ⋯ button on the panel; the footer under it
+    // takes the same job actions, for the timed buttons and the swipe.
+    it('draws the ⋯ button for the shown job inside the job panel, and gives panel and footer the same actions', () => {
       const { UNSAFE_getByType, getByTestId, queryByTestId } = renderHome();
 
       const cell = UNSAFE_getByType(InProgressCell);
-      expect(cell.props.actionsButton).toBeTruthy();
-      expect(cell.props.actionsButton.type).toBe(JobActionsButton);
-      expect(UNSAFE_getByType(JobActionsButton).props.order.id).toBe(
-        cell.props.order.id,
+      const footer = UNSAFE_getByType(JobFooter);
+      expect(footer.props.order.id).toBe(cell.props.order.id);
+      expect(Object.keys(footer.props).sort()).toEqual(
+        Object.keys(cell.props.jobActions).sort(),
       );
       expect(getByTestId('job-actions-button')).toBeTruthy();
-      // Closed until tapped: no action is on screen.
+      // Closed until tapped: no row is on screen.
       expect(queryByTestId('job-actions-sheet')).toBeNull();
       expect(queryByTestId(/^job-action-/)).toBeNull();
-
-      const footer = UNSAFE_getByType(JobFooter);
-      expect(Object.keys(footer.props).sort()).toEqual([
-        'leavingWait',
-        'order',
-      ]);
       expect(
         within(getByTestId('job-footer')).queryByTestId('job-actions-button'),
       ).toBeNull();
@@ -772,11 +762,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       ).toBeTruthy();
 
       await act(async () => {
-        fireEvent.press(
-          within(getByTestId('job-action-report')).getByText(
-            i18n.t('translations:report_issue'),
-          ),
-        );
+        fireEvent.press(getByTestId('job-action-report'));
       });
 
       expect(mockNav.navigate).toHaveBeenCalledWith(MainScreens.ReportIssue, {
@@ -785,28 +771,16 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(queryByTestId('job-actions-sheet')).toBeNull();
     });
 
-    it('shows preset messages via ActionSheet for onTextCustomer', async () => {
+    it('opens the phone’s message app with the ready text the panel picked (AC-16)', async () => {
       const { UNSAFE_getByType } = renderHome();
 
       const cell = UNSAFE_getByType(InProgressCell);
       await act(async () => {
-        cell.props.onTextCustomer!(mockJob);
-      });
-
-      expect(ActionSheet.showActionSheetWithOptions).toHaveBeenCalled();
-      const [config, onSelect] = (
-        ActionSheet.showActionSheetWithOptions as jest.Mock
-      ).mock.calls[0];
-
-      expect(config.title).toBe(i18n.t('translations:text_customer_title'));
-
-      // Select preset 0
-      await act(async () => {
-        onSelect(0);
+        cell.props.onTextCustomer(mockJob, CUSTOMER_SMS_PRESETS[0].body);
       });
 
       expect(openURLSpy).toHaveBeenCalledWith(
-        smsUrl(mockJob.dropoffPhoneNumber!, CUSTOMER_SMS_PRESETS[0].body),
+        smsUrl('444555666', CUSTOMER_SMS_PRESETS[0].body),
       );
     });
   });
@@ -1109,7 +1083,7 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       unmount();
     });
 
-    it('renders StackStopList above the active job card when rider holds a stacked job', () => {
+    it('shows the next stop’s panel first, then the list of all stops, with that order’s swipe (spec 0086, AC-11)', () => {
       mockHomeOrders.dataSourceNew = [];
       mockHomeOrders.dataSourceInProgress = [stackJobA, stackJobB];
       mockHomeOrders.serverInProgress = [stackJobA, stackJobB];
@@ -1117,8 +1091,23 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       const { getByTestId, UNSAFE_getByType, unmount } = renderHome();
 
       expect(getByTestId('stack-job')).toBeTruthy();
-      expect(UNSAFE_getByType(StackStopList)).toBeTruthy();
-      expect(UNSAFE_getByType(InProgressCell)).toBeTruthy();
+      const list = UNSAFE_getByType(StackStopList);
+      const cell = UNSAFE_getByType(InProgressCell);
+      const drawn = getByTestId('stack-job').findAll(
+        node => node.type === InProgressCell || node.type === StackStopList,
+      );
+      expect(drawn.map(node => node.type)).toEqual([
+        InProgressCell,
+        StackStopList,
+      ]);
+      expect(list.props.orders.map((o: Order) => o.id)).toContain(
+        cell.props.order.id,
+      );
+      // ⋯ and the swipe act on the next stop's order.
+      expect(cell.props.isOneOfTwo).toBe(true);
+      expect(UNSAFE_getByType(JobFooter).props.order.id).toBe(
+        cell.props.order.id,
+      );
       unmount();
     });
 

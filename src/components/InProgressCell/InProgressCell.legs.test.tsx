@@ -6,7 +6,26 @@ import '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
 import { clearPickedUpTimes } from '@app/services/pickupTimes';
-import { InProgressCell } from './InProgressCell';
+import { InProgressCell as Panel } from './InProgressCell';
+
+jest.mock('@app/hooks/useOrder', () => () => ({ imHere: jest.fn() }));
+
+// The panel takes the job's handlers in one object (spec 0086); these tests name them one by one.
+const InProgressCell = ({
+  order,
+  onCallCustomer = jest.fn(),
+  onTextCustomer = jest.fn(),
+  addressNotesFor,
+  ...handlers
+}: Record<string, any>) => (
+  <Panel
+    order={order}
+    onCallCustomer={onCallCustomer}
+    onTextCustomer={onTextCustomer}
+    addressNotesFor={addressNotesFor}
+    jobActions={{ order, onReportIssue: jest.fn(), ...handlers }}
+  />
+);
 
 describe('InProgressCell leg line (spec 0046, AC-7)', () => {
   const job: Order = {
@@ -50,33 +69,40 @@ describe('InProgressCell leg line (spec 0046, AC-7)', () => {
     clearPickedUpTimes();
   });
 
-  it.each(HELD_STEPS)('shows "Leg 2 of 3" at %s', status => {
-    const { getByTestId, unmount } = render(
+  // After the pickup the leg has a line of its own; before it, it ends the line with the box size
+  // (spec 0086, AC-4 to AC-6).
+  it.each(HELD_STEPS)('shows "Leg 2 of 3" once at %s', status => {
+    const { getAllByText, unmount } = render(
       <InProgressCell
         order={{ ...job, status, legNumber: 2, legCount: 3 } as Order}
         {...handlers}
       />,
     );
 
-    expect(getByTestId('job-leg').props.children).toBe('Leg 2 of 3');
+    expect(getAllByText(/Leg 2 of 3/)).toHaveLength(1);
     unmount();
   });
 
-  it.each(HELD_STEPS)('shows no leg line for a single delivery at %s', status => {
-    const { queryByTestId, unmount } = render(
-      <InProgressCell
-        order={{ ...job, status, legNumber: null, legCount: null } as Order}
-        {...handlers}
-      />,
-    );
+  it.each(HELD_STEPS)(
+    'shows no leg line for a single delivery at %s',
+    status => {
+      const { queryByText, unmount } = render(
+        <InProgressCell
+          order={{ ...job, status, legNumber: null, legCount: null } as Order}
+          {...handlers}
+        />,
+      );
 
-    expect(queryByTestId('job-leg')).toBeNull();
-    unmount();
-  });
+      expect(queryByText(/Leg \d/)).toBeNull();
+      unmount();
+    },
+  );
 
   it('shows no leg line from a server that sends no legs', () => {
-    const { queryByTestId } = render(<InProgressCell order={job} {...handlers} />);
+    const { queryByText } = render(
+      <InProgressCell order={job} {...handlers} />,
+    );
 
-    expect(queryByTestId('job-leg')).toBeNull();
+    expect(queryByText(/Leg \d/)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
+
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -27,7 +28,7 @@ jest.mock('@app/services/heldArrivals', () => ({
 
 describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
   let queryClient: QueryClient;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let handBackSpy: jest.SpyInstance;
   let getInProgressOrdersSpy: jest.SpyInstance;
 
@@ -51,7 +52,14 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     endHandBack(mockOrder.id);
-    alertSpy = jest.spyOn(Alert, 'alert');
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     handBackSpy = jest
       .spyOn(services.orderService, 'handBack')
       .mockResolvedValue({ status: 'ASSIGNING_COURIER' });
@@ -62,7 +70,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     handBackSpy.mockRestore();
     getInProgressOrdersSpy.mockRestore();
   });
@@ -137,7 +145,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
         'Give this order back?',
         'It goes to another rider. No cost to you.',
         expect.arrayContaining([
-          expect.objectContaining({ text: 'Keep it', style: 'cancel' }),
+          expect.objectContaining({ text: 'Keep it', tone: 'cancel' }),
           expect.objectContaining({ text: 'Give it back' }),
         ]),
       );
@@ -249,7 +257,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
 
       // Shows server's sentence
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         'You are at the restaurant. Report an issue or call dispatch to give this order back.',
       );
 
@@ -290,7 +298,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         'This order is no longer yours. Check your jobs.',
       );
     });
@@ -328,7 +336,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       });
 
       expect(alertSpy).toHaveBeenCalledWith(
-        '',
+        undefined,
         'No connection. Try again when you have signal.',
       );
     });
@@ -591,7 +599,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         'No connection. Try again when you have signal.',
       );
 
@@ -635,16 +643,16 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         'No connection. Check your jobs when you have signal.',
       );
       // Never shows a failure sentence when the outcome is unknown.
       expect(alertSpy).not.toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_no_connection'),
       );
       expect(alertSpy).not.toHaveBeenCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_failed'),
       );
 
@@ -687,7 +695,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
         await triggerHandBackAndWait(result, invalidateSpy);
 
         expect(alertSpy).toHaveBeenLastCalledWith(
-          '',
+          undefined,
           'Δεν υπάρχει σύνδεση. Ελέγξτε τις παραγγελίες σας όταν έχετε σήμα.',
         );
       } finally {
@@ -764,7 +772,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
         await triggerHandBackAndWait(result, invalidateSpy);
 
         expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
-        expect(alertSpy).toHaveBeenLastCalledWith('', expectedAlert);
+        expect(alertSpy).toHaveBeenLastCalledWith(undefined, expectedAlert);
         expect(dropWaitingSteps).not.toHaveBeenCalled();
         expect(dropHeldArrival).not.toHaveBeenCalled();
         expect(
@@ -852,7 +860,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(getInProgressOrdersSpy).toHaveBeenCalledTimes(1);
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_failed'),
       );
       expect(dropWaitingSteps).not.toHaveBeenCalled();
@@ -891,7 +899,7 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(getInProgressOrdersSpy).not.toHaveBeenCalled();
       expect(alertSpy).toHaveBeenCalledTimes(2);
       expect(alertSpy).toHaveBeenLastCalledWith(
-        '',
+        undefined,
         i18n.t('translations:hand_back_failed'),
       );
       expect(dropWaitingSteps).not.toHaveBeenCalled();

@@ -1,5 +1,6 @@
+import * as dialog from '@app/services/dialog';
 import { renderHook, act } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+
 import '@app/localization/i18n';
 import { Order } from '@app/types/types';
 import { OrderStatus } from '@app/types/enums';
@@ -21,7 +22,7 @@ jest.mock('./useUser', () => () => ({
 describe('useOrder (spec 0009, spec 0021, AC-3, AC-5, AC-12)', () => {
   let addJobStepsSpy: jest.SpyInstance;
   let consoleLogSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let findHeldSpy: jest.SpyInstance;
   let dropHeldSpy: jest.SpyInstance;
 
@@ -45,13 +46,20 @@ describe('useOrder (spec 0009, spec 0021, AC-3, AC-5, AC-12)', () => {
       .spyOn(heldArrivals, 'dropHeldArrival')
       .mockResolvedValue(undefined);
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
   });
 
   afterEach(() => {
     clearPickedUpTimes();
     consoleLogSpy.mockRestore();
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     findHeldSpy.mockRestore();
     dropHeldSpy.mockRestore();
   });

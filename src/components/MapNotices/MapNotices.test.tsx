@@ -1,7 +1,7 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   Dimensions,
   Pressable,
   StyleSheet,
@@ -137,7 +137,14 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
     });
 
     it('AC-14: tapping a refused step shows its full text in a dialog and does NOT dismiss it; only the cross dismisses', () => {
-      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const alertSpy = jest.fn();
+      jest
+        .spyOn(dialog, 'showDialog')
+        .mockImplementation(shown =>
+          shown.buttons
+            ? alertSpy(shown.title, shown.body, shown.buttons)
+            : alertSpy(shown.title, shown.body),
+        );
       const onDismiss = jest.fn();
 
       const { getByTestId } = render(
@@ -175,7 +182,14 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
     });
 
     it('AC-14: tapping a removal answer or dispatch stop opens the whole text in a dialog and never dismisses', () => {
-      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const alertSpy = jest.fn();
+      jest
+        .spyOn(dialog, 'showDialog')
+        .mockImplementation(shown =>
+          shown.buttons
+            ? alertSpy(shown.title, shown.body, shown.buttons)
+            : alertSpy(shown.title, shown.body),
+        );
       const onDismiss = jest.fn();
 
       const { getByTestId } = render(

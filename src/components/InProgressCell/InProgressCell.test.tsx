@@ -1,664 +1,503 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { render, fireEvent, act } from '@testing-library/react-native';
-import '@app/localization/i18n';
+import { PixelRatio, StyleSheet } from 'react-native';
+// @ts-expect-error React Native ships no types for this file.
+import * as dimensions from 'react-native/Libraries/Utilities/useWindowDimensions';
+import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
 import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
-import { clearPickedUpTimes, setPickedUpAt } from '@app/services/pickupTimes';
-import { InProgressCell, canMoveDropoffPin } from './InProgressCell';
-import { coopClock } from '@app/utilities/timeWorked';
+import { Button } from '@app/components/Button/Button';
+import { clearPickedUpTimes } from '@app/services/pickupTimes';
+import { canMoveDropoffPin } from '@app/utilities/jobCard';
+import { InProgressCell } from './InProgressCell';
 
-describe('InProgressCell (spec 0021, AC-6 to AC-8, AC-14, spec 0016)', () => {
-  const baseOrder: Order = {
-    id: 'c3924f7e-98b3-4f9e-a89a-0123456789ab',
-    status: OrderStatus.dispatched,
-    pickupBusinessName: 'Souvlaki Bar',
-    pickupLocationFormattedAddress: 'Iasonos 12, Volos',
-    pickupPhoneNumber: '+302421011111',
-    dropoffName: 'Maria Papadopoulou',
-    dropoffLocationFormattedAddress: 'Dimitriadis 45, Volos',
-    dropoffPhoneNumber: '+306912345678',
-    dropoffFloor: '3',
-    dropoffDoorbell: 'Papadopoulou',
-    orderItems: [{ name: 'Pita Souvlaki', quantity: 2 }],
-  } as unknown as Order;
+jest.mock('@app/hooks/useOrder', () => () => ({ imHere: jest.fn() }));
 
-  const noopProps = {
-    onCallRestaurant: jest.fn(),
-    onCallCustomer: jest.fn(),
-    onTextCustomer: jest.fn(),
-    onNavigate: jest.fn(),
-    onMovePin: jest.fn(),
+const NOW = 1_800_000_000_000;
+
+const baseOrder: Order = {
+  id: 'c3924f7e-98b3-4f9e-a89a-0123456789ab',
+  status: OrderStatus.dispatched,
+  pickupBusinessName: 'Souvlaki Bar',
+  pickupLocationFormattedAddress: 'Iasonos 12, Volos 382 21',
+  pickupLocation: { street: 'Iasonos', houseNumber: '12' },
+  pickupPhoneNumber: '+302421011111',
+  dropoffName: 'Maria Papadopoulou',
+  dropoffLocationFormattedAddress: 'Dimitriadis 45, Volos',
+  dropoffPhoneNumber: '+306912345678',
+  dropoffFloor: '3',
+  dropoffDoorbell: 'Kostas',
+  orderItems: [{ name: 'Pita Souvlaki', quantity: 2 }],
+} as unknown as Order;
+
+const AT_RESTAURANT = OrderStatus.courier_arrived_at_pickup_location;
+const AT_DOOR = OrderStatus.courier_arrived_at_dropoff_location;
+
+const jobActions = {
+  onNavigate: jest.fn(),
+  onCallRestaurant: jest.fn(),
+  onReportIssue: jest.fn(),
+};
+const onCallCustomer = jest.fn();
+const onTextCustomer = jest.fn();
+
+const draw = (
+  overrides: Partial<Order> = {},
+  props: Partial<React.ComponentProps<typeof InProgressCell>> = {},
+  movingPin = false,
+) => {
+  const order = { ...baseOrder, ...overrides } as Order;
+  return render(
+    <InProgressCell
+      order={order}
+      jobActions={{ order, ...jobActions, movingPin }}
+      onCallCustomer={onCallCustomer}
+      onTextCustomer={onTextCustomer}
+      {...props}
+    />,
+  );
+};
+type View = ReturnType<typeof draw>;
+
+// Every word drawn, one line per <Text>, the hair space before a Greek capital left out.
+const words = (view: View): string[] => {
+  const flat = (node: any): string =>
+    node === null || node === undefined || typeof node === 'boolean'
+      ? ''
+      : typeof node === 'string' || typeof node === 'number'
+      ? String(node)
+      : Array.isArray(node)
+      ? node.map(flat).join('')
+      : flat(node.children);
+  const found: string[] = [];
+  const walk = (node: any) => {
+    if (!node || typeof node === 'string') {
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+    } else if (node.type === 'Text') {
+      found.push(flat(node).replace(/\u200a/g, ''));
+    } else {
+      walk(node.children);
+    }
   };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    clearPickedUpTimes();
-  });
-
-  afterEach(() => {
-    clearPickedUpTimes();
-  });
-
-  describe('canMoveDropoffPin helper (spec 0016)', () => {
-    it('returns true only when status is courier_arrived_at_dropoff_location and pin has not been corrected', () => {
-      const order = {
-        ...baseOrder,
-        status: OrderStatus.courier_arrived_at_dropoff_location,
-        dropoffPointCorrectedAt: undefined,
-      } as unknown as Order;
-
-      expect(canMoveDropoffPin(order)).toBe(true);
-    });
-
-    it('returns false when dropoffPointCorrectedAt is already set', () => {
-      const order = {
-        ...baseOrder,
-        status: OrderStatus.courier_arrived_at_dropoff_location,
-        dropoffPointCorrectedAt: '2026-11-02T12:00:00Z',
-      } as unknown as Order;
-
-      expect(canMoveDropoffPin(order)).toBe(false);
-    });
-
-    it('returns false for any status other than courier_arrived_at_dropoff_location', () => {
-      const statuses = [
-        OrderStatus.accepted,
-        OrderStatus.dispatched,
-        OrderStatus.courier_arrived_at_pickup_location,
-        OrderStatus.picked_up,
-        OrderStatus.on_the_way,
-        OrderStatus.dropped_off,
-        OrderStatus.canceled,
-      ];
-
-      for (const status of statuses) {
-        expect(
-          canMoveDropoffPin({ ...baseOrder, status } as unknown as Order),
-        ).toBe(false);
-      }
-    });
-  });
-
-  describe('Pickup stage (AC-6, AC-7)', () => {
-    it('renders pickup hero with order code, first name, restaurant details, and icons', () => {
-      const onCallRestaurant = jest.fn();
-      const onNavigate = jest.fn();
-
-      const { getByTestId, getByText } = render(
-        <InProgressCell
-          order={baseOrder}
-          {...noopProps}
-          onCallRestaurant={onCallRestaurant}
-          onNavigate={onNavigate}
-        />,
-      );
-
-      // Card stage
-      expect(getByTestId('job-card-pickup')).toBeTruthy();
-
-      // AC-7: Order code is '#'+last 6 of delivery id
-      expect(getByTestId('job-order-code')).toBeTruthy();
-      expect(getByTestId('job-order-code').props.children).toBe('#6789ab');
-
-      // First name: 'for Maria'
-      expect(getByTestId('job-first-name')).toBeTruthy();
-      expect(getByTestId('job-first-name').props.children).toBe(
-        i18n.t('translations:order_for', { name: 'Maria' }),
-      );
-
-      // Restaurant name and address
-      expect(getByText(/Souvlaki Bar · Iasonos 12, Volos/)).toBeTruthy();
-
-      // Call restaurant icon button
-      const callButton = getByTestId('job-call-restaurant');
-      expect(callButton).toBeTruthy();
-      fireEvent.press(callButton);
-      expect(onCallRestaurant).toHaveBeenCalledWith(baseOrder);
-
-      // Navigate icon button
-      const navButton = getByTestId('job-navigate');
-      expect(navButton).toBeTruthy();
-      fireEvent.press(navButton);
-      expect(onNavigate).toHaveBeenCalledWith(baseOrder);
-
-      // Items line
-      expect(getByTestId('job-items-line')).toBeTruthy();
-    });
-
-    it('hides customer first name during the free hand back window (AC-7, decision 71.10)', () => {
-      const orderInWindow = {
-        ...baseOrder,
-        status: OrderStatus.dispatched,
-        handBackUntilOnPhone: Date.now() + 60_000,
-      } as unknown as Order;
-
-      const { queryByTestId, getByTestId } = render(
-        <InProgressCell order={orderInWindow} {...noopProps} />,
-      );
-
-      expect(getByTestId('job-order-code')).toBeTruthy();
-      expect(queryByTestId('job-first-name')).toBeNull();
-    });
-
-    it('omits "for <name>" label when dropoffName is absent', () => {
-      const orderWithoutName = {
-        ...baseOrder,
-        dropoffName: undefined,
-      } as unknown as Order;
-
-      const { queryByTestId, getByTestId } = render(
-        <InProgressCell order={orderWithoutName} {...noopProps} />,
-      );
-
-      expect(getByTestId('job-order-code')).toBeTruthy();
-      expect(queryByTestId('job-first-name')).toBeNull();
-    });
-
-    it('omits items line when orderItems is absent or null', () => {
-      const orderWithoutItems = {
-        ...baseOrder,
-        orderItems: undefined,
-      } as unknown as Order;
-
-      const { queryByTestId: query1 } = render(
-        <InProgressCell order={orderWithoutItems} {...noopProps} />,
-      );
-      expect(query1('job-items-line')).toBeNull();
-
-      const orderWithNullItems = {
-        ...baseOrder,
-        orderItems: null,
-      } as unknown as Order;
-
-      const { queryByTestId: query2 } = render(
-        <InProgressCell order={orderWithNullItems} {...noopProps} />,
-      );
-      expect(query2('job-items-line')).toBeNull();
-    });
-
-    it('hides call restaurant button when pickupPhoneNumber is absent', () => {
-      const orderWithoutPhone = {
-        ...baseOrder,
-        pickupPhoneNumber: undefined,
-      } as unknown as Order;
-
-      const { queryByTestId } = render(
-        <InProgressCell order={orderWithoutPhone} {...noopProps} />,
-      );
-
-      expect(queryByTestId('job-call-restaurant')).toBeNull();
-    });
-  });
-
-  describe('Dropoff stage (AC-6, AC-8)', () => {
-    const dropoffOrder: Order = {
-      ...baseOrder,
-      status: OrderStatus.picked_up,
-      pickupReadyAt: '2026-11-02T12:41:00Z',
-    } as unknown as Order;
-
-    it('renders dropoff hero with customer full name, address, floor, doorbell, and icons', () => {
-      const onCallCustomer = jest.fn();
-      const onTextCustomer = jest.fn();
-      const onNavigate = jest.fn();
-
-      const swipeTime = new Date('2026-11-02T12:41:00Z').getTime();
-      setPickedUpAt(dropoffOrder.id, swipeTime);
-
-      const { getByTestId, getByText } = render(
-        <InProgressCell
-          order={dropoffOrder}
-          {...noopProps}
-          onCallCustomer={onCallCustomer}
-          onTextCustomer={onTextCustomer}
-          onNavigate={onNavigate}
-        />,
-      );
-
-      expect(getByTestId('job-card-dropoff')).toBeTruthy();
-
-      // AC-8: Full customer name
-      expect(getByTestId('job-customer-name')).toBeTruthy();
-      expect(getByText('Maria Papadopoulou')).toBeTruthy();
-
-      // Address
-      expect(getByText('Dimitriadis 45, Volos')).toBeTruthy();
-
-      // Floor and doorbell
-      expect(getByTestId('job-floor-bell')).toBeTruthy();
-
-      // Call customer
-      const callCustomerButton = getByTestId('job-call-customer');
-      expect(callCustomerButton).toBeTruthy();
-      fireEvent.press(callCustomerButton);
-      expect(onCallCustomer).toHaveBeenCalledWith(dropoffOrder);
-
-      // Text customer
-      const textCustomerButton = getByTestId('job-text-customer');
-      expect(textCustomerButton).toBeTruthy();
-      fireEvent.press(textCustomerButton);
-      expect(onTextCustomer).toHaveBeenCalledWith(dropoffOrder);
-
-      // Navigate
-      const navButton = getByTestId('job-navigate');
-      expect(navButton).toBeTruthy();
-      fireEvent.press(navButton);
-      expect(onNavigate).toHaveBeenCalledWith(dropoffOrder);
-
-      // Restaurant line with picked up swipe time (24-hour clock on Athens time, spec 0054 AC-3)
-      const formattedSwipeTime = coopClock(swipeTime);
-      const expectedText = i18n.t('translations:picked_up_at', {
-        restaurant: 'Souvlaki Bar',
-        time: formattedSwipeTime,
-      });
-      expect(getByTestId('job-restaurant-line')).toBeTruthy();
-      expect(getByText(expectedText)).toBeTruthy();
-    });
-
-    it('omits customer name element when dropoffName is absent', () => {
-      const orderWithoutName = {
-        ...dropoffOrder,
-        dropoffName: undefined,
-      } as unknown as Order;
-
-      const { queryByTestId, getByText } = render(
-        <InProgressCell order={orderWithoutName} {...noopProps} />,
-      );
-
-      // Row 142: dropoffName is optional; no empty or placeholder name element is rendered
-      expect(queryByTestId('job-customer-name')).toBeNull();
-
-      // Address is still rendered
-      expect(getByText('Dimitriadis 45, Volos')).toBeTruthy();
-    });
-
-    it('shows the swipe time from pickupTimes, never pickupReadyAt (which may be hours ago)', () => {
-      // pickupReadyAt is 3 hours ago: 09:41
-      const threeHoursAgo = new Date('2026-11-02T09:41:00Z').toISOString();
-      const swipeTime = new Date('2026-11-02T12:41:00Z').getTime();
-
-      const orderWithStaleReadyAt: Order = {
-        ...dropoffOrder,
-        pickupReadyAt: threeHoursAgo,
-      } as unknown as Order;
-
-      setPickedUpAt(orderWithStaleReadyAt.id, swipeTime);
-
-      const formattedSwipeTime = coopClock(swipeTime);
-      const formattedReadyAt = coopClock(Date.parse(threeHoursAgo));
-
-      const { getByTestId, getByText, queryByText } = render(
-        <InProgressCell order={orderWithStaleReadyAt} {...noopProps} />,
-      );
-
-      const expectedText = i18n.t('translations:picked_up_at', {
-        restaurant: 'Souvlaki Bar',
-        time: formattedSwipeTime,
-      });
-
-      expect(getByTestId('job-restaurant-line')).toBeTruthy();
-      expect(getByText(expectedText)).toBeTruthy();
-      expect(queryByText(new RegExp(formattedReadyAt))).toBeNull();
-    });
-
-    it('with pickupReadyAt set and no recorded swipe time (e.g. after restart), shows restaurant name only', () => {
-      // pickupReadyAt is set on the order
-      const orderWithReadyAt: Order = {
-        ...dropoffOrder,
-        pickupReadyAt: '2026-11-02T12:41:00Z',
-      } as unknown as Order;
-
-      // No recorded time in pickupTimes
-      clearPickedUpTimes();
-
-      const { getByTestId, getByText, queryByText } = render(
-        <InProgressCell order={orderWithReadyAt} {...noopProps} />,
-      );
-
-      expect(getByTestId('job-restaurant-line')).toBeTruthy();
-      expect(getByText('Souvlaki Bar')).toBeTruthy();
-      expect(queryByText(/picked up/i)).toBeNull();
-    });
-
-    it('renders "Pin wrong? Set it where I stand" button when at dropoff and not corrected', () => {
-      const onMovePin = jest.fn();
-      const arrivedDropoffOrder = {
-        ...dropoffOrder,
-        status: OrderStatus.courier_arrived_at_dropoff_location,
-        dropoffPointCorrectedAt: undefined,
-      } as unknown as Order;
-
-      const { getByText } = render(
-        <InProgressCell
-          order={arrivedDropoffOrder}
-          {...noopProps}
-          onMovePin={onMovePin}
-        />,
-      );
-
-      const pinButton = getByText(i18n.t('translations:pin_wrong_button'));
-      expect(pinButton).toBeTruthy();
-
-      fireEvent.press(pinButton);
-      expect(onMovePin).toHaveBeenCalledWith(arrivedDropoffOrder);
-    });
-
-    it('hides customer contact buttons when dropoffPhoneNumber is missing', () => {
-      const orderWithoutPhone = {
-        ...dropoffOrder,
-        dropoffPhoneNumber: undefined,
-      } as unknown as Order;
-
-      const { queryByTestId } = render(
-        <InProgressCell order={orderWithoutPhone} {...noopProps} />,
-      );
-
-      expect(queryByTestId('job-call-customer')).toBeNull();
-      expect(queryByTestId('job-text-customer')).toBeNull();
-    });
-  });
-
-  describe('When job is over (decision 72.5)', () => {
-    it('hides call and text buttons when status is dropped_off or canceled', () => {
-      for (const status of [OrderStatus.dropped_off, OrderStatus.canceled]) {
-        const finishedOrder = {
-          ...baseOrder,
-          status,
-        } as unknown as Order;
-
-        const { queryByTestId } = render(
-          <InProgressCell order={finishedOrder} {...noopProps} />,
-        );
-
-        expect(queryByTestId('job-call-restaurant')).toBeNull();
-        expect(queryByTestId('job-call-customer')).toBeNull();
-        expect(queryByTestId('job-text-customer')).toBeNull();
-        expect(queryByTestId('job-navigate')).toBeNull();
-      }
-    });
-  });
-
-  describe('Route unavailable message moved to MapNotices (spec 0084, AC-19)', () => {
-    it('never renders a route-unavailable line inside the job card even when leg figures are absent', () => {
-      const { queryByTestId, queryByText } = render(
-        <InProgressCell order={baseOrder} {...noopProps} />,
-      );
-
-      expect(queryByTestId('route-unavailable')).toBeNull();
-      expect(
-        queryByText(i18n.t('translations:route_not_available')),
-      ).toBeNull();
-    });
-  });
-
-  describe('Job card box size (spec 0043 AC-7, decision 9.8)', () => {
-    it.each([
-      OrderStatus.accepted,
-      OrderStatus.dispatched,
-      OrderStatus.courier_arrived_at_pickup_location,
-    ])(
-      'shows the size line for each size at the restaurant (pickup stage: %s)',
-      status => {
-        const sizes = [
-          ['SMALL', 'Small order'],
-          ['MEDIUM', 'Medium order'],
-          ['LARGE', 'Large order'],
-        ] as const;
-
-        for (const [boxSize, expectedText] of sizes) {
-          const order = {
-            ...baseOrder,
-            status,
-            boxSize,
-          } as unknown as Order;
-
-          const { getByTestId, unmount } = render(
-            <InProgressCell order={order} {...noopProps} />,
-          );
-
-          const node = getByTestId('job-box-size');
-          expect(node).toBeTruthy();
-          expect(node.props.children).toBe(expectedText);
-
-          unmount();
-        }
-      },
+  walk(view.toJSON());
+  return found;
+};
+const title = (view: View): string =>
+  String(view.getByTestId('job-title').props.children).replace(/\u200a/g, '');
+// The titles of the panel's own buttons, top to bottom.
+const buttons = (view: View): string[] =>
+  view.UNSAFE_queryAllByType(Button).map(button => button.props.title);
+const pressButton = (view: View, name: string) =>
+  fireEvent.press(
+    view
+      .UNSAFE_queryAllByType(Button)
+      .find(button => button.props.title === name)!,
+  );
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
+  clearPickedUpTimes();
+  await i18n.changeLanguage('en');
+});
+
+afterEach(async () => {
+  cleanup();
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  await i18n.changeLanguage('en');
+});
+
+describe('on the way to the restaurant (spec 0086, AC-4)', () => {
+  it('shows, in order: the small line, the street as title, the name with km, the code, box and leg, the ready line, the notes line, then Navigate with ⋯', () => {
+    const view = draw(
+      {
+        boxSize: 'LARGE',
+        legNumber: 1,
+        legCount: 2,
+        readyAtOnPhone: NOW + 8 * 60_000,
+        pickupNotes: 'Back door',
+      } as Partial<Order>,
+      { toRestaurant: { km: '1.2', minutes: 4 } },
     );
-
-    it('shows no size line at pickup when order has no size, null, or an unknown size', () => {
-      for (const boxSize of [undefined, null, 'HUGE' as any]) {
-        const order = {
-          ...baseOrder,
-          status: OrderStatus.dispatched,
-          boxSize,
-        } as unknown as Order;
-
-        const { queryByTestId, unmount } = render(
-          <InProgressCell order={order} {...noopProps} />,
-        );
-
-        expect(queryByTestId('job-box-size')).toBeNull();
-        unmount();
-      }
-    });
-
-    it.each([
-      OrderStatus.picked_up,
-      OrderStatus.on_the_way,
-      OrderStatus.courier_arrived_at_dropoff_location,
-    ])(
-      'does not show the size line after pickup (drop off stage: %s), even for a Large order',
-      status => {
-        const order = {
-          ...baseOrder,
-          status,
-          boxSize: 'LARGE',
-        } as unknown as Order;
-
-        const { queryByTestId, queryByText, unmount } = render(
-          <InProgressCell order={order} {...noopProps} />,
-        );
-
-        // Decision 9.8: after pickup the food is already in the box
-        expect(queryByTestId('job-box-size')).toBeNull();
-        expect(queryByText('Large order')).toBeNull();
-        unmount();
-      },
+    expect(words(view).slice(0, 5)).toEqual([
+      'To the restaurant',
+      'Iasonos 12',
+      'Souvlaki Bar · 1.2 km · 4 min',
+      '#6789ab for Maria · Large order · Leg 1 of 2',
+      'Preparing, ~8 min',
+    ]);
+    expect(view.getByTestId('job-notes-line')).toBeTruthy();
+    expect(buttons(view)).toEqual(['Navigate']);
+    expect(view.getByTestId('job-actions-button')).toBeTruthy();
+    pressButton(view, 'Navigate');
+    expect(jobActions.onNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: baseOrder.id }),
     );
   });
 
-  // Spec 0082 (AC-7, row 306): round outline action buttons on the job card have a 2 px input edge.
-  describe('round job card button edges (spec 0082, AC-7)', () => {
-    it('gives pickup round buttons (call restaurant, navigate) a 2 px input (#8f8d88) edge', () => {
-      const { getByTestId } = render(
-        <InProgressCell order={baseOrder} {...noopProps} />,
-      );
-
-      for (const testID of ['job-call-restaurant', 'job-navigate']) {
-        const flatStyle = StyleSheet.flatten(getByTestId(testID).props.style);
-        expect(flatStyle.borderWidth).toBe(2);
-        expect(flatStyle.borderColor).toBe('#8f8d88');
-      }
-    });
-
-    it('gives dropoff round buttons (call customer, text customer, navigate, call restaurant) a 2 px input (#8f8d88) edge', () => {
-      const dropoffOrder = {
-        ...baseOrder,
-        status: OrderStatus.on_the_way,
-      } as unknown as Order;
-      const { getByTestId } = render(
-        <InProgressCell order={dropoffOrder} {...noopProps} />,
-      );
-
-      for (const testID of [
-        'job-call-customer',
-        'job-text-customer',
-        'job-navigate',
-        'job-call-restaurant',
-      ]) {
-        const flatStyle = StyleSheet.flatten(getByTestId(testID).props.style);
-        expect(flatStyle.borderWidth).toBe(2);
-        expect(flatStyle.borderColor).toBe('#8f8d88');
-      }
-    });
+  it('leaves unknown parts out, with no stray separators', () => {
+    const view = draw();
+    expect(words(view).slice(0, 4)).toEqual([
+      'To the restaurant',
+      'Iasonos 12',
+      'Souvlaki Bar',
+      '#6789ab for Maria',
+    ]);
+    expect(view.queryByTestId('job-ready-line')).toBeNull();
+    expect(view.queryByTestId('job-dropoff-place')).toBeNull();
   });
 
-  describe('Drop off place line during the hand back minute (spec 0083, AC-8, AC-10)', () => {
-    const orderWithPlace: Order = {
-      ...baseOrder,
-      status: OrderStatus.dispatched,
-      dropoffArea: 'Center',
+  it.each([
+    ['the number in its own field', 'Iasonos', '12', 'Iasonos 12'],
+    ['the number typed in the street', 'Iasonos 12', '', 'Iasonos 12'],
+    [
+      'no number known',
+      'Iasonos',
+      '',
+      'Iasonos 12, Volos 382 21', // the whole address
+    ],
+    ['no street at all', '', '', 'Iasonos 12, Volos 382 21'],
+  ])('title with %s', (_name, street, houseNumber, expected) => {
+    const view = draw({
+      pickupLocation: { street, houseNumber },
+    } as unknown as Partial<Order>);
+    expect(title(view)).toBe(expected);
+  });
+
+  it("falls back to the location's own formatted address, then the restaurant name", () => {
+    expect(
+      title(
+        draw({
+          pickupLocationFormattedAddress: undefined,
+          pickupLocation: { formattedAddress: 'Ermou 3, Volos' },
+        } as unknown as Partial<Order>),
+      ),
+    ).toBe('Ermou 3, Volos');
+    cleanup();
+    expect(
+      title(
+        draw({
+          pickupLocationFormattedAddress: undefined,
+          pickupLocation: undefined,
+        } as unknown as Partial<Order>),
+      ),
+    ).toBe('Souvlaki Bar');
+  });
+
+  it('takes pickupName when there is no business name', () => {
+    const view = draw({
+      pickupBusinessName: undefined,
+      pickupName: 'Nikos',
+    } as unknown as Partial<Order>);
+    expect(words(view)[2]).toBe('Nikos');
+  });
+
+  it('cuts no line but the notes line (AC-21)', () => {
+    const view = draw({ pickupNotes: 'A long note' } as Partial<Order>, {
+      toRestaurant: { km: '1.2', minutes: 4 },
+    });
+    const cut = view
+      .UNSAFE_queryAllByType(require('react-native').Text)
+      .filter(node => node.props.numberOfLines !== undefined)
+      // A button's words may take two lines.
+      .filter(node => node.props.numberOfLines !== 2)
+      .map(node => node.props.children);
+    expect(cut).toEqual(['A long note']);
+  });
+});
+
+describe('at the restaurant (AC-5)', () => {
+  it('titles the order code with the first name, then name and address, box and leg, and the Items button with ⋯', () => {
+    const view = draw({
+      status: AT_RESTAURANT,
+      boxSize: 'SMALL',
+      legNumber: 2,
+      legCount: 3,
+    } as Partial<Order>);
+    expect(title(view)).toBe('#6789ab for Maria');
+    expect(words(view)).toContain('Souvlaki Bar · Iasonos 12, Volos 382 21');
+    expect(view.getByTestId('job-size').props.children).toBe(
+      'Small order · Leg 2 of 3',
+    );
+    expect(words(view)).not.toContain('To the restaurant');
+    expect(buttons(view)).toEqual(['1 item']);
+    expect(view.getByTestId('job-actions-button')).toBeTruthy();
+  });
+
+  it('the Items button opens the items sheet', () => {
+    const view = draw({ status: AT_RESTAURANT });
+    expect(view.queryByTestId('job-items-sheet')).toBeNull();
+    pressButton(view, '1 item');
+    expect(view.getByTestId('job-items-sheet')).toBeTruthy();
+    expect(view.getByText('2 × Pita Souvlaki')).toBeTruthy();
+  });
+
+  it.each([undefined, null, []])(
+    'with no items (%p) there is no Items button, and Navigate stands beside ⋯ instead',
+    orderItems => {
+      const view = draw({
+        status: AT_RESTAURANT,
+        orderItems,
+      } as unknown as Partial<Order>);
+      expect(buttons(view)).toEqual(['Navigate']);
+    },
+  );
+});
+
+describe('after the pickup and at the door (AC-6)', () => {
+  it.each([OrderStatus.picked_up, OrderStatus.on_the_way])(
+    'on the way (%s): name, address, floor and bell, leg, km, Navigate above Call, Message and ⋯',
+    status => {
+      const view = draw(
+        { status, legNumber: 1, legCount: 2 } as Partial<Order>,
+        { toCustomer: { km: '0.8', minutes: 3 } },
+      );
+      expect(title(view)).toBe('Maria Papadopoulou');
+      expect(view.getByTestId('job-address').props.children).toBe(
+        'Dimitriadis 45, Volos',
+      );
+      expect(view.getByTestId('job-floor-bell').props.children).toBe(
+        'Floor 3 · Doorbell Kostas',
+      );
+      expect(view.getByTestId('job-leg').props.children).toBe('Leg 1 of 2');
+      expect(view.getByTestId('job-distance').props.children).toBe(
+        '0.8 km · 3 min',
+      );
+      expect(buttons(view)).toEqual(['Navigate', 'Call', 'Message']);
+      // The restaurant's line is gone after the pickup.
+      expect(words(view).join('\n')).not.toContain('Souvlaki Bar');
+    },
+  );
+
+  it('at the door: no km, no Navigate button', () => {
+    const view = draw(
+      { status: AT_DOOR },
+      { toCustomer: { km: '0.0', minutes: 0 } },
+    );
+    expect(view.queryByTestId('job-distance')).toBeNull();
+    expect(words(view).join('\n')).not.toMatch(/ km /);
+    expect(buttons(view)).toEqual(['Call', 'Message']);
+  });
+
+  it('a missing name makes the address the title, said once', () => {
+    const view = draw({ status: AT_DOOR, dropoffName: undefined });
+    expect(title(view)).toBe('Dimitriadis 45, Volos');
+    expect(view.queryByTestId('job-address')).toBeNull();
+    expect(
+      words(view).filter(line => line === 'Dimitriadis 45, Volos'),
+    ).toHaveLength(1);
+  });
+
+  it('never drops to the bare street: the address is the whole formatted one', () => {
+    const view = draw({
+      status: AT_DOOR,
+      dropoffLocationFormattedAddress: undefined,
       dropoffLocation: {
-        street: 'Κωνσταντά',
-        houseNumber: '112',
+        formattedAddress: 'Ermou 7, Volos',
+        street: 'Ermou',
       },
-      dropoffName: 'Maria Papadopoulou',
-      dropoffPhoneNumber: '+306912345678',
-      dropoffFloor: '3rd',
-      dropoffDoorbell: 'Papadopoulou Bell',
-    } as unknown as Order;
-
-    afterEach(async () => {
-      if (i18n.language !== 'en') {
-        await act(async () => {
-          await i18n.changeLanguage('en');
-        });
-      }
-    });
-
-    it('shows "Drop off: <area>, <street>" with no line limit inside the hand back minute, and hides customer name, phone, floor and doorbell (AC-8, AC-10)', async () => {
-      const orderInWindow: Order = {
-        ...orderWithPlace,
-        handBackUntilOnPhone: Date.now() + 60_000,
-      };
-
-      const { getByTestId, queryByTestId, toJSON, rerender } = render(
-        <InProgressCell order={orderInWindow} {...noopProps} />,
-      );
-
-      const line = getByTestId('job-dropoff-place');
-      expect(line.props.children).toBe('Drop off: Center, Κωνσταντά 112');
-      // Never cut short.
-      expect(line.props.numberOfLines).toBeUndefined();
-
-      // AC-10: customer name, phone, floor and doorbell are absent inside the minute.
-      expect(queryByTestId('job-first-name')).toBeNull();
-      const rendered = JSON.stringify(toJSON());
-      expect(rendered).not.toContain('Maria');
-      expect(rendered).not.toContain('Papadopoulou');
-      expect(rendered).not.toContain('+306912345678');
-      expect(rendered).not.toContain('3rd');
-      expect(rendered).not.toContain('Papadopoulou Bell');
-
-      // Greek wording matches spec AC-8.
-      await act(async () => {
-        await i18n.changeLanguage('el');
-      });
-      rerender(
-        <InProgressCell
-          order={{ ...orderInWindow, dropoffArea: 'Κέντρο' }}
-          {...noopProps}
-        />,
-      );
-      expect(getByTestId('job-dropoff-place').props.children).toBe(
-        'Παράδοση: Κέντρο, Κωνσταντά 112',
-      );
-    });
-
-    it('hides the drop off line and reveals the customer first name once the hand back minute ends (AC-8)', () => {
-      const expiredOrder: Order = {
-        ...orderWithPlace,
-        handBackUntilOnPhone: Date.now() - 1_000,
-      };
-
-      const { queryByTestId, getByTestId } = render(
-        <InProgressCell order={expiredOrder} {...noopProps} />,
-      );
-
-      expect(queryByTestId('job-dropoff-place')).toBeNull();
-      expect(getByTestId('job-first-name').props.children).toBe('for Maria');
-    });
-
-    it('removes the drop off line and reveals the customer first name on an open card once the hand back minute ends (AC-8)', () => {
-      // Fake timers freeze Date.now() and setInterval so we can move the clock forward.
-      jest.useFakeTimers();
-      try {
-        const orderInWindow: Order = {
-          ...orderWithPlace,
-          handBackUntilOnPhone: Date.now() + 5_000,
-        };
-
-        const { getByTestId, queryByTestId, unmount } = render(
-          <InProgressCell order={orderInWindow} {...noopProps} />,
-        );
-
-        expect(getByTestId('job-dropoff-place').props.children).toBe(
-          'Drop off: Center, Κωνσταντά 112',
-        );
-        expect(queryByTestId('job-first-name')).toBeNull();
-
-        // Advance the clock past the end of the minute without re-rendering from outside.
-        act(() => {
-          jest.advanceTimersByTime(6_000);
-        });
-
-        expect(queryByTestId('job-dropoff-place')).toBeNull();
-        expect(getByTestId('job-first-name').props.children).toBe('for Maria');
-        unmount();
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('hides the drop off line and reveals the customer first name once the rider has arrived at the restaurant, even inside the minute (AC-8)', () => {
-      const arrivedOrder: Order = {
-        ...orderWithPlace,
-        status: OrderStatus.courier_arrived_at_pickup_location,
-        handBackUntilOnPhone: Date.now() + 60_000,
-      };
-
-      const { queryByTestId, getByTestId } = render(
-        <InProgressCell order={arrivedOrder} {...noopProps} />,
-      );
-
-      expect(queryByTestId('job-dropoff-place')).toBeNull();
-      expect(getByTestId('job-first-name').props.children).toBe('for Maria');
-    });
-
-    it('leaves the drop off line out when isOneOfTwo is true inside the hand back minute (AC-8)', () => {
-      const orderInWindow: Order = {
-        ...orderWithPlace,
-        handBackUntilOnPhone: Date.now() + 60_000,
-      };
-
-      const { queryByTestId } = render(
-        <InProgressCell
-          order={orderInWindow}
-          {...noopProps}
-          isOneOfTwo={true}
-        />,
-      );
-
-      expect(queryByTestId('job-dropoff-place')).toBeNull();
-      // Customer name is still hidden during the minute.
-      expect(queryByTestId('job-first-name')).toBeNull();
-    });
-
-    it('omits the drop off line when both area and street are missing even inside the minute (AC-3, AC-8)', () => {
-      const noPlaceOrder: Order = {
-        ...orderWithPlace,
-        dropoffArea: '',
-        dropoffLocation: undefined as unknown as Order['dropoffLocation'],
-        handBackUntilOnPhone: Date.now() + 60_000,
-      };
-
-      const { queryByTestId } = render(
-        <InProgressCell order={noPlaceOrder} {...noopProps} />,
-      );
-
-      expect(queryByTestId('job-dropoff-place')).toBeNull();
-    });
+    } as unknown as Partial<Order>);
+    expect(view.getByTestId('job-address').props.children).toBe(
+      'Ermou 7, Volos',
+    );
   });
+
+  it('a missing number leaves out Call and Message, and ⋯ stands beside Navigate, or alone', () => {
+    const onTheWay = draw({
+      status: OrderStatus.picked_up,
+      dropoffPhoneNumber: undefined,
+    });
+    expect(buttons(onTheWay)).toEqual(['Navigate']);
+    expect(onTheWay.getByTestId('job-actions-button')).toBeTruthy();
+    cleanup();
+    // At the door with nothing else, Navigate stays beside ⋯.
+    const door = draw({ status: AT_DOOR, dropoffPhoneNumber: undefined });
+    expect(buttons(door)).toEqual(['Navigate']);
+  });
+
+  it('Call calls this customer; Message opens a sheet of the three ready texts, a tap closes it and sends that one (AC-16)', () => {
+    const view = draw({ status: OrderStatus.picked_up });
+    pressButton(view, 'Call');
+    expect(onCallCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: baseOrder.id }),
+    );
+    expect(view.queryByTestId('job-messages-sheet')).toBeNull();
+    pressButton(view, 'Message');
+    expect(view.getByTestId('job-messages-sheet')).toBeTruthy();
+    expect(buttons(view)).toEqual(
+      expect.arrayContaining([
+        "I'm outside",
+        'Arriving in 5 min',
+        "Can't find the entrance",
+      ]),
+    );
+    expect(onTextCustomer).not.toHaveBeenCalled();
+    pressButton(view, 'Arriving in 5 min');
+    expect(onTextCustomer).toHaveBeenCalledTimes(1);
+    expect(onTextCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: baseOrder.id }),
+      'Φτάνω σε 5 λεπτά. / Arriving in 5 min.',
+    );
+    expect(view.queryByTestId('job-messages-sheet')).toBeNull();
+  });
+
+  it('says the phone is being located under the address while the pin moves', () => {
+    const view = draw({ status: AT_DOOR }, {}, true);
+    expect(words(view)).toContain('Finding your location…');
+    cleanup();
+    expect(words(draw({ status: AT_DOOR }))).not.toContain(
+      'Finding your location…',
+    );
+  });
+
+  it('the pin can be moved at the door only, once per delivery (spec 0016)', () => {
+    const at = (extra: object) =>
+      canMoveDropoffPin({ ...baseOrder, ...extra } as Order);
+    expect(at({ status: AT_DOOR })).toBe(true);
+    expect(at({ status: AT_DOOR, dropoffPointCorrectedAt: 'x' })).toBe(false);
+    for (const status of Object.values(OrderStatus)) {
+      if (status !== AT_DOOR) {
+        expect(at({ status })).toBe(false);
+      }
+    }
+  });
+});
+
+describe('the free hand back time (AC-7)', () => {
+  const inWindow = {
+    dropoffArea: 'Center',
+    dropoffLocation: { street: 'Κωνσταντά', houseNumber: '112' },
+    handBackUntilOnPhone: NOW + 5_000,
+    boxSize: 'LARGE',
+    pickupNotes: 'Back door',
+  } as unknown as Partial<Order>;
+
+  it('hides the first name, phone, floor and doorbell everywhere and says where the order goes; code, size and notes stay', () => {
+    const view = draw(inWindow, { toCustomer: { km: '2.0', minutes: 7 } });
+    const all = words(view).join('\n');
+    expect(all).not.toMatch(/Maria|Papadopoulou|Kostas|Floor|\+3069/);
+    expect(words(view)).toContain('#6789ab · Large order');
+    expect(view.getByTestId('job-dropoff-place').props.children).toBe(
+      'Drop off: Center, Κωνσταντά 112 · 2.0 km · 7 min',
+    );
+    expect(view.getByTestId('job-notes-line')).toBeTruthy();
+  });
+
+  it('when it ends with the panel open, the name appears and the place line goes, by itself', () => {
+    const view = draw(inWindow);
+    expect(words(view).join('\n')).not.toContain('Maria');
+    act(() => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(words(view)).toContain('#6789ab for Maria · Large order');
+    expect(view.queryByTestId('job-dropoff-place')).toBeNull();
+  });
+
+  it('shows the name again once the rider has arrived, inside the minute', () => {
+    const view = draw({ ...inWindow, status: AT_RESTAURANT });
+    expect(title(view)).toBe('#6789ab for Maria');
+    expect(view.queryByTestId('job-dropoff-place')).toBeNull();
+  });
+
+  it('two orders together: the list says where, so the panel has no place line, and the name stays hidden (spec 0083)', () => {
+    const view = draw(inWindow, { isOneOfTwo: true });
+    expect(view.queryByTestId('job-dropoff-place')).toBeNull();
+    expect(words(view).join('\n')).not.toContain('Maria');
+  });
+
+  it('says it in Greek', async () => {
+    await i18n.changeLanguage('el');
+    const view = draw({ ...inWindow, dropoffArea: 'Κέντρο' });
+    expect(view.getByTestId('job-dropoff-place').props.children).toBe(
+      'Παράδοση: Κέντρο, Κωνσταντά 112',
+    );
+    expect(words(view)[0]).toBe('Προς το κατάστημα');
+  });
+});
+
+describe('minutes in words (New words)', () => {
+  it.each([
+    ['el', 1, '1.0 km · 1 λεπτό'],
+    ['el', 3, '1.0 km · 3 λεπτά'],
+    ['en', 1, '1.0 km · 1 min'],
+    ['en', 3, '1.0 km · 3 min'],
+  ])('%s, %d', async (language, minutes, expected) => {
+    await i18n.changeLanguage(language);
+    const view = draw(
+      { status: OrderStatus.picked_up },
+      { toCustomer: { km: '1.0', minutes } },
+    );
+    expect(view.getByTestId('job-distance').props.children).toBe(expected);
+  });
+});
+
+describe('a job that is over (AC-12)', () => {
+  it.each([OrderStatus.dropped_off, OrderStatus.canceled])(
+    'keeps the last panel without any button (%s)',
+    status => {
+      const view = draw({ status });
+      expect(title(view)).toBe('Maria Papadopoulou');
+      expect(buttons(view)).toEqual([]);
+      expect(view.queryByTestId('job-actions-button')).toBeNull();
+    },
+  );
+});
+
+describe('large letters (AC-21)', () => {
+  const rowOfMore = (view: View) => {
+    let node = view.getByTestId('job-actions-button').parent;
+    while (
+      node &&
+      StyleSheet.flatten(node.props.style)?.flexDirection !== 'row'
+    ) {
+      node = node.parent;
+    }
+    return node!;
+  };
+  const beside = (view: View): string[] =>
+    rowOfMore(view)
+      .findAllByType(Button)
+      .map(button => button.props.title);
+
+  it.each([
+    [1, ['Call', 'Message']],
+    [1.3, ['Call', 'Message']],
+    [2, ['Message']],
+  ])('at font scale %d the buttons beside ⋯ are %p', (fontScale, expected) => {
+    jest
+      .spyOn(dimensions, 'default')
+      .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale });
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(fontScale);
+    const view = draw({ status: OrderStatus.picked_up });
+    expect(beside(view)).toEqual(expected);
+    // Every button is still on the panel, stacked above the row.
+    expect(buttons(view)).toEqual(['Navigate', 'Call', 'Message']);
+  });
+});
+
+describe('outline edges (spec 0082, AC-7)', () => {
+  it('Call, Message and ⋯ have a 2 px input (#8f8d88) edge', () => {
+    const view = draw({ status: AT_DOOR });
+    for (const name of ['Call the customer', 'Text the customer']) {
+      const node = view.getByRole('button', { name });
+      const style = StyleSheet.flatten(node.props.style);
+      expect([style.borderWidth, style.borderColor]).toEqual([2, '#8f8d88']);
+    }
+    const more = StyleSheet.flatten(
+      view.getByTestId('job-actions-button').props.style,
+    );
+    expect([more.borderWidth, more.borderColor]).toEqual([2, '#8f8d88']);
+  });
+});
+
+it('never draws a route unavailable line (spec 0084, AC-19)', () => {
+  const view = draw();
+  expect(
+    view.queryByText(i18n.t('translations:route_not_available')),
+  ).toBeNull();
 });

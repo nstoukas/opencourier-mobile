@@ -1,5 +1,5 @@
+import * as dialog from '@app/services/dialog';
 import React from 'react';
-import { Alert } from 'react-native';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios from 'axios';
@@ -22,7 +22,7 @@ jest.mock('@app/services/removalNotice/removalNotice', () => ({
 
 describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, decision 24.25)', () => {
   let queryClient: QueryClient;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let consoleLogSpy: jest.SpyInstance;
 
   const createWrapper = () => {
@@ -39,12 +39,19 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
 
   beforeEach(() => {
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert');
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     consoleLogSpy.mockRestore();
     queryClient?.clear();
   });
@@ -151,7 +158,7 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
 
       expect(alertSpy).toHaveBeenCalledTimes(1);
       const buttons = alertSpy.mock.calls[0][2];
-      const confirmButton = buttons.find((b: any) => b.style !== 'cancel');
+      const confirmButton = buttons.find((b: any) => b.tone !== 'cancel');
 
       // Press confirm
       act(() => {
@@ -555,7 +562,7 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       );
 
       const buttons = alertSpy.mock.calls[0][2];
-      const keepButton = buttons.find((b: any) => b.style === 'cancel');
+      const keepButton = buttons.find((b: any) => b.tone === 'cancel');
       expect(keepButton).toBeTruthy();
       expect(keepButton.text).toBe(
         i18n.t('translations:removal_withdraw_keep'),
@@ -586,7 +593,7 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       });
 
       const buttons = alertSpy.mock.calls[0][2];
-      const confirmButton = buttons.find((b: any) => b.style !== 'cancel');
+      const confirmButton = buttons.find((b: any) => b.tone !== 'cancel');
       expect(confirmButton.text).toBe(
         i18n.t('translations:removal_withdraw_confirm'),
       );
@@ -640,10 +647,10 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
 
       // Capture confirm buttons from both dialogs
       const confirmButton1 = alertSpy.mock.calls[0][2].find(
-        (b: any) => b.style !== 'cancel',
+        (b: any) => b.tone !== 'cancel',
       );
       const confirmButton2 = alertSpy.mock.calls[1][2].find(
-        (b: any) => b.style !== 'cancel',
+        (b: any) => b.tone !== 'cancel',
       );
 
       // Press both while the first withdraw is still in flight (withdrawPromise unresolved)

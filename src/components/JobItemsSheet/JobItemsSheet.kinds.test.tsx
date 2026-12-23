@@ -3,7 +3,36 @@ import { render, fireEvent, within, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { OrderItem } from '@app/types/types';
-import { JobItemsLine, resetItemTicksForTests } from './JobItemsLine';
+import { JobItemsSheet, resetItemTicksForTests } from './JobItemsSheet';
+import { Text, TouchableOpacity } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { itemsCountLine } from '@app/utilities/itemKinds';
+
+// The panel's Items button and the sheet it opens, put together as InProgressCell does. The button
+// itself is tested with the panel.
+const JobItemsLine = ({
+  deliveryId,
+  items,
+}: {
+  deliveryId: string;
+  items: OrderItem[];
+}) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <TouchableOpacity testID="job-items-line" onPress={() => setOpen(true)}>
+        <Text>{itemsCountLine(items, t)}</Text>
+      </TouchableOpacity>
+      <JobItemsSheet
+        deliveryId={deliveryId}
+        items={items}
+        visible={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+};
 
 // Spec 0028 (row 103), AC-4 and AC-5: drinks and sides counted on the items line
 // and listed first, labelled, in the sheet; an order with no marks looks as before.

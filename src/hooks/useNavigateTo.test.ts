@@ -1,5 +1,5 @@
-import { Alert, Linking } from 'react-native';
-import ActionSheet from 'react-native-action-sheet';
+import * as dialog from '@app/services/dialog';
+import { Linking } from 'react-native';
 import { renderHook, act } from '@testing-library/react-native';
 import { MapLinkingOptions } from '@app/types/types';
 import { RoutePoint } from '@app/types/route';
@@ -16,23 +16,34 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
   const destPoint: RoutePoint = { latitude: 39.3622, longitude: 22.9425 };
   let openURLSpy: jest.SpyInstance;
   let canOpenURLSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+  let alertSpy: jest.Mock;
   let getNavigationAppSpy: jest.SpyInstance;
   let setNavigationAppSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as any);
-    canOpenURLSpy = jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true as any);
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    canOpenURLSpy = jest
+      .spyOn(Linking, 'canOpenURL')
+      .mockResolvedValue(true as any);
+    alertSpy = jest.fn();
+    jest
+      .spyOn(dialog, 'showDialog')
+      .mockImplementation(shown =>
+        shown.buttons
+          ? alertSpy(shown.title, shown.body, shown.buttons)
+          : alertSpy(shown.title, shown.body),
+      );
     getNavigationAppSpy = jest.spyOn(mapPreferences, 'getNavigationApp');
-    setNavigationAppSpy = jest.spyOn(mapPreferences, 'setNavigationApp').mockResolvedValue();
+    setNavigationAppSpy = jest
+      .spyOn(mapPreferences, 'setNavigationApp')
+      .mockResolvedValue();
   });
 
   afterEach(() => {
     openURLSpy.mockRestore();
     canOpenURLSpy.mockRestore();
-    alertSpy.mockRestore();
+    jest.mocked(dialog.showDialog).mockRestore();
     getNavigationAppSpy.mockRestore();
     setNavigationAppSpy.mockRestore();
   });
@@ -49,7 +60,7 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
   });
 
   describe('useNavigateTo hook', () => {
-    it('opens saved app straight away with mapRouteUrl and no action sheet when saved app is installed', async () => {
+    it('opens saved app straight away with mapRouteUrl and asks nothing when saved app is installed', async () => {
       getNavigationAppSpy.mockResolvedValue(MapLinkingOptions.google);
       canOpenURLSpy.mockResolvedValue(true);
 
@@ -62,11 +73,11 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
       expect(Linking.openURL).toHaveBeenCalledWith(
         mapRouteUrl(MapLinkingOptions.google, destPoint),
       );
-      expect(ActionSheet.showActionSheetWithOptions).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
       expect(setNavigationAppSpy).not.toHaveBeenCalled();
     });
 
-    it('shows action sheet of installed apps only and saves pick when no app is saved', async () => {
+    it('asks, in the dialog, among installed apps only and saves pick when no app is saved', async () => {
       getNavigationAppSpy.mockResolvedValue(null);
       // Only Google and Waze installed
       canOpenURLSpy.mockImplementation((url: string) => {
@@ -82,21 +93,25 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
         await result.current(destPoint);
       });
 
-      expect(ActionSheet.showActionSheetWithOptions).toHaveBeenCalledTimes(1);
-      const [config, callback] = (
-        ActionSheet.showActionSheetWithOptions as jest.Mock
-      ).mock.calls[0];
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const [title, , buttons] = alertSpy.mock.calls[0];
+      expect(title).toBe(i18n.t('translations:navigation_app_title'));
 
-      // Options: Google, Waze, Cancel
-      expect(config.options).toEqual([
-        i18n.t(`translations:${MapLinkingOptions.google}`),
-        i18n.t(`translations:${MapLinkingOptions.waze}`),
-        i18n.t('translations:cancel'),
-      ]);
+      // One button per installed app, the way out last
+      expect(buttons.map((button: dialog.DialogButton) => button.text)).toEqual(
+        [
+          i18n.t(`translations:${MapLinkingOptions.google}`),
+          i18n.t(`translations:${MapLinkingOptions.waze}`),
+          i18n.t('translations:cancel'),
+        ],
+      );
+
+      expect(buttons[2].tone).toBe('cancel');
+      expect(buttons[2].onPress).toBeUndefined();
 
       // Rider picks Waze (index 1)
       await act(async () => {
-        callback(1);
+        buttons[1].onPress();
       });
 
       expect(setNavigationAppSpy).toHaveBeenCalledWith(MapLinkingOptions.waze);
@@ -105,7 +120,7 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
       );
     });
 
-    it('shows action sheet of installed apps and saves pick when saved app is no longer installed', async () => {
+    it('asks, in the dialog, among installed apps and saves pick when saved app is no longer installed', async () => {
       // Saved Waze, but Waze probe returns false, Google returns true
       getNavigationAppSpy.mockResolvedValue(MapLinkingOptions.waze);
       canOpenURLSpy.mockImplementation((url: string) => {
@@ -118,23 +133,26 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
         await result.current(destPoint);
       });
 
-      // ActionSheet was opened instead of opening Waze
-      expect(ActionSheet.showActionSheetWithOptions).toHaveBeenCalledTimes(1);
-      const [config, callback] = (
-        ActionSheet.showActionSheetWithOptions as jest.Mock
-      ).mock.calls[0];
+      // The dialog was opened instead of opening Waze
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      const [title, , buttons] = alertSpy.mock.calls[0];
+      expect(title).toBe(i18n.t('translations:navigation_app_title'));
 
-      expect(config.options).toEqual([
-        i18n.t(`translations:${MapLinkingOptions.google}`),
-        i18n.t('translations:cancel'),
-      ]);
+      expect(buttons.map((button: dialog.DialogButton) => button.text)).toEqual(
+        [
+          i18n.t(`translations:${MapLinkingOptions.google}`),
+          i18n.t('translations:cancel'),
+        ],
+      );
 
       // Rider picks Google (index 0)
       await act(async () => {
-        callback(0);
+        buttons[0].onPress();
       });
 
-      expect(setNavigationAppSpy).toHaveBeenCalledWith(MapLinkingOptions.google);
+      expect(setNavigationAppSpy).toHaveBeenCalledWith(
+        MapLinkingOptions.google,
+      );
       expect(Linking.openURL).toHaveBeenCalledWith(
         mapRouteUrl(MapLinkingOptions.google, destPoint),
       );
@@ -152,8 +170,9 @@ describe('useNavigateTo (spec 0018, AC-12)', () => {
 
       expect(alertSpy).toHaveBeenCalledWith(
         i18n.t('translations:navigation_app_none'),
+        undefined,
       );
-      expect(ActionSheet.showActionSheetWithOptions).not.toHaveBeenCalled();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(Linking.openURL).not.toHaveBeenCalled();
     });
   });

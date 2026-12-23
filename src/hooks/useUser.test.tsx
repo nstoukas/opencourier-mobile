@@ -1,3 +1,5 @@
+import * as dialog from '@app/services/dialog';
+import i18n from '@app/localization/i18n';
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -68,6 +70,35 @@ describe('useUser (M5)', () => {
     // Explicitly verify only 1 argument was passed: status string, no options or react-query context
     expect(mockSetUserStatus.mock.calls[0]).toHaveLength(1);
     expect(mockSetUserStatus.mock.calls[0][0]).toBe('OFFLINE');
+    root.unmount();
+  });
+
+  // Spec 0086 (AC-20): "could not go Online" comes in the app's dialog.
+  it('a refused status change is said in the app’s dialog', async () => {
+    const shown = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    mockSetUserStatus.mockRejectedValueOnce(new Error('offline'));
+    let hookResult: ReturnType<typeof useUser> | undefined;
+    const root = renderer.create(
+      <QueryClientProvider client={queryClient}>
+        <UserHookHost
+          onRender={h => {
+            hookResult = h;
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      hookResult?.updateStatus('ONLINE');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveBeenCalledWith({
+      title: i18n.t('translations:change_failed_title'),
+      body: i18n.t('translations:auth_error_other'),
+    });
+    shown.mockRestore();
     root.unmount();
   });
 

@@ -9,7 +9,7 @@ import { OrderStatus } from '@app/types/enums';
 import { Order } from '@app/types/types';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
 import { InProgressCell } from '@app/components/InProgressCell/InProgressCell';
-import { resetItemTicksForTests } from '@app/components/JobItemsLine/JobItemsLine';
+import { resetItemTicksForTests } from '@app/components/JobItemsSheet/JobItemsSheet';
 import { JobFooter } from './JobFooter';
 
 // Spec 0028 (row 103), AC-4: "Ticks work as today, and the swipe never waits on them."
@@ -38,13 +38,15 @@ describe('the Picked up swipe never waits on the checklist (spec 0028)', () => {
     ],
   } as unknown as Order;
 
-  const noop = {
-    onCallRestaurant: jest.fn(),
-    onCallCustomer: jest.fn(),
-    onTextCustomer: jest.fn(),
-    onNavigate: jest.fn(),
-    onMovePin: jest.fn(),
-  };
+  const jobActions = { order, onReportIssue: jest.fn() };
+  const panel = (
+    <InProgressCell
+      order={order}
+      jobActions={jobActions}
+      onCallCustomer={jest.fn()}
+      onTextCustomer={jest.fn()}
+    />
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -59,8 +61,8 @@ describe('the Picked up swipe never waits on the checklist (spec 0028)', () => {
   it('with marked items and nothing ticked, the swipe is enabled and records Picked up', async () => {
     const { getByText, UNSAFE_getByType } = render(
       <View>
-        <InProgressCell order={order} {...noop} />
-        <JobFooter order={order} />
+        {panel}
+        <JobFooter {...jobActions} />
       </View>,
     );
 
@@ -81,14 +83,14 @@ describe('the Picked up swipe never waits on the checklist (spec 0028)', () => {
   });
 
   it('with the sheet open and only some items ticked, the swipe still records Picked up', async () => {
-    const { getByTestId, UNSAFE_getByType } = render(
+    const { getByTestId, getByText, UNSAFE_getByType } = render(
       <View>
-        <InProgressCell order={order} {...noop} />
-        <JobFooter order={order} />
+        {panel}
+        <JobFooter {...jobActions} />
       </View>,
     );
 
-    fireEvent.press(getByTestId('job-items-line'));
+    fireEvent.press(getByText('3 items · 2 drinks, 1 side'));
     fireEvent.press(getByTestId('job-item-0'));
 
     const swipe = UNSAFE_getByType(ButtonSwipe);
@@ -99,23 +101,13 @@ describe('the Picked up swipe never waits on the checklist (spec 0028)', () => {
     expect(mockPickedUp).toHaveBeenCalledTimes(1);
   });
 
-  it('the footer reads nothing from the checklist (no import of the items line or the kinds)', () => {
+  it('the footer reads nothing from the checklist (no import of the items sheet or the kinds)', () => {
     const source = fs.readFileSync(
       path.join(__dirname, 'JobFooter.tsx'),
       'utf8',
     );
     expect(source).not.toMatch(
-      /JobItemsLine|itemKinds|kindCounts|itemsDrinksFirst|ticks/,
-    );
-  });
-
-  it('the items line takes no callback that could reach a swipe (only deliveryId and items)', () => {
-    const source = fs.readFileSync(
-      path.join(__dirname, '..', 'JobItemsLine', 'JobItemsLine.tsx'),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /type Props = \{ deliveryId: string; items: OrderItem\[\] \| null \| undefined \};/,
+      /JobItemsSheet|itemKinds|kindCounts|itemsDrinksFirst|ticks/,
     );
   });
 });
