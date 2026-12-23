@@ -549,7 +549,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     // all their stops in order.
     if (shown.partner && stackStops) {
       return (
-        <View testID="stack-job">
+        <View style={styles.stackJob} testID="stack-job">
           {jobCard}
           <StackStopList
             stops={stackStops}
