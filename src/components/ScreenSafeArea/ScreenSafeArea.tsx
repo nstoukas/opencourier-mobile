@@ -13,6 +13,9 @@ const EDGES: Edge[] =
     ? ['top', 'right', 'bottom', 'left']
     : ['top', 'right', 'left'];
 
+// For a screen in a tab: the bar under it keeps clear of the bottom itself (spec 0088).
+export const TAB_EDGES: Edge[] = ['top', 'right', 'left'];
+
 // `React.ComponentProps<typeof SafeAreaView>` is "whatever props SafeAreaView
 // takes", so a screen passes `style` and children exactly as before.
 export const ScreenSafeArea = (

@@ -14,7 +14,10 @@ import moment from 'moment';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
 import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import {
+  ScreenSafeArea,
+  TAB_EDGES,
+} from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { Icon } from '@app/components/Icon/Icon';
 import { MonthCalendar } from '@app/components/MonthCalendar/MonthCalendar';
 import {
@@ -560,7 +563,7 @@ export const Earnings = ({ navigation }: Props) => {
         style={[styles.gradient, { height: top + 100 }]}
         colors={Colors.offlineGradientArray}
       />
-      <ScreenSafeArea style={styles.safe}>
+      <ScreenSafeArea edges={TAB_EDGES} style={styles.safe}>
         <View style={styles.navHeader}>
           <Text style={styles.title}>{t('translations:earnings')}</Text>
         </View>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   LayoutChangeEvent,
@@ -36,7 +36,8 @@ type Props = {
   // What a screen reader says the button is, and how to use it.
   accessibilityLabel: string;
   accessibilityHint: string;
-  // A press that starts this soon after the button appeared does nothing (spec 0088, AC-2).
+  // For this long after the button appeared a tap does nothing, and a finger that stays down starts its
+  // hold only at the end of it (spec 0088, AC-2).
   deadMs?: number;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -75,11 +76,23 @@ export const HoldButton = ({
   const { progress, begin, release } = useHoldTimer(holdMs, fire);
 
   const [appearedAt] = useState(() => Date.now());
-  const beginUnlessDead = () => {
-    if (Date.now() - appearedAt >= deadMs) {
+  const deadLeft = () => appearedAt + deadMs - Date.now();
+  // Waits for the dead time to end while the finger is already down.
+  const waiting = useRef<ReturnType<typeof setTimeout>>();
+  const pressIn = () => {
+    const left = deadLeft();
+    if (left <= 0) {
       begin();
+    } else {
+      waiting.current = setTimeout(begin, left);
     }
   };
+  const pressOut = () => {
+    clearTimeout(waiting.current);
+    release();
+  };
+  // A button that is gone never starts a hold.
+  useEffect(() => () => clearTimeout(waiting.current), []);
 
   // White (the tone's own foreground), so the tick and X stay white too.
   const foreground =
@@ -92,9 +105,9 @@ export const HoldButton = ({
 
   return (
     <Pressable
-      onPressIn={beginUnlessDead}
+      onPressIn={pressIn}
       // Released before the hold time: nothing happens.
-      onPressOut={release}
+      onPressOut={pressOut}
       onLayout={(event: LayoutChangeEvent) =>
         setWidth(event.nativeEvent.layout.width)
       }
@@ -103,10 +116,10 @@ export const HoldButton = ({
       accessibilityHint={accessibilityHint}
       // A screen reader's double tap is already a deliberate choice, and it
       // cannot hold: its "activate" answers at once, so the offer can still
-      // be answered with TalkBack or VoiceOver.
+      // be answered with TalkBack or VoiceOver. The dead time holds for it too.
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={event => {
-        if (event.nativeEvent.actionName === 'activate') {
+        if (event.nativeEvent.actionName === 'activate' && deadLeft() <= 0) {
           fire();
         }
       }}

@@ -1,5 +1,12 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +75,8 @@ export const TabBar = ({
             key={route.key}
             style={[styles.tab, open && styles.tabOpen]}
             onPress={onPress}
-            accessibilityRole="tab"
+            // An iPhone's screen reader does not know `tab`; the library's own bar does the same.
+            accessibilityRole={Platform.OS === 'ios' ? 'button' : 'tab'}
             accessibilityState={{ selected: open }}
             accessibilityLabel={
               dot ? `${word}, ${t('translations:chat_unread')}` : word

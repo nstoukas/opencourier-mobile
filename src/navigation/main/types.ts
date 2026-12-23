@@ -110,10 +110,7 @@ export type MainNavigationProp = CompositeNavigationProp<
   NavigationProp<MainStackParamList>,
   NavigationProp<RootStackParamList>
 >;
-type MainRouteProp<T extends MainScreens> = RouteProp<
-  MainStackParamList,
-  T
->;
+type MainRouteProp<T extends MainScreens> = RouteProp<MainStackParamList, T>;
 export type MainScreenProp<T extends MainScreens> = {
   navigation: MainNavigationProp;
   route: MainRouteProp<T>;

@@ -7,7 +7,10 @@ import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
 import { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
 import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import {
+  ScreenSafeArea,
+  TAB_EDGES,
+} from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { MainScreens } from '@app/navigation/main/types';
 import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MoreRow } from '@app/screens/More/MoreRow';
@@ -46,7 +49,7 @@ export const More = ({ navigation }: Props) => {
 
   return (
     <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
+      <ScreenSafeArea edges={TAB_EDGES} style={styles.safe}>
         <Text style={styles.title} accessibilityRole="header">
           {t('translations:tab_more')}
         </Text>

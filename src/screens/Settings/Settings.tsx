@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import {
+  ScreenSafeArea,
+  TAB_EDGES,
+} from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { styles } from './Settings.styles';
 import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
@@ -122,7 +125,7 @@ export const SettingsScreen = ({ navigation }: Props) => {
 
   return (
     <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
+      <ScreenSafeArea edges={TAB_EDGES} style={styles.safe}>
         <View style={styles.navHeader}>
           <Text style={styles.title}>{t('translations:settings')}</Text>
         </View>
