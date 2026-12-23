@@ -82,9 +82,9 @@ export const DialogHost = () => {
               </Text>
             ) : null}
           </ScrollView>
-          {buttons.map(button => (
+          {buttons.map((button, index) => (
             <Button
-              key={button.text}
+              key={index}
               type={button.tone ? LOOK_OF[button.tone] : ButtonType.black}
               title={button.text}
               onPress={() => {

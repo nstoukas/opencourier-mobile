@@ -70,11 +70,14 @@ const restaurantAddressOf = (order: Order): string =>
   order.pickupLocation?.formattedAddress ??
   '';
 
+// A number at the end of the street: "Ιάσονος 50", "50Α", "50-52". Not the day in "28ης Οκτωβρίου".
+const ENDS_IN_NUMBER = /\s\d+([-/]\d+)?\s?[^\s\d]?$/;
+
 // The street on its own, only when its number is with it, typed in it or in its own field: a number is never
 // lost (spec 0086, AC-4). Otherwise the whole address.
 const restaurantStreetOf = (order: Order): string => {
   const street = streetLineOf(order.pickupLocation);
-  return /\d/.test(street)
+  return ENDS_IN_NUMBER.test(street)
     ? street
     : restaurantAddressOf(order) || restaurantNameOf(order);
 };
@@ -269,7 +272,13 @@ export const InProgressCell = ({
             style={styles.fill}
             type={ButtonType.white}
             icon={ListChecksIcon}
-            title={itemsLine}
+            // At large letters the whole line would be cut; the list says the rest.
+            title={
+              largeLetters
+                ? t('translations:items_count', { count: items.length })
+                : itemsLine
+            }
+            accessibilityLabel={itemsLine}
             onPress={() => setSheet('items')}
           />
         )}

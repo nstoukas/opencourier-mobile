@@ -450,10 +450,21 @@ export const HomeScreen = ({ navigation }: Props) => {
     };
   }, []);
 
+  // A screen reader's second double tap must not start the questions again.
+  const goingOnline = useRef(false);
   const onGoOnline = async (didSwipe: boolean) => {
-    if (!didSwipe) {
+    if (!didSwipe || goingOnline.current) {
       return;
     }
+    goingOnline.current = true;
+    try {
+      await askThenGoOnline();
+    } finally {
+      goingOnline.current = false;
+    }
+  };
+
+  const askThenGoOnline = async () => {
     // Location first: without it dispatch cannot offer this rider a job, so
     // they stay Offline and are told why (row 17, spec 0039, AC-16).
     if (!(await confirmLocationForOnline(() => requestLocationPermission()))) {

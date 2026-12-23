@@ -30,6 +30,12 @@ const change = (next: OpenDialog[]) => {
 };
 
 export const showDialog = (dialog: Dialog): void => {
+  // A double tap on what opened it must not ask the same thing twice.
+  if (
+    queue.some(open => open.title === dialog.title && open.body === dialog.body)
+  ) {
+    return;
+  }
   lastId += 1;
   change([...queue, { ...dialog, id: lastId }]);
 };
@@ -53,7 +59,7 @@ export const dismissDialog = (dialog: OpenDialog): boolean => {
   return closeThen(dialog.id, wayOut ? wayOut.onPress : dialog.onDismiss);
 };
 
-// The rider logged out: their questions go, and none of their answers run.
+// The rider logged out, or another one logs in: old questions go, and none of their answers run.
 export const clearDialogs = (): void => {
   if (queue.length > 0) {
     change([]);

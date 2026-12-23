@@ -7,7 +7,7 @@ import { Icon } from '@app/components/Icon/Icon';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
-export type BoxTone = 'green' | 'blue' | 'red';
+type BoxTone = 'green' | 'blue' | 'red';
 
 const TONES = {
   green: { soft: 'success-soft', strong: 'success' },

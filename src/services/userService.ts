@@ -1,3 +1,4 @@
+import { clearDialogs } from '@app/services/dialog';
 import { User, UserResponse } from '@app/types/types';
 import { UClient } from './Client';
 import {
@@ -48,6 +49,8 @@ const userService = (client: UClient): UserService => {
     const { data } = await client.post<LoginResponse>('auth/login', params);
     const { accessToken, refreshToken } = data.result.session;
     // Both tokens: the refresh token renews the login when it expires (row 66).
+    // A late answer to the last rider's question may have left a dialog open.
+    clearDialogs();
     await saveSession(accessToken, refreshToken, client);
     return data;
   };
@@ -65,6 +68,8 @@ const userService = (client: UClient): UserService => {
     );
     // The answer is a login's: the session is saved the same way.
     const { accessToken, refreshToken } = data.result.session;
+    // A late answer to the last rider's question may have left a dialog open.
+    clearDialogs();
     await saveSession(accessToken, refreshToken, client);
     return data;
   };
