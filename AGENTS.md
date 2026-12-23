@@ -132,6 +132,11 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   are never queued twice. Close a sheet before opening a dialog. Jest's window has `fontScale` 2:
   a test about ordinary letters must set it to 1.
 
+- The app opens on four tabs (spec 0088, `navigation/tabs/`, drawn by `TabBar`): Map (route name still `Home`, which `isHomeInFront` checks), Earnings,
+  Settings, More. Every other screen sits in the Main stack over them. A notice that opens one from a closed app needs `initial: false`, or Back has no
+  tabs to go to. Home hides the bar only while it shows an offer. Size the panel, the map and the notices from Home's own `roomHeight`, never the
+  window's height; only the notice count uses the window.
+
 - The SOS store (`src/services/sosStore.ts`, spec 0022) keeps a list per rider, oldest first: at most the newest is shared,
   the others are ended and only wait to be sent. `sosSender` sends each one whole (start, points, end) before the next start,
   because the server answers a new start with the rider's still active SOS. Screens read the newest. Every age sent is capped
@@ -158,9 +163,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   Europe/Athens), never the phone's zone, and the reach comes from the server's `reachFrom`. A saved query whose answer
   changes shape needs a new key name (`earningsDelivery` became `earningsDeliveryDetail`), or a copy restored from the phone
   crashes the screen. Tell no connection from a 404 with `detailFailureOf` (`hooks/useEarnings.ts`).
-- Anything kept per rider on the phone is cleared in two places, `logout()` in `services/Services.ts` and `endExpiredSession` in `services/session.ts`; the review marks and notice (spec 0038) were first added to only one. Drawer screens stay mounted, so a screen that must refresh each time it is shown listens to `navigation.addListener('focus', …)` rather than refetching on mount (Earnings, spec 0038).
+- Anything kept per rider on the phone is cleared in two places, `logout()` in `services/Services.ts` and `endExpiredSession` in `services/session.ts`; the review marks and notice (spec 0038) were first added to only one. Tab screens stay mounted, so a screen that must refresh each time it is shown listens to `navigation.addListener('focus', …)` rather than refetching on mount (Earnings, spec 0038).
 
-- Logout ends with `queryClient.resetQueries()`, which empties the `user` query while the drawer and the main stack are still drawn, for a moment before `router.tsx` swaps to the login screens. Anything on screen then must cope with no user: read it with `user?.` or a check first, never `user!` (that threw in the side menu and left a blank screen, row 116).
+- Logout ends with `queryClient.resetQueries()`, which empties the `user` query while the tabs and the main stack are still drawn, for a moment before `router.tsx` swaps to the login screens. Anything on screen then must cope with no user: read it with `user?.` or a check first, never `user!` (that threw in the old side menu and left a blank screen, row 116).
 
 - The order's box size (spec 0043) is worded only by `boxSizeLine` (`src/utilities/boxSize.ts`): "Medium order" on the offer card
   and on the job card at the restaurant, nothing for an unknown size. No box gauge or fill anywhere (operator decision); the

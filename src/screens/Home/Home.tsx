@@ -638,7 +638,9 @@ export const HomeScreen = ({ navigation }: Props) => {
         : ['accept', 'accept_hold_hint'];
       return (
         <OfferAnswers
-          key={`${offer.id}-${offer.offeredAt ?? ''}`}
+          // A new key makes them afresh, so their dead half second starts again when the rider comes back to
+          // the map and they take the tabs' place (spec 0088, AC-2).
+          key={`${offer.id}-${offer.offeredAt ?? ''}-${isFocused}`}
           order={offer}
           acceptLabel={t(`translations:${label}`)}
           acceptHint={t(`translations:${hint}`)}

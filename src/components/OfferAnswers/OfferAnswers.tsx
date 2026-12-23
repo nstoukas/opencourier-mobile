@@ -13,7 +13,7 @@ import { color, control, space } from '@app/styles/theme';
 export const ACCEPT_HOLD_MS = 200;
 export const DECLINE_HOLD_MS = 1000;
 // The answers appear where the tabs were: a tap that was meant for a tab must not answer an offer.
-export const ANSWERS_DEAD_MS = 500;
+const ANSWERS_DEAD_MS = 500;
 
 type Props = {
   order: Order;
