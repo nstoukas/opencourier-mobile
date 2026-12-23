@@ -16,6 +16,22 @@ export const fetchStatementMonths = async (): Promise<string[]> => {
   return (data.result?.months ?? []) as string[];
 };
 
+// Row 352: a month's amount in cents, as its statement totals it.
+export type StatementAmount = { amountCents: number; currencyCode: string };
+
+// By month ("2026-11"). A month the server could not work out is not in it. Its
+// own request, as it takes longer than the list; an older server has no such
+// address, and then it throws and the list stands without amounts.
+export const fetchStatementAmounts = async (): Promise<
+  Record<string, StatementAmount>
+> => {
+  const { data } = await client.get('earnings/statements/amounts');
+  const amounts: ({ month: string } & StatementAmount)[] =
+    data.result?.amounts ?? [];
+  // `Object.fromEntries` makes an object from pairs of [key, value].
+  return Object.fromEntries(amounts.map(one => [one.month, one]));
+};
+
 const MIME: Record<StatementFormat, string> = {
   pdf: 'application/pdf',
   csv: 'text/csv',

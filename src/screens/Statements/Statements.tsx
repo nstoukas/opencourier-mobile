@@ -22,10 +22,12 @@ import { useStillOpen } from '@app/hooks/useStillOpen';
 import { renderServerText } from '@app/localization/serverText';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import {
+  fetchStatementAmounts,
   fetchStatementMonths,
   openStatement,
   StatementFormat,
 } from '@app/services/statements/statementsApi';
+import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { monthLabel } from '@app/utilities/dateLabels';
 import { pageStyles } from '@app/styles/page';
 import { color, space, typeScale } from '@app/styles/theme';
@@ -45,6 +47,18 @@ export const Statements = ({ navigation }: Props) => {
     queryFn: fetchStatementMonths,
     gcTime: 0,
   });
+  // Row 352. While they load, or when they can't be read, the months stand without an amount: never a 0.
+  const amounts = useQuery({
+    queryKey: ['statementAmounts'],
+    queryFn: fetchStatementAmounts,
+    gcTime: 0,
+  });
+  const amountOf = (month: string) => {
+    const amount = amounts.data?.[month];
+    return amount
+      ? formatCurrencyFromCents(amount.amountCents, amount.currencyCode)
+      : null;
+  };
   // The file on its way, as "2026-11:pdf".
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<'failed' | 'notKept' | null>(null);
@@ -53,6 +67,8 @@ export const Statements = ({ navigation }: Props) => {
 
   const refresh = () => {
     setPulling(true);
+    // Not waited for: the list is there first.
+    amounts.refetch();
     query.refetch().finally(() => setPulling(false));
   };
 
@@ -105,8 +121,13 @@ export const Statements = ({ navigation }: Props) => {
         </Text>
         {months.map(month => (
           <View key={month} style={styles.row} testID={`statement-${month}`}>
-            {/* Row 237: "Νοέμβριος 2026", not the raw "2026-11". */}
-            <Text style={styles.month}>{monthLabel(month)}</Text>
+            <View style={styles.monthBox}>
+              {/* Row 237: "Νοέμβριος 2026", not the raw "2026-11". */}
+              <Text style={styles.month}>{monthLabel(month)}</Text>
+              {amountOf(month) ? (
+                <Text style={styles.amount}>{amountOf(month)}</Text>
+              ) : null}
+            </View>
             {FORMATS.map(format => (
               <Button
                 key={format}
@@ -183,9 +204,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.border,
   },
+  monthBox: {
+    flexGrow: 1,
+  },
   month: {
     ...typeScale.h4,
     color: color.foreground,
-    flexGrow: 1,
+  },
+  amount: {
+    ...typeScale.body,
+    color: color['muted-foreground'],
   },
 });
