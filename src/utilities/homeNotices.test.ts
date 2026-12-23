@@ -21,7 +21,7 @@ const notice = (
 // Spec 0084 (AC-13): exact notice priority order, max shown count, and no duplicate kinds when closed.
 describe('homeNotices utilities (spec 0084, AC-13)', () => {
   describe('sortNotices', () => {
-    it('orders all 12 notice kinds in the exact table priority, most urgent first', () => {
+    it('orders all 14 notice kinds in the exact table priority, most urgent first', () => {
       const expectedOrder: HomeNotice['kind'][] = [
         'sos',
         'step-refused',
@@ -34,6 +34,8 @@ describe('homeNotices utilities (spec 0084, AC-13)', () => {
         'dispatch-stops-soon',
         'weak-signal',
         'route',
+        'job-done',
+        'offer-ended',
         'shift',
       ];
 

@@ -117,7 +117,7 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
     await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(true));
 
     // Later moves the card behind a notice -> no longer covering the screen.
-    fireEvent.press(screen.getByText('Later'));
+    fireEvent.press(screen.getByLabelText('Later'));
     await waitFor(() =>
       expect(onShowingChange).toHaveBeenLastCalledWith(false),
     );
@@ -155,7 +155,7 @@ describe('CancelledJobCard onShowingChange (spec 0070, AC-8)', () => {
     await waitFor(() => expect(reader.result.current).toBe(true));
 
     // Later: only the notice is left, so the screen is free again.
-    fireEvent.press(screen.getByText('Later'));
+    fireEvent.press(screen.getByLabelText('Later'));
     await waitFor(() => expect(reader.result.current).toBe(false));
 
     // Opening the notice brings the card back.

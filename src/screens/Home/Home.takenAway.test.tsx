@@ -279,7 +279,7 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     expect(tree.UNSAFE_queryAllByType('Modal' as any)).toHaveLength(1);
 
     // Rider sets the cancelled card aside with Later -> notice appears and taken away card takes its turn.
-    fireEvent.press(screen.getByText('Later'));
+    fireEvent.press(screen.getByLabelText('Later'));
     await flushMicrotasks();
 
     expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
@@ -309,7 +309,7 @@ describe('HomeScreen taken away and cancelled card coordination (spec 0070, AC-3
     expect(screen.getByTestId('taken-away-card')).toBeTruthy();
 
     // Rider taps Later -> taken away card steps aside behind its notice.
-    fireEvent.press(screen.getByText('Later'));
+    fireEvent.press(screen.getByLabelText('Later'));
     await flushMicrotasks();
 
     expect(screen.queryByTestId('taken-away-card')).toBeNull();

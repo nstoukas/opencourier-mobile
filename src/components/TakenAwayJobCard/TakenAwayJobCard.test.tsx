@@ -123,7 +123,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       expect(screen.queryByText(/cmxjdm95i00cuijayol985ujg/)).toBeNull();
 
       // Tap Later -> the set-aside notice also uses the six-character code, never orderReference.
-      fireEvent.press(screen.getByText('Later'));
+      fireEvent.press(screen.getByLabelText('Later'));
       const entry = setAsideReader.result.current.find(
         j => j.kind === 'job-taken-away',
       );
@@ -325,7 +325,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
         expect(screen.getByTestId('taken-away-card')).toBeTruthy();
       });
 
-      fireEvent.press(screen.getByText('Later'));
+      fireEvent.press(screen.getByLabelText('Later'));
       expect(screen.queryByTestId('taken-away-card')).toBeNull();
       const entry = setAsideReader.result.current.find(
         j => j.kind === 'job-taken-away',
@@ -362,7 +362,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       );
       expect(reader.result.current).toBe(true);
 
-      fireEvent.press(screen.getByText('Later'));
+      fireEvent.press(screen.getByLabelText('Later'));
       const entry = setAsideReader.result.current.find(
         j => j.kind === 'job-taken-away',
       );
@@ -455,7 +455,7 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       });
 
       // Rider taps Later -> reported in setAsideJobs.
-      fireEvent.press(screen.getByText('Later'));
+      fireEvent.press(screen.getByLabelText('Later'));
       expect(
         setAsideReader.result.current.find(j => j.kind === 'job-taken-away'),
       ).toBeDefined();
@@ -494,9 +494,9 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
     expect(useJobContact).toHaveBeenCalledWith(false);
   });
 
-  // Row 287 (clause b): at large font in Greek, the taken away card scrolls so every button can be reached.
-  describe('Scrolling at large font (row 287)', () => {
-    it('renders the picked-up card and all Greek buttons inside a ScrollView that can grow past the screen', async () => {
+  // Row 287 and spec 0087 (AC-10): at large letters the words scroll; the title and OK stay on screen.
+  describe('Scrolling at large font (row 287, spec 0087 AC-10)', () => {
+    it('keeps the title and OK outside the scrolling part, with Call dispatch and Chat inside, in Greek', async () => {
       await i18n.changeLanguage('el');
       setAppLocale('el');
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
@@ -512,53 +512,50 @@ describe('TakenAwayJobCard (spec 0070, AC-1 to AC-5, AC-8, run7.19)', () => {
       });
 
       const scroll = UNSAFE_getByType(ScrollView);
-      expect(scroll.props.testID).toBe('taken-away-card');
-      const scrollStyle = StyleSheet.flatten(scroll.props.style);
-      const contentStyle = StyleSheet.flatten(
-        scroll.props.contentContainerStyle,
-      );
-      expect(scrollStyle.flex).toBe(1);
-      // flexGrow lets the content grow past the viewport when tall; flex: 1 would prevent scrolling.
-      expect(contentStyle.flexGrow).toBe(1);
-      expect(contentStyle.flex).toBeUndefined();
+      const style = StyleSheet.flatten(scroll.props.style);
+      expect([style.flexGrow, style.flexShrink]).toEqual([0, 1]);
 
-      const insideScroll = within(scroll);
-      expect(insideScroll.getByText('Δόθηκε σε άλλον διανομέα')).toBeTruthy();
+      const inside = within(scroll);
       expect(
-        insideScroll.getByText(i18n.t('translations:call_dispatch')),
+        inside.getByText(i18n.t('translations:call_dispatch')),
       ).toBeTruthy();
-      expect(insideScroll.getByText(i18n.t('translations:chat'))).toBeTruthy();
-      expect(
-        insideScroll.getByText(i18n.t('translations:cancelled_ok')),
-      ).toBeTruthy();
-      expect(
-        insideScroll.getByText(i18n.t('translations:cancelled_later')),
-      ).toBeTruthy();
+      expect(inside.getByText(i18n.t('translations:chat'))).toBeTruthy();
+      for (const text of [
+        'Δόθηκε σε άλλον διανομέα',
+        i18n.t('translations:cancelled_ok'),
+      ]) {
+        expect(screen.getByText(text)).toBeTruthy();
+        expect(inside.queryByText(text)).toBeNull();
+      }
     });
+  });
 
-    it('renders a pre-pickup dispatch-stop card with OK and Later inside the ScrollView in Greek', async () => {
-      await i18n.changeLanguage('el');
-      setAppLocale('el');
+  describe('The sheet (spec 0087, AC-5, AC-7, AC-9)', () => {
+    const showCard = async () => {
       (useTakenAwayJobs as jest.Mock).mockReturnValue({
-        data: [
-          makeJob({ kind: 'DISPATCH_STOP', pickedUp: false, payAmount: null }),
-        ],
+        data: [makeJob({ pickedUp: true })],
       });
-
-      const { UNSAFE_getByType } = render(<TakenAwayJobCard />);
-
+      const utils = render(<TakenAwayJobCard onOpenChat={jest.fn()} />);
       await waitFor(() => {
         expect(screen.getByTestId('taken-away-card')).toBeTruthy();
       });
+      return utils;
+    };
 
-      const scroll = UNSAFE_getByType(ScrollView);
-      const insideScroll = within(scroll);
-      expect(
-        insideScroll.getByText(i18n.t('translations:cancelled_ok')),
-      ).toBeTruthy();
-      expect(
-        insideScroll.getByText(i18n.t('translations:cancelled_later')),
-      ).toBeTruthy();
+    it('has the cross heard as "Later", no Later button, and nothing to tap outside', async () => {
+      await showCard();
+      expect(screen.getByLabelText('Later')).toBeTruthy();
+      expect(screen.queryByText('Later')).toBeNull();
+      expect(screen.queryByLabelText(i18n.t('translations:close'))).toBeNull();
+    });
+
+    it('is read out as an alert with the pay and the order in it', async () => {
+      const utils = await showCard();
+      const alert = within(
+        utils.UNSAFE_getByProps({ accessibilityRole: 'alert' }),
+      );
+      expect(alert.getByText('Pay: €4.50')).toBeTruthy();
+      expect(alert.getByText('Ouzeri Volos · #985ujg')).toBeTruthy();
     });
   });
 });

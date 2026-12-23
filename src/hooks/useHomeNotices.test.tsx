@@ -24,6 +24,13 @@ import {
   useEndedOffer,
 } from '@app/services/offerAnswerResult';
 import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
+import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import {
+  addDonePay,
+  clearDoneNotice,
+  setDoneNotice,
+} from '@app/services/doneNotice';
+import { setAppLocale } from '@app/utilities/locale';
 import { setLocationOff } from '@app/services/locationOff';
 import * as jobStepOutbox from '@app/services/jobStepOutbox';
 import { OutboxItem, resetOutboxForTests } from '@app/services/jobStepOutbox';
@@ -289,6 +296,104 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       rerender({ orderKeys: ['del-7@11:00'] });
 
       expect(endedNotice(result.current)).toBeUndefined();
+    });
+  });
+
+  describe('What the rider just finished (spec 0087, AC-11 to AC-13)', () => {
+    const id = 'cmxjdm95i00cuijayol1a2b3c';
+    const doneOf = (notices: ReturnType<typeof useHomeNotices>) =>
+      notices.find(n => n.kind === 'job-done');
+
+    afterEach(async () => {
+      cleanup();
+      clearDoneNotice();
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('is a blue "Delivered" with the code, then the pay with a plus', () => {
+      const { result } = renderHook(() => useHomeNotices(baseInput));
+      act(() => setDoneNotice({ kind: 'delivered', deliveryId: id }));
+      expect(doneOf(result.current)).toMatchObject({
+        tone: 'blue',
+        icon: CheckCircleIcon,
+        title: 'Delivered',
+        line: '#1a2b3c',
+      });
+      expect(doneOf(result.current)?.isAlert).toBeFalsy();
+      expect(doneOf(result.current)?.onOpen).toBeUndefined();
+
+      act(() => addDonePay(id, { cents: 338, currencyCode: 'EUR' }));
+      expect(doneOf(result.current)?.line).toBe('#1a2b3c · +€3.38');
+    });
+
+    it.each([
+      ['en', 'food-returned', 'Food returned'],
+      ['en', 'food-note-sent', 'Your note was sent'],
+      ['el', 'delivered', 'Παραδόθηκε'],
+      ['el', 'food-returned', 'Το φαγητό επιστράφηκε'],
+      ['el', 'food-note-sent', 'Η σημείωσή σας στάλθηκε'],
+    ] as const)(
+      'in %s, %s reads "%s" with the code alone',
+      async (language, kind, title) => {
+        await i18n.changeLanguage(language);
+        const { result } = renderHook(() => useHomeNotices(baseInput));
+        act(() => setDoneNotice({ kind, deliveryId: id }));
+        expect(doneOf(result.current)).toMatchObject({
+          title,
+          line: '#1a2b3c',
+        });
+      },
+    );
+
+    it('writes the pay the Greek way in Greek', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      const { result } = renderHook(() => useHomeNotices(baseInput));
+      act(() => {
+        setDoneNotice({ kind: 'delivered', deliveryId: id });
+        addDonePay(id, { cents: 338, currencyCode: 'EUR' });
+      });
+      expect(doneOf(result.current)?.line).toMatch(/^#1a2b3c · \+3,38\s€$/);
+    });
+
+    it('stands under the warnings, above "offer has ended" and the shift', () => {
+      (useShiftNow as jest.Mock).mockReturnValue({
+        key: 'on-2026-12-23T23:00:00Z',
+        endTime: '23:00',
+      });
+      const { result } = renderHook(() =>
+        useHomeNotices({ ...baseInput, routeMissingFor: 'job' }),
+      );
+      act(() => {
+        setEndedOffer({ id: 'del-gone', title: 'This offer has ended' });
+        setDoneNotice({ kind: 'delivered', deliveryId: id });
+      });
+      expect(result.current.map(n => n.kind)).toEqual([
+        'route',
+        'job-done',
+        'offer-ended',
+        'shift',
+      ]);
+    });
+
+    it('a new offer does not clear it (critical), and its cross does', () => {
+      const { result, rerender } = renderHook(
+        ({ orderKeys }: { orderKeys: string[] }) =>
+          useHomeNotices({ ...baseInput, orderKeys }),
+        { initialProps: { orderKeys: [] as string[] } },
+      );
+      act(() => setDoneNotice({ kind: 'delivered', deliveryId: id }));
+      rerender({ orderKeys: ['del-new-offer'] });
+      expect(doneOf(result.current)).toBeDefined();
+
+      act(() => {
+        doneOf(result.current)!.onDismiss!();
+      });
+      expect(doneOf(result.current)).toBeUndefined();
+      // The next one still shows: the cross cleared the store, it did not remember the id.
+      act(() => setDoneNotice({ kind: 'delivered', deliveryId: id }));
+      expect(doneOf(result.current)).toBeDefined();
     });
   });
 
