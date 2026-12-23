@@ -15,7 +15,7 @@ import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 import { Complaint, ComplaintPage } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { OutcomeWords } from './useFormOutcome';
-import { serverMessage } from './useMoveDropoffPin';
+import { gotNoAnswer, serverMessage } from './useMoveDropoffPin';
 
 // Spec 0052 (row 83): the rider's complaints. Online only, like review requests: nothing is queued for
 // later, and nothing is saved to disk (`queryPersistence.ts` keeps only the keys it lists).
@@ -172,8 +172,13 @@ export const useReplyToComplaint = (
         line: failureText(error, t, 'translations:complaint_reply_conflict'),
       });
     },
-    // Returned, so the mutation stays pending (and the Send button disabled) until the list is fresh.
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: [QueryKeys.complaints] }),
+    // Returned, so the mutation stays pending (and the Send button disabled) until the list is fresh. Without an
+    // answer (no signal) that read would fail too, after many seconds: the rider may try again at once.
+    onSettled: (_updated, error) => {
+      const read = queryClient.invalidateQueries({
+        queryKey: [QueryKeys.complaints],
+      });
+      return error && gotNoAnswer(error) ? undefined : read;
+    },
   });
 };

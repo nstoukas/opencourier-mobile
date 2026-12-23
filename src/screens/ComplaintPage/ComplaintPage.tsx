@@ -182,14 +182,14 @@ export const ComplaintPage = ({ navigation, route }: Props) => {
   const found = complaints.data?.pages
     .flatMap(page => page.data)
     .find(({ id }) => id === route.params.complaintId);
-  // A newer complaint can push this one past the pages that were read. It stays on screen with what was typed.
-  const lastSeen = useRef<Complaint>();
-  lastSeen.current = found ?? lastSeen.current;
-  const complaint = lastSeen.current;
-
   const { failure, sent, tellFailure, tellSent, clearFailure } =
     useFormOutcome();
   const reply = useReplyToComplaint(tellSent, tellFailure);
+  // A newer complaint can push this one past the pages that were read. It stays on screen with what was typed, and
+  // shows the reply once that was stored.
+  const lastSeen = useRef<Complaint>();
+  lastSeen.current = found ?? reply.data ?? lastSeen.current;
+  const complaint = lastSeen.current;
   const [text, setText] = useState('');
   const [writing, setWriting] = useState(false);
 
@@ -244,6 +244,7 @@ export const ComplaintPage = ({ navigation, route }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => complaints.refetch(),
+            busy: complaints.isFetching,
           }}
         />
       ) : (

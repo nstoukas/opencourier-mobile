@@ -163,9 +163,9 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     marginHorizontal: -space['4'],
   },
-  // Three rows, then they scroll.
+  // Three rows and a part of the next one, so it is seen that they scroll.
   answersRows: {
-    maxHeight: control.xl * 3 + space['2'] * 2,
+    maxHeight: control.xl * 3.5 + space['2'] * 3,
   },
   answersIn: {
     gap: space['2'],

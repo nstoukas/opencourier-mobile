@@ -18,7 +18,7 @@ export const chatRows = (
   const stored = new Set(messages.map(message => message.clientMessageId));
   const waiting = outgoing.filter(item => !stored.has(item.clientMessageId));
   const rows: ChatListRow[] = [];
-  let lastDay: string | null = null;
+  let lastDay = '';
   const startDay = (date: string) => {
     if (date !== lastDay) {
       rows.push({ kind: 'day', key: `day-${date}`, date });
@@ -30,7 +30,9 @@ export const chatRows = (
     rows.push({ kind: 'message', key: message.id, message });
   });
   if (waiting.length > 0) {
-    startDay(coopDate(now));
+    // Never before the last message's day: the phone's clock can be behind the server's.
+    const today = coopDate(now);
+    startDay(lastDay > today ? lastDay : today);
   }
   waiting.forEach(item =>
     rows.push({ kind: 'outgoing', key: item.clientMessageId, item }),

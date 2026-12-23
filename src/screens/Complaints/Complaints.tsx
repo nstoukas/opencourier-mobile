@@ -41,7 +41,12 @@ export const Complaints = ({ navigation }: Props) => {
       tone="yellow"
       icon={CloudSlashIcon}
       title={t('translations:complaint_list_failed')}
-      line={t('translations:try_again_line')}
+      // Over the list there is no button to try again with, only the pull.
+      line={
+        complaints.isFetchNextPageError
+          ? t('translations:try_again_line')
+          : undefined
+      }
       announce
       testID="complaints-old"
     />
@@ -56,6 +61,7 @@ export const Complaints = ({ navigation }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => complaints.refetch(),
+            busy: complaints.isFetching,
           }}
           testID="complaints-failed"
         />

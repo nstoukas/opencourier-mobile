@@ -71,6 +71,10 @@ const refusalOf = (error: unknown): ServerRefusal | undefined => {
 export const serverMessage = (error: unknown): string | undefined =>
   refusalText(refusalOf(error));
 
+// The request never got an answer: no signal, or it took too long.
+export const gotNoAnswer = (error: unknown): boolean =>
+  axios.isAxiosError(error) && !error.response;
+
 // What a refusal is, for code that acts on one: its code (such as 'SHIFTS_OFF')
 // and the server's own English sentence. Never compare the shown words, which
 // follow the language (spec 0054).

@@ -20,7 +20,7 @@ import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { ShiftDays } from '@app/components/ShiftDays/ShiftDays';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
-import { serverMessage } from '@app/hooks/useMoveDropoffPin';
+import { gotNoAnswer, serverMessage } from '@app/hooks/useMoveDropoffPin';
 import { usePageBottom } from '@app/hooks/usePageBottom';
 import { useShifts } from '@app/hooks/useShifts';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -52,14 +52,25 @@ const Heading = ({ text }: { text: string }) => (
   </Text>
 );
 
-// The day the rider looks at. It is settled once the schedule is first read, so booking the only free shift of a
-// day does not carry the rider to another one; it is settled again when the day has left the strip.
-const useChosenDay = (schedule: ShiftSchedule | undefined) => {
+// The day the rider looks at. Settled when the schedule is first there, and once more when it has been read anew,
+// because a saved one can be a day old. Not later: booking the only free shift of a day must not carry the rider to
+// another one. It is settled again when the day has left the strip.
+const useChosenDay = (
+  schedule: ShiftSchedule | undefined,
+  isFresh: boolean,
+) => {
   const [chosen, setChosen] = useState<string | null>(null);
   const first = useRef<string | null>(null);
+  const settledFresh = useRef(false);
   const days = schedule ? stripDays(schedule, Date.now()) : [];
-  if (schedule && (!first.current || !days.includes(first.current))) {
+  if (
+    schedule &&
+    (!first.current ||
+      !days.includes(first.current) ||
+      (isFresh && !settledFresh.current))
+  ) {
     first.current = firstDay(days, schedule, Date.now());
+    settledFresh.current = isFresh;
   }
   const day = chosen && days.includes(chosen) ? chosen : first.current;
   return { days, day, setChosen };
@@ -73,8 +84,12 @@ export const ShiftsScreen = ({ navigation }: Props) => {
   const queryClient = useQueryClient();
   // It polls only while in front (row 78 review).
   const isFocused = useIsFocused();
-  const { data, isError, shiftsOff, refetch } = useShifts(isFocused);
-  const { days, day, setChosen } = useChosenDay(data);
+  const { data, isError, isFetching, isFetchedAfterMount, shiftsOff, refetch } =
+    useShifts(isFocused);
+  const { days, day, setChosen } = useChosenDay(
+    data,
+    isFetchedAfterMount && !isError,
+  );
   const [refusal, setRefusal] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const bottom = usePageBottom();
@@ -89,13 +104,20 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     onError: error =>
       setRefusal(serverMessage(error) ?? t('translations:shift_action_failed')),
     // Read again either way: a refusal often means the schedule changed (a place filled, a swap taken).
-    // Returned, so the buttons stay off until the new schedule is there.
-    onSettled: () =>
-      queryClient
-        .invalidateQueries({ queryKey: [QueryKeys.shifts] })
-        .finally(() => {
-          sending.current = false;
-        }),
+    // Returned, so the buttons stay off until the new schedule is there. Without an answer (no signal) that read
+    // would fail too, after many seconds: the rider may press again at once.
+    onSettled: (_data, error) => {
+      const read = queryClient.invalidateQueries({
+        queryKey: [QueryKeys.shifts],
+      });
+      if (error && gotNoAnswer(error)) {
+        sending.current = false;
+        return undefined;
+      }
+      return read.finally(() => {
+        sending.current = false;
+      });
+    },
   });
   const { isPending } = mutation;
   const asked = isPending ? mutation.variables : undefined;
@@ -104,6 +126,8 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     if (!sending.current) {
       sending.current = true;
       setRefusal(null);
+      // Stay on this day, whatever the new schedule says.
+      setChosen(day);
       mutation.mutate(request);
     }
   };
@@ -135,7 +159,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     refetch().finally(() => setPulling(false));
   };
 
-  const mine = ({ myBookings }: ShiftSchedule) => (
+  const mine = ({ myBookings, clockOffsetMs }: ShiftSchedule) => (
     <>
       <Heading text={t('translations:shift_mine')} />
       {myBookings.length === 0 ? (
@@ -147,6 +171,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
           <MyShift
             key={booking.id}
             booking={booking}
+            now={Date.now() + clockOffsetMs}
             busy={isPending}
             asked={
               asked && asked.kind !== 'book' && asked.bookingId === booking.id
@@ -256,6 +281,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
           button={{
             title: t('translations:removal_try_again'),
             onPress: () => refetch(),
+            busy: isFetching,
           }}
           testID="shifts-failed"
         />

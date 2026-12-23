@@ -12,7 +12,8 @@ type Props = {
   icon: PhosphorIcon;
   title: string;
   line?: string;
-  button?: { title: string; onPress: () => void };
+  // `busy`: a spinner in place of the words, and no second tap.
+  button?: { title: string; onPress: () => void; busy?: boolean };
   // Another button, under the first.
   children?: React.ReactNode;
   testID?: string;
@@ -40,6 +41,9 @@ export const EmptyPage = ({
           type={ButtonType.white}
           title={button.title}
           onPress={button.onPress}
+          disabled={button.busy}
+          isLoading={button.busy}
+          accessibilityLabel={button.title}
         />
       ) : null}
       {children}

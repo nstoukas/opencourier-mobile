@@ -26,6 +26,8 @@ const dropUntilWords = (booking: MyShiftBooking, language: string): string => {
 
 type Props = {
   booking: MyShiftBooking;
+  // The server's time, whatever the phone's clock says.
+  now: number;
   // The co-op is answering something: no button works meanwhile.
   busy: boolean;
   // What was asked of this very shift, so its button spins.
@@ -34,9 +36,14 @@ type Props = {
 };
 
 // Spec 0092 (AC-1): one of the rider's own shifts and what they can do with it.
-export const MyShift = ({ booking, busy, asked, onAsk }: Props) => {
+export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
   const { t, i18n } = useTranslation();
   const { fontScale } = useWindowDimensions();
+  // The server's own rules: a swap can be offered until the shift starts, a drop only until its deadline. A time
+  // that cannot be read counts as not passed; the server decides then.
+  const hasStarted = Date.parse(booking.startsAt) <= now;
+  const canDrop = !hasStarted && !(Date.parse(booking.dropUntil) < now);
+  const isOffered = !!booking.swapOfferedAt && !hasStarted;
   const button = (action: BookingAction, title: string) => (
     <Button
       type={ButtonType.white}
@@ -51,25 +58,27 @@ export const MyShift = ({ booking, busy, asked, onAsk }: Props) => {
   return (
     <View style={styles.shift} testID={`my-shift-${booking.id}`}>
       <Text style={styles.name}>{withRoomForAccent(shiftName(booking))}</Text>
-      {booking.swapOfferedAt ? (
+      {isOffered ? (
         <Text style={pageStyles.body}>
           {t('translations:shift_swap_offered')}
         </Text>
       ) : (
         <>
           <Tag tone="green" text={t('translations:shift_booked')} />
-          <Text style={pageStyles.body}>
-            {t('translations:shift_drop_until', {
-              until: dropUntilWords(booking, i18n.language),
-            })}
-          </Text>
+          {canDrop ? (
+            <Text style={pageStyles.body}>
+              {t('translations:shift_drop_until', {
+                until: dropUntilWords(booking, i18n.language),
+              })}
+            </Text>
+          ) : null}
         </>
       )}
       <View style={fontScale > 1.3 ? styles.column : styles.row}>
-        {button('drop', t('translations:shift_drop'))}
-        {booking.swapOfferedAt
+        {canDrop ? button('drop', t('translations:shift_drop')) : null}
+        {isOffered
           ? button('swap/withdraw', t('translations:shift_swap_withdraw'))
-          : booking.slotRemoved
+          : booking.slotRemoved || hasStarted
           ? null
           : button('swap', t('translations:shift_swap_offer'))}
       </View>
