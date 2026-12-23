@@ -66,7 +66,7 @@ export const Login = ({ navigation }: Props) => {
 
       <TextField
         value={email}
-        placeholder={t('translations:email')}
+        label={t('translations:email')}
         onChangeText={setEmail}
         style={authStyles.field}
         keyboardType="email-address"
@@ -74,11 +74,10 @@ export const Login = ({ navigation }: Props) => {
         autoComplete="username"
         textContentType="username"
         editable={hasUsableAddress}
-        accessibilityLabel={t('translations:email')}
       />
       <TextField
         value={password}
-        placeholder={t('translations:password')}
+        label={t('translations:password')}
         onChangeText={setPassword}
         secureTextEntry
         style={authStyles.field}
@@ -86,7 +85,6 @@ export const Login = ({ navigation }: Props) => {
         autoComplete="password"
         textContentType="password"
         editable={hasUsableAddress}
-        accessibilityLabel={t('translations:password')}
         onSubmitEditing={() => canSubmit && mutate({ email, password })}
       />
       <Button

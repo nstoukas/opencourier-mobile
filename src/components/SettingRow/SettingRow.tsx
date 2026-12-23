@@ -19,11 +19,13 @@ type Props = {
   switchedOn?: boolean;
   // Log out: red, and no arrow, since it opens no screen.
   destructive?: boolean;
+  // Nothing to do now: no user yet, or a save on its way.
+  disabled?: boolean;
   testID?: string;
 };
 
-// Spec 0088 (AC-7): one row of More.
-export const MoreRow = ({
+// One row of a list of things to open or switch: More, Settings, Account (specs 0088 and 0089).
+export const SettingRow = ({
   icon,
   title,
   line,
@@ -31,6 +33,7 @@ export const MoreRow = ({
   unread,
   switchedOn,
   destructive = false,
+  disabled = false,
   testID,
 }: Props) => {
   const isSwitch = switchedOn !== undefined;
@@ -39,8 +42,12 @@ export const MoreRow = ({
     <Pressable
       style={styles.row}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole={isSwitch ? 'switch' : 'button'}
-      accessibilityState={isSwitch ? { checked: switchedOn } : undefined}
+      accessibilityState={{
+        disabled,
+        ...(isSwitch ? { checked: switchedOn } : {}),
+      }}
       accessibilityLabel={[title, line, unread].filter(Boolean).join(', ')}
       testID={testID}>
       <Icon icon={icon} tone={tone} />
@@ -60,7 +67,7 @@ export const MoreRow = ({
         <View
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants">
-          <Switch value={switchedOn} />
+          <Switch value={switchedOn} disabled={disabled} />
         </View>
       ) : null}
       {!isSwitch && !destructive ? (

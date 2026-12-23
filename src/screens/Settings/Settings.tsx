@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+// `import type`: a TypeScript type only, removed when the app is built.
+import type { Icon as PhosphorIcon } from 'phosphor-react-native';
+import { BellRingingIcon } from 'phosphor-react-native/src/icons/BellRinging';
+import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import { FirstAidIcon } from 'phosphor-react-native/src/icons/FirstAid';
+import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
+import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { TranslateIcon } from 'phosphor-react-native/src/icons/Translate';
 import {
   ScreenSafeArea,
   TAB_EDGES,
 } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { styles } from './Settings.styles';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { SettingRow } from '@app/components/SettingRow/SettingRow';
+import { useEmergencyContact } from '@app/hooks/useEmergencyContact';
+import { pageStyles } from '@app/styles/page';
 import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { useTranslation } from 'react-i18next';
@@ -15,10 +26,6 @@ import { toAppLanguage } from '@app/localization/appLanguage';
 import useUser from '@app/hooks/useUser';
 import { useRingCheck } from '@app/hooks/useRingCheck';
 import { hasRingProblem } from '@app/services/ringCheck';
-import {
-  SettingsCell,
-  SettingsCellType,
-} from '@app/components/SettingsCell/SettingsCell';
 
 type Props = TabScreenProp<TabScreens.Settings>;
 
@@ -39,6 +46,24 @@ export const SETTINGS_ROWS = [
   SettingsOptions.emergencyContact,
   SettingsOptions.ringCheck,
 ] as const;
+
+const ICONS: Record<(typeof SETTINGS_ROWS)[number], PhosphorIcon> = {
+  [SettingsOptions.language]: TranslateIcon,
+  [SettingsOptions.navigation]: NavigationArrowIcon,
+  [SettingsOptions.offerSound]: SpeakerHighIcon,
+  [SettingsOptions.autoAccept]: CheckCircleIcon,
+  [SettingsOptions.emergencyContact]: FirstAidIcon,
+  [SettingsOptions.ringCheck]: BellRingingIcon,
+};
+
+// The screen behind each row. Auto accept has none: it is a switch.
+const SCREENS = {
+  [SettingsOptions.language]: MainScreens.LanguageScreen,
+  [SettingsOptions.navigation]: MainScreens.NavigationScreen,
+  [SettingsOptions.offerSound]: MainScreens.OfferSound,
+  [SettingsOptions.emergencyContact]: MainScreens.EmergencyContact,
+  [SettingsOptions.ringCheck]: MainScreens.RingCheck,
+} as const;
 
 export const SettingsScreen = ({ navigation }: Props) => {
   const { t, i18n } = useTranslation();
@@ -78,87 +103,77 @@ export const SettingsScreen = ({ navigation }: Props) => {
     return navigation.addListener?.('focus', refresh);
   }, [navigation]);
 
-  // The line under each row's title, as a translation key.
-  const subtitleFor = (setting: (typeof SETTINGS_ROWS)[number]): string => {
+  // Spec 0089 (AC-9): who the co-op would call, or that nobody is set. Read again each time Settings opens.
+  const { data: contact, refetch: readContact } = useEmergencyContact();
+  useEffect(
+    () => navigation.addListener?.('focus', () => readContact()),
+    [navigation, readContact],
+  );
+
+  // The line under a row's title.
+  const lineOf = (setting: (typeof SETTINGS_ROWS)[number]) => {
     switch (setting) {
       case SettingsOptions.language:
         // The language on show, in its own name (spec 0054, AC-1).
-        return `language_name_${toAppLanguage(i18n.language)}`;
+        return t(`translations:language_name_${toAppLanguage(i18n.language)}`);
       case SettingsOptions.navigation:
         // The app's name is its own translation key ('google_maps', 'waze'...).
-        return navigationApp ?? 'navigation_app_ask';
+        return t(`translations:${navigationApp ?? 'navigation_app_ask'}`);
       case SettingsOptions.offerSound:
-        return 'offer_sound_more';
+        // Android keeps the sound: the app does not know which one it is.
+        return undefined;
       case SettingsOptions.autoAccept:
-        return 'auto_accept_more';
+        return t('translations:auto_accept_more');
       case SettingsOptions.emergencyContact:
-        return 'emergency_contact_more';
+        if (!contact) {
+          return t('translations:emergency_contact_more');
+        }
+        return (
+          contact.name ||
+          // Another person's number does not belong on a list.
+          t(
+            contact.phone
+              ? 'translations:emergency_contact_set'
+              : 'translations:emergency_contact_not_set',
+          )
+        );
       case SettingsOptions.ringCheck:
         if (ringCheck === null) {
-          return 'ring_check_checking';
+          return t('translations:ring_check_checking');
         }
-        return hasRingProblem(ringCheck)
-          ? 'ring_check_needs_fixing'
-          : 'ring_check_all_good';
-    }
-  };
-
-  const onPressCell = (setting: string) => {
-    switch (setting) {
-      case SettingsOptions.language:
-        navigation.navigate(MainScreens.LanguageScreen);
-        break;
-      case SettingsOptions.navigation:
-        navigation.navigate(MainScreens.NavigationScreen);
-        break;
-      case SettingsOptions.offerSound:
-        navigation.navigate(MainScreens.OfferSound);
-        break;
-      case SettingsOptions.emergencyContact:
-        navigation.navigate(MainScreens.EmergencyContact);
-        break;
-      case SettingsOptions.ringCheck:
-        navigation.navigate(MainScreens.RingCheck);
-        break;
+        return t(
+          hasRingProblem(ringCheck)
+            ? 'translations:ring_check_needs_fixing'
+            : 'translations:ring_check_all_good',
+        );
     }
   };
 
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea edges={TAB_EDGES} style={styles.safe}>
-        <View style={styles.navHeader}>
-          <Text style={styles.title}>{t('translations:settings')}</Text>
-        </View>
-        <ScrollView
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}>
-          {SETTINGS_ROWS.map(setting =>
-            setting === SettingsOptions.autoAccept ? (
-              <SettingsCell
-                key={setting}
-                style={styles.cell}
-                title={setting}
-                subtitle={subtitleFor(setting)}
-                cellType={SettingsCellType.switch}
-                switchValue={autoAcceptShown}
-                onSwitchValueChange={changeAutoAccept}
-                // No user loaded yet (no signal at start): nothing to change.
-                // A save on its way: wait for it.
-                disabled={!user || isSavingDeliverySetting}
-              />
-            ) : (
-              <SettingsCell
-                key={setting}
-                style={styles.cell}
-                title={setting}
-                subtitle={subtitleFor(setting)}
-                cellType={SettingsCellType.plain}
-                onPress={onPressCell}
-              />
-            ),
-          )}
-        </ScrollView>
-      </ScreenSafeArea>
-    </View>
+    <ScreenSafeArea edges={TAB_EDGES} style={pageStyles.screen}>
+      <ScreenHeader title={t('translations:settings')} />
+      <ScrollView>
+        {SETTINGS_ROWS.map(setting => {
+          const isSwitch = setting === SettingsOptions.autoAccept;
+          return (
+            <SettingRow
+              key={setting}
+              icon={ICONS[setting]}
+              title={t(`translations:${setting}`)}
+              line={lineOf(setting)}
+              switchedOn={isSwitch ? autoAcceptShown : undefined}
+              // No user loaded yet (no signal at start): nothing to change. A save on its way: wait for it.
+              disabled={isSwitch && (!user || isSavingDeliverySetting)}
+              onPress={
+                isSwitch
+                  ? () => changeAutoAccept(!autoAcceptShown)
+                  : () => navigation.navigate(SCREENS[setting])
+              }
+              testID={`setting-${setting}`}
+            />
+          );
+        })}
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };

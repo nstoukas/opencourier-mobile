@@ -1,12 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList, Linking } from 'react-native';
+import React from 'react';
+import {
+  FlatList,
+  Linking,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { styles } from './Licences.styles';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { pageStyles } from '@app/styles/page';
+import { color, control, space, typeScale } from '@app/styles/theme';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@app/components/Icon/Icon';
-import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 
 type Props = MainScreenProp<MainScreens.Licences>;
@@ -39,13 +47,15 @@ interface IFinalLicense {
   licenseSpecs: ILicense;
 }
 
+const licenses: Record<string, ILicense> = require('../../../licenses.json');
+const LICENCES: IFinalLicense[] = Object.keys(licenses).map(key => ({
+  ...licenceNameAndVersion(key),
+  licenseSpecs: licenses[key],
+}));
+
 export const LicencesScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
-  const licenses: {
-    [id: string]: ILicense;
-  } = require('../../../licenses.json');
-
-  const [finalLicense, setFinalLicence] = useState<IFinalLicense[]>([]);
+  const bottom = usePageBottom();
 
   const onCellPress = (license: IFinalLicense) => {
     Linking.canOpenURL(license.licenseSpecs.repository).then(supported => {
@@ -55,51 +65,57 @@ export const LicencesScreen = ({ navigation }: Props) => {
     });
   };
 
-  const renderItem = ({
-    item,
-    index,
-  }: {
-    item: IFinalLicense;
-    index: number;
-  }) => {
+  const renderItem = ({ item }: { item: IFinalLicense }) => {
     return (
-      <TouchableOpacity style={styles.cell} onPress={() => onCellPress(item)}>
-        <View style={styles.cellContent}>
-          <Text style={styles.textCellTitle}>{item.name}</Text>
-          <Text style={styles.textCellInfo}>
-            {withRoomForAccent(`${t('translations:version')}: ` + item.version)}
-          </Text>
-          <Text style={styles.textCellInfo}>
-            {`${t('translations:license')}: ` + item.licenseSpecs.licenses}
+      <TouchableOpacity
+        style={styles.row}
+        accessibilityRole="link"
+        onPress={() => onCellPress(item)}>
+        <View style={styles.words}>
+          <Text style={styles.name}>{item.name}</Text>
+          <Text style={pageStyles.small}>
+            {[item.version, item.licenseSpecs.licenses]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
-        <Icon icon={CaretRightIcon} />
+        <Icon icon={CaretRightIcon} size={20} tone="muted-foreground" />
       </TouchableOpacity>
     );
   };
 
-  useEffect(() => {
-    var temp: IFinalLicense[] = [];
-    for (let key in licenses) {
-      temp.push({ ...licenceNameAndVersion(key), licenseSpecs: licenses[key] });
-    }
-    setFinalLicence(temp);
-  }, []);
-
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:licenses')}</Text>
-        </View>
-        <FlatList
-          keyboardShouldPersistTaps={'handled'}
-          data={finalLicense}
-          renderItem={renderItem}
-          keyExtractor={(item, index) => index.toString()}
-        />
-      </ScreenSafeArea>
-    </View>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:licenses')}
+        onBack={() => navigation.goBack()}
+      />
+      <FlatList
+        contentContainerStyle={{ paddingBottom: bottom }}
+        data={LICENCES}
+        renderItem={renderItem}
+        keyExtractor={(item, index) => index.toString()}
+      />
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: control.bar,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space['3'],
+    paddingHorizontal: space['4'],
+    paddingVertical: space['2'],
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  words: {
+    flex: 1,
+  },
+  name: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+});

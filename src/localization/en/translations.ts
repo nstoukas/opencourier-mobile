@@ -19,10 +19,10 @@ export default {
   // translated, so a rider who cannot read the other language still finds theirs).
   language_name_el: 'Ελληνικά',
   language_name_en: 'English',
-  language_explained:
-    "The app's words, dates and amounts. The co-op's server is told too, so its emails to you come in this language.",
-  language_not_sent:
-    "No connection, so the co-op's server was not told. The app shows your choice, and sends it again at your next login. Tap it to try now.",
+  language_explained: 'Emails from the co-op change too.',
+  language_not_sent: 'Not sent to the co-op',
+  language_not_sent_line:
+    'It goes at your next login. To try now, tap the language again.',
   navigation: 'Navigation',
   customize_navigation:
     'Customize your navigation preferences to enhance your travel experience',
@@ -130,30 +130,24 @@ export default {
   settings: 'Settings',
   // Row 84 (wishlist item 35): Settings holds six things; the account is in More.
   account: 'Account',
-  change_password_more: 'You need your current password.',
-  account_changes_more: 'What the co-op changed on your account, and when.',
-  licenses_more: 'The open source software inside this app.',
   // Spec 0078: the riders' privacy notice (Account, the sign in screen, the one time screen).
   privacy_notice: 'Privacy notice',
-  privacy_notice_more: 'What the co-op keeps about you.',
   privacy_notice_draft: 'Draft',
   privacy_notice_approved: 'Approved {{date}}',
-  privacy_notice_failed: "Couldn't load. Pull down.",
+  privacy_notice_failed: "Couldn't load",
   privacy_notice_once_title: 'Privacy',
   privacy_notice_ok: 'OK',
   offer_sound: 'Offer sound and volume',
-  offer_sound_more: 'The sound offers ring with, and how loud',
-  offer_sound_explained:
-    "Offers ring with the co-op's own sound unless you pick another below. How loud they ring is your phone's notification volume, so you change it in the phone's sound settings.",
   offer_sound_play: 'Play the offer ring',
-  offer_sound_silenced:
-    'Your phone is on silent, vibrate or Do Not Disturb, so the ring did not play. Offers will not ring either.',
+  offer_sound_silenced: 'The ring did not play',
+  offer_sound_silenced_line:
+    'Your phone is on silent, vibrate or Do Not Disturb. Offers will not ring either.',
   offer_sound_volume: 'Change the volume',
   offer_sound_change: 'Change the offer sound',
   offer_sound_change_explained:
-    'Your phone keeps the sound of each kind of alert. Open "{{offers}}" and pick a sound: offers ring with it whether the app is open or closed, and Play uses it. Pick the same for "{{waiting}}", the ring of an offer still waiting.',
-  offer_sound_none:
-    'The "{{offers}}" alert has no sound, so offers will not ring. Pick one with "Change the offer sound".',
+    'Two alerts ring: "{{offers}}" and "{{waiting}}". Change the sound of both.',
+  offer_sound_none: 'Offers will not ring',
+  offer_sound_none_line: 'The "{{offers}}" alert has no sound. Pick one.',
   auto_accept_more:
     'Takes each offer the moment it arrives, with its own sound.',
   emergency_contact_more: 'The co-op sees it when you send an SOS.',
@@ -161,8 +155,8 @@ export default {
   ring_check_checking: 'Checking…',
   ring_check_all_good: 'Yes. Offers will ring.',
   ring_check_needs_fixing: 'Not yet. Something needs fixing.',
-  ring_check_intro:
-    'The app reads these settings on this phone when you look. Nothing is saved or sent to the co-op.',
+  ring_check_intro: 'Nothing is saved or sent to the co-op.',
+  ring_check_short: 'Is my phone ready?',
   ring_check_again: 'Check again',
   ring_check_ok: 'OK',
   ring_check_label_notifications: 'Notifications',
@@ -333,15 +327,15 @@ export default {
   password_new_again: 'New password again',
   password_rules: '{{min}} to {{max}} characters',
   password_mismatch: 'The two new passwords are not the same.',
-  password_changed:
-    'Your password is changed. Your other phones are signed out.',
-  password_change_failed: 'The password could not be changed. Try again.',
-  account_changes_none: 'Nothing has changed on your account yet.',
-  account_changes_failed: 'Could not load the changes. Pull to try again.',
+  password_changed: 'Your password is changed',
+  password_changed_line: 'Your other phones are signed out.',
+  password_change_failed: 'The password could not be changed',
+  account_changes_none: 'Nothing has changed on your account yet',
+  account_changes_failed: 'The changes did not load',
   account_change_deactivated: 'Your account was deactivated by {{by}}',
   account_change_reactivated: 'Your account was reactivated by {{by}}',
   account_change_password: 'Your password was changed by {{by}}',
-  account_change_field: '{{field}} changed by {{by}}: {{from}} → {{to}}',
+  account_change_field: '{{field}} changed by {{by}}',
   account_change_field_erased: '{{field}} changed by {{by}} (erased)',
   account_change_reason: 'Reason: {{reason}}',
   account_change_by_coop: 'the co-op',
@@ -356,11 +350,21 @@ export default {
   account_field_deliverySetting: 'Offers',
   emergency_contact_name: 'Name',
   emergency_contact_phone: 'Phone',
-  emergency_contact_saved: 'Saved. The co-op can see it.',
-  emergency_contact_load_failed:
-    'Could not load your contact. Tap here to try again.',
-  emergency_contact_failed: 'Could not save. Try again.',
-  emergency_contact_removed: 'Removed. The co-op has no number to call.',
+  emergency_contact_saved: 'Saved',
+  emergency_contact_saved_line: 'The co-op can see it.',
+  emergency_contact_load_failed: 'Your contact did not load',
+  emergency_contact_failed: 'Could not save',
+  emergency_contact_who:
+    'The co-op sees it on your page and when you send an SOS.',
+  emergency_contact_set: 'Set',
+  emergency_contact_not_set: 'Not set',
+  emergency_contact_remove: 'Remove contact',
+  emergency_contact_remove_title: 'Remove contact?',
+  emergency_contact_remove_body:
+    'In an SOS the co-op will have nobody close to you to call.',
+  try_again_line: 'Try again.',
+  emergency_contact_removed: 'Removed',
+  emergency_contact_removed_line: 'The co-op has no number to call.',
   session_ended_title: 'Please log in again',
   session_ended_body:
     'Your login has expired, so the app logged you out. Log in again to get orders.',
@@ -428,8 +432,8 @@ export default {
   next: 'Next',
   card_position: '{{position}} of {{count}}',
   navigation_app_title: 'Navigation app',
-  navigation_app_none:
-    'No navigation app found on this phone. Install Google Maps or Waze.',
+  navigation_app_none: 'No navigation app found',
+  navigation_app_none_line: 'Install Google Maps or Waze.',
   navigation_app_ask: 'Ask every time',
   accept: 'Accept',
   contact_restaurant: 'Contact restaurant',
@@ -977,9 +981,10 @@ export default {
     'If you think a decision about your work was wrong, ask a person to look at it again. A representative answers in writing within {{days}} days.',
   how_ask_review_body_plain:
     'If you think a decision about your work was wrong, ask a person to look at it again. A representative answers in writing.',
-  how_failed: 'This could not be loaded. Pull down to try again.',
-  how_maybe_stale:
-    'These are the last numbers loaded. They could not be loaded again, so they may be out of date. Pull down to try again.',
+  how_failed: 'This did not load',
+  how_maybe_stale: 'These may be out of date',
+  how_maybe_stale_line: 'Pull down to try again.',
+  how_your_reviews: 'Your review requests',
   how_what_changed: 'What changed',
   how_no_changes: 'No rule has changed since this list began.',
   how_changes_failed:

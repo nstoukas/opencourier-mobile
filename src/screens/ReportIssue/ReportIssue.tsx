@@ -137,7 +137,7 @@ export const ReportIssue = ({ navigation, route }: Props) => {
         onPress={() => setChosen(item.reason)}>
         <View style={styles.cellHorizonal}>
           <Text style={styles.cellText}>{item.label}</Text>
-          {/* The same filled dot as the app's other one-of-a-list choices (SettingsCell). */}
+          {/* The same filled dot as the app's other one-of-a-list choices. */}
           <Icon
             icon={selected ? RadioButtonIcon : CircleIcon}
             weight={selected ? 'fill' : 'bold'}

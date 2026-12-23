@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import useUser from '@app/hooks/useUser';
 import { showDialog } from '@app/services/dialog';
 import { waitingCount } from '@app/services/jobStepOutbox';
@@ -56,6 +57,8 @@ export const useLogout = () => {
       );
     }
     services.logout();
+    // Another person's name and phone: dropped, not read again (spec 0089, AC-9).
+    queryClient.removeQueries({ queryKey: [QueryKeys.emergencyContact] });
     queryClient.resetQueries();
     // The deliveries and earnings kept on the phone for reading offline go
     // too, so the next rider here never sees them (spec 0009, AC-11).

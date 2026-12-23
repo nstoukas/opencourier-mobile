@@ -35,9 +35,8 @@ import {
 import { useCoopTotals } from '@app/hooks/useTimeWorked';
 import { serverCode } from '@app/hooks/useMoveDropoffPin';
 import { renderServerText } from '@app/localization/serverText';
-import { useReviewRequests } from '@app/hooks/useReviewRequests';
+import { useHasNewReviewAnswer } from '@app/hooks/useReviewRequests';
 import { queryClient } from '@app/services/queryClient';
-import { useReviewSeen } from '@app/services/reviewSeen';
 import {
   EarningsFigures,
   EarningsJob,
@@ -401,14 +400,7 @@ export const Earnings = ({ navigation }: Props) => {
   );
 
   // Spec 0038: an answered review request this phone has not shown yet.
-  const reviewRequests = useReviewRequests();
-  const seenAnswers = useReviewSeen();
-  const hasNewAnswer = (reviewRequests.data?.pages ?? []).some(page =>
-    page.data.some(
-      request =>
-        request.status === 'ANSWERED' && !seenAnswers.includes(request.id),
-    ),
-  );
+  const hasNewAnswer = useHasNewReviewAnswer();
 
   const dates = periodDates(mode, date);
   const first = dates[0] ?? date;

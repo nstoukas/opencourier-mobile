@@ -1,14 +1,19 @@
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { BellRingingIcon } from 'phosphor-react-native/src/icons/BellRinging';
 import { FrameCornersIcon } from 'phosphor-react-native/src/icons/FrameCorners';
 import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
 import { BatteryHighIcon } from 'phosphor-react-native/src/icons/BatteryHigh';
+import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { pageStyles } from '@app/styles/page';
+import { color, control, space, typeScale } from '@app/styles/theme';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { Icon } from '@app/components/Icon/Icon';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -19,12 +24,11 @@ import {
   RingCheckId,
   RingCheckItem,
 } from '@app/services/ringCheck';
-import { styles } from './RingCheck.styles';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 type Props = MainScreenProp<MainScreens.RingCheck>;
 
-// One icon per check, so the cards are told apart at a glance.
+// One icon per check, so the rows are told apart at a glance.
 // `Record<RingCheckId, ...>` makes TypeScript insist on an entry for every check.
 const ICONS: Record<RingCheckId, React.ComponentProps<typeof Icon>['icon']> = {
   notifications: BellIcon,
@@ -34,93 +38,120 @@ const ICONS: Record<RingCheckId, React.ComponentProps<typeof Icon>['icon']> = {
   battery: BatteryHighIcon,
 };
 
-// Row 84, the sixth setting: "Is my phone set up to ring?". One card per thing
-// that decides whether an offer rings; a card with a problem says what is
+// Row 84, the sixth setting: "Is my phone set up to ring?". One row per thing
+// that decides whether an offer rings; a row with a problem says what is
 // wrong and has a button that opens the phone's own setting for it. The
 // answers are read again when the rider comes back from that setting.
 export const RingCheck = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const { items, recheck } = useRingCheck();
 
-  const summary =
-    items === null
-      ? t('translations:ring_check_checking')
-      : hasRingProblem(items)
-      ? t('translations:ring_check_needs_fixing')
-      : t('translations:ring_check_all_good');
+  const bottom = usePageBottom();
+  const needsFixing = items !== null && hasRingProblem(items);
 
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title} accessibilityRole="header">
-            {t('translations:ring_check')}
-          </Text>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:ring_check_short')}
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>
+        <View style={pageStyles.content}>
+          {items === null ? (
+            <Text style={pageStyles.note}>
+              {t('translations:ring_check_checking')}
+            </Text>
+          ) : (
+            <StatusBox
+              tone={needsFixing ? 'yellow' : 'green'}
+              icon={needsFixing ? WarningCircleIcon : CheckCircleIcon}
+              title={t(
+                needsFixing
+                  ? 'translations:ring_check_needs_fixing'
+                  : 'translations:ring_check_all_good',
+              )}
+              announce
+              testID="ring-check-answer"
+            />
+          )}
         </View>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.intro}>{t('translations:ring_check_intro')}</Text>
-          {/* Said aloud by a screen reader when the answer changes. */}
-          <Text style={styles.summary} accessibilityLiveRegion="polite">
-            {withRoomForAccent(summary)}
-          </Text>
-          {items?.map(item => (
-            <RingCheckCard key={item.id} item={item} />
-          ))}
-          {items !== null ? (
+        {items?.map(item => (
+          <RingCheckLine key={item.id} item={item} />
+        ))}
+        {items !== null ? (
+          <View style={pageStyles.content}>
             <Button
-              style={styles.again}
               type={ButtonType.white}
               title={t('translations:ring_check_again')}
               onPress={recheck}
             />
-          ) : null}
-        </ScrollView>
-      </ScreenSafeArea>
-    </View>
+            <Text style={pageStyles.small}>
+              {t('translations:ring_check_intro')}
+            </Text>
+          </View>
+        ) : null}
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };
 
-// One check: its name, then either "OK" or what is wrong and the button that
-// opens the setting that fixes it.
-const RingCheckCard = ({ item }: { item: RingCheckItem }) => {
+// One check: its name, then either "OK" or what is wrong and the button that opens the setting that fixes it.
+const RingCheckLine = ({ item }: { item: RingCheckItem }) => {
   const { t } = useTranslation();
   const problem = item.problem;
   return (
-    <View
-      testID={`ring-check-${item.id}`}
-      style={[styles.card, problem !== null && styles.cardProblem]}>
-      <View style={styles.cardHeader}>
-        <Icon icon={ICONS[item.id]} size={24} />
-        <Text style={styles.cardTitle}>
+    <View testID={`ring-check-${item.id}`} style={styles.line}>
+      <Icon icon={ICONS[item.id]} />
+      <View style={styles.words}>
+        <Text style={styles.name}>
           {withRoomForAccent(t(`translations:ring_check_label_${item.id}`))}
         </Text>
         {problem === null ? (
-          <>
-            <Icon
-              icon={CheckCircleIcon}
-              weight="fill"
-              size={20}
-              tone="success"
-            />
-            <Text style={styles.okText}>{t('translations:ring_check_ok')}</Text>
-          </>
-        ) : null}
-      </View>
-      {problem !== null ? (
-        <>
-          <Text style={styles.problemText}>
-            {t(`translations:ring_problem_${problem}`)}
+          <Text style={pageStyles.small}>
+            {withRoomForAccent(t('translations:ring_check_ok'))}
           </Text>
-          <Button
-            type={ButtonType.black}
-            title={t('translations:open_settings')}
-            onPress={() => {
-              openFixFor(problem);
-            }}
-          />
-        </>
+        ) : (
+          <>
+            <Text style={styles.problem}>
+              {withRoomForAccent(t(`translations:ring_problem_${problem}`))}
+            </Text>
+            <Button
+              title={t('translations:open_settings')}
+              onPress={() => {
+                openFixFor(problem);
+              }}
+            />
+          </>
+        )}
+      </View>
+      {problem === null ? (
+        <Icon icon={CheckCircleIcon} weight="fill" tone="success" />
       ) : null}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  line: {
+    minHeight: control.bar,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space['3'],
+    paddingHorizontal: space['4'],
+    paddingVertical: space['2'],
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  words: {
+    flex: 1,
+  },
+  name: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+  problem: {
+    ...typeScale['body-sm'],
+    color: color.destructive,
+    marginBottom: space['2'],
+  },
+});

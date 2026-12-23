@@ -29,10 +29,10 @@ const translations: typeof en = {
   // translated, so a rider who cannot read the other language still finds theirs).
   language_name_el: 'Ελληνικά',
   language_name_en: 'English',
-  language_explained:
-    'Οι λέξεις, οι ημερομηνίες και τα ποσά της εφαρμογής. Ενημερώνεται και ο διακομιστής του συνεταιρισμού, ώστε τα email που σας στέλνει να έρχονται σε αυτή τη γλώσσα.',
-  language_not_sent:
-    'Δεν υπάρχει σύνδεση, οπότε ο διακομιστής του συνεταιρισμού δεν ενημερώθηκε. Η εφαρμογή δείχνει την επιλογή σας και θα τη στείλει ξανά στην επόμενη σύνδεσή σας. Πατήστε την για να δοκιμάσετε τώρα.',
+  language_explained: 'Αλλάζουν και τα email που σας στέλνει ο συνεταιρισμός.',
+  language_not_sent: 'Δεν στάλθηκε στον συνεταιρισμό',
+  language_not_sent_line:
+    'Θα σταλεί στην επόμενη σύνδεσή σας. Για να δοκιμάσετε τώρα, πατήστε ξανά τη γλώσσα.',
   navigation: 'Πλοήγηση',
   customize_navigation:
     'Ρυθμίστε τις προτιμήσεις πλοήγησης για πιο εύκολες διαδρομές',
@@ -140,38 +140,32 @@ const translations: typeof en = {
   settings: 'Ρυθμίσεις',
   // Row 84 (wishlist item 35): Settings holds six things; the account is in More.
   account: 'Λογαριασμός',
-  change_password_more: 'Χρειάζεστε τον τωρινό σας κωδικό.',
-  account_changes_more:
-    'Τι άλλαξε ο συνεταιρισμός στον λογαριασμό σας, και πότε.',
-  licenses_more: 'Το λογισμικό ανοιχτού κώδικα μέσα στην εφαρμογή.',
   privacy_notice: 'Απόρρητο',
-  privacy_notice_more: 'Τι κρατά ο συνεταιρισμός για εσάς.',
   privacy_notice_draft: 'Προσχέδιο',
   privacy_notice_approved: 'Εγκρίθηκε {{date}}',
-  privacy_notice_failed: 'Δεν φορτώθηκε. Τραβήξτε κάτω.',
+  privacy_notice_failed: 'Δεν φορτώθηκε',
   privacy_notice_once_title: 'Απόρρητο',
   privacy_notice_ok: 'Εντάξει',
   offer_sound: 'Ήχος προτάσεων',
-  offer_sound_more: 'Ο ήχος των προτάσεων και πόσο δυνατά χτυπά',
-  offer_sound_explained:
-    'Οι προτάσεις χτυπούν με τον δικό ήχο του συνεταιρισμού, εκτός αν διαλέξετε άλλον παρακάτω. Πόσο δυνατά χτυπούν το ορίζει η ένταση ειδοποιήσεων του τηλεφώνου σας, οπότε την αλλάζετε στις ρυθμίσεις ήχου του τηλεφώνου.',
   offer_sound_play: 'Ακούστε τον ήχο προτάσεων',
-  offer_sound_silenced:
-    'Το τηλέφωνό σας είναι σε σίγαση, δόνηση ή «Μην ενοχλείτε», γι’ αυτό ο ήχος δεν ακούστηκε. Ούτε οι προτάσεις θα χτυπήσουν.',
+  offer_sound_silenced: 'Ο ήχος δεν ακούστηκε',
+  offer_sound_silenced_line:
+    'Το τηλέφωνό σας είναι σε σίγαση, δόνηση ή «Μην ενοχλείτε». Ούτε οι προτάσεις θα χτυπήσουν.',
   offer_sound_volume: 'Αλλαγή έντασης',
   offer_sound_change: 'Αλλαγή ήχου προτάσεων',
   offer_sound_change_explained:
-    'Το τηλέφωνό σας κρατά τον ήχο κάθε είδους ειδοποίησης. Ανοίξτε το «{{offers}}» και διαλέξτε ήχο: με αυτόν χτυπούν οι προτάσεις, είτε η εφαρμογή είναι ανοιχτή είτε κλειστή, και αυτόν παίζει το κουμπί ακρόασης. Διαλέξτε τον ίδιο και για το «{{waiting}}», τον ήχο μιας πρότασης που ακόμη περιμένει.',
-  offer_sound_none:
-    'Η ειδοποίηση «{{offers}}» δεν έχει ήχο, οπότε οι προτάσεις δεν θα χτυπούν. Διαλέξτε έναν με το «Αλλαγή ήχου προτάσεων».',
+    'Χτυπούν δύο ειδοποιήσεις: «{{offers}}» και «{{waiting}}». Αλλάξτε τον ήχο και στις δύο.',
+  offer_sound_none: 'Οι προτάσεις δεν θα χτυπούν',
+  offer_sound_none_line:
+    'Η ειδοποίηση «{{offers}}» δεν έχει ήχο. Διαλέξτε έναν.',
   auto_accept_more: 'Αποδέχεται κάθε πρόταση μόλις φτάσει, με δικό της ήχο.',
   emergency_contact_more: 'Ο συνεταιρισμός τη βλέπει όταν στέλνετε SOS.',
   ring_check: 'Είναι έτοιμο το τηλέφωνό μου να χτυπήσει;',
   ring_check_checking: 'Έλεγχος…',
   ring_check_all_good: 'Ναι. Οι προτάσεις θα χτυπήσουν.',
   ring_check_needs_fixing: 'Όχι ακόμη. Κάτι θέλει διόρθωση.',
-  ring_check_intro:
-    'Η εφαρμογή διαβάζει αυτές τις ρυθμίσεις σε αυτό το τηλέφωνο όταν κοιτάτε. Τίποτα δεν αποθηκεύεται ούτε στέλνεται στον συνεταιρισμό.',
+  ring_check_intro: 'Τίποτα δεν αποθηκεύεται ούτε στέλνεται στον συνεταιρισμό.',
+  ring_check_short: 'Είναι έτοιμο το τηλέφωνό μου;',
   ring_check_again: 'Νέος έλεγχος',
   ring_check_ok: 'Εντάξει',
   ring_check_label_notifications: 'Ειδοποιήσεις',
@@ -352,18 +346,16 @@ const translations: typeof en = {
   password_new_again: 'Επανάληψη νέου κωδικού πρόσβασης',
   password_rules: '{{min}} έως {{max}} χαρακτήρες',
   password_mismatch: 'Οι δύο νέοι κωδικοί δεν είναι ίδιοι.',
-  password_changed:
-    'Ο κωδικός πρόσβασης άλλαξε. Αποσυνδεθήκατε από τα άλλα τηλέφωνά σας.',
-  password_change_failed:
-    'Δεν ήταν δυνατή η αλλαγή του κωδικού πρόσβασης. Δοκιμάστε ξανά.',
-  account_changes_none: 'Δεν έχει αλλάξει τίποτα στον λογαριασμό σας ακόμα.',
-  account_changes_failed:
-    'Δεν ήταν δυνατή η φόρτωση των αλλαγών. Σύρετε προς τα κάτω για νέα προσπάθεια.',
+  password_changed: 'Ο κωδικός πρόσβασης άλλαξε',
+  password_changed_line: 'Αποσυνδεθήκατε από τα άλλα τηλέφωνά σας.',
+  password_change_failed: 'Δεν ήταν δυνατή η αλλαγή του κωδικού πρόσβασης',
+  account_changes_none: 'Δεν έχει αλλάξει τίποτα στον λογαριασμό σας ακόμα',
+  account_changes_failed: 'Οι αλλαγές δεν φορτώθηκαν',
   account_change_deactivated: 'Ο λογαριασμός σας απενεργοποιήθηκε από {{by}}',
   account_change_reactivated:
     'Ο λογαριασμός σας ενεργοποιήθηκε ξανά από {{by}}',
   account_change_password: 'Ο κωδικός πρόσβασής σας άλλαξε από {{by}}',
-  account_change_field: 'Αλλαγή «{{field}}» από {{by}}: {{from}} → {{to}}',
+  account_change_field: 'Αλλαγή «{{field}}» από {{by}}',
   account_change_field_erased: 'Αλλαγή «{{field}}» από {{by}} (διαγράφηκε)',
   account_change_reason: 'Αιτία: {{reason}}',
   account_change_by_coop: 'τον συνεταιρισμό',
@@ -378,12 +370,21 @@ const translations: typeof en = {
   account_field_deliverySetting: 'Προτάσεις',
   emergency_contact_name: 'Όνομα',
   emergency_contact_phone: 'Τηλέφωνο',
-  emergency_contact_saved: 'Αποθηκεύτηκε. Ο συνεταιρισμός μπορεί να το δει.',
-  emergency_contact_load_failed:
-    'Δεν ήταν δυνατή η φόρτωση της επαφής σας. Πατήστε εδώ για νέα προσπάθεια.',
-  emergency_contact_failed: 'Δεν ήταν δυνατή η αποθήκευση. Δοκιμάστε ξανά.',
-  emergency_contact_removed:
-    'Αφαιρέθηκε. Ο συνεταιρισμός δεν έχει αριθμό για κλήση.',
+  emergency_contact_saved: 'Αποθηκεύτηκε',
+  emergency_contact_saved_line: 'Ο συνεταιρισμός μπορεί να το δει.',
+  emergency_contact_load_failed: 'Η επαφή σας δεν φορτώθηκε',
+  emergency_contact_failed: 'Δεν ήταν δυνατή η αποθήκευση',
+  emergency_contact_who:
+    'Ο συνεταιρισμός τη βλέπει στη σελίδα σας και όταν στέλνετε SOS.',
+  emergency_contact_set: 'Έχει οριστεί',
+  emergency_contact_not_set: 'Δεν έχει οριστεί',
+  emergency_contact_remove: 'Αφαίρεση επαφής',
+  emergency_contact_remove_title: 'Αφαίρεση επαφής;',
+  emergency_contact_remove_body:
+    'Σε SOS ο συνεταιρισμός δεν θα έχει κάποιον δικό σας να καλέσει.',
+  try_again_line: 'Δοκιμάστε ξανά.',
+  emergency_contact_removed: 'Αφαιρέθηκε',
+  emergency_contact_removed_line: 'Ο συνεταιρισμός δεν έχει αριθμό για κλήση.',
   session_ended_title: 'Συνδεθείτε ξανά',
   session_ended_body:
     'Η σύνδεσή σας έληξε και η εφαρμογή σάς αποσύνδεσε. Συνδεθείτε ξανά για να λαμβάνετε παραγγελίες.',
@@ -453,8 +454,8 @@ const translations: typeof en = {
   next: 'Επόμενο',
   card_position: '{{position}} από {{count}}',
   navigation_app_title: 'Εφαρμογή πλοήγησης',
-  navigation_app_none:
-    'Δεν βρέθηκε εφαρμογή πλοήγησης σε αυτό το τηλέφωνο. Εγκαταστήστε το Google Maps ή το Waze.',
+  navigation_app_none: 'Δεν βρέθηκε εφαρμογή πλοήγησης',
+  navigation_app_none_line: 'Εγκαταστήστε το Google Maps ή το Waze.',
   navigation_app_ask: 'Ερώτηση κάθε φορά',
   accept: 'Αποδοχή',
   contact_restaurant: 'Επικοινωνία με το κατάστημα',
@@ -1020,10 +1021,10 @@ const translations: typeof en = {
     'Αν πιστεύετε ότι μια απόφαση για τη δουλειά σας ήταν λάθος, ζητήστε από έναν άνθρωπο να την ξανακοιτάξει. Ένας εκπρόσωπος απαντά γραπτώς μέσα σε {{days}} ημέρες.',
   how_ask_review_body_plain:
     'Αν πιστεύετε ότι μια απόφαση για τη δουλειά σας ήταν λάθος, ζητήστε από έναν άνθρωπο να την ξανακοιτάξει. Ένας εκπρόσωπος απαντά γραπτώς.',
-  how_failed:
-    'Δεν ήταν δυνατή η φόρτωση. Σύρετε προς τα κάτω για νέα προσπάθεια.',
-  how_maybe_stale:
-    'Αυτά είναι τα τελευταία στοιχεία που φορτώθηκαν. Δεν ήταν δυνατό να φορτωθούν ξανά, οπότε μπορεί να μην είναι ενημερωμένα. Σύρετε προς τα κάτω για νέα προσπάθεια.',
+  how_failed: 'Δεν ήταν δυνατή η φόρτωση',
+  how_maybe_stale: 'Μπορεί να μην είναι ενημερωμένα',
+  how_maybe_stale_line: 'Σύρετε προς τα κάτω για νέα προσπάθεια.',
+  how_your_reviews: 'Τα αιτήματά σας για επανεξέταση',
   how_what_changed: 'Τι άλλαξε',
   how_no_changes:
     'Κανένας κανόνας δεν έχει αλλάξει από τότε που ξεκίνησε αυτή η λίστα.',

@@ -1,5 +1,12 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 // `import type`: a TypeScript type only, removed when the app is built.
 import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -7,12 +14,14 @@ import { Icon } from '@app/components/Icon/Icon';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
-type BoxTone = 'green' | 'blue' | 'red';
+type BoxTone = 'green' | 'blue' | 'red' | 'yellow';
 
 const TONES = {
-  green: { soft: 'success-soft', strong: 'success' },
-  blue: { soft: 'info-soft', strong: 'info' },
-  red: { soft: 'destructive-soft', strong: 'destructive' },
+  green: { soft: 'success-soft', edge: 'success', icon: 'success' },
+  blue: { soft: 'info-soft', edge: 'info', icon: 'info' },
+  // The yellow itself is too pale for an icon.
+  yellow: { soft: 'warning-soft', edge: 'warning', icon: 'warning-foreground' },
+  red: { soft: 'destructive-soft', edge: 'destructive', icon: 'destructive' },
 } as const;
 
 type Props = {
@@ -22,6 +31,10 @@ type Props = {
   line?: string;
   // Opens the whole line, which is then drawn on one line only.
   onPress?: () => void;
+  // Something failed: the words are red too.
+  redWords?: boolean;
+  // Read out by a screen reader when it appears or changes.
+  announce?: boolean;
   testID?: string;
 };
 
@@ -32,27 +45,42 @@ export const StatusBox = ({
   title,
   line,
   onPress,
+  redWords = false,
+  announce = false,
   testID,
 }: Props) => {
-  const { soft, strong } = TONES[tone];
+  const look = TONES[tone];
+  const words = line ? `${title}. ${line}` : title;
+  const tint = color[redWords ? 'destructive' : 'foreground'];
+  // An iPhone has no live region: there the app says it itself.
+  useEffect(() => {
+    if (announce && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(words);
+    }
+  }, [announce, words]);
   // Only a box a tap opens is a button; a screen reader would call the others "disabled".
   const Box: React.ElementType = onPress ? Pressable : View;
   return (
     <Box
       style={[
         styles.box,
-        { backgroundColor: color[soft], borderColor: color[strong] },
+        { backgroundColor: color[look.soft], borderColor: color[look.edge] },
       ]}
       onPress={onPress}
       accessible
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={line ? `${title}. ${line}` : title}
+      accessibilityLabel={words}
+      accessibilityLiveRegion={announce ? 'polite' : undefined}
       testID={testID}>
-      <Icon icon={icon} size={20} tone={strong} />
+      <Icon icon={icon} size={20} tone={look.icon} />
       <View style={styles.words}>
-        <Text style={styles.title}>{withRoomForAccent(title)}</Text>
+        <Text style={[styles.title, { color: tint }]}>
+          {withRoomForAccent(title)}
+        </Text>
         {line ? (
-          <Text style={styles.line} numberOfLines={onPress ? 1 : undefined}>
+          <Text
+            style={[styles.line, { color: tint }]}
+            numberOfLines={onPress ? 1 : undefined}>
             {withRoomForAccent(line)}
           </Text>
         ) : null}
@@ -77,10 +105,8 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typeScale.h4,
-    color: color.foreground,
   },
   line: {
     ...typeScale['body-sm'],
-    color: color.foreground,
   },
 });

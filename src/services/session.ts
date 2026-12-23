@@ -25,6 +25,7 @@ import i18n from '@app/localization/i18n';
 // does not build the shared HTTP client just by being imported (the offer
 // alert's own client uses it too).
 import type { UClient } from './Client';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import { queryClient } from './queryClient';
 import { cancelAllOfferAlerts } from './offerPush/offerAlert';
 import { clearStatementFiles } from './statements/statementsApi';
@@ -168,6 +169,8 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   http.defaults.headers.common.Authorization = undefined;
   // Nothing may keep ringing on a phone nobody is logged in on.
   await cancelAllOfferAlerts().catch(() => undefined);
+  // The emergency contact is another person's name and phone: dropped, not read again (spec 0089, AC-9).
+  queryClient.removeQueries({ queryKey: [QueryKeys.emergencyContact] });
   // With no user the app shows its logged out screens again.
   queryClient.resetQueries();
   // No other rider may see these deliveries (spec 0009, AC-11). The rider's

@@ -1,21 +1,18 @@
 import React, { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import { XCircleIcon } from 'phosphor-react-native/src/icons/XCircle';
 import messaging from '@react-native-firebase/messaging';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import { pageStyles } from '@app/styles/page';
 import { TextField } from '@app/components/TextField/TextField';
-import { Button, ButtonType } from '@app/components/Button/Button';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { changePassword } from '@app/services/account/accountApi';
 import { errorCodeOf } from '@app/services/account/sessionEndNotice';
-import { styles } from '../EmergencyContact/EmergencyContact.styles';
 
 type Props = MainScreenProp<MainScreens.ChangePassword>;
 
@@ -43,11 +40,20 @@ export const ChangePassword = ({ navigation }: Props) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const lengthOk = next.length >= PASSWORD_MIN && next.length <= PASSWORD_MAX;
-  const mismatch = again.length > 0 && again !== next;
+  // Each field says what is wrong once the rider has left it, not from the first letter.
+  const [leftNext, setLeftNext] = useState(false);
+  const [leftAgain, setLeftAgain] = useState(false);
+  const mismatch =
+    again.length > 0 &&
+    again !== next &&
+    (leftAgain || again.length >= Math.max(next.length, PASSWORD_MIN));
+  const [done, setDone] = useState(false);
   const canSave = current.length > 0 && lengthOk && again === next && !busy;
 
   const save = async () => {
-    if (!canSave) return;
+    if (!canSave) {
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
@@ -56,81 +62,90 @@ export const ChangePassword = ({ navigation }: Props) => {
         newPassword: next,
         pushToken: await thisPhonesPushToken(),
       });
-      Alert.alert(t('translations:password_changed'));
-      navigation.goBack();
+      setDone(true);
     } catch (failure) {
       // The server's sentence (wrong current password, the same password, too many tries) when it sent one.
       setError(
-        errorCodeOf(failure).message ??
-          t('translations:password_change_failed'),
+        errorCodeOf(failure).message ?? t('translations:try_again_line'),
       );
     } finally {
       setBusy(false);
     }
   };
 
+  const goBack = () => navigation.goBack();
+  const rules = t('translations:password_rules', {
+    min: PASSWORD_MIN,
+    max: PASSWORD_MAX,
+  });
+
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:change_password')}</Text>
-        </View>
-        {/* Android 15 draws edge to edge, so padding is needed on Android too (row 114). */}
-        <KeyboardAvoidingView style={styles.safe} behavior="padding">
-          <ScrollView contentContainerStyle={styles.scroll}>
-            <TextField
-              value={current}
-              placeholder={t('translations:password_current')}
-              onChangeText={setCurrent}
-              secureTextEntry
-              autoComplete="current-password"
-              style={styles.textField}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader title={t('translations:change_password')} onBack={goBack} />
+      {done ? (
+        <FormPage
+          button={{
+            title: t('translations:session_notice_ok'),
+            onPress: goBack,
+          }}>
+          <EmptyPage
+            icon={CheckCircleIcon}
+            title={t('translations:password_changed')}
+            line={t('translations:password_changed_line')}
+            testID="password-changed"
+          />
+        </FormPage>
+      ) : (
+        <FormPage
+          button={{
+            title: t('translations:change_password'),
+            onPress: save,
+            disabled: !canSave,
+            busy,
+          }}>
+          {error ? (
+            <StatusBox
+              tone="red"
+              redWords
+              icon={XCircleIcon}
+              title={t('translations:password_change_failed')}
+              line={error}
+              announce
+              testID="change-password-error"
             />
-            <TextField
-              value={next}
-              placeholder={t('translations:password_new')}
-              onChangeText={setNext}
-              secureTextEntry
-              autoComplete="new-password"
-              maxLength={PASSWORD_MAX}
-              error={
-                next.length > 0 && !lengthOk
-                  ? t('translations:password_rules', {
-                      min: PASSWORD_MIN,
-                      max: PASSWORD_MAX,
-                    })
-                  : undefined
-              }
-              style={styles.textField}
-            />
-            <TextField
-              value={again}
-              placeholder={t('translations:password_new_again')}
-              onChangeText={setAgain}
-              secureTextEntry
-              autoComplete="new-password"
-              maxLength={PASSWORD_MAX}
-              error={mismatch ? t('translations:password_mismatch') : undefined}
-              style={styles.textField}
-            />
-            {error ? (
-              <Text
-                style={styles.error}
-                accessibilityRole="alert"
-                testID="change-password-error">
-                {error}
-              </Text>
-            ) : null}
-            <Button
-              type={ButtonType.green}
-              title={t('translations:change_password')}
-              onPress={save}
-              disabled={!canSave}
-            />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ScreenSafeArea>
-    </View>
+          ) : null}
+          <TextField
+            label={t('translations:password_current')}
+            value={current}
+            onChangeText={setCurrent}
+            secureTextEntry
+            autoComplete="current-password"
+          />
+          <TextField
+            label={t('translations:password_new')}
+            hint={rules}
+            error={leftNext && next.length > 0 && !lengthOk ? rules : undefined}
+            value={next}
+            onChangeText={setNext}
+            onFocus={() => setLeftNext(false)}
+            onBlur={() => setLeftNext(true)}
+            secureTextEntry
+            autoComplete="new-password"
+            maxLength={PASSWORD_MAX}
+          />
+          <TextField
+            label={t('translations:password_new_again')}
+            error={mismatch ? t('translations:password_mismatch') : undefined}
+            value={again}
+            onChangeText={setAgain}
+            onFocus={() => setLeftAgain(false)}
+            onBlur={() => setLeftAgain(true)}
+            secureTextEntry
+            autoComplete="new-password"
+            maxLength={PASSWORD_MAX}
+          />
+        </FormPage>
+      )}
+    </ScreenSafeArea>
   );
 };

@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { styles } from './Navigation.styles';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ChoiceRow } from '@app/components/ChoiceRow/ChoiceRow';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { pageStyles } from '@app/styles/page';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { useTranslation } from 'react-i18next';
-import { color } from '@app/styles/theme';
-import { touchRow } from '@app/utilities/touch';
 import { MapLinkingOptions } from '@app/types/types';
 import {
   getNavigationApp,
@@ -21,10 +23,13 @@ type Props = MainScreenProp<MainScreens.NavigationScreen>;
 // screen used to show a choice and an "auto copy" switch that saved nothing.)
 export const NavigationScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
-  const [installed, setInstalled] = useState<MapLinkingOptions[]>([]);
+  // null until the phone has answered.
+  const [installed, setInstalled] = useState<MapLinkingOptions[] | null>(null);
   const [selectedApp, setSelectedApp] = useState<MapLinkingOptions | null>(
     null,
   );
+
+  const bottom = usePageBottom();
 
   useEffect(() => {
     installedNavigationApps().then(setInstalled);
@@ -34,7 +39,7 @@ export const NavigationScreen = ({ navigation }: Props) => {
   // A saved app that is no longer on the phone counts as "Ask every time":
   // that is what Navigate will do with it (Fable's review).
   const shownChoice =
-    selectedApp !== null && installed.includes(selectedApp)
+    selectedApp !== null && installed?.includes(selectedApp)
       ? selectedApp
       : null;
 
@@ -43,46 +48,41 @@ export const NavigationScreen = ({ navigation }: Props) => {
     setNavigationApp(app).catch(() => undefined);
   };
 
-  const option = (
-    key: string,
-    label: string,
-    app: MapLinkingOptions | null,
-  ) => (
-    <TouchableOpacity
-      key={key}
-      testID={`navigation-app-${key}`}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: shownChoice === app }}
-      onPress={() => choose(app)}
-      style={[
-        touchRow,
-        styles.button,
-        shownChoice === app && { backgroundColor: color.card },
-      ]}>
-      <Text style={styles.textButton}>{label}</Text>
-    </TouchableOpacity>
-  );
-
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:navigation')}</Text>
-        </View>
-        <Text style={styles.textSectionTitle}>
-          {t('translations:navigation_app_title')}
-        </Text>
-        {installed.length === 0 && (
-          <Text style={styles.textInfo} testID="navigation-app-none">
-            {t('translations:navigation_app_none')}
-          </Text>
-        )}
-        <View style={styles.containerGray}>
-          {installed.map(app => option(app, t(`translations:${app}`), app))}
-          {option('ask', t('translations:navigation_app_ask'), null)}
-        </View>
-      </ScreenSafeArea>
-    </View>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:navigation_app_title')}
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView
+        contentContainerStyle={[styles.list, { paddingBottom: bottom }]}>
+        {installed?.length === 0 ? (
+          // "Ask every time" would be a choice between nothing and nothing.
+          <EmptyPage
+            icon={NavigationArrowIcon}
+            title={t('translations:navigation_app_none')}
+            line={t('translations:navigation_app_none_line')}
+            testID="navigation-app-none"
+          />
+        ) : null}
+        {installed && installed.length > 0
+          ? [...installed, null].map(app => (
+              <ChoiceRow
+                key={app ?? 'ask'}
+                title={t(`translations:${app ?? 'navigation_app_ask'}`)}
+                chosen={shownChoice === app}
+                onChoose={() => choose(app)}
+                testID={`navigation-app-${app ?? 'ask'}`}
+              />
+            ))
+          : null}
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  list: {
+    flexGrow: 1,
+  },
+});

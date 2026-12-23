@@ -1,23 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
+import { XCircleIcon } from 'phosphor-react-native/src/icons/XCircle';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { styles } from './EmergencyContact.styles';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { FormPage } from '@app/components/FormPage/FormPage';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import { showDialog } from '@app/services/dialog';
+import { pageStyles } from '@app/styles/page';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { TextField } from '@app/components/TextField/TextField';
 import { Button, ButtonType } from '@app/components/Button/Button';
-import { Icon } from '@app/components/Icon/Icon';
-import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
-import { FloppyDiskBackIcon } from 'phosphor-react-native/src/icons/FloppyDiskBack';
 import {
+  type EmergencyContact as Contact,
   fetchEmergencyContact,
   saveEmergencyContact,
 } from '@app/services/account/accountApi';
@@ -28,6 +27,11 @@ import { refusalText, renderServerText } from '@app/localization/serverText';
 // src/localization/server/*.ts (copies of the backend's).
 const NOT_INTERNATIONAL = 'EMERGENCY_PHONE_NOT_INTERNATIONAL';
 
+const NOBODY: Contact = { name: null, phone: null };
+
+// What the last save came to: the box at the top of the page.
+type Outcome = 'saved' | 'removed' | { failed: string };
+
 type Props = MainScreenProp<MainScreens.EmergencyContact>;
 
 // Spec 0051 (cross check 12): the rider's emergency contact is kept on the server, so the co-op can see it
@@ -37,54 +41,59 @@ export const EmergencyContact = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  // The phone the server holds, so a save that empties it can say the co-op now has no number.
-  const [storedPhone, setStoredPhone] = useState<string | null>(null);
+  // What the server holds. Null until it has loaded, and Save is off until then, so a failed load can never
+  // save blanks over it.
+  const [stored, setStored] = useState<Contact | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Row 227: why the phone was refused, on the phone or by the server; cleared as the rider types.
   const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
-  // Review fix: Save stays off until the stored contact has loaded, so a failed load can never save blanks
-  // over it.
-  const [loaded, setLoaded] = useState<'loading' | 'ok' | 'failed'>('loading');
 
   const load = () => {
-    setLoaded('loading');
+    setLoadFailed(false);
     fetchEmergencyContact()
       .then(contact => {
+        setStored(contact);
         setName(contact.name ?? '');
         setPhone(contact.phone ?? '');
-        setStoredPhone(contact.phone ?? null);
         // Row 227 review: a number stored before the rule (an old "123") is flagged as soon as it loads,
         // not only when the rider presses Save.
         if (normalizeEmergencyContactPhone(contact.phone ?? '') === null) {
           setPhoneError(renderServerText(`server.error.${NOT_INTERNATIONAL}`));
         }
-        setLoaded('ok');
       })
-      .catch(() => setLoaded('failed'));
+      .catch(() => setLoadFailed(true));
   };
   useEffect(load, []);
 
-  const save = async () => {
+  const typed: Contact = {
+    name: name.trim() || null,
+    phone: phone.trim() || null,
+  };
+  const changed =
+    stored !== null &&
+    (typed.name !== stored.name || typed.phone !== stored.phone);
+
+  const send = async (contact: Contact) => {
+    setOutcome(null);
     // Row 227: the server's own rule, checked first so the rider sees why at once; nothing is sent.
-    const checked = normalizeEmergencyContactPhone(phone);
-    if (checked === null) {
+    if (normalizeEmergencyContactPhone(contact.phone ?? '') === null) {
       setPhoneError(renderServerText(`server.error.${NOT_INTERNATIONAL}`));
       return;
     }
     setPhoneError(undefined);
     setBusy(true);
     try {
-      await saveEmergencyContact({
-        name: name.trim() || null,
-        phone: phone.trim() || null,
-      });
-      // Emptying a stored number is said plainly: the co-op now has nobody to call (row 227).
-      Alert.alert(
-        storedPhone && checked === ''
-          ? t('translations:emergency_contact_removed')
-          : t('translations:emergency_contact_saved'),
-      );
-      navigation.goBack();
+      await saveEmergencyContact(contact);
+      setStored(contact);
+      if (contact === NOBODY) {
+        setName('');
+        setPhone('');
+      }
+      // No number left is said plainly: the co-op now has nobody to call (row 227).
+      const removed = !contact.phone && (!!stored?.phone || !contact.name);
+      setOutcome(removed ? 'removed' : 'saved');
     } catch (failure) {
       // A 400 carries the server's coded refusal, in the rider's language when the app knows the code.
       const result =
@@ -96,78 +105,126 @@ export const EmergencyContact = ({ navigation }: Props) => {
       if (words && refusal?.code === NOT_INTERNATIONAL) {
         setPhoneError(words);
       } else {
-        Alert.alert(words ?? t('translations:emergency_contact_failed'));
+        setOutcome({ failed: words ?? t('translations:try_again_line') });
       }
     } finally {
       setBusy(false);
     }
   };
 
+  const askToRemove = () =>
+    showDialog({
+      title: t('translations:emergency_contact_remove_title'),
+      body: t('translations:emergency_contact_remove_body'),
+      buttons: [
+        {
+          text: t('translations:emergency_contact_remove'),
+          tone: 'destructive',
+          onPress: () => send(NOBODY),
+        },
+        { text: t('translations:cancel'), tone: 'cancel' },
+      ],
+    });
+
+  const box =
+    outcome === null ? null : outcome === 'saved' ? (
+      <StatusBox
+        tone="green"
+        icon={CheckCircleIcon}
+        title={t('translations:emergency_contact_saved')}
+        line={t('translations:emergency_contact_saved_line')}
+        announce
+        testID="emergency-contact-saved"
+      />
+    ) : outcome === 'removed' ? (
+      <StatusBox
+        tone="yellow"
+        icon={CheckCircleIcon}
+        title={t('translations:emergency_contact_removed')}
+        line={t('translations:emergency_contact_removed_line')}
+        announce
+        testID="emergency-contact-removed"
+      />
+    ) : (
+      <StatusBox
+        tone="red"
+        redWords
+        icon={XCircleIcon}
+        title={t('translations:emergency_contact_failed')}
+        line={outcome.failed}
+        announce
+        testID="emergency-contact-failed"
+      />
+    );
+
+  const editName = (text: string) => {
+    setName(text);
+    setOutcome(null);
+  };
+  const editPhone = (text: string) => {
+    setPhone(text);
+    setPhoneError(undefined);
+    setOutcome(null);
+  };
+
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>
-            {t('translations:emergency_contact')}
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:emergency_contact')}
+        onBack={() => navigation.goBack()}
+      />
+      {stored === null ? (
+        loadFailed ? (
+          <EmptyPage
+            icon={CloudSlashIcon}
+            title={t('translations:emergency_contact_load_failed')}
+            button={{
+              title: t('translations:removal_try_again'),
+              onPress: load,
+            }}
+            testID="emergency-contact-load-failed"
+          />
+        ) : (
+          <ActivityIndicator style={pageStyles.content} />
+        )
+      ) : (
+        <FormPage
+          button={{
+            title: t('translations:save'),
+            onPress: () => send(typed),
+            disabled: !changed,
+            busy,
+          }}>
+          {box}
+          <Text style={pageStyles.body}>
+            {t('translations:emergency_contact_who')}
           </Text>
-        </View>
-        {/* Android 15 draws edge to edge, so padding is needed on Android too (row 114). */}
-        <KeyboardAvoidingView style={styles.safe} behavior="padding">
-          <ScrollView contentContainerStyle={styles.scroll}>
-            <TextField
-              value={name}
-              placeholder={t('translations:emergency_contact_name')}
-              onChangeText={setName}
-              maxLength={120}
-              style={styles.textField}
-            />
-            <TextField
-              value={phone}
-              placeholder={t('translations:emergency_contact_phone')}
-              onChangeText={text => {
-                setPhone(text);
-                setPhoneError(undefined);
-              }}
-              keyboardType="phone-pad"
-              maxLength={32}
-              style={[styles.textField, { marginBottom: 2 }]}
-            />
-            <View style={styles.containerHorizontal}>
-              <Icon icon={InfoIcon} weight="fill" size={14} />
-              <Text style={styles.textInfo}>
-                {t('translations:include_code')}
-              </Text>
-            </View>
-            {phoneError ? (
-              <Text
-                style={styles.error}
-                accessibilityRole="alert"
-                // Row 227 review: Android's TalkBack reads a line out when it appears only if it is a live region.
-                accessibilityLiveRegion="polite"
-                testID="emergency-contact-phone-error">
-                {phoneError}
-              </Text>
-            ) : null}
-            {loaded === 'failed' ? (
-              <Text
-                style={styles.error}
-                accessibilityRole="alert"
-                onPress={load}>
-                {t('translations:emergency_contact_load_failed')}
-              </Text>
-            ) : null}
+          <TextField
+            label={t('translations:emergency_contact_name')}
+            value={name}
+            onChangeText={editName}
+            autoCapitalize="words"
+            maxLength={120}
+          />
+          <TextField
+            label={t('translations:emergency_contact_phone')}
+            hint={t('translations:include_code')}
+            error={phoneError}
+            value={phone}
+            onChangeText={editPhone}
+            keyboardType="phone-pad"
+            maxLength={32}
+          />
+          {stored.name || stored.phone ? (
             <Button
-              type={ButtonType.green}
-              title={t('translations:save')}
-              onPress={save}
-              disabled={busy || loaded !== 'ok'}
-              icon={FloppyDiskBackIcon}
-              iconWeight="fill"
+              type={ButtonType.white}
+              title={t('translations:emergency_contact_remove')}
+              onPress={askToRemove}
+              disabled={busy}
             />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ScreenSafeArea>
-    </View>
+          ) : null}
+        </FormPage>
+      )}
+    </ScreenSafeArea>
   );
 };

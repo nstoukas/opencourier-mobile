@@ -38,14 +38,13 @@ export const ForgotPassword = ({ navigation, route }: Props) => {
       <Text style={authStyles.body}>{t('translations:forgot_body')}</Text>
       <TextField
         value={email}
-        placeholder={t('translations:email')}
+        label={t('translations:email')}
         onChangeText={setEmail}
         style={authStyles.field}
         keyboardType="email-address"
         autoCorrect={false}
         autoComplete="email"
         textContentType="emailAddress"
-        accessibilityLabel={t('translations:email')}
         onSubmitEditing={() => canSend && mutate(trimmed)}
       />
       <Button

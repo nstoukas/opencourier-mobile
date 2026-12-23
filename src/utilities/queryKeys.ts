@@ -48,4 +48,6 @@ export const QueryKeys = {
   // show once). Never saved to disk.
   privacyNotice: 'privacyNotice',
   riderPrivacyNotice: 'riderPrivacyNotice',
+  // Spec 0089 (AC-9): another person's name and phone, for Settings. Never saved to disk, and dropped at logout.
+  emergencyContact: 'emergencyContact',
 };

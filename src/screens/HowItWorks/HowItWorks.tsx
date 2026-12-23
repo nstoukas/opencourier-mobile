@@ -3,22 +3,27 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
 import moment from 'moment';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { FoldedPart } from '@app/components/FoldedPart/FoldedPart';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { pageStyles } from '@app/styles/page';
+import { color, radius, space, typeScale } from '@app/styles/theme';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { CaseText } from '@app/components/CaseText/CaseText';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
-import { Colors } from '@app/styles/colors';
 import {
+  useHasNewReviewAnswer,
   useHowItWorks,
   useReviewRequests,
   useSettingChanges,
@@ -31,7 +36,6 @@ import { caseWords } from '@app/utilities/caseWords';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
-import { styles } from './HowItWorks.styles';
 
 type Props = MainScreenProp<MainScreens.HowItWorks>;
 
@@ -49,13 +53,15 @@ const dayAndTime = (iso: string) =>
 // records; the rider's review requests with their answers; and what changed in the rules.
 export const HowItWorks = ({ navigation }: Props) => {
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const bottom = usePageBottom();
   const howItWorks = useHowItWorks();
   const requests = useReviewRequests();
   const changes = useSettingChanges();
   const { confirmWithdraw, isPending: withdrawing } =
     useWithdrawReviewRequest();
   const seen = useReviewSeen();
+
+  const hasNewAnswer = useHasNewReviewAnswer();
 
   const allRequests = requests.data?.pages.flatMap(page => page.data) ?? [];
   const allChanges = changes.data?.pages.flatMap(page => page.data) ?? [];
@@ -84,24 +90,17 @@ export const HowItWorks = ({ navigation }: Props) => {
     changes.refetch();
   };
 
-  const section = (title: string, lines: string[] | undefined) => (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      {lines ? (
-        lines.map(line => (
-          <Text key={line} style={styles.line}>
+  // One part of the server's sentences. Left out while there are none: an older server does not send them all.
+  const section = (key: string, lines: string[] | undefined) =>
+    lines ? (
+      <FoldedPart title={t(`translations:${key}`)} testID={key}>
+        {lines.map(line => (
+          <Text key={line} style={pageStyles.body}>
             {line}
           </Text>
-        ))
-      ) : howItWorks.isError ? (
-        <Text style={styles.muted}>{t('translations:how_failed')}</Text>
-      ) : (
-        <ActivityIndicator />
-      )}
-    </View>
-  );
+        ))}
+      </FoldedPart>
+    ) : null;
 
   const renderRequest = (request: ReviewRequest) => {
     const isNew = request.status === 'ANSWERED' && !seen.includes(request.id);
@@ -119,19 +118,19 @@ export const HowItWorks = ({ navigation }: Props) => {
               : t('translations:review_general')}
           </Text>
           {isNew ? (
-            <Text style={styles.newDot}>
+            <Text style={styles.newAnswer}>
               {t('translations:review_new_answer')}
             </Text>
           ) : null}
         </View>
-        <Text style={styles.muted}>
+        <Text style={pageStyles.small}>
           {t('translations:review_sent_on', {
             when: dayAndTime(request.createdAt),
           })}
         </Text>
         {/* Spec 0078 (AC-7): an old request's words can be erased; its outcome and dates stay. */}
         <CaseText
-          style={styles.line}
+          style={pageStyles.body}
           numberOfLines={3}
           words={caseWords(request.note, request.textErasedAt)}
         />
@@ -142,7 +141,7 @@ export const HowItWorks = ({ navigation }: Props) => {
                 {t('translations:review_overdue')}
               </Text>
             ) : (
-              <Text style={styles.muted}>
+              <Text style={pageStyles.small}>
                 {withRoomForAccent(
                   t('translations:review_due', {
                     when: dayAndTime(request.dueAt),
@@ -150,14 +149,12 @@ export const HowItWorks = ({ navigation }: Props) => {
                 )}
               </Text>
             )}
-            <View style={styles.buttonGap}>
-              <Button
-                type={ButtonType.gray}
-                title={t('translations:review_withdraw')}
-                disabled={withdrawing}
-                onPress={() => confirmWithdraw(request.id)}
-              />
-            </View>
+            <Button
+              type={ButtonType.white}
+              title={t('translations:review_withdraw')}
+              disabled={withdrawing}
+              onPress={() => confirmWithdraw(request.id)}
+            />
           </>
         ) : null}
         {request.status === 'ANSWERED' ? (
@@ -170,7 +167,7 @@ export const HowItWorks = ({ navigation }: Props) => {
               )}
             </Text>
             <CaseText
-              style={styles.line}
+              style={pageStyles.body}
               words={caseWords(request.answer, request.textErasedAt)}
             />
             {request.correctionCents != null ? (
@@ -184,7 +181,7 @@ export const HowItWorks = ({ navigation }: Props) => {
               </Text>
             ) : null}
             {request.answeredAt ? (
-              <Text style={styles.muted}>
+              <Text style={pageStyles.small}>
                 {t('translations:review_answered_on', {
                   when: dayAndTime(request.answeredAt),
                 })}
@@ -193,135 +190,189 @@ export const HowItWorks = ({ navigation }: Props) => {
           </View>
         ) : null}
         {request.status === 'WITHDRAWN' ? (
-          <Text style={styles.muted}>{t('translations:review_withdrawn')}</Text>
+          <Text style={pageStyles.small}>
+            {t('translations:review_withdrawn')}
+          </Text>
         ) : null}
       </View>
     );
   };
 
-  return (
-    <View style={styles.container}>
-      <LinearGradient
-        style={[styles.gradient, { height: top + 100 }]}
-        colors={Colors.offlineGradientArray}
+  const older = (list: { hasNextPage: boolean; fetchNextPage: () => void }) =>
+    list.hasNextPage ? (
+      <Button
+        type={ButtonType.white}
+        title={t('translations:show_older')}
+        onPress={() => list.fetchNextPage()}
       />
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:how_title')}</Text>
-        </View>
-        <ScrollView
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          }>
-          {/* Shown with the last numbers loaded when they could not be loaded again (AC-11). */}
-          {howItWorks.isError && howItWorks.data ? (
-            <Text style={styles.muted}>
-              {t('translations:how_maybe_stale')}
-            </Text>
-          ) : null}
-          {section(t('translations:how_offers'), howItWorks.data?.offers)}
-          {section(t('translations:how_pay'), howItWorks.data?.pay)}
-          {section(
-            t('translations:how_person_decides'),
-            howItWorks.data?.personDecides,
-          )}
-          {section(
-            t('translations:how_app_records'),
-            howItWorks.data?.appRecords,
-          )}
-          {/* Spec 0040 (AC-13): how time worked is counted, and that admins can see it. An older
-              server leaves `timeWorked` out, so the card shows only while loading or when it is there;
-              otherwise it would spin for good (review 2026-11-20). */}
-          {(!howItWorks.data || howItWorks.data.timeWorked) &&
-            section(
-              t('translations:how_time_worked'),
-              howItWorks.data?.timeWorked,
-            )}
-          {/* Spec 0042 (AC-14): how the Earnings figures are counted. Shown the same way as above, so
-              a server before spec 0042, which leaves it out, never leaves a card spinning. */}
-          {(!howItWorks.data || howItWorks.data.earningsFigures) &&
-            section(
-              t('translations:how_earnings_figures'),
-              howItWorks.data?.earningsFigures,
-            )}
+    ) : null;
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle} accessibilityRole="header">
-              {t('translations:how_ask_review')}
-            </Text>
-            <Text style={styles.line}>
-              {howItWorks.data
-                ? t('translations:how_ask_review_body', {
-                    days: howItWorks.data.reviewAnswerDays,
-                  })
-                : t('translations:how_ask_review_body_plain')}
-            </Text>
-            <Button
-              type={ButtonType.redBGRedText}
-              title={t('translations:review_ask')}
-              onPress={() => navigation.navigate(MainScreens.RequestReview, {})}
-            />
-            {requests.isError && allRequests.length === 0 ? (
-              <Text style={[styles.muted, styles.buttonGap]}>
+  const words = howItWorks.data;
+
+  return (
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:how_title')}
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottom }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+        }>
+        {words ? (
+          <>
+            {/* Shown with the last numbers loaded when they could not be loaded again (AC-11). */}
+            {howItWorks.isError ? (
+              <View style={styles.block}>
+                <StatusBox
+                  tone="yellow"
+                  icon={CloudSlashIcon}
+                  title={t('translations:how_maybe_stale')}
+                  line={t('translations:how_maybe_stale_line')}
+                  announce
+                  testID="how-stale"
+                />
+              </View>
+            ) : null}
+            {section('how_offers', words.offers)}
+            {section('how_pay', words.pay)}
+            {section('how_person_decides', words.personDecides)}
+            {section('how_app_records', words.appRecords)}
+            {/* Spec 0040 (AC-13): how time worked is counted, and that admins can see it. */}
+            {section('how_time_worked', words.timeWorked)}
+            {/* Spec 0042 (AC-14): how the Earnings figures are counted. */}
+            {section('how_earnings_figures', words.earningsFigures)}
+          </>
+        ) : howItWorks.isError ? (
+          <EmptyPage
+            icon={CloudSlashIcon}
+            title={t('translations:how_failed')}
+            button={{
+              title: t('translations:removal_try_again'),
+              onPress: refresh,
+            }}
+            testID="how-failed"
+          />
+        ) : (
+          <ActivityIndicator style={styles.block} />
+        )}
+
+        <FoldedPart
+          title={t('translations:how_what_changed')}
+          testID="how_what_changed">
+          {allChanges.length === 0 ? (
+            changes.isLoading ? (
+              <ActivityIndicator />
+            ) : (
+              <Text style={pageStyles.small}>
+                {t(
+                  changes.isError
+                    ? 'translations:how_changes_failed'
+                    : 'translations:how_no_changes',
+                )}
+              </Text>
+            )
+          ) : null}
+          {allChanges.map((change, index) => (
+            <View key={`${change.at}-${index}`} style={styles.item}>
+              <Text style={styles.itemTitle}>{change.label}</Text>
+              <Text style={pageStyles.body}>
+                {t('translations:how_change_line', {
+                  from: change.oldText,
+                  to: change.newText,
+                })}
+              </Text>
+              <Text style={pageStyles.small}>
+                {t('translations:how_change_by', {
+                  when: dayAndTime(change.at),
+                })}
+              </Text>
+            </View>
+          ))}
+          {older(changes)}
+        </FoldedPart>
+
+        {allRequests.length > 0 || requests.isError ? (
+          <FoldedPart
+            title={t('translations:how_your_reviews')}
+            news={
+              hasNewAnswer ? t('translations:review_new_answer') : undefined
+            }
+            testID="how_your_reviews">
+            {allRequests.length === 0 ? (
+              <Text style={pageStyles.small}>
                 {t('translations:review_list_failed')}
               </Text>
             ) : null}
             {allRequests.map(renderRequest)}
-            {requests.hasNextPage ? (
-              <TouchableOpacity
-                style={styles.more}
-                onPress={() => requests.fetchNextPage()}
-                accessibilityRole="button">
-                <Text style={styles.moreText}>
-                  {t('translations:show_older')}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+            {older(requests)}
+          </FoldedPart>
+        ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle} accessibilityRole="header">
-              {t('translations:how_what_changed')}
-            </Text>
-            {allChanges.length === 0 ? (
-              <Text style={styles.muted}>
-                {changes.isError
-                  ? t('translations:how_changes_failed')
-                  : changes.isLoading
-                  ? ''
-                  : t('translations:how_no_changes')}
-              </Text>
-            ) : null}
-            {allChanges.map((change, index) => (
-              <View key={`${change.at}-${index}`} style={styles.item}>
-                <Text style={styles.itemTitle}>{change.label}</Text>
-                <Text style={styles.line}>
-                  {t('translations:how_change_line', {
-                    from: change.oldText,
-                    to: change.newText,
-                  })}
-                </Text>
-                <Text style={styles.muted}>
-                  {t('translations:how_change_by', {
-                    when: dayAndTime(change.at),
-                  })}
-                </Text>
-              </View>
-            ))}
-            {changes.hasNextPage ? (
-              <TouchableOpacity
-                style={styles.more}
-                onPress={() => changes.fetchNextPage()}
-                accessibilityRole="button">
-                <Text style={styles.moreText}>
-                  {t('translations:show_older')}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </ScrollView>
-      </ScreenSafeArea>
-    </View>
+        <View style={styles.block}>
+          <Text style={pageStyles.note}>
+            {words
+              ? t('translations:how_ask_review_body', {
+                  days: words.reviewAnswerDays,
+                })
+              : t('translations:how_ask_review_body_plain')}
+          </Text>
+          <Button
+            type={ButtonType.white}
+            title={t('translations:review_ask')}
+            onPress={() => navigation.navigate(MainScreens.RequestReview, {})}
+          />
+        </View>
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  block: {
+    gap: space['3'],
+    padding: space['4'],
+  },
+  item: {
+    gap: space['1'],
+    paddingBottom: space['3'],
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  itemHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space['2'],
+  },
+  itemTitle: {
+    ...typeScale.h4,
+    color: color.foreground,
+    flexShrink: 1,
+  },
+  overdue: {
+    ...typeScale['body-sm'],
+    color: color.destructive,
+  },
+  newAnswer: {
+    ...typeScale.caption,
+    color: color['success-foreground'],
+    backgroundColor: color.success,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    paddingHorizontal: space['2'],
+    paddingVertical: 2,
+  },
+  answer: {
+    gap: space['1'],
+    marginTop: space['1'],
+    padding: space['3'],
+    backgroundColor: color.muted,
+    borderRadius: radius.lg,
+  },
+  answerTitle: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+});

@@ -90,7 +90,7 @@ export const EnterCode = ({ navigation, route }: Props) => {
       </Text>
       <TextField
         value={code}
-        placeholder={t('translations:code_label')}
+        label={t('translations:code_label')}
         // Digits only: a pasted code with spaces still works.
         onChangeText={text => setCode(text.replace(/\D/g, '').slice(0, 6))}
         style={authStyles.field}
@@ -98,11 +98,11 @@ export const EnterCode = ({ navigation, route }: Props) => {
         maxLength={6}
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        accessibilityLabel={t('translations:code_label')}
       />
       <TextField
         value={password}
-        placeholder={t('translations:new_password')}
+        label={t('translations:new_password')}
+        hint={t('translations:new_password_hint')}
         onChangeText={setPassword}
         secureTextEntry
         maxLength={72}
@@ -110,10 +110,8 @@ export const EnterCode = ({ navigation, route }: Props) => {
         autoCorrect={false}
         autoComplete="password-new"
         textContentType="newPassword"
-        accessibilityLabel={t('translations:new_password')}
         onSubmitEditing={() => canSubmit && submit()}
       />
-      <Text style={authStyles.hint}>{t('translations:new_password_hint')}</Text>
       {resetDone && isUserError ? (
         <Button
           type={ButtonType.black}

@@ -12,6 +12,8 @@ import {
   REVIEW_MAX_PAGE_SIZE,
   SendReviewInput,
 } from '@app/services/reviewService';
+import { useReviewSeen } from '@app/services/reviewSeen';
+import { showDialog } from '@app/services/dialog';
 import { findOpenReview } from '@app/utilities/openReview';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
@@ -40,6 +42,17 @@ export const useReviewRequests = () =>
     initialPageParam: 1,
     getNextPageParam: last => last.pagination?.nextPage ?? undefined,
   });
+
+// Spec 0038: an answered review request this phone has not shown yet. Earnings and Account mark it.
+export const useHasNewReviewAnswer = (): boolean => {
+  const { data } = useReviewRequests();
+  const seen = useReviewSeen();
+  return (data?.pages ?? []).some(page =>
+    page.data.some(
+      request => request.status === 'ANSWERED' && !seen.includes(request.id),
+    ),
+  );
+};
 
 // Row 229: the open review request about this delivery, if the rider has one, for the job page. Its
 // key starts with the list's, so sending or withdrawing (both invalidate `reviewRequests`) reads it
@@ -119,12 +132,12 @@ export const useWithdrawReviewRequest = () => {
         (error as Error)?.message,
       );
       const answered = axios.isAxiosError(error) && !!error.response;
-      Alert.alert(
-        t('translations:review_withdraw_failed_title'),
-        !answered
+      showDialog({
+        title: t('translations:review_withdraw_failed_title'),
+        body: !answered
           ? t('translations:review_send_no_connection')
           : serverMessage(error) ?? t('translations:review_send_failed'),
-      );
+      });
     },
     // Returning the promise makes React Query wait for the reread, so `isPending` (and the disabled
     // Withdraw button) lasts until the card has changed and a second tap cannot hit a closed request.
@@ -133,17 +146,17 @@ export const useWithdrawReviewRequest = () => {
   });
 
   const confirmWithdraw = (id: string) => {
-    Alert.alert(
-      t('translations:review_withdraw_title'),
-      t('translations:review_withdraw_body'),
-      [
-        { text: t('translations:review_withdraw_keep'), style: 'cancel' },
+    showDialog({
+      title: t('translations:review_withdraw_title'),
+      body: t('translations:review_withdraw_body'),
+      buttons: [
         {
           text: t('translations:review_withdraw_confirm'),
           onPress: () => mutation.mutate(id),
         },
+        { text: t('translations:review_withdraw_keep'), tone: 'cancel' },
       ],
-    );
+    });
   };
 
   return { confirmWithdraw, isPending: mutation.isPending };

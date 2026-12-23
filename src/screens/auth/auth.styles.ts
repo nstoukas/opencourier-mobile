@@ -63,12 +63,6 @@ export const authStyles = StyleSheet.create({
   field: {
     marginBottom: space['3'],
   },
-  hint: {
-    ...typeScale['body-sm'],
-    color: color['muted-foreground'],
-    marginTop: -space['2'],
-    marginBottom: space['4'],
-  },
   primaryButton: {
     marginTop: space['3'],
     borderRadius: radius.lg,
