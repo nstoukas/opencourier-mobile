@@ -125,7 +125,8 @@ const styles = StyleSheet.create({
   },
   dot: {
     position: 'absolute',
-    top: 0,
+    // The icon starts 9 under the bar's edge, and the design has the dot at 6.
+    top: -3,
     right: -space['1'],
     width: 10,
     height: 10,
