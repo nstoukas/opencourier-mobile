@@ -6,6 +6,7 @@ import storefront from '@app/assets/icons/Storefront.png';
 import Buildings from '@app/assets/icons/Buildings.png';
 import Cone from '@app/assets/icons/cone.png';
 
+// Images that are not icons: logos, illustrations, a texture, and the two
 // map marker bitmaps (react-native-maps needs an image there). Icons are Phosphor glyphs drawn
 // by `Icon` (spec 0007).
 export const Images = {

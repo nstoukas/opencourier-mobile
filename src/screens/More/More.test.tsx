@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import Geolocation from 'react-native-geolocation-service';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CalendarCheckIcon } from 'phosphor-react-native/src/icons/CalendarCheck';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -182,6 +183,11 @@ describe('the rows (AC-7)', () => {
       fireEvent.press(view.getByTestId(id));
       expect(navigation.navigate.mock.calls).toEqual([[screenName]]);
     }
+  });
+
+  it('leaves the bottom edge to the tabs under it', () => {
+    const edges = render(tree()).UNSAFE_getByType(SafeAreaView).props.edges;
+    expect(edges).toEqual(['top', 'right', 'left']);
   });
 
   it('has no Back button, being a tab (AC-10)', () => {

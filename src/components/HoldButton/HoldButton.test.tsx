@@ -425,4 +425,118 @@ describe('HoldButton (row 135, Clauses 2, 3, 4, 5)', () => {
       expect(label.props.minimumFontScale).toBeLessThanOrEqual(0.5);
     });
   });
+
+  // Spec 0088 (AC-2): the offer's answers take the tabs' place, so for half a second a tap does nothing.
+  describe('the dead time (spec 0088, AC-2)', () => {
+    let onHeld: jest.Mock;
+    beforeEach(() => {
+      onHeld = jest.fn();
+    });
+
+    const button = (holdMs: number, deadMs?: number) => (
+      <HoldButton
+        holdMs={holdMs}
+        deadMs={deadMs}
+        onHeld={onHeld}
+        icon={CheckIcon}
+        label="Answer"
+        tone="success"
+        accessibilityLabel="Answer"
+        accessibilityHint="Hold"
+        testID="hold"
+      />
+    );
+    const wait = (ms: number) =>
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+    const activate = (view: ReturnType<typeof render>) =>
+      fireEvent(view.getByTestId('hold'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'activate' },
+      });
+
+    it.each([
+      ['Accept', 200, 0, 700],
+      ['Accept', 200, 300, 700],
+      ['Accept', 200, 499, 700],
+      ['Decline', 1000, 0, 1500],
+      ['Decline', 1000, 300, 1500],
+      ['Decline', 1000, 499, 1500],
+    ])(
+      '%s (%i ms) held from %i ms after appearing fires at %i ms, not before',
+      (_name, holdMs, from, firesAt) => {
+        const view = render(button(holdMs, 500));
+        wait(from);
+        fireEvent(view.getByTestId('hold'), 'pressIn');
+        wait(firesAt - from - 1);
+        expect(onHeld).not.toHaveBeenCalled();
+        wait(1);
+        expect(onHeld).toHaveBeenCalledTimes(1);
+        wait(5000);
+        expect(onHeld).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([
+      [200, 0, 100],
+      [200, 200, 499],
+      [1000, 100, 499],
+    ])(
+      'with a %i ms hold, a finger down at %i and up at %i ms never fires',
+      (holdMs, from, to) => {
+        const view = render(button(holdMs, 500));
+        wait(from);
+        fireEvent(view.getByTestId('hold'), 'pressIn');
+        wait(to - from);
+        fireEvent(view.getByTestId('hold'), 'pressOut');
+        wait(5000);
+        expect(onHeld).not.toHaveBeenCalled();
+      },
+    );
+
+    it('letting go during the hold that followed the wait does not fire either', () => {
+      const view = render(button(1000, 500));
+      fireEvent(view.getByTestId('hold'), 'pressIn');
+      wait(1400);
+      fireEvent(view.getByTestId('hold'), 'pressOut');
+      wait(5000);
+      expect(onHeld).not.toHaveBeenCalled();
+    });
+
+    it('never fires when the button goes away while the finger waits', () => {
+      const view = render(button(200, 500));
+      fireEvent(view.getByTestId('hold'), 'pressIn');
+      wait(300);
+      view.unmount();
+      // Nothing left behind that would start a hold on a button that is gone.
+      expect(jest.getTimerCount()).toBe(0);
+      wait(5000);
+      expect(onHeld).not.toHaveBeenCalled();
+    });
+
+    it("a screen reader's activate does nothing inside the dead time, then or later, and answers at once after it", () => {
+      const view = render(button(1000, 500));
+      activate(view);
+      wait(499);
+      activate(view);
+      expect(onHeld).not.toHaveBeenCalled();
+      wait(1);
+      expect(onHeld).not.toHaveBeenCalled();
+      activate(view);
+      expect(onHeld).toHaveBeenCalledTimes(1);
+    });
+
+    it('without a dead time the hold starts at once, and activate answers at once', () => {
+      const view = render(button(200));
+      fireEvent(view.getByTestId('hold'), 'pressIn');
+      wait(199);
+      expect(onHeld).not.toHaveBeenCalled();
+      wait(1);
+      expect(onHeld).toHaveBeenCalledTimes(1);
+
+      onHeld.mockClear();
+      activate(render(button(200)));
+      expect(onHeld).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -255,6 +255,34 @@ describe('OfferAnswers (row 135, Clauses 1, 2, 5, 7)', () => {
       },
     );
 
+    it.each([
+      ['offer-accept', 700],
+      ['offer-decline', 1500],
+    ])(
+      'a finger held on %s from the start answers %i ms after the answers appear',
+      (testID, firesAt) => {
+        const { view, onAccept, onDecline } = drawBoth();
+        const answered = testID === 'offer-accept' ? onAccept : onDecline;
+        fireEvent(view.getByTestId(testID), 'pressIn');
+        wait(firesAt - 1);
+        expect(answered).not.toHaveBeenCalled();
+        wait(1);
+        expect(answered).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("a screen reader's activate inside the half second answers nothing", () => {
+      const { view, onAccept, onDecline } = drawBoth();
+      wait(499);
+      for (const id of ['offer-accept', 'offer-decline']) {
+        fireEvent(view.getByTestId(id), 'accessibilityAction', {
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      expect(onAccept).not.toHaveBeenCalled();
+      expect(onDecline).not.toHaveBeenCalled();
+    });
+
     it('a hold that starts at 500 ms answers, also after an ignored one', () => {
       const { view, onAccept, onDecline } = drawBoth();
       const accept = view.getByTestId('offer-accept');

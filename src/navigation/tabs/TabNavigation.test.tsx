@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { AppState, StyleSheet } from 'react-native';
+import { AppState, Platform, StyleSheet } from 'react-native';
 import {
   act,
   cleanup,
@@ -85,6 +85,7 @@ const style = (testID: string) =>
   StyleSheet.flatten(screen.getByTestId(testID).props.style);
 
 const appState = AppState.currentState;
+const platform = Platform.OS;
 
 beforeEach(() => {
   mockUnseen = false;
@@ -95,6 +96,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   AppState.currentState = appState;
+  Platform.OS = platform;
   await act(async () => {
     await i18n.changeLanguage('en');
   });
@@ -103,7 +105,7 @@ afterEach(async () => {
 describe('the four tabs (AC-1)', () => {
   it('draws Map, Earnings, Settings, More in that order, with their icons', () => {
     draw();
-    const tabs = screen.getAllByRole('tab');
+    const tabs = screen.getAllByTestId(/^tab-(Home|Earnings|Settings|More)$/);
     expect(tabs.map(t => t.props.testID)).toEqual(TABS.map(n => `tab-${n}`));
     expect(tabs.map(t => t.props.accessibilityLabel)).toEqual([
       'Map',
@@ -117,6 +119,19 @@ describe('the four tabs (AC-1)', () => {
       GearSixIcon,
       DotsThreeIcon,
     ]);
+  });
+
+  it.each([
+    ['ios', 'button'],
+    ['android', 'tab'],
+  ] as const)('says each tab to a screen reader on %s as a %s', (os, role) => {
+    Platform.OS = os;
+    draw();
+    for (const tab of TABS) {
+      expect(screen.getByTestId(`tab-${tab}`).props.accessibilityRole).toBe(
+        role,
+      );
+    }
   });
 
   it('opens on Map', () => {
@@ -191,13 +206,15 @@ describe('the words at large letters (AC-6)', () => {
 });
 
 describe('the unread dot (AC-5)', () => {
-  it('is a red dot, 10 round, on More only, said as "New message"', () => {
+  it('is a red dot, 10 round, 6 from the top, on More only, said as "New message"', () => {
     mockUnseen = true;
     draw();
     const dot = style('tab-more-dot');
     expect([dot.width, dot.height]).toEqual([10, 10]);
     expect(dot.borderRadius).toBeGreaterThanOrEqual(5);
     expect(dot.backgroundColor).toBe(color.destructive);
+    // The icon starts 9 under the bar's edge, so 3 above it is the design's 6 from the top.
+    expect(dot.top).toBe(-3);
     expect(screen.getByTestId('tab-More').props.accessibilityLabel).toBe(
       'More, New message',
     );

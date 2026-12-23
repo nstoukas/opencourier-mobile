@@ -98,6 +98,7 @@ describe('Screen safe area guard (row 104)', () => {
     'screens/Earnings/Earnings.tsx',
     'screens/EarningsDelivery/EarningsDelivery.tsx',
     'screens/Licences/Licences.tsx',
+    'screens/More/More.tsx',
     'screens/OfferAlert/OfferAlertScreen.tsx',
     'screens/PayoutActivity/PayoutActivity.tsx',
     'screens/ReportIssue/ReportIssue.tsx',
@@ -111,14 +112,14 @@ describe('Screen safe area guard (row 104)', () => {
     'screens/Permissions/Permissions.tsx',
   ];
 
-  it('lists 15 screens', () => {
-    expect(new Set(screens).size).toBe(15);
+  it('lists 16 screens', () => {
+    expect(new Set(screens).size).toBe(16);
   });
 
   it.each(screens)('src/%s imports and renders ScreenSafeArea', screen => {
     const text = fs.readFileSync(path.join(srcDir, screen), 'utf-8');
     expect(text).toMatch(
-      /import\s*\{\s*ScreenSafeArea\s*\}\s*from\s*['"]@app\/components\/ScreenSafeArea\/ScreenSafeArea['"]/,
+      /import\s*\{\s*ScreenSafeArea\s*(?:,\s*TAB_EDGES\s*,?\s*)?\}\s*from\s*['"]@app\/components\/ScreenSafeArea\/ScreenSafeArea['"]/,
     );
     expect(text).toMatch(/<ScreenSafeArea\b/);
   });

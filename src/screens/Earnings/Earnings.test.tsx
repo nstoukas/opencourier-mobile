@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import {
@@ -1437,6 +1438,15 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       expect(prev.glyphColor).toBe(MUTED_FOREGROUND);
       expect(prev.opacity).toBe(0.5);
     });
+  });
+
+  it('leaves the bottom edge to the tabs under it (spec 0088)', () => {
+    render(<Earnings {...defaultProps} />);
+    expect(screen.UNSAFE_getByType(SafeAreaView).props.edges).toEqual([
+      'top',
+      'right',
+      'left',
+    ]);
   });
 
   it('has no Back button, being a tab (spec 0088, AC-10)', () => {

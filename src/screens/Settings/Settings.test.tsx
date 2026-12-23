@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { SettingsScreen, SETTINGS_ROWS } from './Settings';
@@ -196,6 +197,17 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       expect(mockNavigation.navigate).toHaveBeenCalledWith(
         MainScreens.RingCheck,
       );
+    });
+
+    it('leaves the bottom edge to the tabs under it (spec 0088)', () => {
+      const { UNSAFE_getByType } = render(
+        <SettingsScreen navigation={mockNavigation} route={{} as any} />,
+      );
+      expect(UNSAFE_getByType(SafeAreaView).props.edges).toEqual([
+        'top',
+        'right',
+        'left',
+      ]);
     });
 
     it('has no back button, being a tab (spec 0088, AC-10)', () => {
