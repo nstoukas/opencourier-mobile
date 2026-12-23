@@ -307,5 +307,20 @@ describe('useChangeStatus and canChangeStatus', () => {
 
       expect(mockUpdateStatus).not.toHaveBeenCalled();
     });
+
+    it('a location check that throws is caught and logged, and the status stays', async () => {
+      const broken = new Error('no location service');
+      jest
+        .spyOn(locationForOnline, 'confirmLocationForOnline')
+        .mockRejectedValue(broken);
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      const { ask, press } = draw();
+      ask(UserStatus.Online);
+
+      await press('Go Online');
+
+      expect(log).toHaveBeenCalledWith('Could not change the status', broken);
+      expect(mockUpdateStatus).not.toHaveBeenCalled();
+    });
   });
 });

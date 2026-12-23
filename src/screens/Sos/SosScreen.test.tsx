@@ -36,7 +36,7 @@ import {
   startSos,
 } from '@app/services/sosStore';
 import * as locationSettings from '@app/utilities/locationSettings';
-import { SosScreen } from './SosScreen';
+import { FRESH_FIX_MS, SosScreen } from './SosScreen';
 
 const mockGoBack = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
@@ -216,6 +216,43 @@ describe('SosScreen (spec 0093)', () => {
         expect(screen.queryByText('112 works without internet too')).toBeNull();
       },
     );
+  });
+
+  describe('the position must be fresh (AC-1, state 6)', () => {
+    const FINDING = 'Finding your position…';
+    const pass = (ms: number) =>
+      act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+
+    it('turns to "Finding your position" when the last one grows old, with nothing else redrawing', async () => {
+      expect(FRESH_FIX_MS).toBe(60_000);
+      await alerted();
+      act(() => fix());
+      draw();
+      expect(state('alerted')).toBeTruthy();
+
+      await pass(59_000);
+      expect(state('alerted')).toBeTruthy();
+
+      await pass(6_000);
+      expect(state('alertedFinding')).toBeTruthy();
+      expect(screen.getByText(FINDING)).toBeTruthy();
+      expect(screen.queryByText(/is shared/)).toBeNull();
+
+      // The next position read brings it back.
+      await act(async () => fix());
+      expect(state('alerted')).toBeTruthy();
+    });
+
+    it('a position already old when the screen opens is not "shared"', async () => {
+      await alerted();
+      act(() => fix());
+      await pass(FRESH_FIX_MS + 1);
+      draw();
+
+      expect(state('alertedFinding')).toBeTruthy();
+    });
   });
 
   describe('no location (AC-2)', () => {
@@ -404,6 +441,18 @@ describe('SosScreen (spec 0093)', () => {
 
       view.unmount();
       expect(getSosClosedByCoop()).toBe(false);
+    });
+
+    it('left before the news was drawn there: the mark stays, for the dialog to say', async () => {
+      await alerted();
+      const view = draw();
+      // The sender has marked it; the SOS has not yet gone from the store.
+      act(() => setSosClosedByCoop(true));
+      expect(state('closedByCoop')).toBeNull();
+
+      view.unmount();
+
+      expect(getSosClosedByCoop()).toBe(true);
     });
 
     it('with large letters Call 112 stays pinned and OK ends the page', async () => {

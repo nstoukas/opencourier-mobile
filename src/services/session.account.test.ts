@@ -98,6 +98,10 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
     resetQueriesSpy.mockRestore();
   });
 
+  // Only the words: the dialog also carries its button (tested in session.told.test.tsx).
+  const said = () =>
+    dialogSpy.mock.calls.map(([{ title, body }]) => ({ title, body }));
+
   const deactivated = () => ({
     title: i18n.t('translations:session_deactivated_title'),
     body: DEACTIVATED_SENTENCE,
@@ -112,7 +116,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
       refusedRenewal(401, 'ACCOUNT_DEACTIVATED', DEACTIVATED_SENTENCE),
     );
 
-    expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
+    expect(said()).toEqual([deactivated()]);
     await expectSessionEnded();
     // The request is not sent again.
     expect(mockHttp).not.toHaveBeenCalled();
@@ -127,7 +131,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
       ),
     );
 
-    expect(dialogSpy.mock.calls).toEqual([[credentials()]]);
+    expect(said()).toEqual([credentials()]);
     await expectSessionEnded();
   });
 
@@ -151,10 +155,12 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
       await renewalRefusedWith(refusal);
 
       expect(dialogSpy).toHaveBeenCalledTimes(1);
-      expect(dialogSpy).toHaveBeenCalledWith({
-        title: i18n.t('translations:session_ended_title'),
-        body: i18n.t('translations:session_ended_body'),
-      });
+      expect(dialogSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: i18n.t('translations:session_ended_title'),
+          body: i18n.t('translations:session_ended_body'),
+        }),
+      );
       await expectSessionEnded();
     },
   );
@@ -181,10 +187,12 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
 
     await expect(onResponseError(mockHttp)(request)).rejects.toBe(request);
 
-    expect(dialogSpy).toHaveBeenCalledWith({
-      title: i18n.t('translations:session_ended_title'),
-      body: i18n.t('translations:session_ended_body'),
-    });
+    expect(dialogSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: i18n.t('translations:session_ended_title'),
+        body: i18n.t('translations:session_ended_body'),
+      }),
+    );
   });
 
   describe('endExpiredSession', () => {
@@ -197,7 +205,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
         message: DEACTIVATED_SENTENCE,
       });
 
-      expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
+      expect(said()).toEqual([deactivated()]);
       expect(resetQueriesSpy).toHaveBeenCalledTimes(1);
       await expectSessionEnded();
     });
@@ -208,10 +216,12 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
         message: null,
       });
 
-      expect(dialogSpy).toHaveBeenCalledWith({
-        title: 'Your account was deactivated',
-        body: 'Your account was deactivated by the co-op. If you think this is a mistake, contact the co-op.',
-      });
+      expect(dialogSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Your account was deactivated',
+          body: 'Your account was deactivated by the co-op. If you think this is a mistake, contact the co-op.',
+        }),
+      );
     });
 
     it('changed credentials never say a deactivated sentence, even if one came along', async () => {
@@ -220,59 +230,18 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
         message: DEACTIVATED_SENTENCE,
       });
 
-      expect(dialogSpy.mock.calls).toEqual([[credentials()]]);
+      expect(said()).toEqual([credentials()]);
     });
 
     it('given no reason, says the general words', async () => {
       await endExpiredSession(mockHttp);
 
-      expect(dialogSpy).toHaveBeenCalledWith({
-        title: i18n.t('translations:session_ended_title'),
-        body: i18n.t('translations:session_ended_body'),
-      });
-    });
-  });
-
-  // Spec 0093 (AC-13): several requests can be refused one after the other.
-  describe('said once until the next login', () => {
-    const end = (notice?: Parameters<typeof endExpiredSession>[1]) =>
-      endExpiredSession(mockHttp, notice);
-
-    it('the general words are said once, however many requests were refused', async () => {
-      await end();
-      await end();
-      await end();
-
-      expect(dialogSpy).toHaveBeenCalledTimes(1);
-    });
-
-    it('a reason that comes after the general words is still said, once', async () => {
-      await end();
-      await end({ kind: 'credentials', message: null });
-      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
-      await end();
-
-      expect(dialogSpy.mock.calls.map(call => call[0].title)).toEqual([
-        'Please log in again',
-        'Please log in again',
-      ]);
-      expect(dialogSpy.mock.calls[1][0]).toEqual(credentials());
-    });
-
-    it('after a reason, neither it nor the general words are said again', async () => {
-      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
-      await end();
-      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
-
-      expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
-    });
-
-    it('the next login makes the next end be told again', async () => {
-      await end({ kind: 'credentials', message: null });
-      await saveSession('access', 'refresh', mockHttp);
-      await end({ kind: 'credentials', message: null });
-
-      expect(dialogSpy).toHaveBeenCalledTimes(2);
+      expect(dialogSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: i18n.t('translations:session_ended_title'),
+          body: i18n.t('translations:session_ended_body'),
+        }),
+      );
     });
   });
 });

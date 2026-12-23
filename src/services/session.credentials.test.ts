@@ -275,13 +275,13 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
 
       await expect(onResponseError(mockHttp)(request)).rejects.toBe(request);
 
-      expect(dialogSpy.mock.calls).toEqual([
-        [
-          {
-            title: 'Please log in again',
-            body: 'Your password or login email was changed. Log in again.',
-          },
-        ],
+      expect(
+        dialogSpy.mock.calls.map(([{ title, body }]) => ({ title, body })),
+      ).toEqual([
+        {
+          title: 'Please log in again',
+          body: 'Your password or login email was changed. Log in again.',
+        },
       ]);
       expect(await AsyncStorage.getItem('token')).toBeNull();
     });

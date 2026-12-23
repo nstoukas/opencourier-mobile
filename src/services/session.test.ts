@@ -182,10 +182,12 @@ describe('session service (Row 66, Clause 3)', () => {
       expect(cancelAllOfferAlerts).toHaveBeenCalledTimes(1);
       expect(resetQueriesSpy).toHaveBeenCalledTimes(1);
 
-      expect(dialogSpy).toHaveBeenCalledWith({
-        title: i18n.t('translations:session_ended_title'),
-        body: i18n.t('translations:session_ended_body'),
-      });
+      expect(dialogSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: i18n.t('translations:session_ended_title'),
+          body: i18n.t('translations:session_ended_body'),
+        }),
+      );
     });
 
     it('dispatches StackActions.replace to Auth when current route is Loading (Clause 9)', async () => {
@@ -397,10 +399,12 @@ describe('session service (Row 66, Clause 3)', () => {
       const errA = makeError(401, 'courier/orders');
       const errorHandler = onResponseError(mockHttp);
       await expect(errorHandler(errA)).rejects.toBe(errA);
-      expect(dialogSpy).toHaveBeenCalledWith({
-        title: i18n.t('translations:session_ended_title'),
-        body: i18n.t('translations:session_ended_body'),
-      });
+      expect(dialogSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: i18n.t('translations:session_ended_title'),
+          body: i18n.t('translations:session_ended_body'),
+        }),
+      );
 
       for (const status of [400, 401, 403, 404]) {
         // The rider logs in again, so the next end is told again.
@@ -415,10 +419,12 @@ describe('session service (Row 66, Clause 3)', () => {
 
         const err = makeError(401, 'courier/orders');
         await expect(errorHandler(err)).rejects.toBe(err);
-        expect(dialogSpy).toHaveBeenCalledWith({
-          title: i18n.t('translations:session_ended_title'),
-          body: i18n.t('translations:session_ended_body'),
-        });
+        expect(dialogSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: i18n.t('translations:session_ended_title'),
+            body: i18n.t('translations:session_ended_body'),
+          }),
+        );
         expect(await AsyncStorage.getItem('token')).toBeNull();
         expect(await AsyncStorage.getItem('refreshToken')).toBeNull();
       }

@@ -7,10 +7,15 @@ import { navigationRef } from '@app/navigation/navigationRef';
 import { RootScreen } from '@app/navigation/types';
 import * as dialog from '@app/services/dialog';
 import {
+  clearDialogs,
+  dismissDialog,
+  useOpenDialog,
+} from '@app/services/dialog';
+import {
   getSosClosedByCoop,
   setSosClosedByCoop,
 } from '@app/services/sosClosed';
-import { useDialerFailed } from '@app/services/sosDialer';
+import { dialEmergency, useDialerFailed } from '@app/services/sosDialer';
 import {
   clearSos,
   endSos,
@@ -27,6 +32,7 @@ import * as sosStoreModule from '@app/services/sosStore';
 import {
   SOS_ACTIVE_CHECK_RETRY_MS,
   SOS_SEND_EVERY_MS,
+  SOS_STORE_WAIT_MS,
   beginSos,
   newSosClientId,
   openSosScreen,
@@ -375,6 +381,155 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
 
       expect(dialogSpy).not.toHaveBeenCalled();
     });
+  });
+
+  describe('112 never waits for the storage (spec 0093, AC-3)', () => {
+    const NOT_ALERTED = {
+      title: 'The co-op was not alerted',
+      body: 'Call 112, then the co-op.',
+    };
+    let startSpy: jest.SpyInstance;
+    let written: () => void;
+    let failed: (error: Error) => void;
+
+    beforeEach(() => {
+      startSpy = jest.spyOn(sosStoreModule, 'startSos').mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            written = () => resolve(undefined as any);
+            failed = reject;
+          }),
+      );
+    });
+    afterEach(() => startSpy.mockRestore());
+
+    const pass = (ms: number) =>
+      act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    const hold = async () => {
+      let done: Promise<void>;
+      await act(async () => {
+        done = beginSos('rider-1', undefined);
+      });
+      return () => done;
+    };
+
+    it('a write that never ends: at 1.5 s the dialer opens and the dialog says the co-op was not alerted', async () => {
+      expect(SOS_STORE_WAIT_MS).toBe(1500);
+      await hold();
+
+      await pass(1499);
+      expect(openURLSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
+
+      await pass(1);
+      expect(openURLSpy).toHaveBeenCalledWith('tel:112');
+      expect(dialogSpy.mock.calls).toEqual([[NOT_ALERTED]]);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('a write that ends in time: the screen and the dialer at once, no dialog, and no timer left', async () => {
+      const done = await hold();
+      await pass(500);
+
+      await act(async () => {
+        written();
+        await done();
+      });
+
+      expect(navigateSpy).toHaveBeenCalledWith(RootScreen.Sos);
+      expect(openURLSpy).toHaveBeenCalledTimes(1);
+      expect(jest.getTimerCount()).toBe(0);
+      await pass(10000);
+      expect(dialogSpy).not.toHaveBeenCalled();
+    });
+
+    it('a write that ends late still opens the SOS screen', async () => {
+      await hold();
+      await pass(SOS_STORE_WAIT_MS);
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        written();
+      });
+
+      expect(navigateSpy).toHaveBeenCalledWith(RootScreen.Sos);
+      expect(openURLSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('a write refused in time says it once, and dials', async () => {
+      const done = await hold();
+      await pass(200);
+
+      await act(async () => {
+        failed(new Error('storage full'));
+        await done();
+      });
+      await pass(10000);
+
+      expect(dialogSpy.mock.calls).toEqual([[NOT_ALERTED]]);
+      expect(openURLSpy).toHaveBeenCalledTimes(1);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('a write refused late, with the dialog still open, leaves one dialog', async () => {
+      dialogSpy.mockRestore();
+      clearDialogs();
+      await hold();
+      await pass(SOS_STORE_WAIT_MS);
+
+      await act(async () => {
+        failed(new Error('storage full'));
+      });
+
+      const open = renderHook(() => useOpenDialog());
+      expect(open.result.current?.title).toBe(NOT_ALERTED.title);
+      act(() => {
+        dismissDialog(open.result.current!);
+      });
+      expect(open.result.current).toBeNull();
+    });
+  });
+
+  describe('a round that ends for nobody (spec 0093, AC-6)', () => {
+    it.each([
+      ['a logout', undefined],
+      ['another rider', 'rider-2'],
+    ])(
+      'after %s: no dialog, and the marks are cleared',
+      async (_name, next) => {
+        let answer!: (value: 'endedByCoop') => void;
+        const sendSosSpy = jest
+          .spyOn(sosSenderModule, 'sendSos')
+          .mockImplementationOnce(
+            () => new Promise(resolve => (answer = resolve)),
+          )
+          .mockResolvedValue('idle');
+        await startSos('rider-1', { clientId: 'c1', heldAt: 1000 });
+        const hook = renderHook(
+          ({ courierId }: { courierId: string | undefined }) =>
+            useSos(courierId),
+          { initialProps: { courierId: 'rider-1' as string | undefined } },
+        );
+        expect(sendSosSpy).toHaveBeenCalledTimes(1);
+        openURLSpy.mockRejectedValueOnce(new Error('no dialer'));
+        await act(async () => dialEmergency());
+        const dialerFailed = renderHook(() => useDialerFailed());
+        expect(dialerFailed.result.current).toBe(true);
+
+        hook.rerender({ courierId: next });
+        setSosClosedByCoop(true);
+        await act(async () => {
+          answer('endedByCoop');
+        });
+
+        expect(dialogSpy).not.toHaveBeenCalled();
+        expect(getSosClosedByCoop()).toBe(false);
+        expect(dialerFailed.result.current).toBe(false);
+        sendSosSpy.mockRestore();
+      },
+    );
   });
 
   // Row 73 review fix (AC-4): a hold after "I'm safe" whose end is still

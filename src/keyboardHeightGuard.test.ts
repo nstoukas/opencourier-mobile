@@ -28,4 +28,25 @@ describe('the keyboard height report (spec 0093, AC-18)', () => {
     );
     expect(read('KeyboardHeight.kt')).toMatch(/\.emit\("keyboardDidShow",/);
   });
+
+  it('tells of a new height only when the keyboard was there and still is', () => {
+    const source = read('KeyboardHeight.kt');
+
+    // `null` stands for "no keyboard", both before and now.
+    expect(source).toMatch(/isVisible\(WindowInsets\.Type\.ime\(\)\)/);
+    expect(source).toMatch(/var lastHeight: Int\? = null/);
+    expect(source).toMatch(/else null/);
+    expect(source).toMatch(
+      /if \(before != null && height != null && height != before\)\s*\{[\s\S]{0,150}sendKeyboardShown\(/,
+    );
+    expect(source.match(/sendKeyboardShown\(visible, height\)/g)).toHaveLength(
+      1,
+    );
+  });
+
+  it('asks for a live React instance before sending', () => {
+    expect(read('KeyboardHeight.kt')).toMatch(
+      /!root\.hasActiveReactInstance\(\)\)\s*return[\s\S]*\.emit\(/,
+    );
+  });
 });
