@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import {
+  cleanup,
   render,
   screen,
   fireEvent,
@@ -13,7 +14,7 @@ import { Button } from '@app/components/Button/Button';
 import { AuthScreen } from '@app/navigation/auth/types';
 import i18n from '@app/localization/i18n';
 
-describe('ForgotPassword screen (spec 0039, AC-6)', () => {
+describe('ForgotPassword screen (specs 0039, AC-6; 0093, AC-9, AC-11)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
 
@@ -26,14 +27,15 @@ describe('ForgotPassword screen (spec 0039, AC-6)', () => {
     jest.clearAllMocks();
     queryClient = new QueryClient({
       defaultOptions: {
-        queries: { retry: false, gcTime: 0 },
-        mutations: { retry: false, gcTime: 0 },
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
       },
     });
     alertSpy = jest.spyOn(Alert, 'alert');
   });
 
   afterEach(() => {
+    cleanup();
     alertSpy.mockRestore();
     queryClient.clear();
   });
@@ -47,6 +49,20 @@ describe('ForgotPassword screen (spec 0039, AC-6)', () => {
         />
       </QueryClientProvider>,
     );
+
+  const box = () => screen.queryByTestId('auth-failure');
+
+  it('has a header with Back, one line, and Send code (AC-11)', () => {
+    renderScreen();
+
+    expect(screen.getByText('Reset your password')).toBeTruthy();
+    expect(
+      screen.getByText("Type your login email. We'll send you a 6 digit code."),
+    ).toBeTruthy();
+    expect(screen.getByTestId('form-footer')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('screen-back'));
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
 
   it('opens with the typed email filled in from navigation params (AC-6)', () => {
     renderScreen('typed-rider@example.com');
@@ -101,67 +117,39 @@ describe('ForgotPassword screen (spec 0039, AC-6)', () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
-  it('503 shows "Reset by email isn\'t set up yet. Ask the co-op to set a new password." and stays on screen (AC-6)', async () => {
-    const error503: any = new Error('503 Service Unavailable');
-    error503.response = { status: 503, data: {} };
-    jest
-      .spyOn(services.userService, 'forgotPassword')
-      .mockRejectedValue(error503);
+  it.each<[string, number | undefined, string]>([
+    [
+      '503',
+      503,
+      "Reset by email isn't set up yet. Ask the co-op to set a new password.",
+    ],
+    ['429', 429, 'Too many tries. Wait a minute and try again.'],
+    [
+      'no response',
+      undefined,
+      'No connection. Check your signal and try again.',
+    ],
+  ])(
+    '%s: a box says so, the email stays, and so does the screen (AC-9)',
+    async (_name, status, words) => {
+      const error: any = new Error('refused');
+      if (status) {
+        error.response = { status, data: {} };
+      }
+      jest
+        .spyOn(services.userService, 'forgotPassword')
+        .mockRejectedValue(error);
+      renderScreen('rider@example.com');
 
-    renderScreen('rider@example.com');
+      fireEvent.press(screen.getByText(i18n.t('translations:send_code')));
 
-    fireEvent.press(screen.getByText(i18n.t('translations:send_code')));
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(
-        "That didn't work",
-        "Reset by email isn't set up yet. Ask the co-op to set a new password.",
-      );
-    });
-
-    // Stays on screen
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
-  });
-
-  it('429 shows "Too many tries. Wait a minute and try again." and stays on screen (AC-6)', async () => {
-    const error429: any = new Error('429 Too Many Requests');
-    error429.response = { status: 429, data: {} };
-    jest
-      .spyOn(services.userService, 'forgotPassword')
-      .mockRejectedValue(error429);
-
-    renderScreen('rider@example.com');
-
-    fireEvent.press(screen.getByText(i18n.t('translations:send_code')));
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(
-        "That didn't work",
-        'Too many tries. Wait a minute and try again.',
-      );
-    });
-
-    // Stays on screen
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
-  });
-
-  it('no response shows "No connection. Check your signal and try again." (AC-6)', async () => {
-    const errorNetwork: any = new Error('Network error');
-    jest
-      .spyOn(services.userService, 'forgotPassword')
-      .mockRejectedValue(errorNetwork);
-
-    renderScreen('rider@example.com');
-
-    fireEvent.press(screen.getByText(i18n.t('translations:send_code')));
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(
-        "That didn't work",
-        'No connection. Check your signal and try again.',
-      );
-    });
-
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
-  });
+      await waitFor(() => expect(box()).toBeTruthy());
+      expect(box()!.props.accessibilityLabel).toBe(words);
+      expect(
+        screen.getByLabelText(i18n.t('translations:email')).props.value,
+      ).toBe('rider@example.com');
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+    },
+  );
 });

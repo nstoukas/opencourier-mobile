@@ -23,7 +23,10 @@ import {
   resetSosStoreForTests,
   SOS_MAX_WAITING_POINTS,
   startSos,
+  subscribeSos,
+  getSosRecord,
 } from './sosStore';
+import { getSosClosedByCoop, setSosClosedByCoop } from './sosClosed';
 
 const incident = (
   id: string,
@@ -822,5 +825,85 @@ describe('sosSender (spec 0022, AC-4, AC-5, AC-6)', () => {
       expect(sentTakenAt).toEqual(expected);
       expect((await loadSosRecord(courierId))?.points).toEqual([]);
     });
+  });
+});
+
+// Spec 0093 (AC-6): the sender marks the SOS as closed by the co-op before the SOS goes, so the screen
+// showing it knows why it went. The rider's own end is never marked.
+describe('sosSender: closed by the co-op (spec 0093, AC-6)', () => {
+  const rider = 'rider-1';
+  let api: jest.Mocked<SosService>;
+  // Whether the mark stood at each moment the store no longer held the SOS.
+  let markWhenGone: boolean[];
+  let unsubscribe: () => void;
+
+  beforeEach(async () => {
+    resetSosStoreForTests();
+    resetSosSenderForTests();
+    await AsyncStorage.clear();
+    setSosClosedByCoop(false);
+    api = {
+      start: jest.fn(),
+      getActive: jest.fn(),
+      sendPoints: jest.fn(),
+      end: jest.fn(),
+    };
+    markWhenGone = [];
+    await startSos(rider, { clientId: 'c1', heldAt: 1000 });
+    unsubscribe = subscribeSos(() => {
+      if (!getSosRecord(rider)) {
+        markWhenGone.push(getSosClosedByCoop());
+      }
+    });
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    setSosClosedByCoop(false);
+  });
+
+  const send = () => sendSos(rider, api, () => rider);
+  const point = { latitude: 39.36, longitude: 22.94, takenAt: 1500 };
+
+  it('a start answered as already closed: marked before the SOS goes', async () => {
+    api.start.mockResolvedValue(incident('inc-1', 'CLOSED' as any));
+
+    expect(await send()).toBe('endedByCoop');
+    expect(markWhenGone).toEqual([true]);
+  });
+
+  it.each([
+    [409, SOS_NOT_ACTIVE_CODE],
+    [404, undefined],
+  ])(
+    'points refused with %d: marked before the SOS goes',
+    async (httpStatus, code) => {
+      await markSosStarted(rider, 'c1', 'inc-1');
+      await addSosPoint(rider, point);
+      api.sendPoints.mockResolvedValue({
+        kind: 'error',
+        httpStatus,
+        code,
+      } as any);
+
+      expect(await send()).toBe('endedByCoop');
+      expect(markWhenGone).toEqual([true]);
+    },
+  );
+
+  it("the rider's own end is never marked, also when the co-op had closed it", async () => {
+    await markSosStarted(rider, 'c1', 'inc-1');
+    await addSosPoint(rider, point);
+    await endSos(rider, { kind: 'safe', tappedAt: 2000 });
+    api.sendPoints.mockResolvedValue({
+      kind: 'error',
+      httpStatus: 409,
+      code: SOS_NOT_ACTIVE_CODE,
+    } as any);
+    api.end.mockResolvedValue({ kind: 'ok', result: {} } as any);
+
+    await send();
+
+    expect(getSosClosedByCoop()).toBe(false);
   });
 });

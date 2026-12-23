@@ -1,10 +1,4 @@
-import {
-  errorCodeOf,
-  getSessionEndNotice,
-  noticeForRefusal,
-  setSessionEndNotice,
-  subscribeSessionEndNotice,
-} from './sessionEndNotice';
+import { errorCodeOf, noticeForRefusal } from './sessionEndNotice';
 
 // Spec 0051 (AC-9, cross check 3): the app reads the server's error code, not its message, to decide
 // why a session ended. The backend answers { error: true, result: [{ code, message, statusCode }] }.
@@ -16,10 +10,6 @@ const DEACTIVATED_SENTENCE =
   'Your account was deactivated by the co-op. If you think this is a mistake, call the co-op on +30 24210 12345.';
 
 describe('sessionEndNotice (spec 0051, AC-9)', () => {
-  afterEach(() => {
-    setSessionEndNotice(null);
-  });
-
   describe('errorCodeOf', () => {
     it("reads the code and the message of the backend's first error", () => {
       expect(
@@ -123,35 +113,6 @@ describe('sessionEndNotice (spec 0051, AC-9)', () => {
       expect(noticeForRefusal({ response: { status: 401 } })).toBeNull();
       expect(noticeForRefusal(new Error('Network Error'))).toBeNull();
       expect(noticeForRefusal(undefined)).toBeNull();
-    });
-  });
-
-  describe('the notice store', () => {
-    it('starts with no notice, holds the one set, and is cleared with null', () => {
-      expect(getSessionEndNotice()).toBeNull();
-
-      const notice = {
-        kind: 'deactivated' as const,
-        message: DEACTIVATED_SENTENCE,
-      };
-      setSessionEndNotice(notice);
-      expect(getSessionEndNotice()).toEqual(notice);
-
-      setSessionEndNotice(null);
-      expect(getSessionEndNotice()).toBeNull();
-    });
-
-    it('tells its listeners on every change, and stops after they unsubscribe', () => {
-      const listener = jest.fn();
-      const unsubscribe = subscribeSessionEndNotice(listener);
-
-      setSessionEndNotice({ kind: 'credentials', message: null });
-      setSessionEndNotice(null);
-      expect(listener).toHaveBeenCalledTimes(2);
-
-      unsubscribe();
-      setSessionEndNotice({ kind: 'credentials', message: null });
-      expect(listener).toHaveBeenCalledTimes(2);
     });
   });
 });

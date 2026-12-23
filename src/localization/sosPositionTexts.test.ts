@@ -28,14 +28,14 @@ describe('the texts about position name the SOS (spec 0078, AC-10, decision 46.6
   describe('"Before you ride", location: the position is also used in an SOS', () => {
     it('in English', () => {
       expect(en.permission_location_why).toContain(
-        'only while you are Online, on a job or in an SOS',
+        'Only while Online, on a job or in an SOS',
       );
       expect(en.permission_location_why).toMatch(/never to watch you/);
     });
 
     it('in Greek', () => {
       expect(el.permission_location_why).toContain(
-        'μόνο όσο είστε σε σύνδεση, σε παραγγελία ή σε SOS',
+        'Μόνο σε σύνδεση, σε παραγγελία ή σε SOS',
       );
       expect(el.permission_location_why).toMatch(
         /ποτέ για να σας παρακολουθεί/,

@@ -31,10 +31,7 @@ import { CUSTOMER_SMS_PRESETS, smsUrl } from '@app/utilities/jobContact';
 import { TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
-import {
-  resetModalCallbacksForTests,
-  runStatusConfirm,
-} from '@app/navigation/modalCallbacks';
+import * as dialogModule from '@app/services/dialog';
 import { RouteLeg, RouteLegKind, StackRoute } from '@app/types/route';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { services } from '@app/services/service';
@@ -1613,17 +1610,13 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     });
   });
 
-  describe('Row 237 + spec 0084 AC-7: dispatch stop hides Waiting for offers and confirms pass plain-data params', () => {
+  describe('Row 237 + spec 0084 AC-7: dispatch stop hides Waiting for offers and confirms in a dialog', () => {
     beforeEach(() => {
       mockHomeOrders = {
         ...mockHomeOrders,
         dataSourceNew: [],
         dataSourceInProgress: [],
       };
-    });
-
-    afterEach(() => {
-      resetModalCallbacksForTests();
     });
 
     it('hides "Waiting for offers" when a dispatch stop is active, and shows it otherwise (item 14, AC-7)', () => {
@@ -1659,30 +1652,31 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       openView.unmount();
     });
 
-    it('opens UserStatusModal with plain-data params only (no functions) and runs updateStatus via modalCallbacks (item 11)', () => {
+    it('Go offline on Home asks in the dialog, goes nowhere, and only its yes sets the status (spec 0093, AC-15)', async () => {
       mockUser = {
         id: 'courier-1',
         status: UserStatus.Online,
         deliverySetting: OrderSetting.manual,
         createdAt: new Date().toISOString(),
       } as User;
+      const ask = jest
+        .spyOn(dialogModule, 'showDialog')
+        .mockImplementation(() => {});
       const { getByText, unmount } = renderHome();
+      testQueryClient.setQueryData([QueryKeys.user], mockUser);
 
       fireEvent.press(getByText(i18n.t('translations:go_offline')));
 
-      expect(mockNav.navigate).toHaveBeenCalledWith(
-        RootScreen.UserStatusModal,
-        { status: UserStatus.Offline },
-      );
-      const modalCall = mockNav.navigate.mock.calls.find(
-        (call: any[]) => call[0] === RootScreen.UserStatusModal,
-      );
-      expect(
-        Object.values(modalCall[1]).some(value => typeof value === 'function'),
-      ).toBe(false);
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(ask.mock.calls[0][0].title).toBe('Going Offline?');
+      expect(mockNav.navigate).not.toHaveBeenCalled();
+      expect(mockUpdateStatus).not.toHaveBeenCalled();
 
-      runStatusConfirm(UserStatus.Offline);
+      await act(async () => {
+        ask.mock.calls[0][0].buttons![0].onPress!();
+      });
       expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Offline);
+      ask.mockRestore();
       unmount();
     });
   });

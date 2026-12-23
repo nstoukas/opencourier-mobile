@@ -3,6 +3,7 @@ import {
   Keyboard,
   Linking,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -308,6 +309,35 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [QueryKeys.cancelledJobs],
       });
+    });
+
+    // Spec 0093 (AC-17): TalkBack says only a box's label, so the label carries what is typed.
+    it('on Android a screen reader hears what is typed in the note', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [samplePickedUpJob],
+      });
+      const originalOS = Platform.OS;
+      Platform.OS = 'android';
+      try {
+        render(<CancelledJobCard />, { wrapper: createWrapper() });
+        await waitFor(() => {
+          expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+        });
+        fireEvent.press(
+          screen.getByText(i18n.t('translations:cancelled_food_not_returned')),
+        );
+        const note = () => screen.UNSAFE_getByType(TextInput);
+
+        fireEvent.changeText(note(), 'Closed for the night');
+
+        expect(note().props.accessibilityLabel).toBe(
+          `${i18n.t(
+            'translations:cancelled_note_placeholder',
+          )}, Closed for the night`,
+        );
+      } finally {
+        Platform.OS = originalOS;
+      }
     });
 
     it('Back button in note view returns to outcome buttons without submitting', async () => {

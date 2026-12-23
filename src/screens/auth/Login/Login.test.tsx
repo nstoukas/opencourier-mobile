@@ -1,6 +1,7 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import {
+  cleanup,
   render,
   screen,
   fireEvent,
@@ -16,7 +17,7 @@ import * as config from '@app/utilities/config';
 import { AuthScreen } from '@app/navigation/auth/types';
 import i18n from '@app/localization/i18n';
 
-describe('Login screen (spec 0039, AC-4, AC-5)', () => {
+describe('Login screen (specs 0039, AC-4, AC-5; 0093, AC-8 to AC-10)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
   let markJustLoggedInSpy: jest.SpyInstance;
@@ -31,8 +32,9 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
     jest.clearAllMocks();
     queryClient = new QueryClient({
       defaultOptions: {
-        queries: { retry: false, gcTime: 0 },
-        mutations: { retry: false, gcTime: 0 },
+        // The hook asks for one retry of reading the rider; no wait before it here.
+        queries: { retry: false, retryDelay: 0, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
       },
     });
     alertSpy = jest.spyOn(Alert, 'alert');
@@ -43,6 +45,7 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
   });
 
   afterEach(() => {
+    cleanup();
     alertSpy.mockRestore();
     markJustLoggedInSpy.mockRestore();
     sendLanguageSpy.mockRestore();
@@ -56,9 +59,43 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
       </QueryClientProvider>,
     );
 
+  const type = (email: string, password: string) => {
+    fireEvent.changeText(
+      screen.getByLabelText(i18n.t('translations:email')),
+      email,
+    );
+    fireEvent.changeText(
+      screen.getByLabelText(i18n.t('translations:password')),
+      password,
+    );
+  };
+  const tryToLogIn = () => {
+    type('rider@example.com', 'password123');
+    fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
+  };
+  const box = () => screen.queryByTestId('auth-failure');
+  const refused = (status?: number, code?: string, message?: string) => {
+    const error: any = new Error('refused');
+    if (status !== undefined) {
+      error.response = {
+        status,
+        data: code ? { result: [{ code, message }] } : {},
+      };
+    }
+    return error;
+  };
+
   it('no error is shown before an attempt (AC-5)', () => {
     renderScreen();
-    expect(alertSpy).not.toHaveBeenCalled();
+    expect(box()).toBeNull();
+  });
+
+  it("shows the sign's title and the co-op's name, with no pop up (AC-8)", () => {
+    renderScreen();
+
+    expect(screen.getByText('Log in to start riding')).toBeTruthy();
+    expect(screen.getByText('Volos Couriers Co-op')).toBeTruthy();
+    expect(screen.queryByTestId('screen-back')).toBeNull();
   });
 
   describe('Form validation and submission state (AC-5)', () => {
@@ -127,105 +164,119 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
     });
   });
 
-  describe('Error alerts with exact sentences (AC-5)', () => {
-    it('403 shows "That email and password don\'t match. Try again, or reset your password."', async () => {
-      const error403: any = new Error('403 Forbidden');
-      error403.response = { status: 403, data: {} };
-      jest.spyOn(services.userService, 'login').mockRejectedValue(error403);
+  describe('what went wrong is a box over the form (AC-9)', () => {
+    it.each<[string, any, string, string]>([
+      [
+        '403',
+        refused(403),
+        "That email and password don't match",
+        'Try again, or reset your password.',
+      ],
+      ['429', refused(429), 'Too many tries', 'Wait a minute and try again.'],
+      [
+        'no response',
+        refused(),
+        'No connection',
+        'Check your signal and try again.',
+      ],
+      [
+        'another error',
+        refused(500),
+        'Something went wrong',
+        'Try again in a minute.',
+      ],
+      [
+        'a deactivated account',
+        refused(401, 'ACCOUNT_DEACTIVATED', 'Call the co-op on 24210.'),
+        'Your account was deactivated',
+        'Call the co-op on 24210.',
+      ],
+    ])(
+      '%s: names itself, keeps what was typed, and opens no pop up',
+      async (_name, error, title, line) => {
+        jest.spyOn(services.userService, 'login').mockRejectedValue(error);
+        renderScreen();
 
+        tryToLogIn();
+
+        await waitFor(() => expect(box()).toBeTruthy());
+        expect(box()!.props.accessibilityLabel).toBe(`${title}. ${line}`);
+        expect(
+          screen.getByLabelText(i18n.t('translations:email')).props.value,
+        ).toBe('rider@example.com');
+        expect(
+          screen.getByLabelText(i18n.t('translations:password')).props.value,
+        ).toBe('password123');
+        // Over what was typed.
+        const texts = screen
+          .UNSAFE_getAllByType(Text)
+          .map(t => String(t.props.children));
+        expect(texts.indexOf(title)).toBeGreaterThanOrEqual(0);
+        expect(texts.indexOf(title)).toBeLessThan(
+          texts.indexOf(i18n.t('translations:email')),
+        );
+        expect(alertSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('goes with the next try', async () => {
+      const login = jest
+        .spyOn(services.userService, 'login')
+        .mockRejectedValueOnce(refused(403))
+        .mockImplementation(() => new Promise(() => {}) as any);
       renderScreen();
+      tryToLogIn();
+      await waitFor(() => expect(box()).toBeTruthy());
 
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:email')),
-        'rider@example.com',
-      );
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:password')),
-        'wrongpass',
-      );
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
 
-      await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          "That didn't work",
-          "That email and password don't match. Try again, or reset your password.",
-        );
-      });
+      await waitFor(() => expect(box()).toBeNull());
+      expect(login).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('after a good log in (AC-8)', () => {
+    const goodLogin = () =>
+      jest.spyOn(services.userService, 'login').mockResolvedValue({
+        result: { session: { accessToken: 'a', refreshToken: 'r' } },
+      } as any);
+    const button = () => screen.UNSAFE_getByType(Button);
+
+    it('the button stays busy while the rider is loaded', async () => {
+      goodLogin();
+      jest
+        .spyOn(services.userService, 'getUser')
+        .mockImplementation(() => new Promise(() => {}) as any);
+      renderScreen();
+
+      tryToLogIn();
+
+      await waitFor(() => expect(markJustLoggedInSpy).toHaveBeenCalledTimes(1));
+      expect(button().props.isLoading).toBe(true);
+      expect(button().props.disabled).toBe(true);
+      expect(box()).toBeNull();
     });
 
-    it('429 shows "Too many tries. Wait a minute and try again."', async () => {
-      const error429: any = new Error('429 Too Many Requests');
-      error429.response = { status: 429, data: {} };
-      jest.spyOn(services.userService, 'login').mockRejectedValue(error429);
-
+    it('when the rider cannot be loaded: the box says it, and the button logs in again', async () => {
+      const login = goodLogin();
+      const getUser = jest
+        .spyOn(services.userService, 'getUser')
+        .mockRejectedValue(refused());
       renderScreen();
 
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:email')),
-        'rider@example.com',
+      tryToLogIn();
+
+      await waitFor(() => expect(box()).toBeTruthy());
+      expect(box()!.props.accessibilityLabel).toBe(
+        'No connection. Check your signal and try again.',
       );
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:password')),
-        'password123',
-      );
+      // Read once more, and no more.
+      expect(getUser).toHaveBeenCalledTimes(2);
+      expect(button().props.isLoading).toBe(false);
+      expect(button().props.disabled).toBe(false);
+
       fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
-
-      await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          "That didn't work",
-          'Too many tries. Wait a minute and try again.',
-        );
-      });
-    });
-
-    it('no response shows "No connection. Check your signal and try again."', async () => {
-      const errorNetwork: any = new Error('Network error');
-      // No error.response
-      jest.spyOn(services.userService, 'login').mockRejectedValue(errorNetwork);
-
-      renderScreen();
-
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:email')),
-        'rider@example.com',
-      );
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:password')),
-        'password123',
-      );
-      fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
-
-      await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          "That didn't work",
-          'No connection. Check your signal and try again.',
-        );
-      });
-    });
-
-    it('other errors show "Something went wrong. Try again in a minute."', async () => {
-      const error500: any = new Error('500 Internal Server Error');
-      error500.response = { status: 500, data: {} };
-      jest.spyOn(services.userService, 'login').mockRejectedValue(error500);
-
-      renderScreen();
-
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:email')),
-        'rider@example.com',
-      );
-      fireEvent.changeText(
-        screen.getByLabelText(i18n.t('translations:password')),
-        'password123',
-      );
-      fireEvent.press(screen.getByText(i18n.t('translations:log_in')));
-
-      await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          "That didn't work",
-          'Something went wrong. Try again in a minute.',
-        );
-      });
+      await waitFor(() => expect(login).toHaveBeenCalledTimes(2));
     });
   });
 
@@ -297,6 +348,11 @@ describe('Login screen (spec 0039, AC-4, AC-5)', () => {
             "This app was built without the co-op's address. Tell the co-op.",
           ),
         ).toBeTruthy();
+        // A red box (AC-10), and neither way on to a send works.
+        fireEvent.press(
+          screen.getByText(i18n.t('translations:forgot_password')),
+        );
+        expect(mockNavigation.navigate).not.toHaveBeenCalled();
 
         const emailField = screen.getByLabelText(i18n.t('translations:email'));
         const passwordField = screen.getByLabelText(

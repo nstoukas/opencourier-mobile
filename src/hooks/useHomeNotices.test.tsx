@@ -844,6 +844,8 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
 
       const sos = result.current.find(n => n.kind === 'sos');
       expect(sos?.title).toBe('SOS active');
+      // Spec 0093 (AC-4): it no longer says the position is shared, whatever is true.
+      expect(sos?.line).toBe('Tap to open');
       sos!.onOpen!();
       expect(openSosSpy).toHaveBeenCalledTimes(1);
 

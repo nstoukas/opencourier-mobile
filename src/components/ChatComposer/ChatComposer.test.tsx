@@ -1,9 +1,9 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 // @ts-expect-error React Native ships no types for this file.
 import * as dimensions from 'react-native/Libraries/Utilities/useWindowDimensions';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
 import { useKeyboardShown } from '@app/hooks/useKeyboardShown';
 import { control, typeScale } from '@app/styles/theme';
 import { ChatComposer } from './ChatComposer';
@@ -194,5 +194,25 @@ describe('ChatComposer', () => {
       fireEvent.press(send());
       expect(screen.getByTestId('chat-input').props.value).toBe('Hello');
     });
+  });
+  // Spec 0093 (AC-17).
+  it('on Android a screen reader hears what is typed in the box; an iPhone the label only', () => {
+    const originalOS = Platform.OS;
+    const input = () => screen.getByTestId('chat-input');
+    try {
+      render(composer());
+      fireEvent.changeText(input(), 'At the gate');
+      expect(input().props.accessibilityLabel).toBe(
+        i18n.t('translations:chat_placeholder'),
+      );
+
+      Platform.OS = 'android';
+      fireEvent.changeText(input(), 'At the door');
+      expect(input().props.accessibilityLabel).toBe(
+        `${i18n.t('translations:chat_placeholder')}, At the door`,
+      );
+    } finally {
+      Platform.OS = originalOS;
+    }
   });
 });

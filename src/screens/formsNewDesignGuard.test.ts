@@ -56,7 +56,6 @@ describe('the forms in the new design (spec 0091)', () => {
     for (const file of [
       'src/navigation/router.tsx',
       'src/navigation/types.ts',
-      'src/navigation/modalCallbacks.ts',
     ]) {
       expect(read(file)).not.toMatch(/DeleteNote|DatePicker|NoteDeleted/);
     }

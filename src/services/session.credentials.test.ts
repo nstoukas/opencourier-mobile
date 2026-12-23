@@ -4,7 +4,7 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import * as dialog from './dialog';
 import {
   getTokensSaved,
   onResponseError,
@@ -13,10 +13,6 @@ import {
   whileChangingCredentials,
 } from './session';
 import { queryClient } from './queryClient';
-import {
-  getSessionEndNotice,
-  setSessionEndNotice,
-} from './account/sessionEndNotice';
 
 jest.mock('axios', () => {
   const actual = jest.requireActual('axios');
@@ -33,7 +29,7 @@ jest.mock('./offerPush/offerAlert', () => ({
 //   runs, a refusal waits for it and retries with the new token instead of ending the session.
 describe('session: the rider changes their own password (spec 0051, row 108 review)', () => {
   let mockHttp: any;
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   let resetQueriesSpy: jest.SpyInstance;
 
   // A request the server answered 401, sent with the token the rider had before the change.
@@ -85,10 +81,13 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // A login, so what an earlier test was told does not silence this one (spec 0093, AC-13).
+    await saveSession('a', 'r', {
+      defaults: { headers: { common: {} } },
+    } as any);
     await AsyncStorage.clear();
     await AsyncStorage.setItem('token', 'old-access');
     await AsyncStorage.setItem('refreshToken', 'old-refresh');
-    setSessionEndNotice(null);
     mockHttp = jest.fn().mockResolvedValue({ status: 200, data: 'retried' });
     mockHttp.defaults = {
       baseURL: 'http://localhost:3000/api/courier/v1/',
@@ -99,16 +98,15 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
         >,
       },
     };
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     resetQueriesSpy = jest
       .spyOn(queryClient, 'resetQueries')
       .mockImplementation(() => Promise.resolve());
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     resetQueriesSpy.mockRestore();
-    setSessionEndNotice(null);
   });
 
   describe('saveSession counts and announces each save of new tokens', () => {
@@ -265,8 +263,8 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
       // The rider stays logged in.
       expect(await AsyncStorage.getItem('token')).toBe('new-access');
       expect(await AsyncStorage.getItem('refreshToken')).toBe('new-refresh');
-      expect(alertSpy).not.toHaveBeenCalled();
-      expect(getSessionEndNotice()).toBeNull();
+      expect(dialogSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
       expect(resetQueriesSpy).not.toHaveBeenCalled();
     });
 
@@ -277,10 +275,14 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
 
       await expect(onResponseError(mockHttp)(request)).rejects.toBe(request);
 
-      expect(getSessionEndNotice()).toEqual({
-        kind: 'credentials',
-        message: null,
-      });
+      expect(dialogSpy.mock.calls).toEqual([
+        [
+          {
+            title: 'Please log in again',
+            body: 'Your password or login email was changed. Log in again.',
+          },
+        ],
+      ]);
       expect(await AsyncStorage.getItem('token')).toBeNull();
     });
 
@@ -309,7 +311,7 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
         expect(call[0].headers.Authorization).toBe('Bearer new-access');
       }
       expect(axios.post).not.toHaveBeenCalled();
-      expect(getSessionEndNotice()).toBeNull();
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
 
     it('the request is sent again once only: a second 401 on the retry is passed on', async () => {
@@ -357,8 +359,8 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
       expect(mockHttp.mock.calls[0][0].headers.Authorization).toBe(
         'Bearer renewed',
       );
-      expect(getSessionEndNotice()).toBeNull();
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
 
     it('once the change is over, the hold is released: a later 401 renews as always', async () => {

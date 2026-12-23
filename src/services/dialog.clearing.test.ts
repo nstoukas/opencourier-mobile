@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, renderHook } from '@testing-library/react-native';
 import * as dialog from './dialog';
 import { services } from './service';
 import { endExpiredSession } from './session';
@@ -54,12 +55,22 @@ describe('the dialogs of the last rider', () => {
     nothingLeft();
   });
 
-  it('session end drops them all', async () => {
+  it('session end drops them all, and says why the session ended after that (spec 0093, AC-13)', async () => {
     const http: any = jest.fn();
     http.defaults = { headers: { common: {} } };
 
     await endExpiredSession(http);
 
+    const open = renderHook(() => dialog.useOpenDialog());
+    expect(open.result.current?.title).toBe('Please log in again');
+    expect(open.result.current?.body).toBe(
+      'Your login has expired, so the app logged you out. Log in again to get orders.',
+    );
+    // It is the only one: once it is closed, none of the last rider's is behind it.
+    act(() => {
+      dialog.dismissDialog(open.result.current!);
+    });
+    expect(open.result.current).toBeNull();
     nothingLeft();
   });
 });

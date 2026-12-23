@@ -4,7 +4,7 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import * as dialog from './dialog';
 import {
   saveSession,
   refreshSession,
@@ -39,11 +39,15 @@ jest.mock('./offerPush/offerAlert', () => ({
 
 describe('session service (Row 66, Clause 3)', () => {
   let mockHttp: any;
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   let resetQueriesSpy: jest.SpyInstance;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // A login, so what an earlier test was told does not silence this one (spec 0093, AC-13).
+    await saveSession('a', 'r', {
+      defaults: { headers: { common: {} } },
+    } as any);
     await AsyncStorage.clear();
     await clearDeclineFailed();
 
@@ -60,14 +64,14 @@ describe('session service (Row 66, Clause 3)', () => {
       },
     };
 
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     resetQueriesSpy = jest
       .spyOn(queryClient, 'resetQueries')
       .mockImplementation(() => Promise.resolve());
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     resetQueriesSpy.mockRestore();
   });
 
@@ -165,7 +169,7 @@ describe('session service (Row 66, Clause 3)', () => {
   });
 
   describe('endExpiredSession', () => {
-    it('removes token and refreshToken, clears Authorization, cancels alerts, resets queries, and shows Alert', async () => {
+    it('removes token and refreshToken, clears Authorization, cancels alerts, resets queries, and shows the dialog', async () => {
       await AsyncStorage.setItem('token', 'stale-token');
       await AsyncStorage.setItem('refreshToken', 'stale-refresh');
       mockHttp.defaults.headers.common.Authorization = 'Bearer stale-token';
@@ -178,10 +182,10 @@ describe('session service (Row 66, Clause 3)', () => {
       expect(cancelAllOfferAlerts).toHaveBeenCalledTimes(1);
       expect(resetQueriesSpy).toHaveBeenCalledTimes(1);
 
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:session_ended_title'),
-        i18n.t('translations:session_ended_body'),
-      );
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:session_ended_title'),
+        body: i18n.t('translations:session_ended_body'),
+      });
     });
 
     it('dispatches StackActions.replace to Auth when current route is Loading (Clause 9)', async () => {
@@ -318,7 +322,7 @@ describe('session service (Row 66, Clause 3)', () => {
         await expect(errorHandler(err)).rejects.toBe(err);
       }
       expect(axios.post).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
 
     it('does not treat auth/register as a session path; attempts renewal on 401 (spec 0013 AC-7)', async () => {
@@ -377,7 +381,7 @@ describe('session service (Row 66, Clause 3)', () => {
 
       await expect(errorHandler(err)).rejects.toBe(err);
       expect(axios.post).not.toHaveBeenCalled();
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
 
     it('does NOT retry more than once when sessionRetried is true', async () => {
@@ -393,12 +397,14 @@ describe('session service (Row 66, Clause 3)', () => {
       const errA = makeError(401, 'courier/orders');
       const errorHandler = onResponseError(mockHttp);
       await expect(errorHandler(errA)).rejects.toBe(errA);
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:session_ended_title'),
-        i18n.t('translations:session_ended_body'),
-      );
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:session_ended_title'),
+        body: i18n.t('translations:session_ended_body'),
+      });
 
       for (const status of [400, 401, 403, 404]) {
+        // The rider logs in again, so the next end is told again.
+        await saveSession('a', 'r', mockHttp);
         jest.clearAllMocks();
         await AsyncStorage.setItem('refreshToken', `bad-refresh-${status}`);
         await AsyncStorage.setItem('token', `stale-token-${status}`);
@@ -409,10 +415,10 @@ describe('session service (Row 66, Clause 3)', () => {
 
         const err = makeError(401, 'courier/orders');
         await expect(errorHandler(err)).rejects.toBe(err);
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:session_ended_title'),
-          i18n.t('translations:session_ended_body'),
-        );
+        expect(dialogSpy).toHaveBeenCalledWith({
+          title: i18n.t('translations:session_ended_title'),
+          body: i18n.t('translations:session_ended_body'),
+        });
         expect(await AsyncStorage.getItem('token')).toBeNull();
         expect(await AsyncStorage.getItem('refreshToken')).toBeNull();
       }
@@ -434,7 +440,7 @@ describe('session service (Row 66, Clause 3)', () => {
         await expect(errorHandler(err)).rejects.toBe(err);
 
         // Rider stays logged in; session is NOT ended
-        expect(alertSpy).not.toHaveBeenCalled();
+        expect(dialogSpy).not.toHaveBeenCalled();
         expect(resetQueriesSpy).not.toHaveBeenCalled();
         expect(await AsyncStorage.getItem('refreshToken')).toBe(
           `valid-refresh-${status}`,
@@ -456,7 +462,7 @@ describe('session service (Row 66, Clause 3)', () => {
       await expect(errorHandler(errNet)).rejects.toBe(errNet);
 
       // Rider stays logged in; session is NOT ended
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
       expect(resetQueriesSpy).not.toHaveBeenCalled();
       expect(await AsyncStorage.getItem('refreshToken')).toBe(
         'valid-refresh-no-response',

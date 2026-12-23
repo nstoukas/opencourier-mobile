@@ -4,13 +4,9 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
-import { endExpiredSession, onResponseError } from './session';
+import * as dialog from './dialog';
+import { endExpiredSession, onResponseError, saveSession } from './session';
 import { queryClient } from './queryClient';
-import {
-  getSessionEndNotice,
-  setSessionEndNotice,
-} from './account/sessionEndNotice';
 import i18n from '@app/localization/i18n';
 
 jest.mock('axios', () => {
@@ -22,11 +18,11 @@ jest.mock('./offerPush/offerAlert', () => ({
 }));
 
 // Spec 0051 (AC-9): when a renewal is refused with ACCOUNT_DEACTIVATED or CREDENTIALS_CHANGED, the app
-// ends the session and shows the full screen notice with the reason, instead of the generic alert. Any
-// other refused renewal keeps the generic alert.
+// ends the session and tells the rider the reason in the app's dialog (spec 0093, AC-13), instead of the
+// general words. Any other refused renewal keeps the general words.
 describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () => {
   let mockHttp: any;
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   let resetQueriesSpy: jest.SpyInstance;
 
   const DEACTIVATED_SENTENCE =
@@ -81,54 +77,57 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    // A login, so what an earlier test was told does not silence this one.
+    await saveSession('a', 'r', {
+      defaults: { headers: { common: {} } },
+    } as any);
     await AsyncStorage.clear();
-    setSessionEndNotice(null);
     mockHttp = jest.fn() as any;
     mockHttp.defaults = {
       baseURL: 'http://localhost:3000/api/courier/v1/',
       headers: { common: {} as Record<string, string | undefined> },
     };
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
     resetQueriesSpy = jest
       .spyOn(queryClient, 'resetQueries')
       .mockImplementation(() => Promise.resolve());
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     resetQueriesSpy.mockRestore();
-    setSessionEndNotice(null);
   });
 
-  it("ACCOUNT_DEACTIVATED: ends the session and sets the deactivated notice with the server's sentence, with no alert", async () => {
+  const deactivated = () => ({
+    title: i18n.t('translations:session_deactivated_title'),
+    body: DEACTIVATED_SENTENCE,
+  });
+  const credentials = () => ({
+    title: 'Please log in again',
+    body: 'Your password or login email was changed. Log in again.',
+  });
+
+  it("ACCOUNT_DEACTIVATED: ends the session and says so in the server's own sentence", async () => {
     await renewalRefusedWith(
       refusedRenewal(401, 'ACCOUNT_DEACTIVATED', DEACTIVATED_SENTENCE),
     );
 
-    expect(getSessionEndNotice()).toEqual({
-      kind: 'deactivated',
-      message: DEACTIVATED_SENTENCE,
-    });
-    expect(alertSpy).not.toHaveBeenCalled();
+    expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
     await expectSessionEnded();
     // The request is not sent again.
     expect(mockHttp).not.toHaveBeenCalled();
   });
 
-  it('CREDENTIALS_CHANGED: ends the session and sets the credentials notice, with no alert', async () => {
+  it("CREDENTIALS_CHANGED: ends the session and says so in the app's words", async () => {
     await renewalRefusedWith(
       refusedRenewal(
         401,
         'CREDENTIALS_CHANGED',
-        'Your password or login email was changed. Log in again.',
+        "the server's own sentence, which is not shown",
       ),
     );
 
-    expect(getSessionEndNotice()).toEqual({
-      kind: 'credentials',
-      message: null,
-    });
-    expect(alertSpy).not.toHaveBeenCalled();
+    expect(dialogSpy.mock.calls).toEqual([[credentials()]]);
     await expectSessionEnded();
   });
 
@@ -147,16 +146,15 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
     ],
     ['401 with no body', refusedRenewal(401)],
   ])(
-    'any other refusal (%s) keeps the generic alert and sets no notice',
+    'any other refusal (%s) keeps the general words',
     async (_name, refusal) => {
       await renewalRefusedWith(refusal);
 
-      expect(getSessionEndNotice()).toBeNull();
-      expect(alertSpy).toHaveBeenCalledTimes(1);
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:session_ended_title'),
-        i18n.t('translations:session_ended_body'),
-      );
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:session_ended_title'),
+        body: i18n.t('translations:session_ended_body'),
+      });
       await expectSessionEnded();
     },
   );
@@ -173,26 +171,24 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
 
       await expect(onResponseError(mockHttp)(request)).rejects.toBe(request);
 
-      expect(getSessionEndNotice()).toBeNull();
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy).not.toHaveBeenCalled();
       expect(await AsyncStorage.getItem('refreshToken')).toBe('kept-refresh');
     }
   });
 
-  it('a rider with no refresh token saved gets the generic alert, not a notice', async () => {
+  it('a rider with no refresh token saved gets the general words', async () => {
     const request = refusedRequest();
 
     await expect(onResponseError(mockHttp)(request)).rejects.toBe(request);
 
-    expect(getSessionEndNotice()).toBeNull();
-    expect(alertSpy).toHaveBeenCalledWith(
-      i18n.t('translations:session_ended_title'),
-      i18n.t('translations:session_ended_body'),
-    );
+    expect(dialogSpy).toHaveBeenCalledWith({
+      title: i18n.t('translations:session_ended_title'),
+      body: i18n.t('translations:session_ended_body'),
+    });
   });
 
   describe('endExpiredSession', () => {
-    it('given a notice, sets it and shows no alert; the rider data on the phone is still cleared', async () => {
+    it('given a reason, says it and nothing else; the rider data on the phone is still cleared', async () => {
       await AsyncStorage.setItem('token', 'stale-token');
       await AsyncStorage.setItem('refreshToken', 'stale-refresh');
 
@@ -201,23 +197,82 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
         message: DEACTIVATED_SENTENCE,
       });
 
-      expect(getSessionEndNotice()).toEqual({
-        kind: 'deactivated',
-        message: DEACTIVATED_SENTENCE,
-      });
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
       expect(resetQueriesSpy).toHaveBeenCalledTimes(1);
       await expectSessionEnded();
     });
 
-    it('given no notice, shows the generic alert and sets none', async () => {
+    it("a deactivated account with no sentence from the server falls back to the app's own words", async () => {
+      await endExpiredSession(mockHttp, {
+        kind: 'deactivated',
+        message: null,
+      });
+
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'Your account was deactivated',
+        body: 'Your account was deactivated by the co-op. If you think this is a mistake, contact the co-op.',
+      });
+    });
+
+    it('changed credentials never say a deactivated sentence, even if one came along', async () => {
+      await endExpiredSession(mockHttp, {
+        kind: 'credentials',
+        message: DEACTIVATED_SENTENCE,
+      });
+
+      expect(dialogSpy.mock.calls).toEqual([[credentials()]]);
+    });
+
+    it('given no reason, says the general words', async () => {
       await endExpiredSession(mockHttp);
 
-      expect(getSessionEndNotice()).toBeNull();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:session_ended_title'),
-        i18n.t('translations:session_ended_body'),
-      );
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: i18n.t('translations:session_ended_title'),
+        body: i18n.t('translations:session_ended_body'),
+      });
+    });
+  });
+
+  // Spec 0093 (AC-13): several requests can be refused one after the other.
+  describe('said once until the next login', () => {
+    const end = (notice?: Parameters<typeof endExpiredSession>[1]) =>
+      endExpiredSession(mockHttp, notice);
+
+    it('the general words are said once, however many requests were refused', async () => {
+      await end();
+      await end();
+      await end();
+
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('a reason that comes after the general words is still said, once', async () => {
+      await end();
+      await end({ kind: 'credentials', message: null });
+      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
+      await end();
+
+      expect(dialogSpy.mock.calls.map(call => call[0].title)).toEqual([
+        'Please log in again',
+        'Please log in again',
+      ]);
+      expect(dialogSpy.mock.calls[1][0]).toEqual(credentials());
+    });
+
+    it('after a reason, neither it nor the general words are said again', async () => {
+      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
+      await end();
+      await end({ kind: 'deactivated', message: DEACTIVATED_SENTENCE });
+
+      expect(dialogSpy.mock.calls).toEqual([[deactivated()]]);
+    });
+
+    it('the next login makes the next end be told again', async () => {
+      await end({ kind: 'credentials', message: null });
+      await saveSession('access', 'refresh', mockHttp);
+      await end({ kind: 'credentials', message: null });
+
+      expect(dialogSpy).toHaveBeenCalledTimes(2);
     });
   });
 });

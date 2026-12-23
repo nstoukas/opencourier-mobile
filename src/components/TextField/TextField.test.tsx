@@ -1,7 +1,12 @@
 import React from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import '@app/localization/i18n';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
+import i18n from '@app/localization/i18n';
 import { TextField } from './TextField';
 
 // Expected token values from design-system-new/opencourier/tokens.json (spec 0082).
@@ -249,5 +254,63 @@ describe('TextField label, hint and error (spec 0089, AC-4)', () => {
     expect(onFocus).toHaveBeenCalledTimes(1);
     expect(onBlur).toHaveBeenCalledTimes(1);
     expect(ref.current).toBeTruthy();
+  });
+});
+
+// Spec 0093 (AC-17): TalkBack says only a box's label, so the label carries what is typed.
+describe('TextField: what a screen reader hears (spec 0093, AC-17)', () => {
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    cleanup();
+    Platform.OS = originalOS;
+  });
+  const heard = (props: Partial<React.ComponentProps<typeof TextField>>) => {
+    render(
+      <TextField
+        label="Email"
+        value="a@b.gr"
+        onChangeText={jest.fn()}
+        {...props}
+      />,
+    );
+    const label = screen.UNSAFE_getByType(TextInput).props.accessibilityLabel;
+    cleanup();
+    return label;
+  };
+
+  it('on Android: label, typed text, then the error or else the hint', () => {
+    Platform.OS = 'android';
+    expect(heard({})).toBe('Email, a@b.gr');
+    expect(heard({ hint: 'Your login' })).toBe('Email, a@b.gr, Your login');
+    expect(heard({ hint: 'Your login', error: 'Wrong' })).toBe(
+      'Email, a@b.gr, Wrong',
+    );
+    expect(heard({ value: '' })).toBe('Email');
+  });
+
+  it('on an iPhone never adds the typed text, which it reads by itself', () => {
+    expect(heard({ hint: 'Your login' })).toBe('Email, Your login');
+  });
+
+  it('never says a password, not even while it is shown', () => {
+    Platform.OS = 'android';
+    render(
+      <TextField
+        label="Password"
+        value="secret123"
+        onChangeText={jest.fn()}
+        secureTextEntry
+      />,
+    );
+    const label = () =>
+      screen.UNSAFE_getByType(TextInput).props.accessibilityLabel;
+    expect(label()).toBe('Password');
+
+    fireEvent.press(screen.getByLabelText(i18n.t('translations:show')));
+
+    expect(screen.UNSAFE_getByType(TextInput).props.secureTextEntry).toBe(
+      false,
+    );
+    expect(label()).toBe('Password');
   });
 });

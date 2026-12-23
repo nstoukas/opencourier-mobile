@@ -1,10 +1,16 @@
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { renderHook, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import '@app/localization/i18n';
 import { services } from '@app/services/service';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { RootScreen } from '@app/navigation/types';
+import * as dialog from '@app/services/dialog';
+import {
+  getSosClosedByCoop,
+  setSosClosedByCoop,
+} from '@app/services/sosClosed';
+import { useDialerFailed } from '@app/services/sosDialer';
 import {
   clearSos,
   endSos,
@@ -17,12 +23,11 @@ import {
   startSos,
 } from '@app/services/sosStore';
 import * as sosSenderModule from '@app/services/sosSender';
+import * as sosStoreModule from '@app/services/sosStore';
 import {
-  EMERGENCY_DIAL_URL,
   SOS_ACTIVE_CHECK_RETRY_MS,
   SOS_SEND_EVERY_MS,
   beginSos,
-  dialEmergency,
   newSosClientId,
   openSosScreen,
   useSos,
@@ -40,7 +45,7 @@ jest.mock('@app/services/service', () => ({
 }));
 
 describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
-  let alertSpy: jest.SpyInstance;
+  let dialogSpy: jest.SpyInstance;
   let openURLSpy: jest.SpyInstance;
   let isReadySpy: jest.SpyInstance;
   let getCurrentRouteSpy: jest.SpyInstance;
@@ -53,7 +58,8 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
     await AsyncStorage.clear();
     jest.clearAllMocks();
 
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    dialogSpy = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    setSosClosedByCoop(false);
     openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as any);
 
     isReadySpy = jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
@@ -66,7 +72,7 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    dialogSpy.mockRestore();
     openURLSpy.mockRestore();
     isReadySpy.mockRestore();
     getCurrentRouteSpy.mockRestore();
@@ -79,24 +85,6 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
       const id = newSosClientId();
       expect(id.length).toBeGreaterThanOrEqual(8);
       expect(/^[A-Za-z0-9_-]+$/.test(id)).toBe(true);
-    });
-  });
-
-  describe('dialEmergency', () => {
-    it('opens tel:112 and alerts when Linking.openURL rejects', async () => {
-      openURLSpy.mockRejectedValueOnce(new Error('Dialer unavailable'));
-
-      dialEmergency();
-
-      expect(openURLSpy).toHaveBeenCalledWith(EMERGENCY_DIAL_URL);
-      // Wait for catch block to run
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Could not open the dialer. Call 112 from your phone.',
-      );
     });
   });
 
@@ -148,18 +136,41 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
       expect(openURLSpy).toHaveBeenCalledWith('tel:112');
     });
 
-    it('shows the dialer failure alert when Linking.openURL rejects in beginSos', async () => {
+    it('a dialer that does not open after the hold is remembered for the SOS screen, with no dialog (AC-5)', async () => {
       openURLSpy.mockRejectedValueOnce(new Error('Dialer error'));
+
+      await act(async () => {
+        await beginSos('rider-1', undefined);
+      });
+
+      expect(renderHook(() => useDialerFailed()).result.current).toBe(true);
+      expect(dialogSpy).not.toHaveBeenCalled();
+    });
+
+    it('when the phone cannot store the SOS, says the co-op was not alerted and still opens the dialer (AC-3)', async () => {
+      const startSpy = jest
+        .spyOn(sosStoreModule, 'startSos')
+        .mockRejectedValueOnce(new Error('storage full'));
 
       await beginSos('rider-1', undefined);
 
-      await act(async () => {
-        await Promise.resolve();
+      expect(openURLSpy).toHaveBeenCalledWith('tel:112');
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'The co-op was not alerted',
+        body: 'Call 112, then the co-op.',
       });
+      // No SOS screen: it would say the co-op is being alerted.
+      expect(navigateSpy).not.toHaveBeenCalled();
+      startSpy.mockRestore();
+    });
 
-      expect(alertSpy).toHaveBeenCalledWith(
-        'Could not open the dialer. Call 112 from your phone.',
-      );
+    it('a new hold forgets that the co-op closed the last SOS (AC-6)', async () => {
+      setSosClosedByCoop(true);
+
+      await beginSos('rider-1', undefined);
+
+      expect(getSosClosedByCoop()).toBe(false);
     });
   });
 
@@ -295,24 +306,74 @@ describe('useSos & beginSos (spec 0022, AC-3, AC-12)', () => {
       unmount();
       sendSosSpy.mockRestore();
     });
+  });
 
-    it('shows alert "The co-op closed your SOS" when sender returns endedByCoop', async () => {
-      const sendSosSpy = jest
-        .spyOn(sosSenderModule, 'sendSos')
-        .mockResolvedValue('endedByCoop');
-
-      await startSos('rider-1', { clientId: 'c1', heldAt: 1000 });
-
-      renderHook(() => useSos('rider-1'));
-
+  describe('closed by the co-op is said once (spec 0093, AC-6)', () => {
+    let sendSosSpy: jest.SpyInstance;
+    const flushSends = async () => {
       await act(async () => {
         for (let i = 0; i < 5; i++) {
           await Promise.resolve();
         }
       });
+    };
 
-      expect(alertSpy).toHaveBeenCalledWith('The co-op closed your SOS');
-      sendSosSpy.mockRestore();
+    beforeEach(async () => {
+      sendSosSpy = jest.spyOn(sosSenderModule, 'sendSos');
+      await startSos('rider-1', { clientId: 'c1', heldAt: 1000 });
+    });
+    afterEach(() => sendSosSpy.mockRestore());
+
+    // The sender marks it, then answers.
+    const coopCloses = () =>
+      sendSosSpy.mockImplementation(async () => {
+        setSosClosedByCoop(true);
+        return 'endedByCoop';
+      });
+
+    it('away from the SOS screen: one dialog, and the mark goes so no later round says it again', async () => {
+      sendSosSpy.mockImplementationOnce(async () => {
+        setSosClosedByCoop(true);
+        return 'endedByCoop';
+      });
+      // Two rounds that joined the same answer, then later ones.
+      sendSosSpy.mockResolvedValue('endedByCoop');
+
+      renderHook(() => useSos('rider-1'));
+      await flushSends();
+      await act(async () => {
+        jest.advanceTimersByTime(SOS_SEND_EVERY_MS * 2);
+      });
+      await flushSends();
+
+      expect(sendSosSpy.mock.calls.length).toBeGreaterThan(1);
+      expect(dialogSpy).toHaveBeenCalledTimes(1);
+      expect(dialogSpy).toHaveBeenCalledWith({
+        title: 'The co-op closed your SOS',
+        body: 'Your position is no longer shared.',
+      });
+      expect(getSosClosedByCoop()).toBe(false);
+    });
+
+    it('with the SOS screen in front: no dialog, and the mark stays for the screen', async () => {
+      getCurrentRouteSpy.mockReturnValue({ name: RootScreen.Sos, key: 's-1' });
+      coopCloses();
+
+      renderHook(() => useSos('rider-1'));
+      await flushSends();
+
+      expect(dialogSpy).not.toHaveBeenCalled();
+      expect(getSosClosedByCoop()).toBe(true);
+    });
+
+    it("the rider's own end, and a round that ended nothing, tell nothing", async () => {
+      sendSosSpy.mockResolvedValue('idle');
+      await endSos('rider-1', { kind: 'safe', tappedAt: 2000 });
+
+      renderHook(() => useSos('rider-1'));
+      await flushSends();
+
+      expect(dialogSpy).not.toHaveBeenCalled();
     });
   });
 

@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import en from '@app/localization/en/translations';
 import el from '@app/localization/el/translations';
-import { Images } from '@app/utilities/images';
 
 // Spec 0088 (AC-16): no unused file, package or word is left from the side menu.
 
@@ -79,11 +78,5 @@ describe('the side menu is gone (spec 0088, AC-16)', () => {
       'Περισσότερα',
       'Κλειστή. Δεν λαμβάνετε προτάσεις.',
     ]);
-  });
-
-  // The avatar was drawn only by the menu's ProfileBadge: it goes with it, or something else draws it.
-  it('the menu avatar picture is not left unused', () => {
-    const drawn = files.some(file => /Images\.Avatar\b/.test(code(file)));
-    expect('Avatar' in Images && !drawn).toBe(false);
   });
 });

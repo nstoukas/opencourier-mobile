@@ -1,6 +1,8 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
+import { MopedIcon } from 'phosphor-react-native/src/icons/Moped';
+import { Icon } from '@app/components/Icon/Icon';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { Button, ButtonType } from '@app/components/Button/Button';
@@ -315,4 +317,36 @@ it('the app mounts one host', () => {
     'utf8',
   );
   expect(source.match(/<DialogHost \/>/g)).toHaveLength(1);
+});
+
+// Spec 0093 (AC-15): a dialog can take a sign and the two status colours.
+describe('a dialog with a sign and the status colours', () => {
+  const buttonsOf = (view: View) =>
+    view.UNSAFE_getAllByType(Button).map(b => b.props.type);
+
+  it('draws the sign given, and none without one', () => {
+    const view = draw();
+    show({ title: 'Plain' });
+    expect(view.UNSAFE_queryByType(Icon)).toBeNull();
+
+    act(() => clearDialogs());
+    show({ title: 'With a sign', icon: MopedIcon });
+    expect(view.UNSAFE_getByType(Icon).props.icon).toBe(MopedIcon);
+  });
+
+  it.each([
+    ['online' as const, ButtonType.green],
+    ['lastCall' as const, ButtonType.yellow],
+  ])('the tone %s colours its button', (tone, type) => {
+    const view = draw();
+    show({
+      title: 'Going?',
+      buttons: [
+        { text: 'Yes', tone },
+        { text: 'No', tone: 'cancel' },
+      ],
+    });
+
+    expect(buttonsOf(view)).toEqual([type, ButtonType.white]);
+  });
 });

@@ -70,13 +70,6 @@ jest.mock('@app/hooks/useOfflineWithoutLocation', () => ({
   useOfflineWithoutLocation: jest.fn(),
 }));
 
-jest.mock('@app/screens/StatusPopup/StatusPopupScreen', () => {
-  const { View } = require('react-native');
-  return {
-    StatusPopupScreen: () => <View testID="mock-status-popup" />,
-  };
-});
-
 jest.mock('@app/screens/AddNote/AddNote', () => {
   const { View } = require('react-native');
   return {

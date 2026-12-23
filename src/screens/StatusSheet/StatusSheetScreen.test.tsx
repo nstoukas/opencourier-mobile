@@ -1,14 +1,11 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
-import { StackActions } from '@react-navigation/native';
 import '@app/localization/i18n';
 import { UserStatus } from '@app/types/types';
-import { RootScreen } from '@app/navigation/types';
-import {
-  resetModalCallbacksForTests,
-  runStatusConfirm,
-} from '@app/navigation/modalCallbacks';
+import * as dialog from '@app/services/dialog';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import * as locationForOnline from '@app/services/locationForOnline';
 import * as goOnlineChecks from '@app/services/offerPush/goOnlineChecks';
 import { StatusSheetScreen } from './StatusSheetScreen';
@@ -17,7 +14,6 @@ let mockUserStatus: UserStatus = UserStatus.Online;
 const mockUpdateStatus = jest.fn();
 const mockRequestLocationPermission = jest.fn();
 const mockGoBack = jest.fn();
-const mockDispatch = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -25,7 +21,6 @@ jest.mock('@react-navigation/native', () => {
     ...actual,
     useNavigation: () => ({
       goBack: mockGoBack,
-      dispatch: mockDispatch,
     }),
   };
 });
@@ -41,24 +36,42 @@ jest.mock('@app/hooks/useLocationPermission', () => ({
   }),
 }));
 
-// Spec 0084 (AC-5, AC-10): status sheet choices, ticked current status, StackActions.replace to
-// UserStatusModal, same location & silent-phone checks as SideMenu, works while holding a job.
+// Specs 0084 (AC-5, AC-10) and 0093 (AC-15): status sheet choices, the current one ticked; the sheet
+// closes and the question is the app's dialog, with the same location and silent phone checks.
 describe('StatusSheetScreen (spec 0084 AC-5, AC-10)', () => {
+  let queryClient: QueryClient;
+  let ask: jest.SpyInstance;
+  const tree = () => (
+    <QueryClientProvider client={queryClient}>
+      <StatusSheetScreen />
+    </QueryClientProvider>
+  );
+  const draw = () => render(tree());
+  // Presses the confirm button of the newest question.
+  const confirm = () =>
+    act(async () => {
+      ask.mock.calls[ask.mock.calls.length - 1][0].buttons[0].onPress();
+    });
+
   beforeEach(() => {
     jest.clearAllMocks();
-    resetModalCallbacksForTests();
     mockUserStatus = UserStatus.Online;
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity } },
+    });
+    queryClient.setQueryData([QueryKeys.user], { id: 'rider-1' });
+    ask = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
   });
 
   afterEach(() => {
     cleanup();
-    resetModalCallbacksForTests();
+    queryClient.clear();
     jest.restoreAllMocks();
   });
 
   it('offers Online, Last call and Offline while Online, ticks Online, and tapping Online only closes the sheet', () => {
     mockUserStatus = UserStatus.Online;
-    const { getByTestId } = render(<StatusSheetScreen />);
+    const { getByTestId } = draw();
 
     const onlineChoice = getByTestId(`status-choice-${UserStatus.Online}`);
     const lastCallChoice = getByTestId(`status-choice-${UserStatus.LastCall}`);
@@ -71,12 +84,12 @@ describe('StatusSheetScreen (spec 0084 AC-5, AC-10)', () => {
     // Tapping the current status only closes the sheet without opening confirm.
     fireEvent.press(onlineChoice);
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it('offers Online, Last call and Offline while on Last call, ticking Last call', () => {
     mockUserStatus = UserStatus.LastCall;
-    const { getByTestId } = render(<StatusSheetScreen />);
+    const { getByTestId } = draw();
 
     expect(
       getByTestId(`status-choice-${UserStatus.Online}`).props
@@ -94,7 +107,7 @@ describe('StatusSheetScreen (spec 0084 AC-5, AC-10)', () => {
 
   it('offers ONLY Online and Offline while Offline (never Last call)', () => {
     mockUserStatus = UserStatus.Offline;
-    const { getByTestId, queryByTestId } = render(<StatusSheetScreen />);
+    const { getByTestId, queryByTestId } = draw();
 
     expect(getByTestId(`status-choice-${UserStatus.Online}`)).toBeTruthy();
     expect(getByTestId(`status-choice-${UserStatus.Offline}`)).toBeTruthy();
@@ -105,66 +118,53 @@ describe('StatusSheetScreen (spec 0084 AC-5, AC-10)', () => {
     ).toEqual({ checked: true });
   });
 
-  it('Critical scenario (AC-5): choosing Last call, Offline, and Online replaces the sheet with UserStatusModal and runs the exact checks before Online', async () => {
+  it('Critical scenario (AC-5): each choice closes the sheet first, asks, and Online runs the exact checks', async () => {
     const confirmLocSpy = jest
       .spyOn(locationForOnline, 'confirmLocationForOnline')
       .mockResolvedValue(true);
     const prepareSpy = jest
       .spyOn(goOnlineChecks, 'prepareToGoOnline')
       .mockResolvedValue(undefined);
+    const closedFirst = () =>
+      expect(mockGoBack.mock.invocationCallOrder[0]).toBeLessThan(
+        ask.mock.invocationCallOrder[0],
+      );
 
     // 1. Online -> Last call
-    mockUserStatus = UserStatus.Online;
-    const { getByTestId, rerender } = render(<StatusSheetScreen />);
+    const { getByTestId, rerender } = draw();
     fireEvent.press(getByTestId(`status-choice-${UserStatus.LastCall}`));
-    expect(mockDispatch).toHaveBeenCalledWith(
-      StackActions.replace(RootScreen.UserStatusModal, {
-        status: UserStatus.LastCall,
-      }),
-    );
-    await act(async () => {
-      runStatusConfirm(UserStatus.LastCall);
-    });
+    closedFirst();
+    expect(ask.mock.calls[0][0].title).toBe('Setting to Last Call?');
+    expect(mockUpdateStatus).not.toHaveBeenCalled();
+    await confirm();
     expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.LastCall);
 
     // 2. Last call -> Offline
-    mockDispatch.mockClear();
-    mockUpdateStatus.mockClear();
+    jest.clearAllMocks();
     mockUserStatus = UserStatus.LastCall;
-    rerender(<StatusSheetScreen />);
+    rerender(tree());
     fireEvent.press(getByTestId(`status-choice-${UserStatus.Offline}`));
-    expect(mockDispatch).toHaveBeenCalledWith(
-      StackActions.replace(RootScreen.UserStatusModal, {
-        status: UserStatus.Offline,
-      }),
-    );
-    await act(async () => {
-      runStatusConfirm(UserStatus.Offline);
-    });
+    closedFirst();
+    expect(ask.mock.calls[0][0].title).toBe('Going Offline?');
+    await confirm();
     expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Offline);
     expect(confirmLocSpy).not.toHaveBeenCalled();
 
     // 3. Offline -> Online (runs confirmLocationForOnline + prepareToGoOnline)
-    mockDispatch.mockClear();
-    mockUpdateStatus.mockClear();
+    jest.clearAllMocks();
     mockUserStatus = UserStatus.Offline;
-    rerender(<StatusSheetScreen />);
+    rerender(tree());
     fireEvent.press(getByTestId(`status-choice-${UserStatus.Online}`));
-    expect(mockDispatch).toHaveBeenCalledWith(
-      StackActions.replace(RootScreen.UserStatusModal, {
-        status: UserStatus.Online,
-      }),
-    );
-    await act(async () => {
-      runStatusConfirm(UserStatus.Online);
-    });
+    closedFirst();
+    expect(ask.mock.calls[0][0].title).toBe('Going Online?');
+    await confirm();
     expect(confirmLocSpy).toHaveBeenCalledTimes(1);
     expect(prepareSpy).toHaveBeenCalledTimes(1);
     expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Online);
   });
 
   it('closes on close button and on tapping outside the sheet, and wraps choices in a ScrollView for large letters (AC-10)', () => {
-    const { getByTestId, UNSAFE_getByType } = render(<StatusSheetScreen />);
+    const { getByTestId, UNSAFE_getByType } = draw();
 
     expect(UNSAFE_getByType(ScrollView)).toBeTruthy();
 

@@ -123,3 +123,34 @@ describe('useUser (M5)', () => {
     testRenderer.unmount();
   });
 });
+
+// Spec 0093 (AC-7): the rider is read twice at most.
+describe('useUser: reading the rider with no signal', () => {
+  it('is tried once more and no more, then reports the error', async () => {
+    jest.clearAllMocks();
+    mockGetUser.mockRejectedValue(new Error('no signal'));
+    // No `retry` here: the hook's own setting is what is under test.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } },
+    });
+    let last: ReturnType<typeof useUser> | undefined;
+    let root!: renderer.ReactTestRenderer;
+    await act(async () => {
+      root = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <UserHookHost onRender={h => (last = h)} />
+        </QueryClientProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(mockGetUser).toHaveBeenCalledTimes(2);
+    expect(last!.isUserError).toBe(true);
+    expect((last!.userError as Error).message).toBe('no signal');
+
+    act(() => root.unmount());
+    queryClient.clear();
+  });
+});

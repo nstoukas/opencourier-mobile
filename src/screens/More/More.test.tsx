@@ -19,7 +19,6 @@ import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';
 import i18n from '@app/localization/i18n';
 import { Icon } from '@app/components/Icon/Icon';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { MainScreens } from '@app/navigation/main/types';
 import { useJobContact } from '@app/hooks/useJobContact';
 import { color } from '@app/styles/theme';
@@ -191,7 +190,7 @@ describe('the rows (AC-7)', () => {
   });
 
   it('has no Back button, being a tab (AC-10)', () => {
-    expect(render(tree()).UNSAFE_queryByType(BackNavButton)).toBeNull();
+    expect(render(tree()).queryByTestId('screen-back')).toBeNull();
   });
 
   // Row 116: logout empties the user query while More is still drawn.
