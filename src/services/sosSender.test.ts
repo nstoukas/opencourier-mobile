@@ -28,7 +28,6 @@ import {
   startSos,
   subscribeSos,
   getSosRecord,
-  stopSosForLogout,
 } from './sosStore';
 import { getSosClosedByCoop, setSosClosedByCoop } from './sosClosed';
 import * as sosClosedModule from './sosClosed';
@@ -1204,7 +1203,6 @@ describe('sosSender: asking how the SOS stands (row 341)', () => {
 type FakeIncident = {
   id: string;
   clientId: string;
-  deliveryId: string | null;
   state: SosIncident['state'];
   end?: 'safe' | 'falseAlarm';
   // When each stored position was taken, by the phone's clock.
@@ -1216,8 +1214,6 @@ const fakeServer = (now: () => number) => {
   const incidents: FakeIncident[] = [];
   // Every request that reached the server, in order.
   const log: string[] = [];
-  // The jobs that are this rider's.
-  const jobs = new Set<string>();
   // What happens while the next request of a kind is on its way: after the server handled it, before the
   // phone hears the answer.
   const whileInFlight: Partial<Record<Request, () => Promise<unknown>>> = {};
@@ -1245,13 +1241,7 @@ const fakeServer = (now: () => number) => {
   const byId = (id: string) => incidents.find(one => one.id === id);
   const show = (one: FakeIncident) => incident(one.id, one.state);
 
-  const startOrReturn = (
-    clientId: string,
-    deliveryId?: string,
-  ): SosAnswer<SosIncident> => {
-    if (deliveryId && !jobs.has(deliveryId)) {
-      return refuse(404);
-    }
+  const startOrReturn = (clientId: string): SosAnswer<SosIncident> => {
     const known =
       incidents.find(one => one.clientId === clientId) ??
       incidents.find(one => one.state === 'ACTIVE');
@@ -1261,7 +1251,6 @@ const fakeServer = (now: () => number) => {
     const made: FakeIncident = {
       id: `inc-${incidents.length + 1}`,
       clientId,
-      deliveryId: deliveryId ?? null,
       state: 'ACTIVE',
       points: [],
     };
@@ -1270,8 +1259,8 @@ const fakeServer = (now: () => number) => {
   };
 
   const api: SosService = {
-    start: async ({ clientId, deliveryId }) =>
-      handle('start', `start ${clientId}`, startOrReturn(clientId, deliveryId)),
+    start: async ({ clientId }) =>
+      handle('start', `start ${clientId}`, startOrReturn(clientId)),
     getActive: async () => null,
     getState: async id => {
       const one = byId(id);
@@ -1318,7 +1307,6 @@ const fakeServer = (now: () => number) => {
     api,
     incidents,
     log,
-    jobs,
     whileInFlight,
     nextAnswer,
     // The co-op closes it, or the rider ends it on another phone.
@@ -1328,7 +1316,7 @@ const fakeServer = (now: () => number) => {
   };
 };
 
-describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => {
+describe('sosSender: who ended the SOS (row 345)', () => {
   const rider = 'rider-1';
   let time: number;
   let server: ReturnType<typeof fakeServer>;
@@ -1356,11 +1344,8 @@ describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => 
     );
   // Each of these happens one second after the last, and gives its moment back.
   const tick = () => (time += 1000);
-  const hold = async (clientId: string, deliveryId?: string) => {
-    const heldAt = tick();
-    await startSos(rider, { clientId, heldAt, deliveryId });
-    return heldAt;
-  };
+  const hold = (clientId: string) =>
+    startSos(rider, { clientId, heldAt: tick() });
   const position = async () => {
     const takenAt = tick();
     await addSosPoint(rider, { latitude: 39.36, longitude: 22.94, takenAt });
@@ -1381,22 +1366,6 @@ describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => 
     expect(getSosClosedByCoop()).toBe(false);
     expect(getLastSosOutcome()).not.toBe('endedByCoop');
   };
-  // The phone shares inc-2, which has these positions and no others.
-  const goesOnAsTheNewOne = async (clientId: string, points: number[]) => {
-    expect(server.incidents.map(one => one.id)).toEqual(['inc-1', 'inc-2']);
-    expect(server.incidents[1]).toMatchObject({
-      clientId,
-      state: 'ACTIVE',
-      points,
-    });
-    const records = await loadSosRecords(rider);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ incidentId: 'inc-2', points: [] });
-    expect(records[0].again).toBeUndefined();
-    expect(records[0].end).toBeUndefined();
-    nothingSaid();
-  };
-
   // The three places where the phone hears that the SOS is over. Each leaves the phone one round away.
   const PLACES: [string, Request, () => Promise<void>][] = [
     [
@@ -1453,37 +1422,6 @@ describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => 
     describe.each(['CLOSED', 'AWAITING_CLOSE'] as const)(
       'over (%s), and meanwhile in flight',
       state => {
-        it('a hold: a new incident, with the positions since (R5)', async () => {
-          await reach();
-          server.becomes('inc-1', state);
-          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
-          let since = 0;
-          server.whileInFlight[request] = async () => {
-            await position();
-            await hold('c2');
-            since = await position();
-          };
-
-          await send();
-          await send();
-
-          expect(mark).not.toHaveBeenCalledWith(true);
-          await goesOnAsTheNewOne('c2', [since]);
-        });
-
-        it('a hold with the location off: a new incident (R5)', async () => {
-          await reach();
-          server.becomes('inc-1', state);
-          server.whileInFlight[request] = () => hold('c2');
-          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
-
-          await send();
-          await send();
-
-          expect(mark).not.toHaveBeenCalledWith(true);
-          await goesOnAsTheNewOne('c2', []);
-        });
-
         it('"I\'m safe": never shown as closed by the co-op (R7)', async () => {
           await reach();
           server.becomes('inc-1', state);
@@ -1497,59 +1435,30 @@ describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => 
           expect(server.incidents).toHaveLength(1);
         });
 
-        it('a hold, then "I\'m safe": the new SOS is made and ended (R7)', async () => {
+        // The tap's write is only queued when the answer arrives: it lands in the
+        // store before the removal does, so the mark must be decided there.
+        it('"I\'m safe" still being stored as the answer arrives: never marked (R7)', async () => {
           await reach();
           server.becomes('inc-1', state);
+          let stored: Promise<unknown> | undefined;
           server.whileInFlight[request] = async () => {
-            await hold('c2');
-            await safe();
+            // The tap's save takes a while, as a slow phone's would.
+            const setItem = AsyncStorage.setItem as jest.Mock;
+            const save = setItem.getMockImplementation()!;
+            setItem.mockImplementationOnce(async (...args) => {
+              await new Promise(resolve => setTimeout(resolve, 20));
+              return save(...args);
+            });
+            stored = safe();
           };
           const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
 
           await send();
-          await send();
+          await stored;
 
+          expect(stored).toBeDefined();
           expect(mark).not.toHaveBeenCalledWith(true);
-          expect(server.incidents).toHaveLength(2);
-          expect(server.incidents[1]).toMatchObject({
-            clientId: 'c2',
-            state: 'AWAITING_CLOSE',
-            end: 'safe',
-          });
-          expect(await loadSosRecords(rider)).toEqual([]);
-          nothingSaid();
         });
-
-        // The tap's write is only queued when the answer arrives: it lands in the
-        // store before the removal does, so the mark must be decided there.
-        it.each<[string, () => Promise<unknown>]>([
-          ['"I\'m safe"', () => safe()],
-          ['a hold', () => hold('c2')],
-        ])(
-          '%s still being stored as the answer arrives: never marked (R7)',
-          async (_what, tap) => {
-            await reach();
-            server.becomes('inc-1', state);
-            let stored: Promise<unknown> | undefined;
-            server.whileInFlight[request] = async () => {
-              // The tap's save takes a while, as a slow phone's would.
-              const setItem = AsyncStorage.setItem as jest.Mock;
-              const save = setItem.getMockImplementation()!;
-              setItem.mockImplementationOnce(async (...args) => {
-                await new Promise(resolve => setTimeout(resolve, 20));
-                return save(...args);
-              });
-              stored = tap();
-            };
-            const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
-
-            await send();
-            await stored;
-
-            expect(stored).toBeDefined();
-            expect(mark).not.toHaveBeenCalledWith(true);
-          },
-        );
       },
     );
   });
@@ -1624,230 +1533,53 @@ describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => 
     });
   });
 
-  describe('a hold made again after the first SOS ended, unheard by the phone (R5)', () => {
-    beforeEach(async () => {
-      await shared();
-      await position();
-      server.becomes('inc-1', 'CLOSED');
-    });
+  describe('a new hold is a new SOS and a new incident', () => {
+    it.each(['CLOSED', 'AWAITING_CLOSE'] as const)(
+      'after the SOS went from the phone (%s at the server)',
+      async state => {
+        await shared();
+        await position();
+        server.becomes('inc-1', state);
+        await send();
+        expect(await loadSosRecords(rider)).toEqual([]);
 
-    it('is a new incident, with the positions since that hold and not older ones', async () => {
-      const heldAt = await hold('c2');
-      // A fix of the very moment of the hold belongs to the new SOS.
-      await addSosPoint(rider, {
-        latitude: 39.36,
-        longitude: 22.94,
-        takenAt: heldAt,
-      });
-      const after = await position();
+        await hold('c2');
+        const taken = await position();
+        await send();
 
-      await send();
-
-      await goesOnAsTheNewOne('c2', [heldAt, after]);
-      // The old one is not asked for or sent to first.
-      expect(server.log).toEqual(['start c2', 'points inc-2']);
-    });
-
-    it('is sent again when its start got no answer, and makes one incident', async () => {
-      await hold('c2');
-      const after = await position();
-      server.nextAnswer.start = { kind: 'none' };
-
-      expect(await send()).toBe('noSignal');
-      nothingSaid();
-      await send();
-
-      expect(server.log.filter(one => one === 'start c2')).toHaveLength(2);
-      await goesOnAsTheNewOne('c2', [after]);
-    });
-
-    it('is sent again without its job when the job is refused', async () => {
-      await hold('c2', 'not-mine');
-      const after = await position();
-
-      await send();
-
-      expect(server.incidents[1].deliveryId).toBeNull();
-      await goesOnAsTheNewOne('c2', [after]);
-    });
-
-    it('carries its job to the new incident', async () => {
-      server.jobs.add('del-2');
-      await hold('c2', 'del-2');
-
-      await send();
-
-      expect(server.incidents[1].deliveryId).toBe('del-2');
-      await goesOnAsTheNewOne('c2', []);
-    });
-
-    it('a third hold while the second is in flight: the phone goes on with the new incident', async () => {
-      await hold('c2');
-      let since = 0;
-      server.whileInFlight.start = async () => {
-        await hold('c3');
-        since = await position();
-      };
-
-      await send();
-      await send();
-
-      await goesOnAsTheNewOne('c2', [since]);
-    });
-
-    it("a third hold after the second one's new SOS was closed too is a third incident", async () => {
-      await hold('c2');
-      await send();
-      server.becomes('inc-2', 'CLOSED');
-      await hold('c3');
-      const since = await position();
-
-      await send();
-
-      expect(server.incidents).toHaveLength(3);
-      expect(server.incidents[2]).toMatchObject({
-        clientId: 'c3',
-        state: 'ACTIVE',
-        points: [since],
-      });
-      expect(await loadSosRecord(rider)).toMatchObject({ incidentId: 'inc-3' });
-      nothingSaid();
-    });
-
-    it('a third hold keeps the positions taken since the second', async () => {
-      await hold('c2');
-      const between = await position();
-      server.nextAnswer.start = { kind: 'none' };
-      await send(); // inc-2 exists, the phone has not heard
-      await hold('c3');
-      const after = await position();
-
-      await send();
-
-      await goesOnAsTheNewOne('c2', [between, after]);
-    });
-
-    it('survives a logout and an app restart', async () => {
-      await hold('c2');
-      await stopSosForLogout(rider);
-      resetSosStoreForTests();
-      resetSosSenderForTests();
-
-      await send();
-
-      await goesOnAsTheNewOne('c2', []);
-    });
-
-    it('survives a logout while its start is in flight', async () => {
-      await hold('c2');
-      let loggedIn: string | undefined = rider;
-      server.whileInFlight.start = async () => {
-        loggedIn = undefined;
-        await stopSosForLogout(rider);
-      };
-      await sendSos(
-        rider,
-        server.api,
-        () => loggedIn,
-        () => time,
-      );
-
-      await send();
-
-      await goesOnAsTheNewOne('c2', []);
-    });
-
-    it('a new SOS closed in its turn is said, once the rider has not held again', async () => {
-      await hold('c2');
-      server.nextAnswer.start = { kind: 'none' };
-      await send();
-      server.becomes('inc-2', 'CLOSED');
-
-      expect(await send()).toBe('endedByCoop');
-      expect(await loadSosRecords(rider)).toEqual([]);
-      expect(server.incidents).toHaveLength(2);
-    });
-
-    it('made at the very moment the closed SOS goes away is not lost: a new incident', async () => {
-      const real = sosClosedModule.setSosClosedByCoop;
-      let held: Promise<unknown> | undefined;
-      jest
-        .spyOn(sosClosedModule, 'setSosClosedByCoop')
-        .mockImplementation(value => {
-          real(value);
-          if (value && !held) {
-            held = hold('c2');
-          }
+        expect(server.incidents.map(one => one.id)).toEqual(['inc-1', 'inc-2']);
+        expect(server.incidents[1]).toMatchObject({
+          clientId: 'c2',
+          state: 'ACTIVE',
+          points: [taken],
         });
+        expect(await loadSosRecord(rider)).toMatchObject({
+          clientId: 'c2',
+          incidentId: 'inc-2',
+        });
+      },
+    );
 
-      expect(await send()).toBe('endedByCoop');
-      await held;
+    it('after "I\'m safe" whose end still waits: the end goes first', async () => {
+      await shared();
+      await safe();
+      await hold('c2');
+      const taken = await position();
+      expect(await loadSosRecords(rider)).toHaveLength(2);
+
       await send();
 
-      expect(held).toBeDefined();
-      expect(server.incidents.map(one => one.id)).toEqual(['inc-1', 'inc-2']);
+      expect(server.log).toEqual(['end inc-1', 'start c2', 'points inc-2']);
+      expect(server.incidents[0]).toMatchObject({
+        state: 'AWAITING_CLOSE',
+        end: 'safe',
+      });
       expect(server.incidents[1]).toMatchObject({
         clientId: 'c2',
         state: 'ACTIVE',
+        points: [taken],
       });
-      const records = await loadSosRecords(rider);
-      expect(records).toHaveLength(1);
-      expect(records[0]).toMatchObject({
-        clientId: 'c2',
-        incidentId: 'inc-2',
-      });
-      // The mark is beginSos's to clear (useSos.test.tsx): a hold here goes
-      // to the store only.
-    });
-  });
-
-  describe('a hold made again while the first SOS is still active (R6)', () => {
-    it('makes no second incident, keeps the waiting positions, and is sent once', async () => {
-      await shared();
-      const before = await position();
-      await hold('c2');
-      const after = await position();
-
-      await send();
-      await position();
-      await send();
-      time += 60_000;
-      await send();
-
-      expect(server.incidents).toHaveLength(1);
-      expect(server.incidents[0].points.slice(0, 2)).toEqual([before, after]);
-      expect(server.incidents[0].points).toHaveLength(3);
-      expect(server.log.filter(one => one.startsWith('start'))).toEqual([
-        'start c2',
-      ]);
-      const record = await loadSosRecord(rider);
-      expect(record).toMatchObject({ clientId: 'c1', incidentId: 'inc-1' });
-      expect(record?.again).toBeUndefined();
-      nothingSaid();
-    });
-
-    it('also before the first start was answered', async () => {
-      await hold('c1');
-      const before = await position();
-      server.whileInFlight.start = () => hold('c2');
-
-      await send();
-      await send();
-
-      expect(server.incidents).toHaveLength(1);
-      expect(server.incidents[0].points).toEqual([before]);
-      expect(server.log.filter(one => one === 'start c2')).toHaveLength(1);
-      nothingSaid();
-    });
-
-    it('then "I\'m safe" ends that one SOS', async () => {
-      await shared();
-      await hold('c2');
-      await safe();
-
-      expect(await send()).toBe('ended');
-      expect(server.incidents).toHaveLength(1);
-      expect(server.incidents[0].end).toBe('safe');
+      expect(await loadSosRecords(rider)).toHaveLength(1);
       nothingSaid();
     });
   });

@@ -157,6 +157,8 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   because the server answers a new start with the rider's still active SOS. Screens read the newest. Every age sent is capped
   at 7 days. While the newest is shared the phone sends no accept and auto accept skips offers (decision 73.10).
 
+- Only the word `CLOSED` from the server is shown as closed by the co-op (rows 341, 345): a 409 on the positions makes the phone ask `GET sos/:id`,
+  `AWAITING_CLOSE` just ends the SOS, and a 404 or an error ends nothing. No second hold is possible while one is shared: Home hides the button.
 - SOS (spec 0093): `beginSos` opens the dialer whatever happens, after at most `SOS_STORE_WAIT_MS` for the store; never put another wait before it. What
   the SOS screen last said lives outside React (`sosClosed.ts`, `sosDialer.ts`, the sender's outcome) and is cleared by `clearSosNotices`, which both clear places call.
 - TalkBack reads a field's label in place of its text: every text field passes `spokenField(label, typed, note)` as its label, never for a password.
