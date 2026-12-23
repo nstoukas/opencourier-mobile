@@ -70,11 +70,14 @@ const restaurantAddressOf = (order: Order): string =>
   order.pickupLocation?.formattedAddress ??
   '';
 
-// The street and number on their own, only when both are known: a number is never lost (spec 0086, AC-4).
-const restaurantStreetOf = (order: Order): string =>
-  order.pickupLocation?.street && order.pickupLocation.houseNumber
-    ? streetLineOf(order.pickupLocation)
+// The street on its own, only when its number is with it, typed in it or in its own field: a number is never
+// lost (spec 0086, AC-4). Otherwise the whole address.
+const restaurantStreetOf = (order: Order): string => {
+  const street = streetLineOf(order.pickupLocation);
+  return /\d/.test(street)
+    ? street
     : restaurantAddressOf(order) || restaurantNameOf(order);
+};
 
 const Title = ({ children }: { children: string }) => (
   <Text style={styles.title} accessibilityRole="header" testID="job-title">
@@ -146,7 +149,9 @@ export const InProgressCell = ({
   });
 
   const distance = (leg?: LegFigures): string =>
-    leg ? t('translations:distance_and_time', leg) : '';
+    leg
+      ? t('translations:distance_and_time', { ...leg, count: leg.minutes })
+      : '';
   const firstName = hideCustomer ? '' : firstNameOf(order.dropoffName);
   const code = joined(
     [
@@ -165,10 +170,10 @@ export const InProgressCell = ({
       <Text style={styles.muted}>{t('translations:to_restaurant')}</Text>
       <Title>{restaurantStreetOf(order)}</Title>
       <Line>{joined([restaurantNameOf(order), distance(toRestaurant)])}</Line>
-      <Line strong testID="job-order-code">
-        {code}
-      </Line>
-      <Line testID="job-size">{sizeAndLeg}</Line>
+      <Text style={styles.line} testID="job-order-code">
+        <Text style={styles.strong}>{code}</Text>
+        {sizeAndLeg && ` · ${sizeAndLeg}`}
+      </Text>
       <ReadyLine
         foodReadyAt={order.foodReadyAt}
         readyAtOnPhone={order.readyAtOnPhone}
@@ -219,7 +224,7 @@ export const InProgressCell = ({
           ])}
         </Line>
         <Line testID="job-leg">{leg}</Line>
-        <Line testID="job-distance">{jobOver ? '' : distance(toCustomer)}</Line>
+        <Line testID="job-distance">{arrived ? '' : distance(toCustomer)}</Line>
         <Line>{jobActions.movingPin ? t('translations:pin_reading') : ''}</Line>
       </View>
     );

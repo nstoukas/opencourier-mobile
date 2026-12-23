@@ -830,7 +830,8 @@ const translations: typeof en = {
   split_box_title: 'Αναμονή για διαχωρισμό',
   split_leave_from: 'Αποχώρηση από {{at}}',
   pin_reading: 'Εύρεση της θέσης σας…',
-  distance_and_time: '{{km}} km · {{minutes}} λεπτά',
+  distance_and_time_one: '{{km}} km · {{minutes}} λεπτό',
+  distance_and_time_other: '{{km}} km · {{minutes}} λεπτά',
   // Spec 0083: where the order goes, while it can still be handed back for free.
   job_dropoff_place: 'Παράδοση: {{place}}',
   picked_up_at: '{{restaurant}} · παραλαβή {{time}}',

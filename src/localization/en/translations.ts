@@ -795,7 +795,8 @@ export default {
   split_box_title: 'Waiting for the split',
   split_leave_from: 'Leave from {{at}}',
   pin_reading: 'Finding your location…',
-  distance_and_time: '{{km}} km · {{minutes}} min',
+  distance_and_time_one: '{{km}} km · {{minutes}} min',
+  distance_and_time_other: '{{km}} km · {{minutes}} min',
   // Spec 0083: where the order goes, while it can still be handed back for free.
   job_dropoff_place: 'Drop off: {{place}}',
   picked_up_at: '{{restaurant}} · picked up {{time}}',

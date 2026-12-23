@@ -52,7 +52,12 @@ export const DialogHost = () => {
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
+    <Modal
+      visible
+      transparent
+      statusBarTranslucent
+      animationType="fade"
+      onRequestClose={dismiss}>
       <View style={styles.screen}>
         {/* Behind the box, so a tap on the box itself never closes it. */}
         <Pressable

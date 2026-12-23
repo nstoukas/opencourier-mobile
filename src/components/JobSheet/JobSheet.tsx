@@ -44,6 +44,7 @@ export const JobSheet = ({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
       animationType="slide"
       onRequestClose={onClose}>
       <Pressable
