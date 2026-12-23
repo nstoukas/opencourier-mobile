@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Linking,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReportFullScreenCard } from '@app/services/fullScreenCards';
 import { setDoneNotice } from '@app/services/doneNotice';
@@ -120,6 +127,8 @@ export const CancelledJobCard = ({
   }
 
   const recordOutcome = async (outcome: FoodOutcome) => {
+    // A failed send's message needs the keyboard's room.
+    Keyboard.dismiss();
     setSending(true);
     setErrorText(null);
     try {
@@ -210,6 +219,8 @@ export const CancelledJobCard = ({
             maxLength={NOTE_MAX}
             value={note}
             onChangeText={setNote}
+            // Typing again: a failed send's message gives its room back to this field.
+            onFocus={() => setErrorText(null)}
             accessibilityLabel={t('translations:cancelled_note_placeholder')}
           />
         </View>
