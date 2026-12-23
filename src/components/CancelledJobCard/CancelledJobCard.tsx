@@ -27,9 +27,11 @@ import { telUrl } from '@app/utilities/jobContact';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { orderCodeOf } from '@app/utilities/jobCard';
 import { spokenField } from '@app/utilities/spokenField';
+import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
 import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
 import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
 import { EndedJobSheet } from '@app/components/EndedJobSheet/EndedJobSheet';
+import { useNavigateTo } from '@app/hooks/useNavigateTo';
 import { useKeyboardShown } from '@app/hooks/useKeyboardShown';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import {
@@ -60,6 +62,7 @@ export const CancelledJobCard = ({
 }: Props) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const navigateTo = useNavigateTo();
   const { data: jobs } = useCancelledJobs(inFront);
   // null until read from the phone: nothing is shown before, so a job already acknowledged never
   // flashes on a restart (row 32 review).
@@ -167,6 +170,7 @@ export const CancelledJobCard = ({
   const setAside = () => setLater(previous => new Set(previous).add(job.id));
 
   const restaurant = job.pickupBusinessName || job.pickupName;
+  const backTo = job.pickedUp ? job.pickupPoint : null;
 
   const sendError = errorText ? (
     <View accessibilityLiveRegion="assertive">
@@ -288,6 +292,20 @@ export const CancelledJobCard = ({
           {t('translations:cancelled_food_none')}
         </Text>
       )}
+      {backTo ? (
+        <Button
+          type={ButtonType.white}
+          icon={NavigationArrowIcon}
+          title={t('translations:navigate')}
+          disabled={sending}
+          onPress={() => {
+            // First out of the way (spec 0094, AC-5): the map is free on the way back, and the question which
+            // app to use never opens over this sheet. The notice on Home brings it back.
+            setAside();
+            navigateTo(backTo);
+          }}
+        />
+      ) : null}
       {job.pickupPhoneNumber ? (
         <Button
           type={ButtonType.white}

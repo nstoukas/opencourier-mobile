@@ -10,6 +10,7 @@ import notifee, {
 } from '@notifee/react-native';
 import i18next from 'i18next';
 import { client } from '@app/services/Client';
+import { RoutePoint } from '@app/types/route';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 
 export type CancelledBy = 'RESTAURANT' | 'CUSTOMER' | 'COOP';
@@ -22,6 +23,8 @@ export type CancelledJob = {
   pickupName: string;
   pickupBusinessName: string;
   pickupAddress: string;
+  // Where the food goes back (spec 0094). Missing from an older server, null when nothing goes back.
+  pickupPoint?: RoutePoint | null;
   pickupPhoneNumber: string;
   cancelledBy: CancelledBy;
   cancelledAt: string;
