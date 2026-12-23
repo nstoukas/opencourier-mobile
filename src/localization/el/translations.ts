@@ -119,8 +119,7 @@ const translations: typeof en = {
   shift_drop: 'Αποδέσμευση',
   shift_drop_until: 'Μπορείτε να αποδεσμευτείτε από αυτήν έως τις {{until}}.',
   shift_drop_confirm_title: 'Αποδέσμευση από αυτή τη βάρδια;',
-  shift_drop_confirm_body:
-    '{{day}}, {{start}}–{{end}}. Η θέση της επιστρέφει στο πρόγραμμα.',
+  shift_drop_confirm_body: '{{shift}}. Η θέση της επιστρέφει στο πρόγραμμα.',
   shift_swap_offer: 'Διάθεση για ανταλλαγή',
   shift_swap_withdraw: 'Απόσυρση ανταλλαγής',
   shift_swap_offered:
@@ -967,8 +966,7 @@ const translations: typeof en = {
     'Δεν στάλθηκε, πατήστε για αποστολή χωρίς την παραγγελία',
   chat_read: 'διαβάστηκε',
   chat_about_order: 'Για την παραγγελία {{order}}',
-  chat_empty:
-    'Δεν υπάρχουν μηνύματα ακόμη. Πατήστε μια έτοιμη απάντηση παρακάτω ή γράψτε στον συντονισμό.',
+  chat_empty: 'Πατήστε μια έτοιμη απάντηση παρακάτω ή γράψτε στον συντονισμό.',
   chat_load_failed: 'Τα μηνύματα δεν μπορούν να φορτωθούν αυτή τη στιγμή.',
   chat_unread: 'Νέο μήνυμα',
   removal_notice_title_approved:
@@ -1073,15 +1071,14 @@ const translations: typeof en = {
   complaint_send_failed: 'Δεν ήταν δυνατή η αποστολή. Δοκιμάστε ξανά σε λίγο.',
   complaint_no_connection:
     'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά όταν έχετε σήμα.',
-  complaint_not_found:
-    'Αυτό το παράπονο ή η παραγγελία δεν υπάρχει πια. Σύρετε προς τα κάτω για ανανέωση.',
+  complaint_not_found: 'Αυτό το παράπονο ή η παραγγελία δεν υπάρχει πια.',
   complaint_already_open:
     'Έχετε ήδη ανοιχτό παράπονο για τον ίδιο σε αυτή την παραγγελία. Ο συνεταιρισμός το εξετάζει.',
   complaint_reply_sent_title: 'Η απάντηση στάλθηκε',
   complaint_reply_sent_body:
     'Ο συνεταιρισμός έλαβε την απάντησή σας. Ένας άνθρωπος τη διαβάζει πριν αποφασίσει.',
   complaint_reply_conflict:
-    'Αυτό το παράπονο έχει ήδη απάντηση ή ο συνεταιρισμός το έκλεισε. Σύρετε προς τα κάτω για να το δείτε.',
+    'Αυτό το παράπονο έχει ήδη απάντηση ή ο συνεταιρισμός το έκλεισε.',
   complaint_category_LONG_WAIT: 'Μεγάλη αναμονή',
   complaint_category_FOOD_NOT_READY: 'Το φαγητό δεν ήταν έτοιμο',
   complaint_category_UNSAFE_PACKAGING: 'Μη ασφαλής συσκευασία',
@@ -1100,8 +1097,7 @@ const translations: typeof en = {
   complaint_job_line: '{{restaurant}}, {{day}}',
   complaint_filed_on: 'Υποβλήθηκε {{when}}',
   complaint_needs_reply:
-    'Χρειάζεται την απάντησή σας. Τίποτα δεν αποφασίζεται πριν απαντήσετε, και δεν υπάρχει προθεσμία.',
-  complaint_reply_placeholder: 'Η δική σας πλευρά για ό,τι συνέβη',
+    'Τίποτα δεν αποφασίζεται πριν απαντήσετε, και δεν υπάρχει προθεσμία.',
   complaint_reply_send: 'Αποστολή απάντησης',
   complaint_reply_confirm_title: 'Αποστολή της απάντησής σας;',
   complaint_reply_confirm_body:
@@ -1117,8 +1113,8 @@ const translations: typeof en = {
   complaint_finding_UPHELD: 'Βάσιμη',
   complaint_finding_UNCLEAR: 'Αδιευκρίνιστη',
   complaint_decided_on: 'Ημερομηνία: {{when}}',
-  complaint_withdrawn: 'Αποσύρθηκε από τον συνεταιρισμό',
-  complaint_withdrawn_about_you: 'Αποσύρθηκε. Κανένα εύρημα εις βάρος σας.',
+  complaint_withdrawn: 'Από τον συνεταιρισμό.',
+  complaint_withdrawn_about_you: 'Κανένα εύρημα εις βάρος σας.',
   complaint_list_failed: 'Τα παράπονα δεν ήταν δυνατό να φορτωθούν',
   complaint_none: 'Κανένα παράπονο',
   complaint_none_body:
@@ -1242,7 +1238,6 @@ const translations: typeof en = {
   earnings_refresh_failed: 'Η ανανέωση απέτυχε',
   earnings_some_days_missing: 'Κάποιες ημέρες της εβδομάδας δεν φορτώθηκαν',
   earnings_some_days_missing_line: 'Το σύνολο τις περιλαμβάνει.',
-  earnings_pull_to_retry: 'Σύρετε προς τα κάτω για νέα προσπάθεια.',
   earnings_days: 'Ημέρες',
   // A screen reader's word for the dot on a calendar day.
   earnings_day_worked: 'εργασία',
@@ -1405,6 +1400,22 @@ const translations: typeof en = {
   address_note_delete_body: 'Κανένας διανομέας δεν θα τη βλέπει πια.',
   characters_left_one: 'Απομένει {{count}} χαρακτήρας',
   characters_left_other: 'Απομένουν {{count}} χαρακτήρες',
+  // Spec 0092: shifts, chat and complaints.
+  shift_none_that_day: 'Καμία βάρδια αυτή την ημέρα.',
+  shift_count_one: '{{count}} βάρδια',
+  shift_count_other: '{{count}} βάρδιες',
+  shift_swap_open: 'Διαθέσιμη για ανταλλαγή',
+  shift_switched_off: 'Ο συνεταιρισμός έχει απενεργοποιήσει τις βάρδιες',
+  shift_read_failed: 'Δεν υπάρχει επικοινωνία με τον συνεταιρισμό',
+  shift_read_failed_line: 'Δοκιμάστε ξανά όταν έχετε σήμα.',
+  chat_empty_title: 'Δεν υπάρχουν μηνύματα ακόμη',
+  chat_not_about_order: 'Όχι για αυτή την παραγγελία',
+  complaint_page_title: 'Παράπονο',
+  complaint_state_reply: 'Χρειάζεται την απάντησή σας',
+  complaint_state_open: 'Στον συνεταιρισμό',
+  complaint_state_withdrawn: 'Αποσύρθηκε',
+  complaint_gone: 'Αυτό το παράπονο δεν υπάρχει πια',
+  complaint_all: 'Όλα τα παράπονα',
 };
 
 export default translations;

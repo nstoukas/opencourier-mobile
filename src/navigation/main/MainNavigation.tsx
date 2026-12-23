@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Tabs } from '../tabs/TabNavigation';
 import { ShiftsScreen } from '@app/screens/Shifts/Shifts';
 import { Complaints } from '@app/screens/Complaints/Complaints';
+import { ComplaintPage } from '@app/screens/ComplaintPage/ComplaintPage';
 import { Statements } from '@app/screens/Statements/Statements';
 import { LicencesScreen } from '@app/screens/Licences/Licences';
 import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
@@ -55,6 +56,11 @@ export const MainStack = () => {
       <MainStackNavigator.Screen
         name={MainScreens.Complaints}
         component={Complaints}
+        options={DEFAULT_OPTIONS}
+      />
+      <MainStackNavigator.Screen
+        name={MainScreens.ComplaintPage}
+        component={ComplaintPage}
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen

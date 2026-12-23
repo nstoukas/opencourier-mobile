@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { Tag } from '@app/components/Tag/Tag';
 import { CaseText } from '@app/components/CaseText/CaseText';
 import { ReviewRequest } from '@app/types/types';
 import { caseWords } from '@app/utilities/caseWords';
@@ -31,19 +32,17 @@ export const ReviewBox = ({ review, withdrawing, onWithdraw }: Props) => {
 
   return (
     <View style={styles.box} testID="earnings-review">
-      <Text
-        style={[styles.tag, answered && changed && styles.tagGood]}
-        accessibilityRole="header">
-        {withRoomForAccent(
-          t(
-            !answered
-              ? 'translations:review_open_title'
-              : changed
-              ? 'translations:review_outcome_changed'
-              : 'translations:review_outcome_stands',
-          ),
+      <Tag
+        header
+        tone={answered && changed ? 'green' : 'quiet'}
+        text={t(
+          !answered
+            ? 'translations:review_open_title'
+            : changed
+            ? 'translations:review_outcome_changed'
+            : 'translations:review_outcome_stands',
         )}
-      </Text>
+      />
       {answered ? (
         <>
           <CaseText
@@ -105,22 +104,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.border,
     borderRadius: radius.lg,
-  },
-  tag: {
-    ...typeScale['body-sm'],
-    color: color.foreground,
-    backgroundColor: color.secondary,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: color.secondary,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    paddingHorizontal: space['3'],
-    paddingVertical: space['0.5'],
-  },
-  tagGood: {
-    backgroundColor: color['success-soft'],
-    borderColor: color.success,
   },
   strong: {
     ...typeScale.h4,

@@ -108,12 +108,11 @@ export default {
   shift_drop: 'Drop',
   shift_drop_until: 'You can drop it until {{until}}.',
   shift_drop_confirm_title: 'Drop this shift?',
-  shift_drop_confirm_body:
-    '{{day}}, {{start}}–{{end}}. Its place goes back on the schedule.',
+  shift_drop_confirm_body: '{{shift}}. Its place goes back on the schedule.',
   shift_swap_offer: 'Offer swap',
   shift_swap_withdraw: 'Withdraw swap',
   shift_swap_offered: 'Offered as a swap. Another rider can take it.',
-  shift_swap_take: 'Take swap',
+  shift_swap_take: 'Take shift',
   shift_action_failed:
     "Couldn't reach the co-op. Try again when you have signal.",
   waitingNewOrders: 'WaitingNewOrders',
@@ -929,8 +928,7 @@ export default {
   chat_retry_untagged: 'Not sent, tap to send it without the order',
   chat_read: 'read',
   chat_about_order: 'About order {{order}}',
-  chat_empty:
-    'No messages yet. Tap a ready answer below, or write to dispatch.',
+  chat_empty: 'Tap a ready answer below, or write to dispatch.',
   chat_load_failed: "Messages can't be loaded right now.",
   chat_unread: 'New message',
   removal_notice_title_approved: 'Dispatch took you off an order',
@@ -1030,15 +1028,14 @@ export default {
   complaint_send_failed_title: 'Not sent',
   complaint_send_failed: 'It could not be sent. Try again in a moment.',
   complaint_no_connection: 'No connection. Try again when you have signal.',
-  complaint_not_found:
-    'This complaint or job is no longer there. Pull down to refresh.',
+  complaint_not_found: 'This complaint or job is no longer there.',
   complaint_already_open:
     'You already have an open complaint about them on this job. The co-op is looking at it.',
   complaint_reply_sent_title: 'Reply sent',
   complaint_reply_sent_body:
     'The co-op has your reply. A person reads it before deciding.',
   complaint_reply_conflict:
-    'This complaint already has a reply, or the co-op has closed it. Pull down to see it.',
+    'This complaint already has a reply, or the co-op has closed it.',
   complaint_category_LONG_WAIT: 'Long wait',
   complaint_category_FOOD_NOT_READY: 'Food not ready',
   complaint_category_UNSAFE_PACKAGING: 'Unsafe packaging',
@@ -1057,8 +1054,7 @@ export default {
   complaint_job_line: '{{restaurant}}, {{day}}',
   complaint_filed_on: 'Made {{when}}',
   complaint_needs_reply:
-    'Needs your reply. Nothing is decided before you reply, and there is no deadline.',
-  complaint_reply_placeholder: 'Your side of what happened',
+    'Nothing is decided before you reply, and there is no deadline.',
   complaint_reply_send: 'Send reply',
   complaint_reply_confirm_title: 'Send your reply?',
   complaint_reply_confirm_body:
@@ -1074,8 +1070,8 @@ export default {
   complaint_finding_UPHELD: 'Upheld',
   complaint_finding_UNCLEAR: 'Unclear',
   complaint_decided_on: 'On {{when}}',
-  complaint_withdrawn: 'Withdrawn by the co-op',
-  complaint_withdrawn_about_you: 'Withdrawn. No finding against you.',
+  complaint_withdrawn: 'By the co-op.',
+  complaint_withdrawn_about_you: 'No finding against you.',
   complaint_list_failed: 'Complaints could not be loaded',
   complaint_none: 'No complaints',
   complaint_none_body:
@@ -1187,7 +1183,6 @@ export default {
   earnings_refresh_failed: 'Could not refresh',
   earnings_some_days_missing: 'Some days of this week could not be loaded',
   earnings_some_days_missing_line: 'The total includes them.',
-  earnings_pull_to_retry: 'Pull down to try again.',
   earnings_days: 'Days',
   // A screen reader's word for the dot on a calendar day.
   earnings_day_worked: 'work',
@@ -1345,4 +1340,20 @@ export default {
   address_note_delete_body: 'No rider will see it any more.',
   characters_left_one: '{{count}} character left',
   characters_left_other: '{{count}} characters left',
+  // Spec 0092: shifts, chat and complaints.
+  shift_none_that_day: 'No shifts on this day.',
+  shift_count_one: '{{count}} shift',
+  shift_count_other: '{{count}} shifts',
+  shift_swap_open: 'Offered for a swap',
+  shift_switched_off: 'The co-op has switched shifts off',
+  shift_read_failed: 'Could not reach the co-op',
+  shift_read_failed_line: 'Try again when you have signal.',
+  chat_empty_title: 'No messages yet',
+  chat_not_about_order: 'Not about this order',
+  complaint_page_title: 'Complaint',
+  complaint_state_reply: 'Needs your reply',
+  complaint_state_open: 'With the co-op',
+  complaint_state_withdrawn: 'Withdrawn',
+  complaint_gone: 'This complaint is no longer here',
+  complaint_all: 'See all complaints',
 };

@@ -69,5 +69,6 @@ export const useShifts = (inFront: boolean = true) => {
     );
   }, [contact, shiftsOn, data]);
 
-  return { ...query, shiftsOn };
+  // Off is known only once the switch was read.
+  return { ...query, shiftsOn, shiftsOff: !!contact && !shiftsOn };
 };

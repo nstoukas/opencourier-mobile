@@ -29,3 +29,7 @@ export const coopDayAndClock = (ms: number): string =>
 /** A day, "2026-12-22", as "Τρίτη 22 Δεκ" or "Tuesday 22 Dec". */
 export const dayLabel = (date: string): string =>
   moment(date, 'YYYY-MM-DD').format('dddd D MMM');
+
+/** A day, "2026-12-22", as "22 Δεκ" or "22 Dec". */
+export const shortDayLabel = (date: string): string =>
+  moment(date, 'YYYY-MM-DD').format('D MMM');

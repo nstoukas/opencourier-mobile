@@ -1,53 +1,52 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   AppState,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
+  StyleSheet,
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import moment from 'moment';
-import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
+import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
+import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
 import { Button, ButtonType } from '@app/components/Button/Button';
+import { CallDispatchIcon } from '@app/components/CallDispatch/CallDispatch';
+import { ChatComposer } from '@app/components/ChatComposer/ChatComposer';
+import { ChatRow } from '@app/components/ChatRow/ChatRow';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { LoadingBlocks } from '@app/components/LoadingBlocks/LoadingBlocks';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
+import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import {
-  CHAT_MESSAGE_MAX_LENGTH,
-  OutgoingChat,
   useChatMessages,
   useChatQuickReplies,
   useChatSender,
 } from '@app/hooks/useChat';
 import { useConnectionStatus } from '@app/services/socket';
-import type { ChatMessage } from '@app/services/chat/chatService';
 import { markChatSeen } from '@app/services/chat/chatSeen';
 import { clearChatNotice } from '@app/services/chat/chatNotice';
 import { dropStoredOutgoing } from '@app/services/chat/chatOutgoing';
-import { formatShift } from '@app/utilities/dates';
-import { styles } from './Chat.styles';
+import { pageStyles } from '@app/styles/page';
+import { space } from '@app/styles/theme';
+import { ChatListRow, chatRows } from '@app/utilities/chatRows';
+import { orderCodeOf } from '@app/utilities/jobCard';
 
 type Props = MainScreenProp<MainScreens.Chat>;
-
-type Row =
-  | { kind: 'message'; key: string; message: ChatMessage }
-  | { kind: 'outgoing'; key: string; item: OutgoingChat };
 
 // Spec 0034 (chat), AC-12: the rider's one conversation with dispatch. Opened from a job (its messages
 // are tagged with that delivery) or from More (no tag). Presets first and typing second, so
 // help is one tap away (AC-13). Nothing here tells dispatch whether the rider read anything (AC-6).
 export const Chat = ({ navigation, route }: Props) => {
   const { t } = useTranslation();
-  const { bottom } = useSafeAreaInsets();
-  const deliveryId = route.params?.deliveryId ?? null;
-  const orderReference = route.params?.orderReference ?? null;
+  // The order it was opened from, until the rider takes it off (spec 0092, AC-11).
+  const openedFrom = route.params?.deliveryId ?? null;
+  const [takenOff, setTakenOff] = useState<string | null>(null);
+  const deliveryId = openedFrom === takenOff ? null : openedFrom;
+  const orderReference =
+    route.params?.orderReference ?? (deliveryId && orderCodeOf(deliveryId));
   const focused = useIsFocused();
   // Focus stays true while the app is in the background or the phone is locked, so the screen also
   // follows `AppState` (the app in front or not), as useDispatchState does. No TanStack focus manager
@@ -64,8 +63,7 @@ export const Chat = ({ navigation, route }: Props) => {
   });
   const quickReplies = useChatQuickReplies();
   const { outgoing, send, retry } = useChatSender();
-  const [text, setText] = useState('');
-  const listRef = useRef<FlatList<Row>>(null);
+  const listRef = useRef<FlatList<ChatListRow>>(null);
   // The height of all the rows together, and of the box they scroll in, as last laid out.
   const contentHeight = useRef(0);
   const listHeight = useRef(0);
@@ -105,237 +103,110 @@ export const Chat = ({ navigation, route }: Props) => {
     dropStoredOutgoing(messages.data);
   }, [messages.data]);
 
-  const rows = useMemo<Row[]>(() => {
-    // Matched by the id the phone gave each message, so the same message never shows twice.
-    const stored = new Set(
-      (messages.data ?? []).map(message => message.clientMessageId),
-    );
-    return [
-      ...(messages.data ?? []).map(message => ({
-        kind: 'message' as const,
-        key: message.id,
-        message,
-      })),
-      ...outgoing
-        .filter(item => !stored.has(item.clientMessageId))
-        .map(item => ({
-          kind: 'outgoing' as const,
-          key: item.clientMessageId,
-          item,
-        })),
-    ];
-  }, [messages.data, outgoing]);
+  const rows = useMemo(
+    () => chatRows(messages.data ?? [], outgoing, Date.now()),
+    [messages.data, outgoing],
+  );
+  const failed = !messages.data && messages.isError;
 
-  // ScreenSafeArea pads the bottom only on iOS, so Android adds the inset itself.
-  const composerInset = {
-    paddingBottom: Platform.OS === 'android' ? bottom : 0,
-  };
-  const canSend = text.trim().length > 0;
-
-  const onSend = () => {
-    if (send(text, deliveryId)) {
-      setText('');
-    }
-  };
-
-  const meta = (message: ChatMessage): string => {
-    const time = moment(message.createdAt).format(formatShift);
-    const order = message.orderReference ? ` · #${message.orderReference}` : '';
-    if (message.senderKind === 'DISPATCH') {
-      // Row 237 (test round F12): always the app's own word. The server's senderName is the English
-      // "Dispatch" on every dispatch message (never a person's name, spec 0034 AC-5), so a Greek chat
-      // showed it in English.
-      return `${t('translations:chat_dispatch')} · ${time}${order}`;
-    }
-    const read = message.readByDispatch
-      ? ` · ${t('translations:chat_read')}`
-      : '';
-    return `${time}${order}${read}`;
-  };
-
-  const renderRow = ({ item: row }: { item: Row }) => {
-    if (row.kind === 'outgoing') {
-      const { item } = row;
-      return (
-        <View style={styles.mineRow}>
-          <View style={[styles.mineBubble, styles.mineSending]}>
-            <Text style={styles.mineText}>{item.body}</Text>
-          </View>
-          {item.state === 'failed' ? (
-            <>
-              {/* A refusal (a 4xx) says why in the server's own words. */}
-              {item.refusal ? (
-                <Text style={styles.meta}>{item.refusal}</Text>
-              ) : null}
-              <TouchableOpacity
-                onPress={() => retry(item)}
-                accessibilityRole="button"
-                testID={`chat-retry-${item.clientMessageId}`}>
-                <Text style={styles.failed}>
-                  {t(
-                    item.tagDropped
-                      ? 'translations:chat_retry_untagged'
-                      : 'translations:chat_not_sent',
-                  )}
-                </Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <Text style={styles.meta}>{t('translations:chat_sending')}</Text>
-          )}
-        </View>
-      );
-    }
-    const { message } = row;
-    if (message.senderKind === 'SYSTEM') {
-      return (
-        <View style={styles.systemRow}>
-          <View style={styles.systemBubble}>
-            <Text style={styles.systemText}>
-              {`${moment(message.createdAt).format(formatShift)} · ${
-                message.body
-              }`}
-            </Text>
-          </View>
-        </View>
-      );
-    }
-    const mine = message.senderKind === 'COURIER';
-    return (
-      <View
-        style={mine ? styles.mineRow : styles.theirsRow}
-        testID={`chat-message-${message.id}`}>
-        <View style={mine ? styles.mineBubble : styles.theirsBubble}>
-          <Text style={mine ? styles.mineText : styles.theirsText}>
-            {message.body}
-          </Text>
-        </View>
-        <Text style={styles.meta}>{meta(message)}</Text>
-      </View>
-    );
-  };
-
-  const renderBody = () => {
-    if (messages.data) {
+  const conversation = () => {
+    // The rider's own unsent words show even when nothing could be read.
+    if (messages.data || rows.length > 0) {
       return (
         <FlatList
           ref={listRef}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
+          style={styles.fill}
+          contentContainerStyle={styles.list}
           data={rows}
           keyExtractor={row => row.key}
-          renderItem={renderRow}
+          renderItem={({ item }) => <ChatRow row={item} onRetry={retry} />}
           keyboardShouldPersistTaps="handled"
           // The rows changed height: a message came, was sent or drew.
           onContentSizeChange={(_width, height) => {
             contentHeight.current = height;
             showNewest();
           }}
-          // The box changed height: the presets appeared or the keyboard opened or closed.
+          // The box changed height: the ready answers appeared or the keyboard opened or closed.
           onLayout={event => {
             listHeight.current = event.nativeEvent.layout.height;
             showNewest();
           }}
+          ListHeaderComponent={
+            failed ? (
+              <View style={styles.failed}>
+                <StatusBox
+                  tone="yellow"
+                  icon={CloudSlashIcon}
+                  title={t('translations:chat_load_failed')}
+                />
+                <Button
+                  type={ButtonType.white}
+                  title={t('translations:removal_try_again')}
+                  onPress={() => messages.refetch()}
+                />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
-            <Text style={styles.centerText}>
-              {t('translations:chat_empty')}
-            </Text>
+            <EmptyPage
+              icon={ChatCircleIcon}
+              title={t('translations:chat_empty_title')}
+              line={t('translations:chat_empty')}
+              testID="chat-empty"
+            />
           }
         />
       );
     }
-    if (messages.isError) {
+    if (failed) {
       return (
-        <View style={styles.center}>
-          <Text style={styles.centerText}>
-            {t('translations:chat_load_failed')}
-          </Text>
-          <Button
-            type={ButtonType.gray}
-            title={t('translations:removal_try_again')}
-            onPress={() => messages.refetch()}
-          />
-        </View>
+        <EmptyPage
+          icon={CloudSlashIcon}
+          title={t('translations:chat_load_failed')}
+          button={{
+            title: t('translations:removal_try_again'),
+            onPress: () => messages.refetch(),
+          }}
+          testID="chat-failed"
+        />
       );
     }
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
-    );
+    return <LoadingBlocks />;
   };
 
   return (
-    <View style={styles.container}>
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <Text
-            style={styles.title}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}>
-            {t('translations:chat_dispatch')}
-          </Text>
-          <BackNavButton onPress={() => navigation.goBack()} />
-        </View>
-        {orderReference ? (
-          <Text style={styles.about}>
-            {t('translations:chat_about_order', {
-              order: `#${orderReference}`,
-            })}
-          </Text>
-        ) : null}
-
-        {/* Lifts the presets and the box above the keyboard, on both systems. iOS never resizes the
-            screen for the keyboard, and from Android 15 (the app targets SDK 35) apps draw edge to edge
-            and adjustResize no longer does either: the keyboard covered the box (verify run,
-            2026-11-18). It pads only by how much the keyboard overlaps it, so where Android still
-            resizes the screen it adds nothing (reasoned, not yet seen on a phone before Android 15). */}
-        <KeyboardAvoidingView style={styles.keyboardArea} behavior="padding">
-          {renderBody()}
-
-          <View style={[styles.composer, composerInset]}>
-            {(quickReplies.data?.length ?? 0) > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.presets}>
-                {quickReplies.data?.map((reply, index) => (
-                  // AC-13: one tap sends it, tagged like a typed message. The index keeps two equal
-                  // presets in the co-op's list apart.
-                  <TouchableOpacity
-                    key={`${index}-${reply}`}
-                    style={styles.preset}
-                    onPress={() => send(reply, deliveryId)}
-                    accessibilityRole="button"
-                    testID={`chat-preset-${reply}`}>
-                    <Text style={styles.presetText}>{reply}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-            <View style={styles.inputRow}>
-              <TextInput
-                style={styles.input}
-                value={text}
-                onChangeText={setText}
-                placeholder={t('translations:chat_placeholder')}
-                multiline
-                maxLength={CHAT_MESSAGE_MAX_LENGTH}
-                testID="chat-input"
-              />
-              <Button
-                type={ButtonType.black}
-                title={t('translations:chat_send')}
-                disabled={!canSend}
-                onPress={onSend}
-                style={styles.send}
-              />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </ScreenSafeArea>
-    </View>
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:chat_dispatch')}
+        onBack={() => navigation.goBack()}
+        end={<CallDispatchIcon />}
+      />
+      {/* Lifts the answers and the field above the keyboard, on both systems: from Android 15 apps draw edge to
+          edge and adjustResize no longer does it (row 114). It pads only by how much the keyboard overlaps it. */}
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
+        <View style={styles.fill}>{conversation()}</View>
+        <ChatComposer
+          answers={quickReplies.data ?? []}
+          order={orderReference && deliveryId ? `#${orderReference}` : null}
+          onDropOrder={() => setTakenOff(openedFrom)}
+          onSend={text => send(text, deliveryId)}
+        />
+      </KeyboardAvoidingView>
+    </ScreenSafeArea>
   );
 };
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  list: {
+    // Lets the empty page stand in the middle.
+    flexGrow: 1,
+    padding: space['4'],
+    gap: space['3'],
+  },
+  failed: {
+    gap: space['3'],
+  },
+});

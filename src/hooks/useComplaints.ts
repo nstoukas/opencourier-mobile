@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { useEffect } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { services } from '@app/services/service';
 import { FileComplaintInput } from '@app/services/complaintService';
+import { clearComplaintNotice } from '@app/services/complaintNotice';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 import { Complaint, ComplaintPage } from '@app/types/types';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -20,7 +21,7 @@ import { serverMessage } from './useMoveDropoffPin';
 // later, and nothing is saved to disk (`queryPersistence.ts` keeps only the keys it lists).
 
 // Pages of the complaints the rider filed and the ones about them, newest first (AC-4, AC-7).
-export const useComplaints = () =>
+const useComplaints = () =>
   useInfiniteQuery({
     queryKey: [QueryKeys.complaints],
     queryFn: ({ pageParam }) =>
@@ -28,6 +29,24 @@ export const useComplaints = () =>
     initialPageParam: 1,
     getNextPageParam: last => last.pagination?.nextPage ?? undefined,
   });
+
+// Spec 0092 (AC-17): the same list for a screen that shows it. It is read again each time the screen comes into view,
+// and the notice in the shade goes, because the rider is reading the complaints now.
+export const useComplaintsInView = (navigation: {
+  addListener: (type: 'focus', listener: () => void) => () => void;
+}) => {
+  const complaints = useComplaints();
+  const { refetch } = complaints;
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        clearComplaintNotice();
+        refetch();
+      }),
+    [navigation, refetch],
+  );
+  return complaints;
+};
 
 // The words the rider sees when a send fails: no signal, the server's own sentence for a 400, or the
 // app's sentence for the cases the app knows.
@@ -121,7 +140,11 @@ const putInList = (queryClient: QueryClient, updated: Complaint) => {
 // closed meanwhile; the list is read again either way, so the card shows what the server holds.
 // Review fix (row 83): a stored reply is shown at once and said ("Reply sent"), and a 409 that only
 // follows the rider's own stored reply (a second tap) is not reported as "Not sent".
-export const useReplyToComplaint = () => {
+// The words go to the page, or to a dialog once the rider has left it (spec 0092, AC-16).
+export const useReplyToComplaint = (
+  tellSent: (words: OutcomeWords) => void,
+  tellFailure: (words: OutcomeWords) => void,
+) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
@@ -130,10 +153,10 @@ export const useReplyToComplaint = () => {
       services.complaintService.replyToComplaint(id, text),
     onSuccess: updated => {
       putInList(queryClient, updated);
-      Alert.alert(
-        t('translations:complaint_reply_sent_title'),
-        t('translations:complaint_reply_sent_body'),
-      );
+      tellSent({
+        title: t('translations:complaint_reply_sent_title'),
+        line: t('translations:complaint_reply_sent_body'),
+      });
     },
     onError: (error, { id }) => {
       console.log('Could not send the reply', (error as Error)?.message);
@@ -144,10 +167,10 @@ export const useReplyToComplaint = () => {
       ) {
         return;
       }
-      Alert.alert(
-        t('translations:complaint_send_failed_title'),
-        failureText(error, t, 'translations:complaint_reply_conflict'),
-      );
+      tellFailure({
+        title: t('translations:complaint_send_failed_title'),
+        line: failureText(error, t, 'translations:complaint_reply_conflict'),
+      });
     },
     // Returned, so the mutation stays pending (and the Send button disabled) until the list is fresh.
     onSettled: () =>

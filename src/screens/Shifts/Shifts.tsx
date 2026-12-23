@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,24 +9,35 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from '@react-navigation/native';
+import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
+import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
+import { XCircleIcon } from 'phosphor-react-native/src/icons/XCircle';
+import { DayShift } from '@app/components/DayShift/DayShift';
+import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
+import { LoadingBlocks } from '@app/components/LoadingBlocks/LoadingBlocks';
+import { MyShift, shiftName } from '@app/components/MyShift/MyShift';
+import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
-import { Button, ButtonType } from '@app/components/Button/Button';
-import { useShifts } from '@app/hooks/useShifts';
+import { ShiftDays } from '@app/components/ShiftDays/ShiftDays';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { serverMessage } from '@app/hooks/useMoveDropoffPin';
+import { usePageBottom } from '@app/hooks/usePageBottom';
+import { useShifts } from '@app/hooks/useShifts';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
+import { showDialog } from '@app/services/dialog';
 import {
   BookingAction,
   MyShiftBooking,
   ShiftOccurrence,
+  ShiftSchedule,
   actOnBooking,
   bookShift,
 } from '@app/services/shifts/shiftsApi';
-import { QueryKeys } from '@app/utilities/queryKeys';
-import { dayLabel } from '@app/utilities/shiftDays';
-import { whenText } from '@app/localization/serverText';
-import { toAppLanguage } from '@app/localization/appLanguage';
+import { pageStyles } from '@app/styles/page';
 import { color, space, typeScale } from '@app/styles/theme';
+import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { QueryKeys } from '@app/utilities/queryKeys';
+import { firstDay, shiftsOfDay, stripDays } from '@app/utilities/shiftStrip';
 
 type Props = MainScreenProp<MainScreens.Shifts>;
 
@@ -36,279 +46,264 @@ type ShiftRequest =
   | { kind: 'book'; occurrence: ShiftOccurrence }
   | { kind: BookingAction; bookingId: string };
 
-// Spec 0027 (AC-10): the rider's shifts and the next 14 days. Every time on it is the server's Athens
-// text. It shows places per shift ("2 places left"), never who booked or how many shifts anyone has
-// (value 5). Every refusal shows the server's own sentence.
-// When a booking can last be dropped, as the rider reads it: from its ISO time, else the server's text.
-const dropUntilWords = (
-  dropUntil: string,
-  fallback: string,
-  language: string,
-): string => {
-  const ms = Date.parse(dropUntil);
-  return Number.isNaN(ms) ? fallback : whenText(ms, toAppLanguage(language));
+const Heading = ({ text }: { text: string }) => (
+  <Text style={styles.heading} accessibilityRole="header">
+    {withRoomForAccent(text)}
+  </Text>
+);
+
+// The day the rider looks at. It is settled once the schedule is first read, so booking the only free shift of a
+// day does not carry the rider to another one; it is settled again when the day has left the strip.
+const useChosenDay = (schedule: ShiftSchedule | undefined) => {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const first = useRef<string | null>(null);
+  const days = schedule ? stripDays(schedule, Date.now()) : [];
+  if (schedule && (!first.current || !days.includes(first.current))) {
+    first.current = firstDay(days, schedule, Date.now());
+  }
+  const day = chosen && days.includes(chosen) ? chosen : first.current;
+  return { days, day, setChosen };
 };
 
+// Spec 0027 (AC-10), in the new design since spec 0092: the rider's shifts and the next 14 days, one day at a
+// time. Every time on it is the server's Athens text. It shows places per shift, never who booked or how many
+// shifts anyone has (value 5). Every refusal shows the server's own sentence.
 export const ShiftsScreen = ({ navigation }: Props) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   // It polls only while in front (row 78 review).
   const isFocused = useIsFocused();
-  const { data, isFetching, isLoading, refetch } = useShifts(isFocused);
-  const [message, setMessage] = useState<string | null>(null);
+  const { data, isError, shiftsOff, refetch } = useShifts(isFocused);
+  const { days, day, setChosen } = useChosenDay(data);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [pulling, setPulling] = useState(false);
+  const bottom = usePageBottom();
+  // Two taps can come before the screen is drawn again: a ref changes at once.
+  const sending = useRef(false);
 
   const mutation = useMutation({
     mutationFn: (request: ShiftRequest) =>
       request.kind === 'book'
         ? bookShift(request.occurrence.shiftSlotId, request.occurrence.date)
         : actOnBooking(request.bookingId, request.kind),
-    onSuccess: () => setMessage(null),
     onError: error =>
-      setMessage(serverMessage(error) ?? t('translations:shift_action_failed')),
+      setRefusal(serverMessage(error) ?? t('translations:shift_action_failed')),
     // Read again either way: a refusal often means the schedule changed (a place filled, a swap taken).
+    // Returned, so the buttons stay off until the new schedule is there.
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: [QueryKeys.shifts] }),
+      queryClient
+        .invalidateQueries({ queryKey: [QueryKeys.shifts] })
+        .finally(() => {
+          sending.current = false;
+        }),
   });
+  const { isPending } = mutation;
+  const asked = isPending ? mutation.variables : undefined;
 
   const run = (request: ShiftRequest) => {
-    if (!mutation.isPending) {
+    if (!sending.current) {
+      sending.current = true;
+      setRefusal(null);
       mutation.mutate(request);
     }
   };
 
   // Dropping is the one change a rider might regret, so it asks first.
-  const confirmDrop = (booking: MyShiftBooking) =>
-    Alert.alert(
-      t('translations:shift_drop_confirm_title'),
-      t('translations:shift_drop_confirm_body', {
-        day: dayLabel(booking.date),
-        start: booking.startTime,
-        end: booking.endTime,
+  const askOf = (booking: MyShiftBooking) => (action: BookingAction) => {
+    if (action !== 'drop') {
+      run({ kind: action, bookingId: booking.id });
+      return;
+    }
+    showDialog({
+      title: t('translations:shift_drop_confirm_title'),
+      body: t('translations:shift_drop_confirm_body', {
+        shift: shiftName(booking),
       }),
-      [
-        { text: t('translations:cancel'), style: 'cancel' },
+      buttons: [
         {
           text: t('translations:shift_drop'),
-          style: 'destructive',
+          tone: 'destructive',
           onPress: () => run({ kind: 'drop', bookingId: booking.id }),
         },
+        { text: t('translations:cancel'), tone: 'cancel' },
       ],
-    );
+    });
+  };
 
-  const myBookings = data?.myBookings ?? [];
-  const offlineRecords = data?.offlineRecords ?? [];
-  const byDate = new Map<string, ShiftOccurrence[]>();
-  for (const occurrence of data?.occurrences ?? []) {
-    byDate.set(occurrence.date, [
-      ...(byDate.get(occurrence.date) ?? []),
-      occurrence,
-    ]);
-  }
+  const onPull = () => {
+    setPulling(true);
+    refetch().finally(() => setPulling(false));
+  };
 
-  return (
-    <View style={styles.container} testID="shifts-screen">
-      <ScreenSafeArea style={styles.safe}>
-        <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.goBack()} />
-          <Text style={styles.title}>{t('translations:shifts')}</Text>
-        </View>
-        {message ? (
-          <Text
-            style={styles.message}
-            accessibilityRole="alert"
-            testID="shift-message">
-            {message}
+  const mine = ({ myBookings }: ShiftSchedule) => (
+    <>
+      <Heading text={t('translations:shift_mine')} />
+      {myBookings.length === 0 ? (
+        <Text style={pageStyles.note}>
+          {t('translations:shift_none_booked')}
+        </Text>
+      ) : (
+        myBookings.map(booking => (
+          <MyShift
+            key={booking.id}
+            booking={booking}
+            busy={isPending}
+            asked={
+              asked && asked.kind !== 'book' && asked.bookingId === booking.id
+                ? asked.kind
+                : null
+            }
+            onAsk={askOf(booking)}
+          />
+        ))
+      )}
+    </>
+  );
+
+  // Spec 0049 (AC-5): going Offline during a booked shift, as the server recorded it. Shown only when there
+  // is one; it changes nothing about offers or pay.
+  const records = ({ offlineRecords = [] }: ShiftSchedule) =>
+    offlineRecords.length > 0 ? (
+      <>
+        <Heading text={t('translations:shift_offline_records')} />
+        {offlineRecords.map(record => (
+          <View key={record.id} testID={`shift-offline-${record.id}`}>
+            <Text style={pageStyles.body}>{record.sentence}</Text>
+            <Text style={pageStyles.small}>{record.noEffect}</Text>
+          </View>
+        ))}
+      </>
+    ) : null;
+
+  const calendar = (schedule: ShiftSchedule) => {
+    const onDay = (date: string) => shiftsOfDay(schedule, date, Date.now());
+    if (!day || days.every(date => onDay(date).length === 0)) {
+      return (
+        <Text style={pageStyles.note}>
+          {t('translations:shift_none_scheduled')}
+        </Text>
+      );
+    }
+    return (
+      <>
+        <ShiftDays
+          days={days}
+          countOf={date => onDay(date).length}
+          chosen={day}
+          onChoose={setChosen}
+        />
+        {onDay(day).length === 0 ? (
+          <Text style={pageStyles.note}>
+            {t('translations:shift_none_that_day')}
           </Text>
         ) : null}
-        <ScrollView
-          refreshControl={
-            <RefreshControl
-              refreshing={isFetching && !isLoading}
-              onRefresh={refetch}
+        {onDay(day).map(occurrence => (
+          <DayShift
+            key={`${occurrence.shiftSlotId}:${occurrence.date}`}
+            occurrence={occurrence}
+            busy={isPending}
+            asked={
+              asked?.kind === 'book'
+                ? asked.occurrence.shiftSlotId === occurrence.shiftSlotId &&
+                  asked.occurrence.date === occurrence.date
+                : !!asked && asked.bookingId === occurrence.openSwap?.bookingId
+            }
+            onBook={() => run({ kind: 'book', occurrence })}
+            onTake={bookingId => run({ kind: 'take', bookingId })}
+          />
+        ))}
+      </>
+    );
+  };
+
+  const body = () => {
+    // The co-op's switch, which can change while the rider looks. Nothing is read meanwhile.
+    if (shiftsOff) {
+      return (
+        <EmptyPage
+          icon={CalendarBlankIcon}
+          title={t('translations:shift_switched_off')}
+          testID="shifts-off"
+        />
+      );
+    }
+    if (data) {
+      return (
+        <>
+          {isError ? (
+            <StatusBox
+              tone="yellow"
+              icon={CloudSlashIcon}
+              title={t('translations:shift_read_failed')}
+              line={t('translations:shift_read_failed_line')}
+              testID="shifts-old"
             />
-          }>
-          <Text style={styles.section}>{t('translations:shift_mine')}</Text>
-          {myBookings.length === 0 ? (
-            <Text style={styles.muted}>
-              {t('translations:shift_none_booked')}
-            </Text>
-          ) : (
-            myBookings.map(booking => (
-              <View
-                key={booking.id}
-                style={styles.row}
-                testID={`my-shift-${booking.id}`}>
-                <Text style={styles.rowTitle}>
-                  {dayLabel(booking.date)} · {booking.startTime}–
-                  {booking.endTime}
-                </Text>
-                <Text style={styles.muted}>
-                  {booking.swapOfferedAt
-                    ? t('translations:shift_swap_offered')
-                    : t('translations:shift_drop_until', {
-                        // The deadline in the rider's language from its time, not the server's English
-                        // "18:00 today" (spec 0054, AC-3; review of 2026-11-22).
-                        until: dropUntilWords(
-                          booking.dropUntil,
-                          booking.dropUntilText,
-                          i18n.language,
-                        ),
-                      })}
-                </Text>
-                <View style={styles.actions}>
-                  <Button
-                    title={t('translations:shift_drop')}
-                    type={ButtonType.grayBGRedText}
-                    onPress={() => confirmDrop(booking)}
-                    disabled={mutation.isPending}
-                    style={styles.actionButton}
-                  />
-                  {booking.swapOfferedAt ? (
-                    <Button
-                      title={t('translations:shift_swap_withdraw')}
-                      type={ButtonType.gray}
-                      onPress={() =>
-                        run({ kind: 'swap/withdraw', bookingId: booking.id })
-                      }
-                      disabled={mutation.isPending}
-                      style={styles.actionButton}
-                    />
-                  ) : booking.slotRemoved ? null : (
-                    <Button
-                      title={t('translations:shift_swap_offer')}
-                      type={ButtonType.gray}
-                      onPress={() =>
-                        run({ kind: 'swap', bookingId: booking.id })
-                      }
-                      disabled={mutation.isPending}
-                      style={styles.actionButton}
-                    />
-                  )}
-                </View>
-              </View>
-            ))
-          )}
-
-          {/* Spec 0049 (AC-5): going Offline during a booked shift, as the server recorded it. Shown
-              only when there is one; it changes nothing about offers or pay. */}
-          {offlineRecords.length > 0 ? (
-            <>
-              <Text style={styles.section}>
-                {t('translations:shift_offline_records')}
-              </Text>
-              {offlineRecords.map(record => (
-                <View
-                  key={record.id}
-                  style={styles.row}
-                  testID={`shift-offline-${record.id}`}>
-                  <Text style={styles.rowTitle}>{record.sentence}</Text>
-                  <Text style={styles.muted}>{record.noEffect}</Text>
-                </View>
-              ))}
-            </>
           ) : null}
+          {mine(data)}
+          {records(data)}
+          <Heading text={t('translations:shift_schedule')} />
+          {calendar(data)}
+        </>
+      );
+    }
+    if (isError) {
+      return (
+        <EmptyPage
+          icon={CloudSlashIcon}
+          title={t('translations:shift_read_failed')}
+          line={t('translations:shift_read_failed_line')}
+          button={{
+            title: t('translations:removal_try_again'),
+            onPress: () => refetch(),
+          }}
+          testID="shifts-failed"
+        />
+      );
+    }
+    return <LoadingBlocks />;
+  };
 
-          <Text style={styles.section}>{t('translations:shift_schedule')}</Text>
-          {byDate.size === 0 && !isLoading ? (
-            <Text style={styles.muted}>
-              {t('translations:shift_none_scheduled')}
-            </Text>
-          ) : null}
-          {[...byDate.entries()].map(([date, occurrences]) => (
-            <View key={date} style={styles.day}>
-              <Text style={styles.dayTitle}>{dayLabel(date)}</Text>
-              {occurrences.map(occurrence => {
-                const free = occurrence.riderCap - occurrence.placesTaken;
-                return (
-                  <View
-                    key={`${occurrence.shiftSlotId}:${date}`}
-                    style={styles.row}
-                    testID={`occurrence-${occurrence.shiftSlotId}-${date}`}>
-                    <Text style={styles.rowTitle}>
-                      {occurrence.startTime}–{occurrence.endTime}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {occurrence.myBookingId
-                        ? t('translations:shift_booked')
-                        : free > 0
-                        ? t('translations:shift_places_left', { count: free })
-                        : t('translations:shift_full')}
-                    </Text>
-                    <View style={styles.actions}>
-                      {occurrence.myBookingId ? null : occurrence.openSwap ? (
-                        <Button
-                          title={t('translations:shift_swap_take')}
-                          type={ButtonType.black}
-                          onPress={() =>
-                            run({
-                              kind: 'take',
-                              bookingId: occurrence.openSwap!.bookingId,
-                            })
-                          }
-                          disabled={mutation.isPending}
-                          style={styles.actionButton}
-                        />
-                      ) : free > 0 ? (
-                        <Button
-                          title={t('translations:shift_book')}
-                          type={ButtonType.black}
-                          onPress={() => run({ kind: 'book', occurrence })}
-                          disabled={mutation.isPending}
-                          style={styles.actionButton}
-                        />
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          ))}
-        </ScrollView>
-      </ScreenSafeArea>
-    </View>
+  return (
+    <ScreenSafeArea style={pageStyles.screen}>
+      <ScreenHeader
+        title={t('translations:shifts')}
+        onBack={() => navigation.goBack()}
+      />
+      {/* Outside the scroll, so it is seen wherever the pressed button stood. */}
+      {refusal ? (
+        <View style={styles.refusal}>
+          <StatusBox
+            tone="red"
+            redWords
+            icon={XCircleIcon}
+            title={refusal}
+            announce
+            testID="shift-message"
+          />
+        </View>
+      ) : null}
+      <ScrollView
+        contentContainerStyle={[
+          pageStyles.content,
+          { paddingBottom: bottom + space['4'] },
+        ]}
+        refreshControl={
+          <RefreshControl refreshing={pulling} onRefresh={onPull} />
+        }
+        testID="shifts-screen">
+        {body()}
+      </ScrollView>
+    </ScreenSafeArea>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.background },
-  safe: { flex: 1, marginHorizontal: space['4'] },
-  navHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: space['4'],
-  },
-  // flexShrink: wraps rather than running off the screen (long Greek titles).
-  title: {
-    ...typeScale.h1,
-    color: color.foreground,
-    marginLeft: space['4'],
-    flexShrink: 1,
-  },
-  message: { color: color.destructive, marginBottom: space['3'] },
-  section: {
+  heading: {
     ...typeScale.h3,
     color: color.foreground,
-    marginTop: space['4'],
-    marginBottom: space['2'],
   },
-  day: { marginBottom: space['3'] },
-  dayTitle: {
-    fontWeight: '700',
-    color: color.foreground,
-    marginBottom: space['1'],
+  refusal: {
+    paddingHorizontal: space['4'],
+    paddingTop: space['4'],
   },
-  row: {
-    paddingVertical: space['2'],
-    borderBottomWidth: 1,
-    borderBottomColor: color.border,
-  },
-  rowTitle: {
-    fontSize: typeScale.body.fontSize,
-    fontWeight: '600',
-    color: color.foreground,
-  },
-  muted: { color: color['muted-foreground'] },
-  actions: { flexDirection: 'row', gap: space['2'], marginTop: space['2'] },
-  // Each button takes its share of the row, so its label never gets cut.
-  actionButton: { flex: 1 },
 });

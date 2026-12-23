@@ -14,6 +14,8 @@ export enum MainScreens {
   Shifts = 'Shifts',
   // Spec 0052: complaints the rider filed and the ones about them, with the reply box.
   Complaints = 'Complaints',
+  // Spec 0092: one of them, from the list.
+  ComplaintPage = 'ComplaintPage',
   // Location and notifications, once after a login (row 17, spec 0039, AC-15).
   Permissions = 'Permissions',
   // Spec 0090: the monthly statements, from Earnings.
@@ -50,6 +52,9 @@ export type MainStackParamList = {
   Tabs: undefined;
   Shifts: undefined;
   Complaints: undefined;
+  ComplaintPage: {
+    complaintId: string;
+  };
   Permissions: undefined;
   Statements: undefined;
   Licences: undefined;

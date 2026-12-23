@@ -10,10 +10,12 @@ type Props = {
   title: string;
   // Left out on a tab, which has nowhere to go back to.
   onBack?: () => void;
+  // At the other end: one icon button.
+  end?: React.ReactNode;
 };
 
 // Spec 0089 (AC-1): the top of every screen but the map: Back, the title, a line under them.
-export const ScreenHeader = ({ title, onBack }: Props) => {
+export const ScreenHeader = ({ title, onBack, end }: Props) => {
   const { t } = useTranslation();
   return (
     <View style={styles.header}>
@@ -32,6 +34,7 @@ export const ScreenHeader = ({ title, onBack }: Props) => {
         accessibilityRole="header">
         {withRoomForAccent(title)}
       </Text>
+      {end}
     </View>
   );
 };
