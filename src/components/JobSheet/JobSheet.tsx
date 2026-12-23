@@ -53,7 +53,7 @@ export const JobSheet = ({
   testID,
 }: Props) => {
   const { t } = useTranslation();
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   // Row 217: the window's current height, so the cap follows a resize.
   const { height: windowHeight } = useWindowDimensions();
   return (
@@ -67,13 +67,13 @@ export const JobSheet = ({
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
         {closesOutside ? (
           <Pressable
-            style={styles.backdrop}
+            style={[styles.backdrop, { minHeight: top }]}
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel={t('translations:close')}
           />
         ) : (
-          <View style={styles.backdrop} />
+          <View style={[styles.backdrop, { minHeight: top }]} />
         )}
         <View
           style={[
@@ -113,12 +113,14 @@ export const JobSheet = ({
 };
 
 const styles = StyleSheet.create({
+  // Dims all of the screen, the sheet's round corners included.
   fill: {
     flex: 1,
+    backgroundColor: color.overlay,
   },
+  // Never under the status bar's height, so a sheet pushed up by the keyboard stays below the clock.
   backdrop: {
     flex: 1,
-    backgroundColor: color.overlay,
   },
   sheet: {
     // Gives way to the keyboard.
