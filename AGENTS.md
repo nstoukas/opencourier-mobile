@@ -171,6 +171,10 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   Europe/Athens), never the phone's zone, and the reach comes from the server's `reachFrom`. A saved query whose answer
   changes shape needs a new key name (`earningsDelivery` became `earningsDeliveryDetail`), or a copy restored from the phone
   crashes the screen. Tell no connection from a 404 with `detailFailureOf` (`hooks/useEarnings.ts`).
+- Earnings in the new design (spec 0090): `Earnings.tsx` decides what to show, small components draw it (`PeriodPicker`, `EarningsSummary`, `ShiftJobs`,
+  `CoopWeek`). "No work" is a claim: say it only when the server's answer has that day and it is empty. A review request on a job is read by
+  `useReviewOf`, and `useAnswerRead` marks an answer read only if it was in view. `openStatement` takes `stillWanted`, so a file never opens over a job.
+- Before deleting a translation, grep the whole of `src` for it: `usedKeys.test.ts` fails on a key a screen names and a language lacks (row 337's review).
 - Anything kept per rider on the phone is cleared in two places, `logout()` in `services/Services.ts` and `endExpiredSession` in `services/session.ts`; the review marks and notice (spec 0038) were first added to only one. Tab screens stay mounted, so a screen that must refresh each time it is shown listens to `navigation.addListener('focus', …)` rather than refetching on mount (Earnings, spec 0038).
 
 - Logout ends with `queryClient.resetQueries()`, which empties the `user` query while the tabs and the main stack are still drawn, for a moment before `router.tsx` swaps to the login screens. Anything on screen then must cope with no user: read it with `user?.` or a check first, never `user!` (that threw in the old side menu and left a blank screen, row 116).
