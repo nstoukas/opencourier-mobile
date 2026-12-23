@@ -91,11 +91,13 @@ export const Earnings = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const today = coopDate(Date.now());
   const [mode, setMode] = useState<EarningsMode>('day');
-  const [date, setDate] = useState(today);
+  const [picked, setPicked] = useState(today);
 
   // A week can reach into next month (not started yet), or back into a month wholly before the
   // rider's reach: the server refuses both, so they are never asked for.
   const knownReach = savedReach();
+  // The reach moves on by a day each day: a day left on screen can fall out of it.
+  const date = knownReach && picked < knownReach ? knownReach : picked;
   const months = monthsOfPeriod(mode, date).filter(
     month =>
       month <= monthOf(today) && (!knownReach || month >= monthOf(knownReach)),
@@ -123,7 +125,7 @@ export const Earnings = ({ navigation }: Props) => {
         const now = coopDate(Date.now());
         if (now !== lastToday.current) {
           const old = lastToday.current;
-          setDate(current => (current === old ? now : current));
+          setPicked(current => (current === old ? now : current));
           lastToday.current = now;
         }
         [
@@ -228,7 +230,7 @@ export const Earnings = ({ navigation }: Props) => {
           line={of ? periodNote(of, t) : '—'}
           amount={of ? money(of.moneyCents) : '—'}
           onPress={() => {
-            setDate(day);
+            setPicked(day);
             setMode('day');
           }}
           testID={`earnings-day-${day}`}
@@ -330,7 +332,12 @@ export const Earnings = ({ navigation }: Props) => {
     const older = olderFigures();
     // A month of this week that is not here: its days are missing from the list, not from the total.
     const daysMissing =
-      mode === 'week' && queries.some(query => !query.data && query.isError);
+      mode === 'week' &&
+      // Any failure so far, also while it is being tried again, so the box does not come and go.
+      queries.some(
+        query =>
+          !query.data && (query.failureCount > 0 || query.errorUpdateCount > 0),
+      );
     const boxes =
       older || daysMissing ? (
         <View style={styles.boxes}>
@@ -413,7 +420,7 @@ export const Earnings = ({ navigation }: Props) => {
           mode={mode}
           onMode={setMode}
           date={date}
-          onDate={setDate}
+          onDate={setPicked}
           reachFrom={reachFrom}
           today={today}
         />
@@ -429,7 +436,7 @@ export const Earnings = ({ navigation }: Props) => {
           </View>
         ) : null}
         {body()}
-        {mode === 'week' && coop.data ? (
+        {mode === 'week' && loaded.length > 0 && coop.data ? (
           <CoopWeek totals={coop.data} currencyCode={merged.currencyCode} />
         ) : null}
         {notes.length > 0 ? (

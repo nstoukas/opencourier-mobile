@@ -65,7 +65,7 @@ export const openStatement = async (
     throw new Error(`Statement download answered ${status}`);
   }
   if (!stillWanted()) {
-    await ReactNativeBlobUtil.fs.unlink(response.path()).catch(() => undefined);
+    // The file stays, like an opened one: a second tap on the same statement may be writing or reading it.
     return 'left';
   }
   if (Platform.OS === 'android') {

@@ -1,10 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { CaseText } from '@app/components/CaseText/CaseText';
-import { clearReviewNotice } from '@app/services/reviewNotice';
-import { markReviewsSeen } from '@app/services/reviewSeen';
 import { ReviewRequest } from '@app/types/types';
 import { caseWords } from '@app/utilities/caseWords';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
@@ -31,20 +29,11 @@ export const ReviewBox = ({ review, withdrawing, onWithdraw }: Props) => {
   const answered = review.status === 'ANSWERED';
   const changed = review.outcome === 'CHANGED';
 
-  // Shown here the answer counts as read once the rider leaves, as on How offers and pay work. On this phone only.
-  useEffect(() => {
-    if (!answered) {
-      return;
-    }
-    clearReviewNotice();
-    return () => {
-      markReviewsSeen([review.id]).catch(() => undefined);
-    };
-  }, [answered, review.id]);
-
   return (
     <View style={styles.box} testID="earnings-review">
-      <Text style={[styles.tag, answered && changed && styles.tagGood]}>
+      <Text
+        style={[styles.tag, answered && changed && styles.tagGood]}
+        accessibilityRole="header">
         {withRoomForAccent(
           t(
             !answered

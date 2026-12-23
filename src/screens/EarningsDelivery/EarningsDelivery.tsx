@@ -32,6 +32,7 @@ import {
   useReviewOf,
   useWithdrawReviewRequest,
 } from '@app/hooks/useReviewRequests';
+import { useAnswerRead } from '@app/hooks/useAnswerRead';
 import { usePageBottom } from '@app/hooks/usePageBottom';
 import { EarningsDeliveryDetail } from '@app/types/earnings';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
@@ -118,12 +119,19 @@ const JobTop = ({
           <Text style={pageStyles.note}>{heldFromTo(job, t)}</Text>
           <Text style={pageStyles.small}>
             {[
-              t('translations:earnings_minutes', { minutes: job.minutes }),
-              job.pickupWaitSeconds === null
-                ? null
-                : t('translations:earnings_job_wait', {
-                    minutes: waitMinutes(job.pickupWaitSeconds),
-                  }),
+              // Still held: its minutes would stand still while the page is open.
+              ...(job.endLabel === 'IN_PROGRESS'
+                ? []
+                : [
+                    t('translations:earnings_minutes', {
+                      minutes: job.minutes,
+                    }),
+                    job.pickupWaitSeconds === null
+                      ? null
+                      : t('translations:earnings_job_wait', {
+                          minutes: waitMinutes(job.pickupWaitSeconds),
+                        }),
+                  ]),
               t(`translations:${endLabelKey(job)}`),
             ]
               .filter(Boolean)
@@ -163,6 +171,7 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
   const job = useEarningsDelivery(deliveryId);
   // Row 229: the rider's own review request about this delivery, if any, and its Withdraw.
   const review = useReviewOf(deliveryId);
+  const onScroll = useAnswerRead(review.data);
   const { confirmWithdraw, isPending: withdrawing } =
     useWithdrawReviewRequest();
   // Only the rider's own pull shows the spinner; background refetches and retries do not.
@@ -306,6 +315,8 @@ export const EarningsDelivery = ({ navigation, route }: Props) => {
         onBack={() => navigation.goBack()}
       />
       <ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={100}
         contentContainerStyle={[styles.page, { paddingBottom: bottom }]}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={refresh} />

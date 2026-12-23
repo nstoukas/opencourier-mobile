@@ -316,7 +316,7 @@ export default {
   statements_none: 'No statement yet',
   statements_failed: 'The statement did not open',
   statements_load_failed: 'Your statements did not load',
-  statements_open: '{{format}} statement for {{month}}',
+  statements_open: 'Statement, {{month}}, {{format}}',
   account_change_statement: 'The co-op downloaded your statement for {{month}}',
   // Spec 0051 (AC-7, AC-8, cross check 12): the account screens in Settings.
   change_password: 'Change password',
@@ -1207,8 +1207,11 @@ export default {
   statements_none_line: 'The first comes after your first full month.',
   earnings_refresh_failed: 'Could not refresh',
   earnings_some_days_missing: 'Some days of this week could not be loaded',
-  earnings_some_days_missing_line: 'The total counts them too.',
+  earnings_some_days_missing_line: 'The total includes them.',
+  earnings_pull_to_retry: 'Pull down to try again.',
   earnings_days: 'Days',
+  // A screen reader's word for the dot on a calendar day.
+  earnings_day_worked: 'work',
   earnings_shift: 'Shift {{start}} to {{end}}',
   earnings_shift_open: 'Shift from {{start}}, so far',
   earnings_order: 'Order {{code}}',

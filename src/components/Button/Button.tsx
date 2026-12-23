@@ -136,6 +136,7 @@ export const Button = ({
       // Row 138 review: a screen reader says "button" for every one.
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={isLoading ? { busy: true } : undefined}
       style={[
         styles.container,
         {

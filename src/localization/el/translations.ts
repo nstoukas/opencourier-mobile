@@ -332,7 +332,7 @@ const translations: typeof en = {
   statements_none: 'Καμία εκκαθάριση ακόμη',
   statements_failed: 'Δεν ήταν δυνατό να ανοίξει η εκκαθάριση',
   statements_load_failed: 'Οι εκκαθαρίσεις δεν φορτώθηκαν',
-  statements_open: 'Εκκαθάριση {{month}} σε {{format}}',
+  statements_open: 'Εκκαθάριση, {{month}}, {{format}}',
   account_change_statement:
     'Ο συνεταιρισμός κατέβασε την εκκαθάρισή σας: {{month}}',
   // Spec 0051 (AC-7, AC-8, cross check 12): the account screens in Settings.
@@ -1261,8 +1261,11 @@ const translations: typeof en = {
   statements_none_line: 'Η πρώτη θα έρθει μετά τον πρώτο ολόκληρο μήνα σας.',
   earnings_refresh_failed: 'Η ανανέωση απέτυχε',
   earnings_some_days_missing: 'Κάποιες ημέρες της εβδομάδας δεν φορτώθηκαν',
-  earnings_some_days_missing_line: 'Το σύνολο τις μετρά κι αυτές.',
+  earnings_some_days_missing_line: 'Το σύνολο τις περιλαμβάνει.',
+  earnings_pull_to_retry: 'Σύρετε προς τα κάτω για νέα προσπάθεια.',
   earnings_days: 'Ημέρες',
+  // A screen reader's word for the dot on a calendar day.
+  earnings_day_worked: 'εργασία',
   earnings_shift: 'Βάρδια {{start}} – {{end}}',
   earnings_shift_open: 'Βάρδια από {{start}}, μέχρι στιγμής',
   earnings_order: 'Παραγγελία {{code}}',

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
@@ -45,6 +45,8 @@ export const PeriodPicker = ({
   const { t } = useTranslation();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(monthOf(today));
+  // Another period on show: the calendar has done its work.
+  useEffect(() => setCalendarOpen(false), [mode, date]);
   const calendar = useEarningsMonth(calendarMonth, calendarOpen);
   const marked = useMemo(
     () =>
@@ -144,6 +146,7 @@ export const PeriodPicker = ({
           maxDate={today}
           onPick={picked => {
             onDate(picked);
+            // Also when it is the day already shown.
             setCalendarOpen(false);
           }}
           onMonthChange={setCalendarMonth}

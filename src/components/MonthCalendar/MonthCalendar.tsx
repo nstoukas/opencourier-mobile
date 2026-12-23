@@ -104,9 +104,12 @@ export const MonthCalendar = ({
                 disabled={!enabled}
                 onPress={() => onPick(date)}
                 accessibilityRole="button"
-                accessibilityLabel={moment(date, 'YYYY-MM-DD').format(
-                  'dddd D MMMM',
-                )}
+                accessibilityLabel={[
+                  moment(date, 'YYYY-MM-DD').format('dddd D MMMM'),
+                  marked.has(date) && t('translations:earnings_day_worked'),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
                 accessibilityState={{
                   disabled: !enabled,
                   selected: isSelected,
