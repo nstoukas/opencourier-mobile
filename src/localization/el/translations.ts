@@ -741,6 +741,7 @@ const translations: typeof en = {
   cancelled_body: '{{restaurant}}: ακυρώθηκε από {{by}}.',
   cancelled_body_unknown:
     'Μια παραγγελία που πήρατε ακυρώθηκε. Ανοίξτε την εφαρμογή για να δείτε τι να κάνετε.',
+  cancelled_by_line: 'Ακυρώθηκε από {{by}}',
   cancelled_by_restaurant: 'το κατάστημα',
   cancelled_by_customer: 'τον πελάτη',
   cancelled_by_coop: 'τον συνεταιρισμό',
@@ -748,10 +749,13 @@ const translations: typeof en = {
   cancelled_pay_recording: 'Η αμοιβή σας για αυτή την παραγγελία καταγράφεται.',
   cancelled_food_title: 'Το φαγητό',
   cancelled_food_return: 'Επιστρέψτε το στο κατάστημα {{restaurant}}.',
-  cancelled_food_none: 'Δεν το είχατε παραλάβει: μην πάτε να το πάρετε.',
+  cancelled_food_none: 'Μην πάτε να πάρετε το φαγητό.',
   cancelled_food_returned: 'Το φαγητό επιστράφηκε',
   cancelled_food_not_returned: 'Δεν μπόρεσα να το επιστρέψω',
   cancelled_note_placeholder: 'Τι έγινε με το φαγητό;',
+  // Home's notices once an answer or a drop off is taken (spec 0087).
+  food_note_sent: 'Η σημείωσή σας στάλθηκε',
+  delivered_notice: 'Παραδόθηκε',
   cancelled_note_send: 'Αποστολή',
   cancelled_back: 'Πίσω',
   cancelled_ok: 'Εντάξει',

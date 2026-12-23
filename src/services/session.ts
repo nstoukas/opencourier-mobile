@@ -11,6 +11,7 @@ import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
 import { clearDismissedNotices } from './dismissedNotices';
 import { clearDialogs } from './dialog';
+import { clearDoneNotice } from './doneNotice';
 import { clearOfferAnswerResult } from './offerAnswerResult';
 import { clearChatSeen } from './chat/chatSeen';
 import { clearChatNotice } from './chat/chatNotice';
@@ -188,6 +189,7 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   clearDismissedNotices();
   // Nor what their last answer to an offer ran into (spec 0085).
   clearOfferAnswerResult();
+  clearDoneNotice();
   // Nor a question asked of them (spec 0086).
   clearDialogs();
   // Nor what they had seen of their chat (spec 0034), its notice in the shade, or the lines

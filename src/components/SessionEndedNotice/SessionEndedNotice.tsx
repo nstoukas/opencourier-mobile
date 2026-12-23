@@ -52,7 +52,7 @@ export const SessionEndedNotice = () => {
   );
 };
 
-// The cancelled job card's full screen look (CancelledJobCard.styles.ts), scrolling the same way (row 287).
+// Full screen, and it scrolls when large letters make it taller than the phone (row 287).
 const styles = StyleSheet.create({
   screen: {
     flex: 1,

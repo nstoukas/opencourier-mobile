@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -23,6 +24,16 @@ type Props = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  // Buttons under the scrolling part, always on screen (spec 0087).
+  footer?: ReactNode;
+  // What a screen reader hears for the cross.
+  closeLabel?: string;
+  // Off while an answer is on its way: neither the cross nor Android's back does anything.
+  closeDisabled?: boolean;
+  // False for a sheet too important to lose to a brush: a tap outside does nothing.
+  closesOutside?: boolean;
+  // Android's back, when it means something other than the cross.
+  onBack?: () => void;
   testID?: string;
 };
 
@@ -34,6 +45,11 @@ export const JobSheet = ({
   title,
   onClose,
   children,
+  footer,
+  closeLabel,
+  closeDisabled = false,
+  closesOutside = true,
+  onBack,
   testID,
 }: Props) => {
   const { t } = useTranslation();
@@ -46,50 +62,67 @@ export const JobSheet = ({
       transparent
       statusBarTranslucent
       animationType="slide"
-      onRequestClose={onClose}>
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={t('translations:close')}
-      />
-      <View
-        style={[
-          styles.sheet,
-          {
-            maxHeight: windowHeight * SHEET_MAX_SHARE,
-            paddingBottom: bottom + space['4'],
-          },
-        ]}
-        testID={testID}>
-        <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
-          <TouchableOpacity
-            style={styles.close}
+      onRequestClose={closeDisabled ? undefined : onBack ?? onClose}>
+      {/* Lifts the sheet above the keyboard. */}
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
+        {closesOutside ? (
+          <Pressable
+            style={styles.backdrop}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel={t('translations:close')}>
-            <Icon icon={XIcon} />
-          </TouchableOpacity>
+            accessibilityLabel={t('translations:close')}
+          />
+        ) : (
+          <View style={styles.backdrop} />
+        )}
+        <View
+          style={[
+            styles.sheet,
+            {
+              maxHeight: windowHeight * SHEET_MAX_SHARE,
+              paddingBottom: bottom + space['4'],
+            },
+          ]}
+          testID={testID}>
+          <View style={styles.header}>
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+            <TouchableOpacity
+              style={styles.close}
+              onPress={onClose}
+              disabled={closeDisabled}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: closeDisabled }}
+              accessibilityLabel={closeLabel ?? t('translations:close')}>
+              <Icon icon={XIcon} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            // The first tap on Send presses it, rather than only closing the keyboard.
+            keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}>
-          {children}
-        </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: color.overlay,
   },
   sheet: {
+    // Gives way to the keyboard.
+    flexShrink: 1,
     backgroundColor: color.card,
     borderTopLeftRadius: radius['2xl'],
     borderTopRightRadius: radius['2xl'],
@@ -108,6 +141,11 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
     flexShrink: 1,
+  },
+  footer: {
+    gap: space['3'],
+    paddingHorizontal: space['4'],
+    paddingTop: space['3'],
   },
   content: {
     paddingHorizontal: space['4'],

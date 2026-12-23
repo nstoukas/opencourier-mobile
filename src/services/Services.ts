@@ -1,5 +1,6 @@
 import { clearDismissedNotices } from '@app/services/dismissedNotices';
 import { clearDialogs } from '@app/services/dialog';
+import { clearDoneNotice } from '@app/services/doneNotice';
 import { clearOfferAnswerResult } from '@app/services/offerAnswerResult';
 import { client } from './Client';
 import commentService, { CommentService } from './commentService';
@@ -91,6 +92,7 @@ const Services = (): Services => {
     // Nor which of Home's notices the last rider closed (spec 0084).
     clearDismissedNotices();
     clearOfferAnswerResult();
+    clearDoneNotice();
     // Nor a question asked of them (spec 0086).
     clearDialogs();
     // Nor what the last rider had seen of their chat (spec 0034, AC-12).

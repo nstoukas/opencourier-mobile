@@ -8,6 +8,11 @@ import {
   getOutboxItems,
   subscribeOutbox,
 } from '@app/services/jobStepOutbox';
+import {
+  addDonePay,
+  clearDoneNotice,
+  setDoneNotice,
+} from '@app/services/doneNotice';
 import { ConnectionStatus } from '@app/services/liveConnection';
 import { hideInProgressOrderAfterDelivery } from '@app/utilities/inProgressListFilter';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -15,6 +20,10 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 // How often the app tries again while steps wait for signal (spec 0009). A
 // constant, not a co-op setting: it decides no pay and no assignment.
 export const OUTBOX_RETRY_MS = 30 * 1000;
+
+// A "Delivered" that waited longer than this for signal says nothing on Home: it would speak of an old job
+// (spec 0087, AC-11).
+const DONE_NOTICE_MAX_WAIT_MS = 30 * 60 * 1000;
 
 // Every outbox item, kept up to date. `useSyncExternalStore` is React's hook
 // for reading a store that lives outside React: the component redraws
@@ -42,6 +51,33 @@ export const useJobStepOutbox = (
       item => item.courierId === courierId && item.state === 'waiting',
     );
 
+  // Spec 0087 (AC-11): "Delivered" on Home, then the job's own stored pay. Asked of the server now, never
+  // taken from the phone: an older answer there was made before the drop off, so without the pay.
+  const sayDelivered = useCallback(
+    (deliveryId: string) => {
+      setDoneNotice({ kind: 'delivered', deliveryId });
+      services.earningsService
+        .getDelivery(deliveryId)
+        .then(detail => {
+          // Logged out, or another rider, while it was on its way.
+          if (riderNow.current !== courierId) {
+            return;
+          }
+          queryClient.setQueryData(
+            [QueryKeys.earningsDelivery, deliveryId],
+            detail,
+          );
+          addDonePay(deliveryId, {
+            cents: detail.breakdown.totalCents,
+            currencyCode: detail.currencyCode,
+          });
+        })
+        // No amount then: Earnings has it.
+        .catch(error => console.log("Could not read the job's pay", error));
+    },
+    [courierId, queryClient],
+  );
+
   const flush = useCallback(() => {
     if (!courierId) {
       return;
@@ -56,6 +92,13 @@ export const useJobStepOutbox = (
           [QueryKeys.earningsMonth, QueryKeys.earningsDelivery].forEach(key =>
             queryClient.invalidateQueries({ queryKey: [key] }),
           );
+          if (Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS) {
+            sayDelivered(item.deliveryId);
+          }
+        }
+        if (outcome === 'sent' && item.step === 'picked_up') {
+          // On to the next job: the last one's notice has been there long enough.
+          clearDoneNotice();
         }
         // Sent or refused, the server has the last word on the list.
         queryClient.invalidateQueries({
@@ -64,7 +107,7 @@ export const useJobStepOutbox = (
       },
       () => riderNow.current,
     ).catch(error => console.log('Job step outbox: send failed', error));
-  }, [courierId, queryClient]);
+  }, [courierId, queryClient, sayDelivered]);
 
   // A new tap, or a login with steps left from before.
   useEffect(() => {

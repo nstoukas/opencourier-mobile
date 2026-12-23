@@ -18,6 +18,11 @@ import { useDispatchState } from '@app/hooks/useDispatchState';
 import { useOutboxItems } from '@app/hooks/useJobStepOutbox';
 import { useConnectionTrouble } from '@app/hooks/useConnectionTrouble';
 import { useEndedOfferNotice } from '@app/hooks/useEndedOfferNotice';
+import {
+  clearDoneNotice,
+  DoneNotice,
+  useDoneNotice,
+} from '@app/services/doneNotice';
 import { setEndedOffer } from '@app/services/offerAnswerResult';
 import { useShiftNow } from '@app/hooks/useShiftNow';
 import { openSosScreen } from '@app/hooks/useSos';
@@ -35,6 +40,8 @@ import {
 import { useSetAsideJobs } from '@app/services/setAsideJobs';
 import { UserStatus } from '@app/types/types';
 import { dispatchStopSentence } from '@app/utilities/dispatchStopSentence';
+import { formatCurrencyFromCents } from '@app/utilities/currency';
+import { orderCodeOf } from '@app/utilities/jobCard';
 import { HomeNotice, sortNotices } from '@app/utilities/homeNotices';
 import { JOB_STEP_LABEL_KEY } from '@app/utilities/jobSteps';
 import { openLocationSettings } from '@app/utilities/locationSettings';
@@ -56,6 +63,12 @@ type Input = {
   routeMissingFor: 'offer' | 'job' | null;
   // The offers (by key) and jobs (by id) on the phone, so the "offer has ended" notice goes when a new one comes.
   orderKeys: string[];
+};
+
+const DONE_TITLE_KEY: Record<DoneNotice['kind'], string> = {
+  delivered: 'translations:delivered_notice',
+  'food-returned': 'translations:cancelled_food_returned',
+  'food-note-sent': 'translations:food_note_sent',
 };
 
 // The first refused step of each delivery: the later ones were refused with it (spec 0009, AC-6).
@@ -90,6 +103,7 @@ export const useHomeNotices = ({
   const shift = useShiftNow(inFront);
   const dismissed = useDismissedNotices();
   const endedOffer = useEndedOfferNotice(orderKeys);
+  const done = useDoneNotice();
 
   const accuracy = useLatestFix()?.accuracyMetres ?? null;
   const [signalWeak, setSignalWeak] = useState(false);
@@ -245,6 +259,25 @@ export const useHomeNotices = ({
         routeMissingFor === 'job'
           ? t('translations:route_navigation_works')
           : undefined,
+    });
+  }
+
+  // Spec 0087 (AC-11, AC-12): what the rider just finished. The cross clears the store, like the next one.
+  if (done) {
+    const code = `#${orderCodeOf(done.deliveryId)}`;
+    notices.push({
+      id: `job-done-${done.kind}-${done.deliveryId}`,
+      kind: 'job-done',
+      tone: 'blue',
+      icon: CheckCircleIcon,
+      title: t(DONE_TITLE_KEY[done.kind]),
+      line: done.pay
+        ? `${code} · +${formatCurrencyFromCents(
+            done.pay.cents,
+            done.pay.currencyCode,
+          )}`
+        : code,
+      onDismiss: clearDoneNotice,
     });
   }
 

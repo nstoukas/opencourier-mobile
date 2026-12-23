@@ -1,14 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Linking,
-  Modal,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReportFullScreenCard } from '@app/services/fullScreenCards';
+import { setDoneNotice } from '@app/services/doneNotice';
 import { useReportSetAsideJob } from '@app/services/setAsideJobs';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonType } from '@app/components/Button/Button';
@@ -24,9 +18,19 @@ import {
 } from '@app/services/cancelledJobs/cancelledJobs';
 import { telUrl } from '@app/utilities/jobContact';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { PhoneOutgoingIcon } from 'phosphor-react-native/src/icons/PhoneOutgoing';
-import { styles } from './CancelledJobCard.styles';
-import { capitals } from '@app/utilities/capitals';
+import { orderCodeOf } from '@app/utilities/jobCard';
+import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
+import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
+import { EndedJobSheet } from '@app/components/EndedJobSheet/EndedJobSheet';
+import { JobSheet } from '@app/components/JobSheet/JobSheet';
+import { StatusBox } from '@app/components/StatusBox/StatusBox';
+import {
+  borderWidth,
+  color,
+  radius,
+  space,
+  typeScale,
+} from '@app/styles/theme';
 
 // The longest note the server takes (spec 0015, AC-8).
 const NOTE_MAX = 500;
@@ -39,7 +43,7 @@ type Props = {
   onShowingChange?: (showing: boolean | null) => void;
 };
 
-// Spec 0015, AC-7 and AC-8. Covers the whole screen while a cancelled job still needs the rider:
+// Specs 0015 (AC-7, AC-8) and 0087. A sheet over the map while a cancelled job still needs the rider:
 // the pay, who cancelled, and what to do with the food. After a pickup it stays until the rider
 // says what happened to the food; before a pickup, until they tap OK. Nothing about the customer.
 export const CancelledJobCard = ({
@@ -122,6 +126,10 @@ export const CancelledJobCard = ({
         outcome,
         outcome === 'NOT_RETURNED' ? note.trim() : undefined,
       );
+      setDoneNotice({
+        kind: outcome === 'RETURNED' ? 'food-returned' : 'food-note-sent',
+        deliveryId: job.id,
+      });
       await queryClient.invalidateQueries({
         queryKey: [QueryKeys.cancelledJobs],
       });
@@ -148,71 +156,83 @@ export const CancelledJobCard = ({
 
   const restaurant = job.pickupBusinessName || job.pickupName;
 
+  const sendError = errorText ? (
+    <View accessibilityLiveRegion="assertive">
+      <StatusBox tone="red" icon={WarningIcon} title={errorText} />
+    </View>
+  ) : null;
+
   // Set aside: a notice on Home, tap to open the card again. Offers, the job screen and the menu
   // stay usable on the ride back (values 4 and 32.8).
   if (later.has(job.id)) {
     return null;
   }
 
-  return (
-    // The Android back button sets the card aside, never records anything.
-    <Modal visible animationType="fade" onRequestClose={setAside}>
-      {/* "handled": with the keyboard open, the first tap on Send presses it rather than only closing
-          the keyboard. */}
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        testID="cancelled-job-card">
-        <View style={styles.banner} accessibilityRole="alert">
-          <Text style={styles.bannerTitle}>
-            {t('translations:cancelled_title')}
-          </Text>
-          <Text style={styles.bannerText}>
-            {t('translations:cancelled_body', {
-              restaurant,
-              by: cancelledByText(job.cancelledBy),
-            })}
-          </Text>
-        </View>
-
-        <Text style={styles.pay}>{cancelledPayText(job)}</Text>
-
-        <Text style={styles.instructionTitle}>
-          {capitals(t('translations:cancelled_food_title'))}
-        </Text>
-        {job.pickedUp ? (
+  // The question about the food takes the whole sheet; Back, on the phone or the button, returns to the answers.
+  if (job.pickedUp && writingNote) {
+    const back = () => setWritingNote(false);
+    return (
+      <JobSheet
+        visible
+        title={t('translations:cancelled_food_not_returned')}
+        onClose={setAside}
+        onBack={back}
+        closeLabel={t('translations:cancelled_later')}
+        closeDisabled={sending}
+        closesOutside={false}
+        testID="cancelled-job-note"
+        footer={
           <>
-            <Text style={styles.instruction}>
-              {t('translations:cancelled_food_return', { restaurant })}
-            </Text>
-            <Text style={styles.address}>{job.pickupAddress}</Text>
-          </>
-        ) : (
-          <Text style={[styles.instruction, styles.address]}>
-            {t('translations:cancelled_food_none')}
-          </Text>
-        )}
-
-        {job.pickupPhoneNumber ? (
-          <Button
-            style={styles.button}
-            type={ButtonType.white}
-            icon={PhoneOutgoingIcon}
-            iconWeight="fill"
-            title={t('translations:call_restaurant')}
-            onPress={() =>
-              Linking.openURL(telUrl(job.pickupPhoneNumber)).catch(
-                () => undefined,
-              )
-            }
-          />
-        ) : null}
-
-        {job.pickedUp && !writingNote ? (
-          <>
+            {sendError}
             <Button
-              style={styles.button}
+              title={t('translations:cancelled_note_send')}
+              disabled={sending || note.trim() === ''}
+              isLoading={sending}
+              onPress={() => recordOutcome('NOT_RETURNED')}
+            />
+            <Button
+              type={ButtonType.white}
+              title={t('translations:cancelled_back')}
+              disabled={sending}
+              onPress={back}
+            />
+          </>
+        }>
+        <View style={styles.question}>
+          <Text style={styles.strong}>
+            {t('translations:cancelled_note_placeholder')}
+          </Text>
+          <TextInput
+            style={styles.noteInput}
+            multiline
+            maxLength={NOTE_MAX}
+            value={note}
+            onChangeText={setNote}
+            accessibilityLabel={t('translations:cancelled_note_placeholder')}
+          />
+        </View>
+      </JobSheet>
+    );
+  }
+
+  return (
+    <EndedJobSheet
+      title={t('translations:cancelled_title')}
+      pay={cancelledPayText(job)}
+      lines={[
+        `${restaurant} · #${orderCodeOf(job.id)}`,
+        t('translations:cancelled_by_line', {
+          by: cancelledByText(job.cancelledBy),
+        }),
+      ]}
+      onLater={setAside}
+      busy={sending}
+      testID="cancelled-job-card"
+      footer={
+        job.pickedUp ? (
+          <>
+            {sendError}
+            <Button
               type={ButtonType.green}
               title={t('translations:cancelled_food_returned')}
               disabled={sending}
@@ -220,67 +240,78 @@ export const CancelledJobCard = ({
               onPress={() => recordOutcome('RETURNED')}
             />
             <Button
-              style={styles.button}
-              type={ButtonType.gray}
+              type={ButtonType.white}
               title={t('translations:cancelled_food_not_returned')}
               disabled={sending}
-              onPress={() => setWritingNote(true)}
+              onPress={() => {
+                setErrorText(null);
+                setWritingNote(true);
+              }}
             />
           </>
-        ) : null}
-
-        {job.pickedUp && writingNote ? (
-          <>
-            <TextInput
-              style={styles.noteInput}
-              multiline
-              maxLength={NOTE_MAX}
-              value={note}
-              onChangeText={setNote}
-              placeholder={t('translations:cancelled_note_placeholder')}
-              accessibilityLabel={t('translations:cancelled_note_placeholder')}
-            />
-            <Button
-              style={styles.button}
-              type={ButtonType.black}
-              title={t('translations:cancelled_note_send')}
-              disabled={sending || note.trim() === ''}
-              isLoading={sending}
-              onPress={() => recordOutcome('NOT_RETURNED')}
-            />
-            <Button
-              style={styles.button}
-              type={ButtonType.white}
-              title={t('translations:cancelled_back')}
-              disabled={sending}
-              onPress={() => setWritingNote(false)}
-            />
-          </>
-        ) : null}
-
-        {!job.pickedUp ? (
+        ) : (
           <Button
-            style={styles.button}
-            type={ButtonType.black}
             title={t('translations:cancelled_ok')}
             onPress={acknowledge}
           />
-        ) : null}
-
-        <Button
-          style={styles.button}
-          type={ButtonType.white}
-          title={t('translations:cancelled_later')}
-          disabled={sending}
-          onPress={setAside}
-        />
-
-        {errorText ? (
-          <Text style={styles.error} accessibilityRole="alert">
-            {errorText}
+        )
+      }>
+      {job.pickedUp ? (
+        <View>
+          <Text style={styles.muted}>
+            {t('translations:cancelled_food_title')}
           </Text>
-        ) : null}
-      </ScrollView>
-    </Modal>
+          <Text style={styles.strong}>
+            {t('translations:cancelled_food_return', { restaurant })}
+          </Text>
+          <Text style={styles.line}>{job.pickupAddress}</Text>
+        </View>
+      ) : (
+        <Text style={styles.strong}>
+          {t('translations:cancelled_food_none')}
+        </Text>
+      )}
+      {job.pickupPhoneNumber ? (
+        <Button
+          type={ButtonType.white}
+          icon={PhoneIcon}
+          title={t('translations:call_restaurant')}
+          onPress={() =>
+            Linking.openURL(telUrl(job.pickupPhoneNumber)).catch(
+              () => undefined,
+            )
+          }
+        />
+      ) : null}
+    </EndedJobSheet>
   );
 };
+
+const styles = StyleSheet.create({
+  question: {
+    paddingTop: space['4'],
+    gap: space['2'],
+  },
+  muted: {
+    ...typeScale.body,
+    color: color['muted-foreground'],
+  },
+  strong: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+  line: {
+    ...typeScale.body,
+    color: color.foreground,
+  },
+  noteInput: {
+    ...typeScale.body,
+    borderWidth: borderWidth.control,
+    borderColor: color.input,
+    borderRadius: radius.lg,
+    padding: space['3'],
+    minHeight: 96,
+    textAlignVertical: 'top',
+    color: color.foreground,
+  },
+});

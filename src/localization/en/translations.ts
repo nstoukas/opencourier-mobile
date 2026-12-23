@@ -711,6 +711,7 @@ export default {
   cancelled_body: '{{restaurant}}: cancelled by {{by}}.',
   cancelled_body_unknown:
     'A job you took was cancelled. Open the app to see what to do.',
+  cancelled_by_line: 'Cancelled by {{by}}',
   cancelled_by_restaurant: 'the restaurant',
   cancelled_by_customer: 'the customer',
   cancelled_by_coop: 'the co-op',
@@ -718,10 +719,13 @@ export default {
   cancelled_pay_recording: 'Your pay for this job is being recorded.',
   cancelled_food_title: 'The food',
   cancelled_food_return: 'Bring it back to {{restaurant}}.',
-  cancelled_food_none: 'You had not picked it up: do not collect it.',
+  cancelled_food_none: 'Do not collect the food.',
   cancelled_food_returned: 'Food returned',
   cancelled_food_not_returned: "Couldn't return it",
   cancelled_note_placeholder: 'What happened to the food?',
+  // Home's notices once an answer or a drop off is taken (spec 0087).
+  food_note_sent: 'Your note was sent',
+  delivered_notice: 'Delivered',
   cancelled_note_send: 'Send',
   cancelled_back: 'Back',
   cancelled_ok: 'OK',

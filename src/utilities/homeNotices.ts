@@ -14,6 +14,7 @@ const NOTICE_ORDER = [
   'dispatch-stops-soon',
   'weak-signal',
   'route',
+  'job-done',
   'offer-ended',
   'shift',
 ] as const;

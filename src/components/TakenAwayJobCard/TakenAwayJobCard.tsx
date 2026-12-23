@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Modal, ScrollView, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReportFullScreenCard } from '@app/services/fullScreenCards';
 import { useReportSetAsideJob } from '@app/services/setAsideJobs';
@@ -15,9 +15,10 @@ import {
 } from '@app/services/takenAwayJobs/takenAwayJobs';
 import { telUrl } from '@app/utilities/jobContact';
 import { orderCodeOf } from '@app/utilities/jobCard';
-import { PhoneOutgoingIcon } from 'phosphor-react-native/src/icons/PhoneOutgoing';
-// The cancelled job card's look (spec 0070: the same card, its own words).
-import { styles } from '@app/components/CancelledJobCard/CancelledJobCard.styles';
+import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
+import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
+import { EndedJobSheet } from '@app/components/EndedJobSheet/EndedJobSheet';
+import { color, typeScale } from '@app/styles/theme';
 
 type Props = {
   // Whether Home is the screen in front: the list polls only then.
@@ -89,7 +90,6 @@ export const TakenAwayJobCard = ({
   };
   const setAside = () => setLater(previous => new Set(previous).add(job.id));
 
-  const order = orderOf(job);
   const dispatchPhone = contact?.dispatchPhoneNumber ?? null;
 
   if (later.has(job.id)) {
@@ -97,62 +97,48 @@ export const TakenAwayJobCard = ({
   }
 
   return (
-    // The Android back button sets the card aside (AC-5).
-    <Modal visible animationType="fade" onRequestClose={setAside}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        testID="taken-away-card">
-        <View style={styles.banner} accessibilityRole="alert">
-          <Text style={styles.bannerTitle}>{takenAwayTitle(job)}</Text>
-          <Text style={styles.bannerText}>{order}</Text>
-        </View>
-
-        <Text style={styles.pay}>{takenAwayPayText(job)}</Text>
-
-        {job.pickedUp ? (
-          <Text style={styles.instruction}>
-            {t('translations:taken_away_keep_food')}
-          </Text>
-        ) : null}
-
-        {job.pickedUp && dispatchPhone ? (
-          <Button
-            style={styles.button}
-            type={ButtonType.white}
-            icon={PhoneOutgoingIcon}
-            iconWeight="fill"
-            title={t('translations:call_dispatch')}
-            onPress={() =>
-              Linking.openURL(telUrl(dispatchPhone)).catch(() => undefined)
-            }
-          />
-        ) : null}
-        {job.pickedUp && onOpenChat ? (
-          <Button
-            style={styles.button}
-            type={ButtonType.white}
-            title={t('translations:chat')}
-            onPress={() => {
-              setAside();
-              onOpenChat();
-            }}
-          />
-        ) : null}
-
+    <EndedJobSheet
+      title={takenAwayTitle(job)}
+      pay={takenAwayPayText(job)}
+      lines={[orderOf(job)]}
+      onLater={setAside}
+      testID="taken-away-card"
+      footer={
+        <Button title={t('translations:cancelled_ok')} onPress={acknowledge} />
+      }>
+      {job.pickedUp ? (
+        <Text style={styles.strong}>
+          {t('translations:taken_away_keep_food')}
+        </Text>
+      ) : null}
+      {job.pickedUp && dispatchPhone ? (
         <Button
-          style={styles.button}
-          type={ButtonType.black}
-          title={t('translations:cancelled_ok')}
-          onPress={acknowledge}
-        />
-        <Button
-          style={styles.button}
           type={ButtonType.white}
-          title={t('translations:cancelled_later')}
-          onPress={setAside}
+          icon={PhoneIcon}
+          title={t('translations:call_dispatch')}
+          onPress={() =>
+            Linking.openURL(telUrl(dispatchPhone)).catch(() => undefined)
+          }
         />
-      </ScrollView>
-    </Modal>
+      ) : null}
+      {job.pickedUp && onOpenChat ? (
+        <Button
+          type={ButtonType.white}
+          icon={ChatCircleIcon}
+          title={t('translations:chat')}
+          onPress={() => {
+            setAside();
+            onOpenChat();
+          }}
+        />
+      ) : null}
+    </EndedJobSheet>
   );
 };
+
+const styles = StyleSheet.create({
+  strong: {
+    ...typeScale.h4,
+    color: color.foreground,
+  },
+});
