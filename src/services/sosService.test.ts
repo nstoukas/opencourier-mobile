@@ -1,5 +1,5 @@
 import axios from 'axios';
-import sosService, { SOS_NOT_ACTIVE_CODE } from './sosService';
+import sosService, { SOS_NOT_ACTIVE_CODE, SosService } from './sosService';
 import { UClient } from './Client';
 
 describe('sosService (spec 0022, Courier API routes)', () => {
@@ -124,6 +124,41 @@ describe('sosService (spec 0022, Courier API routes)', () => {
 
       expect(answer).toEqual({ kind: 'none' });
     });
+  });
+
+  // Row 345 review: read as the server's, such an answer would drop an SOS the
+  // co-op never got.
+  describe.each<[string, (service: SosService) => Promise<unknown>]>([
+    ['start', s => s.start({ clientId: 'client-1', tapAgeMs: 0 })],
+    ['end', s => s.end('inc-1', 'safe', 0)],
+  ])('%s answered with a 200', (_name, request) => {
+    it.each<[string, unknown]>([
+      ["a login page's HTML", '<html><body>Log in</body></html>'],
+      ['an empty body', ''],
+      ['no result', {}],
+      ['a null result', { result: null }],
+      ['a result without an id', { result: { state: 'ACTIVE' } }],
+      ['an id that is not a string', { result: { id: 7, state: 'ACTIVE' } }],
+      ['a result without a state', { result: { id: 'inc-1' } }],
+      ['an unknown state', { result: { id: 'inc-1', state: 'PENDING' } }],
+    ])('that holds %s: no answer', async (_what, data) => {
+      mockClient.post.mockResolvedValueOnce({ data });
+
+      expect(await request(sosService(mockClient))).toEqual({ kind: 'none' });
+    });
+
+    it.each(['ACTIVE', 'AWAITING_CLOSE', 'CLOSED'])(
+      'that holds an incident in state %s: taken',
+      async state => {
+        const result = { id: 'inc-1', state };
+        mockClient.post.mockResolvedValueOnce({ data: { result } });
+
+        expect(await request(sosService(mockClient))).toEqual({
+          kind: 'ok',
+          result,
+        });
+      },
+    );
   });
 
   describe('sendPoints', () => {

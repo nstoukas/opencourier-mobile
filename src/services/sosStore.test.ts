@@ -4,6 +4,7 @@ import {
   SosPoint,
   addSosPoint,
   clearSos,
+  clearSosUnlessWaiting,
   dropSentSosPoints,
   dropSosDelivery,
   endSos,
@@ -574,6 +575,121 @@ describe('sosStore (spec 0022, AC-5, AC-12)', () => {
       await dropSentSosPoints('rider-1', 'client-1', [p2]);
 
       expect((await loadSosRecord('rider-1'))?.points).toEqual([p1, p3]);
+    });
+  });
+
+  // Row 345: the co-op may have closed the SOS without the phone knowing, so
+  // the hold is kept until the server has judged it.
+  describe('a hold made again while the SOS is shared (row 345)', () => {
+    const RIDER = 'rider-1';
+    const again = { clientId: 'c2', heldAt: 2000, deliveryId: 'del-2' };
+    const at = (takenAt: number): SosPoint => ({
+      latitude: 39,
+      longitude: 22,
+      takenAt,
+    });
+    const taken = async () =>
+      (await loadSosRecord(RIDER))?.points.map(point => point.takenAt);
+
+    beforeEach(async () => {
+      await startSos(RIDER, {
+        clientId: 'c1',
+        heldAt: 1000,
+        deliveryId: 'del-1',
+      });
+      await markSosStarted(RIDER, 'c1', 'inc-1');
+      for (const time of [1500, 2000, 2500]) {
+        await addSosPoint(RIDER, at(time));
+      }
+      await startSos(RIDER, again);
+    });
+
+    it('is kept on the shared SOS, also over an app restart, and the last hold wins', async () => {
+      resetSosStoreForTests();
+      expect(await loadSosRecords(RIDER)).toHaveLength(1);
+      expect(await loadSosRecord(RIDER)).toMatchObject({
+        clientId: 'c1',
+        incidentId: 'inc-1',
+        again,
+      });
+
+      await startSos(RIDER, { clientId: 'c3', heldAt: 3000 });
+      expect((await loadSosRecord(RIDER))?.again?.clientId).toBe('c3');
+    });
+
+    it('answered with the same incident: only the hold goes', async () => {
+      await markSosStarted(RIDER, 'c1', 'inc-1', 'c2');
+      expect((await loadSosRecord(RIDER))?.again).toBeUndefined();
+      expect(await taken()).toEqual([1500, 2000, 2500]);
+    });
+
+    it('answered with a new incident: goes on as that one, with the positions since the hold', async () => {
+      await markSosStarted(RIDER, 'c1', 'inc-2', 'c2');
+      const record = await loadSosRecord(RIDER);
+      expect(record?.incidentId).toBe('inc-2');
+      expect(record?.again).toBeUndefined();
+      expect(await taken()).toEqual([2000, 2500]);
+    });
+
+    it('an answer to an older hold does not take the newer one away', async () => {
+      await startSos(RIDER, { clientId: 'c3', heldAt: 3000 });
+      await markSosStarted(RIDER, 'c1', 'inc-2', 'c2');
+      expect((await loadSosRecord(RIDER))?.again?.clientId).toBe('c3');
+    });
+
+    it('dropSosDelivery takes the job from the hold it names only', async () => {
+      await dropSosDelivery(RIDER, 'c1', 'c2');
+      let record = await loadSosRecord(RIDER);
+      expect(record?.again?.clientId).toBe('c2');
+      expect(record?.again?.deliveryId).toBeUndefined();
+      expect(record?.deliveryId).toBe('del-1');
+
+      await startSos(RIDER, { ...again, clientId: 'c3' });
+      await dropSosDelivery(RIDER, 'c1', 'c2');
+      record = await loadSosRecord(RIDER);
+      expect(record?.again?.deliveryId).toBe('del-2');
+    });
+
+    it('clearSosUnlessWaiting keeps an SOS held again or ended, and clears one with neither', async () => {
+      await clearSosUnlessWaiting(RIDER, 'c1');
+      expect(await loadSosRecords(RIDER)).toHaveLength(1);
+
+      await markSosStarted(RIDER, 'c1', 'inc-1', 'c2');
+      await endSos(RIDER, { kind: 'safe', tappedAt: 4000 });
+      await clearSosUnlessWaiting(RIDER, 'c1');
+      expect(await loadSosRecords(RIDER)).toHaveLength(1);
+
+      await startSos(RIDER, { clientId: 'c-next', heldAt: 5000 });
+      await clearSosUnlessWaiting(RIDER, 'c-next');
+      expect(
+        (await loadSosRecords(RIDER)).map(record => record.clientId),
+      ).toEqual(['c1']);
+    });
+
+    it('clearSosUnlessWaiting calls its third argument once when the record goes, and never otherwise', async () => {
+      const onGoing = jest.fn();
+      // Held again: stays.
+      await clearSosUnlessWaiting(RIDER, 'c1', onGoing);
+      // Ended: stays.
+      await markSosStarted(RIDER, 'c1', 'inc-1', 'c2');
+      await endSos(RIDER, { kind: 'safe', tappedAt: 4000 });
+      await clearSosUnlessWaiting(RIDER, 'c1', onGoing);
+      // No such record, no such rider.
+      await clearSosUnlessWaiting(RIDER, 'c-unknown', onGoing);
+      await clearSosUnlessWaiting('rider-2', 'c1', onGoing);
+      expect(onGoing).not.toHaveBeenCalled();
+
+      await startSos(RIDER, { clientId: 'c-next', heldAt: 5000 });
+      await clearSosUnlessWaiting(RIDER, 'c-next', onGoing);
+      expect(onGoing).toHaveBeenCalledTimes(1);
+      await clearSosUnlessWaiting(RIDER, 'c-next', onGoing);
+      expect(onGoing).toHaveBeenCalledTimes(1);
+    });
+
+    it('is kept at logout, without the positions', async () => {
+      await stopSosForLogout(RIDER);
+      expect((await loadSosRecord(RIDER))?.again).toEqual(again);
+      expect(await taken()).toEqual([]);
     });
   });
 });

@@ -28,8 +28,10 @@ import {
   startSos,
   subscribeSos,
   getSosRecord,
+  stopSosForLogout,
 } from './sosStore';
 import { getSosClosedByCoop, setSosClosedByCoop } from './sosClosed';
+import * as sosClosedModule from './sosClosed';
 
 const incident = (
   id: string,
@@ -377,7 +379,7 @@ describe('sosSender (spec 0022, AC-4, AC-5, AC-6)', () => {
       expect(record?.points).toEqual([]);
     });
 
-    it('clears record and returns endedByCoop on 409 SOS_NOT_ACTIVE or 404 with no end waiting', async () => {
+    it('clears record and returns endedByCoop on 409 SOS_NOT_ACTIVE with no end waiting, once the server says CLOSED', async () => {
       await startSos(courierId, { clientId: 'c1', heldAt: 1000 });
       await addSosPoint(courierId, {
         latitude: 39.1,
@@ -399,11 +401,32 @@ describe('sosSender (spec 0022, AC-4, AC-5, AC-6)', () => {
         httpStatus: 409,
         code: SOS_NOT_ACTIVE_CODE,
       });
+      mockApi.getState.mockResolvedValueOnce({ kind: 'ok', result: 'CLOSED' });
 
       const outcome = await sendSos(courierId, mockApi, () => courierId);
 
       expect(outcome).toBe('endedByCoop');
+      expect(mockApi.getState).toHaveBeenCalledWith('inc-1');
       expect(await loadSosRecord(courierId)).toBeUndefined();
+    });
+
+    it('keeps record and points, and says nothing, on 404 with no end waiting', async () => {
+      await startSos(courierId, { clientId: 'c1', heldAt: 1000 });
+      await markSosStarted(courierId, 'c1', 'inc-1');
+      await addSosPoint(courierId, {
+        latitude: 39.1,
+        longitude: 22.1,
+        takenAt: 1200,
+      });
+      mockApi.sendPoints.mockResolvedValueOnce({
+        kind: 'error',
+        httpStatus: 404,
+      });
+
+      const outcome = await sendSos(courierId, mockApi, () => courierId);
+
+      expect(outcome).toBe('retry');
+      expect((await loadSosRecord(courierId))?.points).toHaveLength(1);
     });
 
     it('drops waiting points and still sends end when 409 SOS_NOT_ACTIVE occurs with an end waiting', async () => {
@@ -877,24 +900,30 @@ describe('sosSender: closed by the co-op (spec 0093, AC-6)', () => {
     expect(markWhenGone).toEqual([true]);
   });
 
-  it.each([
-    [409, SOS_NOT_ACTIVE_CODE],
-    [404, undefined],
-  ])(
-    'points refused with %d: marked before the SOS goes',
-    async (httpStatus, code) => {
-      await markSosStarted(rider, 'c1', 'inc-1');
-      await addSosPoint(rider, point);
-      api.sendPoints.mockResolvedValue({
-        kind: 'error',
-        httpStatus,
-        code,
-      } as any);
+  it('points refused with 409 and the server says CLOSED: marked before the SOS goes', async () => {
+    await markSosStarted(rider, 'c1', 'inc-1');
+    await addSosPoint(rider, point);
+    api.sendPoints.mockResolvedValue({
+      kind: 'error',
+      httpStatus: 409,
+      code: SOS_NOT_ACTIVE_CODE,
+    });
+    api.getState.mockResolvedValue({ kind: 'ok', result: 'CLOSED' });
 
-      expect(await send()).toBe('endedByCoop');
-      expect(markWhenGone).toEqual([true]);
-    },
-  );
+    expect(await send()).toBe('endedByCoop');
+    expect(markWhenGone).toEqual([true]);
+  });
+
+  it('points refused with 404: never marked, and the SOS does not go', async () => {
+    await markSosStarted(rider, 'c1', 'inc-1');
+    await addSosPoint(rider, point);
+    api.sendPoints.mockResolvedValue({ kind: 'error', httpStatus: 404 });
+
+    expect(await send()).toBe('retry');
+    expect(markWhenGone).toEqual([]);
+    expect(getSosClosedByCoop()).toBe(false);
+    expect((await loadSosRecord(rider))?.points).toEqual([point]);
+  });
 
   it("the rider's own end is never marked, also when the co-op had closed it", async () => {
     await markSosStarted(rider, 'c1', 'inc-1');
@@ -1168,4 +1197,658 @@ describe('sosSender: asking how the SOS stands (row 341)', () => {
       expect(getSosClosedByCoop()).toBe(false);
     },
   );
+});
+
+// Row 345. A small server that follows the backend's own rules (`SosService`, `startOrReturn`), so a test
+// says what the rider and the co-op did and checks what the server ended up with.
+type FakeIncident = {
+  id: string;
+  clientId: string;
+  deliveryId: string | null;
+  state: SosIncident['state'];
+  end?: 'safe' | 'falseAlarm';
+  // When each stored position was taken, by the phone's clock.
+  points: number[];
+};
+type Request = 'start' | 'points' | 'state' | 'end';
+
+const fakeServer = (now: () => number) => {
+  const incidents: FakeIncident[] = [];
+  // Every request that reached the server, in order.
+  const log: string[] = [];
+  // The jobs that are this rider's.
+  const jobs = new Set<string>();
+  // What happens while the next request of a kind is on its way: after the server handled it, before the
+  // phone hears the answer.
+  const whileInFlight: Partial<Record<Request, () => Promise<unknown>>> = {};
+  // Answers used in place of the next one of a kind. The server has still done its part.
+  const nextAnswer: Partial<Record<Request, SosAnswer<never>>> = {};
+
+  const handle = async <T>(
+    kind: Request,
+    entry: string,
+    answer: SosAnswer<T>,
+  ): Promise<SosAnswer<T>> => {
+    log.push(entry);
+    const meanwhile = whileInFlight[kind];
+    const instead = nextAnswer[kind];
+    delete whileInFlight[kind];
+    delete nextAnswer[kind];
+    await meanwhile?.();
+    return instead ?? answer;
+  };
+  const refuse = (httpStatus: number, code?: string): SosAnswer<never> => ({
+    kind: 'error',
+    httpStatus,
+    code,
+  });
+  const byId = (id: string) => incidents.find(one => one.id === id);
+  const show = (one: FakeIncident) => incident(one.id, one.state);
+
+  const startOrReturn = (
+    clientId: string,
+    deliveryId?: string,
+  ): SosAnswer<SosIncident> => {
+    if (deliveryId && !jobs.has(deliveryId)) {
+      return refuse(404);
+    }
+    const known =
+      incidents.find(one => one.clientId === clientId) ??
+      incidents.find(one => one.state === 'ACTIVE');
+    if (known) {
+      return show(known);
+    }
+    const made: FakeIncident = {
+      id: `inc-${incidents.length + 1}`,
+      clientId,
+      deliveryId: deliveryId ?? null,
+      state: 'ACTIVE',
+      points: [],
+    };
+    incidents.push(made);
+    return show(made);
+  };
+
+  const api: SosService = {
+    start: async ({ clientId, deliveryId }) =>
+      handle('start', `start ${clientId}`, startOrReturn(clientId, deliveryId)),
+    getActive: async () => null,
+    getState: async id => {
+      const one = byId(id);
+      return handle<SosIncident['state']>(
+        'state',
+        `state ${id}`,
+        one ? { kind: 'ok', result: one.state } : refuse(404),
+      );
+    },
+    sendPoints: async (id, points) => {
+      const one = byId(id);
+      if (one?.state === 'ACTIVE') {
+        one.points.push(...points.map(point => now() - point.ageMs));
+      }
+      return handle<{ accepted: number }>(
+        'points',
+        `points ${id}`,
+        !one
+          ? refuse(404)
+          : one.state === 'ACTIVE'
+          ? { kind: 'ok', result: { accepted: points.length } }
+          : refuse(409, SOS_NOT_ACTIVE_CODE),
+      );
+    },
+    end: async (id, kind) => {
+      const one = byId(id);
+      if (one?.state === 'ACTIVE') {
+        one.state = 'AWAITING_CLOSE';
+        one.end = kind;
+      }
+      return handle(
+        'end',
+        `end ${id}`,
+        !one
+          ? refuse(404)
+          : one.state === 'CLOSED'
+          ? refuse(409, 'SOS_CLOSED')
+          : show(one),
+      );
+    },
+  };
+
+  return {
+    api,
+    incidents,
+    log,
+    jobs,
+    whileInFlight,
+    nextAnswer,
+    // The co-op closes it, or the rider ends it on another phone.
+    becomes: (id: string, state: 'AWAITING_CLOSE' | 'CLOSED') => {
+      byId(id)!.state = state;
+    },
+  };
+};
+
+describe('sosSender: who ended the SOS, and a hold made again (row 345)', () => {
+  const rider = 'rider-1';
+  let time: number;
+  let server: ReturnType<typeof fakeServer>;
+
+  beforeEach(async () => {
+    resetSosStoreForTests();
+    resetSosSenderForTests();
+    await AsyncStorage.clear();
+    setSosClosedByCoop(false);
+    time = 100_000;
+    server = fakeServer(() => time);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    setSosClosedByCoop(false);
+  });
+
+  const send = () =>
+    sendSos(
+      rider,
+      server.api,
+      () => rider,
+      () => time,
+    );
+  // Each of these happens one second after the last, and gives its moment back.
+  const tick = () => (time += 1000);
+  const hold = async (clientId: string, deliveryId?: string) => {
+    const heldAt = tick();
+    await startSos(rider, { clientId, heldAt, deliveryId });
+    return heldAt;
+  };
+  const position = async () => {
+    const takenAt = tick();
+    await addSosPoint(rider, { latitude: 39.36, longitude: 22.94, takenAt });
+    return takenAt;
+  };
+  const safe = () => endSos(rider, { kind: 'safe', tappedAt: tick() });
+
+  // The SOS c1 is inc-1 at the server, and the phone knows.
+  const shared = async () => {
+    await hold('c1');
+    await send();
+    expect(server.incidents).toHaveLength(1);
+    server.log.length = 0;
+  };
+  const waiting = async () =>
+    (await loadSosRecord(rider))?.points.map(point => point.takenAt);
+  const nothingSaid = () => {
+    expect(getSosClosedByCoop()).toBe(false);
+    expect(getLastSosOutcome()).not.toBe('endedByCoop');
+  };
+  // The phone shares inc-2, which has these positions and no others.
+  const goesOnAsTheNewOne = async (clientId: string, points: number[]) => {
+    expect(server.incidents.map(one => one.id)).toEqual(['inc-1', 'inc-2']);
+    expect(server.incidents[1]).toMatchObject({
+      clientId,
+      state: 'ACTIVE',
+      points,
+    });
+    const records = await loadSosRecords(rider);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ incidentId: 'inc-2', points: [] });
+    expect(records[0].again).toBeUndefined();
+    expect(records[0].end).toBeUndefined();
+    nothingSaid();
+  };
+
+  // The three places where the phone hears that the SOS is over. Each leaves the phone one round away.
+  const PLACES: [string, Request, () => Promise<void>][] = [
+    [
+      'positions refused with 409',
+      'points',
+      async () => {
+        await shared();
+        await position();
+      },
+    ],
+    [
+      'a start sent a second time',
+      'start',
+      async () => {
+        await hold('c1');
+        server.nextAnswer.start = { kind: 'none' };
+        expect(await send()).toBe('noSignal');
+        server.log.length = 0;
+      },
+    ],
+    [
+      'the question with the location off',
+      'state',
+      async () => {
+        await shared();
+        tick();
+        time += 30_000;
+      },
+    ],
+  ];
+
+  describe.each(PLACES)('%s', (_name, request, reach) => {
+    it('CLOSED: said to be the co-op, and the SOS goes (R1)', async () => {
+      await reach();
+      server.becomes('inc-1', 'CLOSED');
+
+      expect(await send()).toBe('endedByCoop');
+      expect(getSosClosedByCoop()).toBe(true);
+      expect(await loadSosRecords(rider)).toEqual([]);
+    });
+
+    it('AWAITING_CLOSE: the SOS just goes, never marked on the way (R2)', async () => {
+      await reach();
+      server.becomes('inc-1', 'AWAITING_CLOSE');
+      const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+
+      expect(await send()).toBe('ended');
+      expect(mark).not.toHaveBeenCalledWith(true);
+      nothingSaid();
+      expect(await loadSosRecords(rider)).toEqual([]);
+      expect(server.incidents).toHaveLength(1);
+    });
+
+    describe.each(['CLOSED', 'AWAITING_CLOSE'] as const)(
+      'over (%s), and meanwhile in flight',
+      state => {
+        it('a hold: a new incident, with the positions since (R5)', async () => {
+          await reach();
+          server.becomes('inc-1', state);
+          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+          let since = 0;
+          server.whileInFlight[request] = async () => {
+            await position();
+            await hold('c2');
+            since = await position();
+          };
+
+          await send();
+          await send();
+
+          expect(mark).not.toHaveBeenCalledWith(true);
+          await goesOnAsTheNewOne('c2', [since]);
+        });
+
+        it('a hold with the location off: a new incident (R5)', async () => {
+          await reach();
+          server.becomes('inc-1', state);
+          server.whileInFlight[request] = () => hold('c2');
+          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+
+          await send();
+          await send();
+
+          expect(mark).not.toHaveBeenCalledWith(true);
+          await goesOnAsTheNewOne('c2', []);
+        });
+
+        it('"I\'m safe": never shown as closed by the co-op (R7)', async () => {
+          await reach();
+          server.becomes('inc-1', state);
+          server.whileInFlight[request] = safe;
+          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+
+          expect(await send()).toBe('ended');
+          expect(mark).not.toHaveBeenCalledWith(true);
+          nothingSaid();
+          expect(await loadSosRecords(rider)).toEqual([]);
+          expect(server.incidents).toHaveLength(1);
+        });
+
+        it('a hold, then "I\'m safe": the new SOS is made and ended (R7)', async () => {
+          await reach();
+          server.becomes('inc-1', state);
+          server.whileInFlight[request] = async () => {
+            await hold('c2');
+            await safe();
+          };
+          const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+
+          await send();
+          await send();
+
+          expect(mark).not.toHaveBeenCalledWith(true);
+          expect(server.incidents).toHaveLength(2);
+          expect(server.incidents[1]).toMatchObject({
+            clientId: 'c2',
+            state: 'AWAITING_CLOSE',
+            end: 'safe',
+          });
+          expect(await loadSosRecords(rider)).toEqual([]);
+          nothingSaid();
+        });
+
+        // The tap's write is only queued when the answer arrives: it lands in the
+        // store before the removal does, so the mark must be decided there.
+        it.each<[string, () => Promise<unknown>]>([
+          ['"I\'m safe"', () => safe()],
+          ['a hold', () => hold('c2')],
+        ])(
+          '%s still being stored as the answer arrives: never marked (R7)',
+          async (_what, tap) => {
+            await reach();
+            server.becomes('inc-1', state);
+            let stored: Promise<unknown> | undefined;
+            server.whileInFlight[request] = async () => {
+              // The tap's save takes a while, as a slow phone's would.
+              const setItem = AsyncStorage.setItem as jest.Mock;
+              const save = setItem.getMockImplementation()!;
+              setItem.mockImplementationOnce(async (...args) => {
+                await new Promise(resolve => setTimeout(resolve, 20));
+                return save(...args);
+              });
+              stored = tap();
+            };
+            const mark = jest.spyOn(sosClosedModule, 'setSosClosedByCoop');
+
+            await send();
+            await stored;
+
+            expect(stored).toBeDefined();
+            expect(mark).not.toHaveBeenCalledWith(true);
+          },
+        );
+      },
+    );
+  });
+
+  describe('positions refused with 409, and no word that it is over (R3)', () => {
+    it.each<[string, SosAnswer<never>]>([
+      ['no answer', { kind: 'none' }],
+      ['a 404', { kind: 'error', httpStatus: 404 }],
+      ['a 500', { kind: 'error', httpStatus: 500 }],
+    ])(
+      '%s to the question: all stays, and a later round settles it',
+      async (_name, answer) => {
+        await shared();
+        const taken = await position();
+        server.becomes('inc-1', 'CLOSED');
+        server.nextAnswer.state = answer;
+
+        await send();
+        expect(server.log).toEqual(['points inc-1', 'state inc-1']);
+        nothingSaid();
+        expect(await waiting()).toEqual([taken]);
+
+        expect(await send()).toBe('endedByCoop');
+        expect(await loadSosRecords(rider)).toEqual([]);
+      },
+    );
+
+    it('ACTIVE to the question: all stays, and the positions go next round', async () => {
+      await shared();
+      const taken = await position();
+      server.incidents[0].points = [];
+      server.nextAnswer.points = {
+        kind: 'error',
+        httpStatus: 409,
+        code: SOS_NOT_ACTIVE_CODE,
+      };
+
+      const outcome = await send();
+      expect(['retry', 'idle', 'noSignal']).toContain(outcome);
+      expect(server.log).toEqual(['points inc-1', 'state inc-1']);
+      nothingSaid();
+      expect(await waiting()).toEqual([taken]);
+
+      await send();
+      expect(await waiting()).toEqual([]);
+      nothingSaid();
+    });
+  });
+
+  describe('positions refused with 404 (R4)', () => {
+    it('is not the server saying closed: the SOS and the positions stay, round after round', async () => {
+      await shared();
+      const taken = await position();
+      for (let i = 0; i < 3; i++) {
+        server.nextAnswer.points = { kind: 'error', httpStatus: 404 };
+        await send();
+        nothingSaid();
+        expect(await waiting()).toEqual([taken]);
+      }
+    });
+
+    it('with the rider\'s own "I\'m safe" waiting, the end is still sent', async () => {
+      await shared();
+      await position();
+      await safe();
+      server.nextAnswer.points = { kind: 'error', httpStatus: 404 };
+
+      expect(await send()).toBe('ended');
+      expect(server.incidents[0].end).toBe('safe');
+      expect(await loadSosRecords(rider)).toEqual([]);
+      nothingSaid();
+    });
+  });
+
+  describe('a hold made again after the first SOS ended, unheard by the phone (R5)', () => {
+    beforeEach(async () => {
+      await shared();
+      await position();
+      server.becomes('inc-1', 'CLOSED');
+    });
+
+    it('is a new incident, with the positions since that hold and not older ones', async () => {
+      const heldAt = await hold('c2');
+      // A fix of the very moment of the hold belongs to the new SOS.
+      await addSosPoint(rider, {
+        latitude: 39.36,
+        longitude: 22.94,
+        takenAt: heldAt,
+      });
+      const after = await position();
+
+      await send();
+
+      await goesOnAsTheNewOne('c2', [heldAt, after]);
+      // The old one is not asked for or sent to first.
+      expect(server.log).toEqual(['start c2', 'points inc-2']);
+    });
+
+    it('is sent again when its start got no answer, and makes one incident', async () => {
+      await hold('c2');
+      const after = await position();
+      server.nextAnswer.start = { kind: 'none' };
+
+      expect(await send()).toBe('noSignal');
+      nothingSaid();
+      await send();
+
+      expect(server.log.filter(one => one === 'start c2')).toHaveLength(2);
+      await goesOnAsTheNewOne('c2', [after]);
+    });
+
+    it('is sent again without its job when the job is refused', async () => {
+      await hold('c2', 'not-mine');
+      const after = await position();
+
+      await send();
+
+      expect(server.incidents[1].deliveryId).toBeNull();
+      await goesOnAsTheNewOne('c2', [after]);
+    });
+
+    it('carries its job to the new incident', async () => {
+      server.jobs.add('del-2');
+      await hold('c2', 'del-2');
+
+      await send();
+
+      expect(server.incidents[1].deliveryId).toBe('del-2');
+      await goesOnAsTheNewOne('c2', []);
+    });
+
+    it('a third hold while the second is in flight: the phone goes on with the new incident', async () => {
+      await hold('c2');
+      let since = 0;
+      server.whileInFlight.start = async () => {
+        await hold('c3');
+        since = await position();
+      };
+
+      await send();
+      await send();
+
+      await goesOnAsTheNewOne('c2', [since]);
+    });
+
+    it("a third hold after the second one's new SOS was closed too is a third incident", async () => {
+      await hold('c2');
+      await send();
+      server.becomes('inc-2', 'CLOSED');
+      await hold('c3');
+      const since = await position();
+
+      await send();
+
+      expect(server.incidents).toHaveLength(3);
+      expect(server.incidents[2]).toMatchObject({
+        clientId: 'c3',
+        state: 'ACTIVE',
+        points: [since],
+      });
+      expect(await loadSosRecord(rider)).toMatchObject({ incidentId: 'inc-3' });
+      nothingSaid();
+    });
+
+    it('a third hold keeps the positions taken since the second', async () => {
+      await hold('c2');
+      const between = await position();
+      server.nextAnswer.start = { kind: 'none' };
+      await send(); // inc-2 exists, the phone has not heard
+      await hold('c3');
+      const after = await position();
+
+      await send();
+
+      await goesOnAsTheNewOne('c2', [between, after]);
+    });
+
+    it('survives a logout and an app restart', async () => {
+      await hold('c2');
+      await stopSosForLogout(rider);
+      resetSosStoreForTests();
+      resetSosSenderForTests();
+
+      await send();
+
+      await goesOnAsTheNewOne('c2', []);
+    });
+
+    it('survives a logout while its start is in flight', async () => {
+      await hold('c2');
+      let loggedIn: string | undefined = rider;
+      server.whileInFlight.start = async () => {
+        loggedIn = undefined;
+        await stopSosForLogout(rider);
+      };
+      await sendSos(
+        rider,
+        server.api,
+        () => loggedIn,
+        () => time,
+      );
+
+      await send();
+
+      await goesOnAsTheNewOne('c2', []);
+    });
+
+    it('a new SOS closed in its turn is said, once the rider has not held again', async () => {
+      await hold('c2');
+      server.nextAnswer.start = { kind: 'none' };
+      await send();
+      server.becomes('inc-2', 'CLOSED');
+
+      expect(await send()).toBe('endedByCoop');
+      expect(await loadSosRecords(rider)).toEqual([]);
+      expect(server.incidents).toHaveLength(2);
+    });
+
+    it('made at the very moment the closed SOS goes away is not lost: a new incident', async () => {
+      const real = sosClosedModule.setSosClosedByCoop;
+      let held: Promise<unknown> | undefined;
+      jest
+        .spyOn(sosClosedModule, 'setSosClosedByCoop')
+        .mockImplementation(value => {
+          real(value);
+          if (value && !held) {
+            held = hold('c2');
+          }
+        });
+
+      expect(await send()).toBe('endedByCoop');
+      await held;
+      await send();
+
+      expect(held).toBeDefined();
+      expect(server.incidents.map(one => one.id)).toEqual(['inc-1', 'inc-2']);
+      expect(server.incidents[1]).toMatchObject({
+        clientId: 'c2',
+        state: 'ACTIVE',
+      });
+      const records = await loadSosRecords(rider);
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        clientId: 'c2',
+        incidentId: 'inc-2',
+      });
+      // The mark is beginSos's to clear (useSos.test.tsx): a hold here goes
+      // to the store only.
+    });
+  });
+
+  describe('a hold made again while the first SOS is still active (R6)', () => {
+    it('makes no second incident, keeps the waiting positions, and is sent once', async () => {
+      await shared();
+      const before = await position();
+      await hold('c2');
+      const after = await position();
+
+      await send();
+      await position();
+      await send();
+      time += 60_000;
+      await send();
+
+      expect(server.incidents).toHaveLength(1);
+      expect(server.incidents[0].points.slice(0, 2)).toEqual([before, after]);
+      expect(server.incidents[0].points).toHaveLength(3);
+      expect(server.log.filter(one => one.startsWith('start'))).toEqual([
+        'start c2',
+      ]);
+      const record = await loadSosRecord(rider);
+      expect(record).toMatchObject({ clientId: 'c1', incidentId: 'inc-1' });
+      expect(record?.again).toBeUndefined();
+      nothingSaid();
+    });
+
+    it('also before the first start was answered', async () => {
+      await hold('c1');
+      const before = await position();
+      server.whileInFlight.start = () => hold('c2');
+
+      await send();
+      await send();
+
+      expect(server.incidents).toHaveLength(1);
+      expect(server.incidents[0].points).toEqual([before]);
+      expect(server.log.filter(one => one === 'start c2')).toHaveLength(1);
+      nothingSaid();
+    });
+
+    it('then "I\'m safe" ends that one SOS', async () => {
+      await shared();
+      await hold('c2');
+      await safe();
+
+      expect(await send()).toBe('ended');
+      expect(server.incidents).toHaveLength(1);
+      expect(server.incidents[0].end).toBe('safe');
+      nothingSaid();
+    });
+  });
 });
