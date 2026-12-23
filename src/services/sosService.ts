@@ -59,6 +59,22 @@ const answerOf = async <T>(
   }
 };
 
+const isSosState = (state: unknown): state is SosIncidentState =>
+  state === 'ACTIVE' || state === 'AWAITING_CLOSE' || state === 'CLOSED';
+
+// An answer that should hold an incident. A 200 that holds none (a Wi-Fi login
+// page answers 200 to anything) counts as no answer: read as the server's, it
+// would drop an SOS the co-op never got (row 345 review).
+const incidentAnswerOf = async (
+  request: () => Promise<SosIncident>,
+): Promise<SosAnswer<SosIncident>> => {
+  const answer = await answerOf(request);
+  const isIncident =
+    answer.kind !== 'ok' ||
+    (typeof answer.result?.id === 'string' && isSosState(answer.result.state));
+  return isIncident ? answer : { kind: 'none' };
+};
+
 export interface SosService {
   start: (body: {
     clientId: string;
@@ -84,7 +100,7 @@ export interface SosService {
 
 const sosService = (client: UClient): SosService => {
   const start: SosService['start'] = body =>
-    answerOf(async () => (await client.post('sos', body)).data.result);
+    incidentAnswerOf(async () => (await client.post('sos', body)).data.result);
 
   const getActive = async (): Promise<SosIncident | null> => {
     const { data } = await client.get('sos/active');
@@ -104,11 +120,7 @@ const sosService = (client: UClient): SosService => {
       return answer;
     }
     const state = answer.result?.result?.state;
-    return state === 'ACTIVE' ||
-      state === 'AWAITING_CLOSE' ||
-      state === 'CLOSED'
-      ? { kind: 'ok', result: state }
-      : { kind: 'none' };
+    return isSosState(state) ? { kind: 'ok', result: state } : { kind: 'none' };
   };
 
   const sendPoints: SosService['sendPoints'] = (incidentId, points) =>
@@ -118,7 +130,7 @@ const sosService = (client: UClient): SosService => {
     );
 
   const end: SosService['end'] = (incidentId, kind, tapAgeMs) =>
-    answerOf(
+    incidentAnswerOf(
       async () =>
         (
           await client.post(

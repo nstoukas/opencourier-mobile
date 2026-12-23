@@ -1,6 +1,8 @@
 import {
+  SosHold,
   SosRecord,
   clearSos,
+  clearSosUnlessWaiting,
   dropSentSosPoints,
   dropSosDelivery,
   loadSosRecords,
@@ -43,9 +45,10 @@ const ageOf = (now: number, then: number): number =>
 // - 'noSignal': a request got no answer; what waits is sent next round;
 // - 'retry': the server could not take it now (a server error, too many
 //   requests, a login being renewed); sent next round;
-// - 'ended': the rider's end reached the server, the SOS is cleared;
-// - 'endedByCoop': the server says the SOS is no longer active and the rider
-//   did not end it: an admin closed it. Its waiting positions are dropped.
+// - 'ended': the rider ended it, here or on another phone, and the server
+//   knows: the SOS is cleared;
+// - 'endedByCoop': the server says the SOS is closed and the rider did not end
+//   it here: an admin closed it. Its waiting positions are dropped.
 export type SosSendOutcome =
   | 'idle'
   | 'noSignal'
@@ -139,7 +142,17 @@ const round = async (
     if (!loggedIn()) {
       return 'idle';
     }
-    outcome = await sendOne(courierId, clientId, api, loggedIn, now);
+    outcome = await sendOne({
+      courierId,
+      clientId,
+      api,
+      loggedIn,
+      now,
+      find: async () =>
+        (
+          await loadSosRecords(courierId)
+        ).find(record => record.clientId === clientId),
+    });
     if (outcome === 'noSignal' || outcome === 'retry') {
       return outcome;
     }
@@ -147,54 +160,92 @@ const round = async (
   return outcome;
 };
 
-// The start, positions and end of the one SOS with this clientId.
-const sendOne = async (
-  courierId: string,
-  clientId: string,
-  api: SosService,
-  loggedIn: () => boolean,
-  now: () => number,
-): Promise<SosSendOutcome> => {
-  const find = async (): Promise<SosRecord | undefined> =>
-    (await loadSosRecords(courierId)).find(
-      record => record.clientId === clientId,
-    );
+// The one SOS a round is sending, and what the steps below need for it.
+type OneSos = {
+  courierId: string;
+  clientId: string;
+  api: SosService;
+  loggedIn: () => boolean;
+  now: () => number;
+  // Reads the record again: the rider may tap or hold while a request is out.
+  find: () => Promise<SosRecord | undefined>;
+};
 
-  // ---- The start ----
+// The server says this SOS is over, and not by this phone (row 345): closed
+// by the co-op, or ended by the rider on another phone. Only the first is
+// said to be the co-op's. Undefined when the rider ended it here or held
+// again in the meantime: then there is still something to send.
+const endedElsewhere = async (
+  { courierId, clientId }: OneSos,
+  state: 'AWAITING_CLOSE' | 'CLOSED',
+): Promise<SosSendOutcome | undefined> => {
+  const closed = state === 'CLOSED';
+  let gone = false;
+  await clearSosUnlessWaiting(courierId, clientId, () => {
+    gone = true;
+    if (closed) {
+      // Marked just before it goes, so the SOS screen knows why, and never for one that stays.
+      setSosClosedByCoop(true);
+    }
+  });
+  if (!gone) {
+    return undefined;
+  }
+  return closed ? 'endedByCoop' : 'ended';
+};
+
+// The start, then a hold made again while the SOS was shared. Undefined once
+// the server has answered both: the round goes on.
+const sendStarts = async (sos: OneSos): Promise<SosSendOutcome | undefined> => {
+  const { courierId, clientId, api, loggedIn, now, find } = sos;
   for (;;) {
     const record = await find();
     if (!record || !loggedIn()) {
       return 'idle';
     }
-    if (record.incidentId) {
-      break;
+    const hold: SosHold | undefined = record.incidentId ? record.again : record;
+    if (!hold) {
+      return undefined;
     }
+    const sentAt = now();
     const answer = await api.start({
-      clientId: record.clientId,
-      tapAgeMs: ageOf(now(), record.heldAt),
-      ...(record.deliveryId ? { deliveryId: record.deliveryId } : {}),
+      clientId: hold.clientId,
+      tapAgeMs: ageOf(sentAt, hold.heldAt),
+      ...(hold.deliveryId ? { deliveryId: hold.deliveryId } : {}),
     });
     if (answer.kind === 'ok') {
       const incident = answer.result;
-      // A retried start whose SOS an admin has since closed: nothing is
-      // shared for it any more, unless the rider's own end still waits.
-      if (incident.state !== 'ACTIVE' && !record.end) {
-        setSosClosedByCoop(true);
-        await clearSos(courierId, clientId);
-        return 'endedByCoop';
+      // A retried start whose SOS has ended since: nothing is shared for it any
+      // more, unless something of the rider's still waits.
+      if (incident.state !== 'ACTIVE') {
+        const outcome = await endedElsewhere(sos, incident.state);
+        if (outcome) {
+          return outcome;
+        }
       }
-      await markSosStarted(courierId, clientId, incident.id);
-      lastHeard = { incidentId: incident.id, at: now() };
-      break;
+      await markSosStarted(courierId, clientId, incident.id, hold.clientId);
+      if (incident.state === 'ACTIVE') {
+        lastHeard = { incidentId: incident.id, at: now() };
+      }
+      continue;
     }
-    if (answer.kind === 'error' && !isTryAgain(answer) && record.deliveryId) {
+    if (answer.kind === 'error' && !isTryAgain(answer) && hold.deliveryId) {
       // The job is no longer the rider's (404) or the server will not take
       // it: the SOS itself must still go, so send it again without the job.
-      await dropSosDelivery(courierId, clientId);
+      await dropSosDelivery(courierId, clientId, hold.clientId);
       continue;
     }
     // Never dropped: an SOS start waits until the server has it.
     return waitOutcome(answer);
+  }
+};
+
+// The start, positions and end of one SOS.
+const sendOne = async (sos: OneSos): Promise<SosSendOutcome> => {
+  const { courierId, clientId, api, loggedIn, now, find } = sos;
+  const waits = await sendStarts(sos);
+  if (waits) {
+    return waits;
   }
 
   // ---- The positions ----
@@ -202,6 +253,10 @@ const sendOne = async (
     const record = await find();
     if (!record?.incidentId || !loggedIn()) {
       return 'idle';
+    }
+    if (record.again) {
+      // Held again while this round was on its way: that start goes first.
+      return sendOne(sos);
     }
     if (record.points.length === 0) {
       break;
@@ -228,16 +283,30 @@ const sendOne = async (
       return waitOutcome(answer);
     }
     const notActive =
-      (answer.httpStatus === 409 && answer.code === SOS_NOT_ACTIVE_CODE) ||
-      answer.httpStatus === 404;
+      answer.httpStatus === 409 && answer.code === SOS_NOT_ACTIVE_CODE;
+    const notFound = answer.httpStatus === 404;
     if (notActive && !record.end) {
-      // Ended by the co-op (or gone): stop, drop what waits (AC-6). Marked first, so the SOS screen
-      // knows why when the SOS goes away under it.
-      setSosClosedByCoop(true);
-      await clearSos(courierId, clientId);
-      return 'endedByCoop';
+      // Over, but the refusal does not say who ended it. Ask (row 345).
+      const asked = await api.getState(record.incidentId);
+      if (asked.kind !== 'ok') {
+        // Not known: nothing is said and nothing dropped, the next round asks again.
+        return waitOutcome(asked);
+      }
+      if (asked.result === 'ACTIVE') {
+        return 'retry';
+      }
+      const outcome = await endedElsewhere(sos, asked.result);
+      if (outcome) {
+        return outcome;
+      }
+      // Ended here or held again meanwhile: this loop reads the record again.
+      continue;
     }
-    if (notActive) {
+    if (notFound && !record.end) {
+      // Not the server's word that it is over (row 341 reads a 404 the same way).
+      return 'retry';
+    }
+    if (notActive || notFound) {
       // The rider's own end already landed: these can no longer be stored.
       await dropSentSosPoints(courierId, clientId, record.points);
       break;
@@ -253,16 +322,12 @@ const sendOne = async (
     return 'idle';
   }
   if (!record.end) {
-    const asked = await askIfActive(
-      courierId,
-      clientId,
-      record.incidentId,
-      api,
-      find,
-      now,
-    );
-    // An "I'm safe" tapped while the phone asked goes out now, not next round.
+    const asked = await askIfActive(sos, record.incidentId);
+    // An "I'm safe" tapped, or a hold made, while the phone asked goes out now, not next round.
     record = await find();
+    if (record?.again) {
+      return sendOne(sos);
+    }
     if (!record?.incidentId || !record.end || !loggedIn()) {
       return asked;
     }
@@ -285,13 +350,10 @@ const sendOne = async (
 // the server how it stands, unless it said so a moment ago. Only the server's
 // own word ends it here: an error, a 404 included, leaves everything as it is.
 const askIfActive = async (
-  courierId: string,
-  clientId: string,
+  sos: OneSos,
   incidentId: string,
-  api: SosService,
-  find: () => Promise<SosRecord | undefined>,
-  now: () => number,
 ): Promise<SosSendOutcome> => {
+  const { api, now } = sos;
   const silentFor =
     lastHeard?.incidentId === incidentId
       ? now() - lastHeard.at
@@ -316,20 +378,9 @@ const askIfActive = async (
     lastHeard = { incidentId, at: now() };
     return 'idle';
   }
-  // The rider may have tapped "I'm safe" while the phone asked: then that is
-  // what ended it, and `sendOne` sends it.
-  const record = await find();
-  if (!record || record.end) {
-    return 'idle';
-  }
-  if (answer.result === 'AWAITING_CLOSE') {
-    // The rider ended it on another phone. The co-op closed nothing.
-    await clearSos(courierId, clientId);
-    return 'ended';
-  }
-  setSosClosedByCoop(true);
-  await clearSos(courierId, clientId);
-  return 'endedByCoop';
+  // Undefined: the rider tapped "I'm safe" or held again while the phone asked,
+  // and `sendOne` sends that.
+  return (await endedElsewhere(sos, answer.result)) ?? 'idle';
 };
 
 // For tests only.

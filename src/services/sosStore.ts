@@ -36,7 +36,8 @@ export type SosEnd = {
   tappedAt: number;
 };
 
-export type SosRecord = {
+// One 3 s hold, as its start is sent to the server.
+export type SosHold = {
   // The phone's own id for this SOS, made at the hold. A retried start with
   // the same id never makes a second incident on the server.
   clientId: string;
@@ -44,10 +45,18 @@ export type SosRecord = {
   heldAt: number;
   // The job the rider held at the hold, if any.
   deliveryId?: string;
+};
+
+// `SosHold & { ... }` is a type with everything of SosHold plus what follows.
+export type SosRecord = SosHold & {
   // Set once the server has the SOS: "The co-op has been alerted".
   incidentId?: string;
   // Positions waiting to be sent, oldest first.
   points: SosPoint[];
+  // Row 345: the last hold made while this SOS was shared, until the server has
+  // answered it (with the time of the first one not answered). The co-op may have closed this SOS without the phone knowing
+  // yet, and then that hold is a new SOS.
+  again?: SosHold;
   // Set by "I'm safe" or "False alarm": the sharing stops at once, and this
   // is sent after the start, so the record always exists first (AC-6).
   end?: SosEnd;
@@ -177,19 +186,21 @@ export const isSharing = (record: SosRecord | undefined): boolean =>
 
 // ---- Changes ----
 
-// The 3 s hold. Keeps an SOS still shared (a second hold changes nothing),
-// but a hold after "I'm safe" or "False alarm" is a new SOS even while the
+// The 3 s hold. An SOS still shared goes on, and remembers the hold for the
+// server to judge (row 345, `again`). A hold after "I'm safe" or "False alarm" is a new SOS even while the
 // end of the last one still waits for signal (AC-4, row 73 review): it goes
 // after it in the list.
-export const startSos = (
-  courierId: string,
-  start: { clientId: string; heldAt: number; deliveryId?: string },
-): Promise<void> =>
-  change(courierId, current =>
-    isSharing(newest(current))
-      ? current
-      : [...current, { ...start, points: [] }],
-  );
+export const startSos = (courierId: string, start: SosHold): Promise<void> =>
+  change(courierId, current => {
+    const last = newest(current);
+    if (!last || !isSharing(last)) {
+      return [...current, { ...start, points: [] }];
+    }
+    // Held once more before the server answered the last hold: the SOS began at
+    // that first hold, so its time stays, and the positions taken since it.
+    const heldAt = last.again?.heldAt ?? start.heldAt;
+    return [...current.slice(0, -1), { ...last, again: { ...start, heldAt } }];
+  });
 
 // An SOS the server says is active, found after a restart or a new login
 // (AC-12). Nothing changes if a record here already is that incident; the
@@ -220,24 +231,51 @@ export const resumeSos = (
     ];
   });
 
-// The server has the SOS with this clientId.
+// The server answered a start of the SOS with this clientId: its own, or the
+// hold made again while it was shared (`holdId` is that hold's clientId). The
+// answer to a hold made again is either the SOS that still goes on, or a new
+// one, because the last had ended: the record then goes on as the new one, with
+// the positions taken since that hold (row 345).
 export const markSosStarted = (
   courierId: string,
   clientId: string,
   incidentId: string,
+  holdId: string = clientId,
 ): Promise<void> =>
-  changeOne(courierId, clientId, record => ({ ...record, incidentId }));
+  changeOne(courierId, clientId, record => {
+    if (holdId === clientId) {
+      return { ...record, incidentId };
+    }
+    // Takes `again` out of the record and keeps the rest.
+    const { again, ...rest } = record;
+    if (again?.clientId !== holdId) {
+      // Held once more since this was sent: the newer hold is asked about next.
+      return record;
+    }
+    return incidentId === record.incidentId
+      ? rest
+      : {
+          ...rest,
+          incidentId,
+          points: record.points.filter(point => point.takenAt >= again.heldAt),
+        };
+  });
 
 // The start's job turned out not to be the rider's any more (the server
 // answered 404): send the start again without it.
 export const dropSosDelivery = (
   courierId: string,
   clientId: string,
+  holdId: string = clientId,
 ): Promise<void> =>
-  changeOne(courierId, clientId, record => ({
-    ...record,
-    deliveryId: undefined,
-  }));
+  changeOne(courierId, clientId, record => {
+    if (holdId === clientId) {
+      return { ...record, deliveryId: undefined };
+    }
+    return record.again?.clientId === holdId
+      ? { ...record, again: { ...record.again, deliveryId: undefined } }
+      : record;
+  });
 
 // One position for the SOS still shared (the newest). Dropped once the
 // rider ended it.
@@ -296,15 +334,31 @@ export const clearSos = (courierId: string, clientId: string): Promise<void> =>
     current.filter(record => record.clientId !== clientId),
   );
 
+// Row 345: the server says this SOS is over, and not by this phone. Kept when
+// the rider ended it or held again in the meantime: that must still be sent.
+// `onGoing` is called just before it goes, and only if it does.
+export const clearSosUnlessWaiting = (
+  courierId: string,
+  clientId: string,
+  onGoing?: () => void,
+): Promise<void> =>
+  changeOne(courierId, clientId, record => {
+    if (record.end || record.again) {
+      return record;
+    }
+    onGoing?.();
+    return undefined;
+  });
+
 // Logging out during an SOS (AC-12): the sharing stops, and its waiting
-// positions go. A start the server has not had yet, or a rider's "I'm safe"
+// positions go. A start the server has not had yet (a hold made again too), or a rider's "I'm safe"
 // or "False alarm" not yet sent, is kept, so the record still reaches the
 // co-op the next time this rider logs in (row 73 review). An SOS the server
 // already has and the rider did not end stays active for an admin.
 export const stopSosForLogout = (courierId: string): Promise<void> =>
   change(courierId, current =>
     current
-      .filter(record => !record.incidentId || record.end)
+      .filter(record => !record.incidentId || record.end || record.again)
       .map(record => ({ ...record, points: [] })),
   );
 

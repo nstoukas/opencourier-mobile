@@ -93,7 +93,11 @@ export const beginSos = async (
     ...(deliveryId ? { deliveryId } : {}),
   }).then(
     // A write that ends late still opens the screen, which then says how things stand.
-    () => openSosScreen(),
+    () => {
+      // A close heard while the phone was storing this hold was about the last SOS (row 345).
+      setSosClosedByCoop(false);
+      openSosScreen();
+    },
     error => {
       console.log('Could not start the SOS', error);
       sayNotStored();
@@ -118,7 +122,7 @@ export const beginSos = async (
 //   end, then every 5 s while anything is left (AC-5, AC-6).
 // - After a launch or a login, picks up an SOS kept on the phone, or asks the
 //   server for an active one, and reopens the SOS screen (AC-12).
-// - Tells the rider when the co-op closed it (a 409 on the points).
+// - Tells the rider when the co-op closed it (the server's word, `sosSender`).
 // Returns true while the phone shares its position for an SOS: the location
 // watch then runs at SOS options (AC-5).
 export const useSos = (courierId: string | undefined): boolean => {
@@ -156,17 +160,18 @@ export const useSos = (courierId: string | undefined): boolean => {
       .catch(error => console.log('Could not send the SOS', error));
   }, [courierId]);
 
-  // At once when an SOS starts (a new hold after an ended one included),
-  // reaches the server, or is ended by the rider.
+  // At once when an SOS starts (a new hold after an ended one included), is
+  // held again, reaches the server, or is ended by the rider.
   const exists = !!record;
   const clientId = record?.clientId;
   const incidentId = record?.incidentId;
   const endKind = record?.end?.kind;
+  const againId = record?.again?.clientId;
   useEffect(() => {
     if (exists) {
       send();
     }
-  }, [exists, clientId, incidentId, endKind, send]);
+  }, [exists, clientId, incidentId, endKind, againId, send]);
 
   // Then every 5 s while anything of it is left on the phone.
   useEffect(() => {
