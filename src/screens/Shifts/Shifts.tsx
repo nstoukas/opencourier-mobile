@@ -155,6 +155,8 @@ export const ShiftsScreen = ({ navigation }: Props) => {
   };
 
   const onPull = () => {
+    // A pull is a new try: the page then says how that one went.
+    setRefusal(null);
     setPulling(true);
     refetch().finally(() => setPulling(false));
   };

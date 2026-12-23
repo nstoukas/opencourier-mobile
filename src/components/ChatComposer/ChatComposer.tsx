@@ -29,7 +29,7 @@ import { withRoomForAccent } from '@app/utilities/leadingAccent';
 type Props = {
   // The co-op's ready answers.
   answers: string[];
-  // "#4821", the order the next messages go with, if any.
+  // The code of the order the next messages go with, if any.
   order: string | null;
   onDropOrder: () => void;
   // False when there was nothing to send, so the words stay.
