@@ -69,7 +69,7 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - notifee refuses a vibration pattern that has a 0 or an odd number of values, and Android fixes a channel's sound when
   the channel is first made, so a new sound needs a new channel id. `jest.setup.js` mocks notifee, so a test must check
   the pattern itself: row 32's alert never fired on a real phone while every test passed.
-- A cancelled job (spec 0015) shows a full screen card from `GET deliveries/cancelled-jobs` until the food outcome is
+- A cancelled job (specs 0015, 0087) shows a sheet (`EndedJobSheet`, shared with the taken away job) from `GET deliveries/cancelled-jobs` until the food outcome is
   recorded (after pickup) or OK is tapped (before); Later sets it aside for the session behind a banner on Home.
 - Floor and doorbell (spec 0016) come in the courier DTO only while the rider holds the delivery, like the phone. The
   pin move (`useMoveDropoffPin`) reads one fresh location only after the rider confirms, refuses an accuracy over 50 m or
@@ -125,6 +125,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   only on the next refetch (the bug row 138's tests found). Coloured boxes and their order come from `jobBoxesOf` (`src/utilities/jobBoxes.ts`).
   Notes stay one line (`JobNotesLine`), items open a sheet (`JobItemsSheet`, ticks never sent). Never show `pickupReadyAt` as the pickup time: it is
   the restaurant's planned ready time from the quote; the rider's own swipe is in `pickupTimes`.
+- What the rider just finished (spec 0087) goes in `services/doneNotice.ts`, one at a time; its pay comes only from a read made after the step, never from a saved
+  query. A sheet with a text field: keep it in one `JobSheet` whose contents change (a second Modal may never show on an iPhone), buttons in `footer`.
+  The emulator's own keyboard floats, so check the room above a docked one with `adb shell ime set` and Google's voice input, then set it back.
 - Ask and tell with `showDialog` (`src/services/dialog.ts`), never `Alert.alert` on Home or a job; `DialogHost` draws one at a time and the same words
   are never queued twice. Close a sheet before opening a dialog. Jest's window has `fontScale` 2:
   a test about ordinary letters must set it to 1.

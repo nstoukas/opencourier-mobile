@@ -908,6 +908,41 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       expect(screen.getByText(t('cancelled_back'))).toBeTruthy();
     });
 
+    it.each([
+      ['the text', 'cancelled_note_send'],
+      ['"Food returned"', 'cancelled_food_returned'],
+    ])('sending %s closes the keyboard (AC-10)', async (_name, button) => {
+      const dismiss = jest.spyOn(Keyboard, 'dismiss');
+      await showCard();
+      if (button === 'cancelled_note_send') {
+        openQuestion();
+        fireEvent.changeText(screen.UNSAFE_getByType(TextInput), 'Shut');
+      }
+      expect(dismiss).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(screen.getByText(t(button)));
+      });
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      dismiss.mockRestore();
+    });
+
+    it('typing again after a failed send clears the error box and keeps the text (AC-8)', async () => {
+      (sendFoodOutcome as jest.Mock).mockRejectedValueOnce(
+        new Error('Network error'),
+      );
+      await showCard();
+      openQuestion();
+      fireEvent.changeText(screen.UNSAFE_getByType(TextInput), 'Shut');
+      await act(async () => {
+        fireEvent.press(screen.getByText(t('cancelled_note_send')));
+      });
+      expect(screen.getByText(t('cancelled_send_failed'))).toBeTruthy();
+
+      fireEvent(screen.UNSAFE_getByType(TextInput), 'focus');
+      expect(screen.queryByText(t('cancelled_send_failed'))).toBeNull();
+      expect(typed()).toBe('Shut');
+    });
+
     describe('what it says on Home once taken (AC-12)', () => {
       const doneNotice = () => renderHook(() => useDoneNotice()).result;
 
