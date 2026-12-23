@@ -136,6 +136,8 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   Settings, More. Every other screen sits in the Main stack over them. A notice that opens one from a closed app needs `initial: false`, or Back has no
   tabs to go to. Home hides the bar only while it shows an offer. Size the panel, the map and the notices from Home's own `roomHeight`, never the
   window's height; only the notice count uses the window.
+- Android gives a swipe nothing unless it sits inside `GestureHandlerRootView` (`App.tsx`), and Jest cannot tell: a `ButtonSwipe` in a `Modal` or in another
+  root (`OfferAlert`) is dead with no error (guarded). After a change to navigation or `App.tsx`, swipe Go online, Picked up and Delivered on the emulator.
 
 - The SOS store (`src/services/sosStore.ts`, spec 0022) keeps a list per rider, oldest first: at most the newest is shared,
   the others are ended and only wait to be sent. `sosSender` sends each one whole (start, points, end) before the next start,

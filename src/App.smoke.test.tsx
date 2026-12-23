@@ -1,6 +1,12 @@
 import React from 'react';
-import { StatusBar } from 'react-native';
-import { render, screen, act } from '@testing-library/react-native';
+import { StatusBar, StyleSheet } from 'react-native';
+import {
+  render,
+  screen,
+  act,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -22,9 +28,24 @@ jest.mock('@tanstack/react-query', () => {
 import i18n from 'i18next';
 import '@app/localization/i18n';
 import App from '../App';
+import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
+import { Router } from '@app/navigation/router';
 import { User, UserStatus } from '@app/types/types';
-import { OrderSetting } from '@app/types/enums';
+import { OrderSetting, OrderStatus } from '@app/types/enums';
 import { socketUrl } from '@app/utilities/config';
+
+// Under Jest the library's `GestureHandlerRootView` is a plain `View`, which any View would satisfy. A
+// stand in of its own is in the tree only if the app really draws the library's wrapper.
+jest.mock('react-native-gesture-handler', () => {
+  const actual = jest.requireActual('react-native-gesture-handler');
+  const { View } = require('react-native');
+  return {
+    ...actual,
+    GestureHandlerRootView: (props: object) => (
+      <View {...props} testID="gesture-root" />
+    ),
+  };
+});
 
 // Fake socket class to intercept socket connection through row 57's seam
 class FakeSocket {
@@ -164,4 +185,45 @@ describe('App smoke tests', () => {
     expect(mockGetUser).toHaveBeenCalled();
     expect(mockCreateCourierSocket).toHaveBeenCalledWith(socketUrl, fakeToken);
   });
+
+  // Spec 0088: Android gives no swipe to anything outside the gesture wrapper, and says nothing about it.
+  // The side menu used to bring the only one.
+  it.each([
+    ['Go online', UserStatus.Offline, []],
+    [
+      'job step',
+      UserStatus.Online,
+      [
+        {
+          id: 'job-1',
+          status: OrderStatus.dispatched,
+          currencyCode: 'EUR',
+          pickupName: 'Pizza Roma',
+          pickupLocation: { latitude: 39.36, longitude: 22.94 },
+          dropoffLocation: { latitude: 39.37, longitude: 22.95 },
+        },
+      ],
+    ],
+  ])(
+    'draws the %s swipe inside a gesture wrapper that fills the screen',
+    async (_name, status, jobs) => {
+      await AsyncStorage.setItem('token', 'test-token');
+      mockGetUser.mockResolvedValue({ ...mockCourierUser, status });
+      mockGetInProgressOrders.mockResolvedValue(jobs);
+
+      render(<App />);
+      await screen.findByTestId('home-screen');
+      // The user and the jobs load after Home is drawn.
+      await waitFor(() =>
+        expect(screen.UNSAFE_getAllByType(ButtonSwipe)).toHaveLength(1),
+      );
+
+      const root = screen.getByTestId('gesture-root');
+      // `flex: 1`, or the wrapper takes no height and nothing shows.
+      expect(StyleSheet.flatten(root.props.style).flex).toBe(1);
+      // Every screen is under the router, and the swipe this state draws with them.
+      expect(within(root).UNSAFE_getByType(Router)).toBeTruthy();
+      expect(within(root).UNSAFE_getAllByType(ButtonSwipe)).toHaveLength(1);
+    },
+  );
 });
