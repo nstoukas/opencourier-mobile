@@ -1,4 +1,5 @@
-import { StatusBar } from 'react-native';
+import { StatusBar, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect, useState } from 'react';
 import { DialogHost } from '@app/components/DialogHost/DialogHost';
 import { Router } from '@app/navigation/router';
@@ -62,19 +63,25 @@ const App = () => {
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={persistOptions}>
-        {/* The ref lets code outside the screens ask which screen is in front
+        {/* Android gives no swipe (Go online, Picked up, Delivered) to anything outside this wrapper, and
+            says nothing about it. The old side menu used to bring its own (spec 0088). */}
+        <GestureHandlerRootView style={styles.fill}>
+          {/* The ref lets code outside the screens ask which screen is in front
             (the offer alert's foreground rule, row 58). */}
-        <NavigationContainer ref={navigationRef}>
-          {/* Wraps the screens so the home screen can read the connection status. */}
-          <SocketProvider>
-            <Router />
-          </SocketProvider>
-        </NavigationContainer>
+          <NavigationContainer ref={navigationRef}>
+            {/* Wraps the screens so the home screen can read the connection status. */}
+            <SocketProvider>
+              <Router />
+            </SocketProvider>
+          </NavigationContainer>
+        </GestureHandlerRootView>
         {/* The app's own question box (spec 0086), over whatever screen is in front. */}
         <DialogHost />
       </PersistQueryClientProvider>
     </UserContext.Provider>
   );
 };
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
 
 export default App;
