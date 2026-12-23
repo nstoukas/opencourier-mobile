@@ -24,6 +24,16 @@ export const SOS_POINTS_PER_REQUEST = 120;
 // review). The server puts no point before the SOS's start anyway.
 export const SOS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Row 341: how long the server may say nothing about an active SOS before the
+// phone asks. While positions go out, their answers say it. With the location
+// off there are none, and the SOS screen would say "alerted" for hours after
+// the co-op closed it. A constant, not a co-op setting, like the send pace.
+export const SOS_ASK_AFTER_MS = 30 * 1000;
+
+// When the server last said an SOS is active, by the phone's clock. In memory
+// only: after a restart the phone asks at once.
+let lastSaidActive: { incidentId: string; at: number } | undefined;
+
 // How long ago `then` was by the phone's clock, within what the server takes.
 const ageOf = (now: number, then: number): number =>
   Math.min(SOS_MAX_AGE_MS, Math.max(0, now - then));
@@ -174,6 +184,7 @@ const sendOne = async (
         return 'endedByCoop';
       }
       await markSosStarted(courierId, clientId, incident.id);
+      lastSaidActive = { incidentId: incident.id, at: now() };
       break;
     }
     if (answer.kind === 'error' && !isTryAgain(answer) && record.deliveryId) {
@@ -210,6 +221,7 @@ const sendOne = async (
     );
     if (answer.kind === 'ok') {
       await dropSentSosPoints(courierId, clientId, batch);
+      lastSaidActive = { incidentId: record.incidentId, at: now() };
       continue;
     }
     if (answer.kind === 'none' || isTryAgain(answer)) {
@@ -237,8 +249,11 @@ const sendOne = async (
 
   // ---- The rider's end ----
   const record = await find();
-  if (!record?.incidentId || !record.end || !loggedIn()) {
+  if (!record?.incidentId || !loggedIn()) {
     return 'idle';
+  }
+  if (!record.end) {
+    return askIfActive(courierId, clientId, record.incidentId, api, find, now);
   }
   const answer = await api.end(
     record.incidentId,
@@ -254,9 +269,49 @@ const sendOne = async (
   return 'ended';
 };
 
+// Row 341: nothing waits to be sent and the rider has not ended the SOS. Asks
+// the server whether it is still active, unless it said so a moment ago.
+const askIfActive = async (
+  courierId: string,
+  clientId: string,
+  incidentId: string,
+  api: SosService,
+  find: () => Promise<SosRecord | undefined>,
+  now: () => number,
+): Promise<SosSendOutcome> => {
+  const silentFor =
+    lastSaidActive?.incidentId === incidentId
+      ? now() - lastSaidActive.at
+      : SOS_ASK_AFTER_MS;
+  // Below 0: the phone's clock was set back, so it says nothing. Ask.
+  if (silentFor >= 0 && silentFor < SOS_ASK_AFTER_MS) {
+    return 'idle';
+  }
+  const answer = await api.isActive(incidentId);
+  if (answer.kind !== 'ok') {
+    // Not known: the screen stays as it is, and the next round asks again. Not
+    // 'noSignal', whose words promise a saved position there may not be.
+    return 'idle';
+  }
+  if (answer.result) {
+    lastSaidActive = { incidentId, at: now() };
+    return 'idle';
+  }
+  // The rider may have tapped "I'm safe" while the phone asked: then that is
+  // what ended it, and the next round sends it.
+  const record = await find();
+  if (!record || record.end) {
+    return 'idle';
+  }
+  setSosClosedByCoop(true);
+  await clearSos(courierId, clientId);
+  return 'endedByCoop';
+};
+
 // For tests only.
 export const resetSosSenderForTests = (): void => {
   sending = null;
   lastOutcome = 'idle';
+  lastSaidActive = undefined;
   outcomeListeners.clear();
 };

@@ -63,6 +63,10 @@ export interface SosService {
   }) => Promise<SosAnswer<SosIncident>>;
   // The rider's active SOS, or null. Throws on no signal (asked at launch).
   getActive: () => Promise<SosIncident | null>;
+  // Whether the server still holds this very SOS as active (row 341). An
+  // answer that is not the server's own shape (a Wi-Fi login page answers
+  // 200 to anything) counts as no answer, never as "closed".
+  isActive: (incidentId: string) => Promise<SosAnswer<boolean>>;
   sendPoints: (
     incidentId: string,
     points: SosPointToSend[],
@@ -83,6 +87,24 @@ const sosService = (client: UClient): SosService => {
     return data.result ?? null;
   };
 
+  const isActive: SosService['isActive'] = async incidentId => {
+    const answer = await answerOf(
+      async () => (await client.get('sos/active')).data,
+    );
+    if (answer.kind !== 'ok') {
+      return answer;
+    }
+    // "None" is an empty 200: that is how NestJS sends a route's null.
+    if (answer.result === '') {
+      return { kind: 'ok', result: false };
+    }
+    const activeId = answer.result?.result?.id;
+    if (typeof activeId !== 'string') {
+      return { kind: 'none' };
+    }
+    return { kind: 'ok', result: activeId === incidentId };
+  };
+
   const sendPoints: SosService['sendPoints'] = (incidentId, points) =>
     answerOf(
       async () =>
@@ -100,7 +122,7 @@ const sosService = (client: UClient): SosService => {
         ).data.result,
     );
 
-  return { start, getActive, sendPoints, end };
+  return { start, getActive, isActive, sendPoints, end };
 };
 
 export default sosService;
