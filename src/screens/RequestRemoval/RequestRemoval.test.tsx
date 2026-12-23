@@ -1,616 +1,482 @@
 import React from 'react';
+import { Alert, Keyboard } from 'react-native';
+import { AxiosError } from 'axios';
 import {
-  ActivityIndicator,
-  FlatList,
-  Keyboard,
-  KeyboardAvoidingView,
-  KeyboardEvent,
-  KeyboardEventListener,
-  Platform,
-} from 'react-native';
-import {
-  render,
-  screen,
-  fireEvent,
   act,
   cleanup,
+  fireEvent,
+  render,
+  screen,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestRemoval } from './RequestRemoval';
-import { Button } from '@app/components/Button/Button';
+import { useJobContact } from '@app/hooks/useJobContact';
 import {
   useRemovalBusy,
   useRemovalReasons,
   useSendRemovalRequest,
 } from '@app/hooks/useRemovalRequest';
+import * as dialog from '@app/services/dialog';
 import { services } from '@app/services/service';
 import { RemovalReason } from '@app/types/types';
 import i18n from '@app/localization/i18n';
 
-const actualHooks = jest.requireActual('@app/hooks/useRemovalRequest');
-jest.mock('@app/hooks/useRemovalRequest', () => {
-  const actual = jest.requireActual('@app/hooks/useRemovalRequest');
-  return {
-    ...actual,
-    useRemovalBusy: jest.fn(),
-    useSendRemovalRequest: jest.fn(),
-    useRemovalReasons: jest.fn(),
-  };
-});
+const actual = jest.requireActual('@app/hooks/useRemovalRequest');
+jest.mock('@app/hooks/useRemovalRequest', () => ({
+  ...jest.requireActual('@app/hooks/useRemovalRequest'),
+  useRemovalBusy: jest.fn(),
+  useSendRemovalRequest: jest.fn(),
+  useRemovalReasons: jest.fn(),
+}));
+jest.mock('@app/hooks/useJobContact', () => ({ useJobContact: jest.fn() }));
 
-describe('RequestRemoval screen (spec 0035, AC-3)', () => {
-  const mockOrder = {
-    id: 'del-removal-1',
-  } as any;
+const tr = (key: string) => i18n.t(`translations:${key}`);
 
-  const mockNavigation: any = {
-    goBack: jest.fn(),
-  };
+const reasons: RemovalReason[] = [
+  { id: 'z', label: 'Zebra crossing', paid: true, needsNote: false },
+  { id: 'a', label: 'Apple fallen', paid: false, needsNote: false },
+  { id: 'other', label: 'Something', paid: false, needsNote: true },
+];
 
-  const defaultProps: any = {
-    navigation: mockNavigation,
-    route: {
-      params: {
-        order: mockOrder,
-      },
-    },
-  };
-
+// Spec 0091 (AC-9, AC-10), spec 0035 (AC-3), row 234.
+describe('RequestRemoval screen', () => {
+  const navigation: any = { goBack: jest.fn() };
+  const order: any = { id: 'del-removal-1', pickupBusinessName: 'Alkyoni' };
   const mockSend = jest.fn();
+  const refetch = jest.fn();
+  let client: QueryClient;
 
-  const sampleReasons: RemovalReason[] = [
-    {
-      id: 'reason-1',
-      label: 'Moped breakdown',
-      paid: true,
-      needsNote: false,
-    },
-    {
-      id: 'reason-2',
-      label: 'Personal emergency',
-      paid: false,
-      needsNote: false,
-    },
-    {
-      id: 'reason-3',
-      label: 'Other',
-      paid: true,
-      needsNote: true,
-    },
-  ];
+  const element = () => (
+    <QueryClientProvider client={client}>
+      <RequestRemoval
+        navigation={navigation}
+        route={{ params: { order } } as any}
+      />
+    </QueryClientProvider>
+  );
+  const open = () => render(element());
+  const row = (id: string) => screen.getByTestId(`removal-reason-${id}`);
+  const pick = async (id: string) => {
+    await act(async () => {
+      fireEvent.press(row(id));
+    });
+  };
+  const sendButton = () =>
+    screen.UNSAFE_getByProps({ title: tr('removal_send') });
+  const send = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tr('removal_send')));
+    });
+  };
+  const note = () => screen.getByTestId('removal-note');
+  const type = async (text: string) => {
+    await act(async () => {
+      fireEvent.changeText(note(), text);
+    });
+  };
+  const focus = async (event: 'focus' | 'blur') => {
+    await act(async () => {
+      fireEvent(note(), event);
+    });
+  };
+  const answer = (data: any, isError = false) =>
+    (useRemovalReasons as jest.Mock).mockReturnValue({
+      data,
+      isError,
+      refetch,
+    });
 
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
+    });
     (useRemovalBusy as jest.Mock).mockReturnValue(false);
-    (useSendRemovalRequest as jest.Mock).mockReturnValue({
-      send: mockSend,
+    (useSendRemovalRequest as jest.Mock).mockReturnValue({ send: mockSend });
+    answer(reasons);
+    (useJobContact as jest.Mock).mockReturnValue({
+      data: { dispatchPhoneNumber: '+302421011111' },
     });
-    (useRemovalReasons as jest.Mock).mockReturnValue({
-      data: sampleReasons,
-      isLoading: false,
-      isError: false,
-      refetch: jest.fn(),
-    });
+    jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    cleanup();
     act(() => {
       jest.runOnlyPendingTimers();
     });
-    cleanup();
+    client.clear();
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
-  describe('Reasons list marks each reason Paid or Not paid (AC-3, Behaviour 2)', () => {
-    it('renders reasons in the exact order given by the server using a non-alphabetical list', () => {
-      const nonAlphabeticalReasons: RemovalReason[] = [
-        {
-          id: 'reason-z',
-          label: 'Zebra breakdown',
-          paid: true,
-          needsNote: false,
-        },
-        {
-          id: 'reason-a',
-          label: 'Apple fallen',
-          paid: false,
-          needsNote: false,
-        },
-        {
-          id: 'reason-m',
-          label: 'Motor flat tire',
-          paid: true,
-          needsNote: false,
-        },
+  describe('every reason says whether it pays (AC-9)', () => {
+    it('in the order the server gave, in view and to a screen reader, before and after it is chosen', async () => {
+      open();
+      const said = () =>
+        screen.getAllByRole('radio').map(item => item.props.accessibilityLabel);
+      const expected = [
+        `Zebra crossing, ${tr('removal_paid')}`,
+        `Apple fallen, ${tr('removal_not_paid')}`,
+        `Something, ${tr('removal_not_paid')}`,
       ];
+      expect(said()).toEqual(expected);
+      expect(screen.getAllByText(tr('removal_paid'))).toHaveLength(1);
+      expect(screen.getAllByText(tr('removal_not_paid'))).toHaveLength(2);
 
-      (useRemovalReasons as jest.Mock).mockReturnValue({
-        data: nonAlphabeticalReasons,
-        isLoading: false,
-        isError: false,
-        refetch: jest.fn(),
-      });
-
-      render(<RequestRemoval {...defaultProps} />);
-
-      const reasonRows = screen.getAllByTestId(/^removal-reason-/);
-      expect(reasonRows.map(r => r.props.testID)).toEqual([
-        'removal-reason-reason-z',
-        'removal-reason-reason-a',
-        'removal-reason-reason-m',
-      ]);
+      await pick('a');
+      expect(said()).toEqual(expected);
+      expect(screen.getAllByText(tr('removal_not_paid'))).toHaveLength(2);
     });
 
-    it('marks reason-1 Paid and reason-2 Not paid based on the server flag', () => {
-      render(<RequestRemoval {...defaultProps} />);
+    it('nothing is chosen at first: no note, Send off', async () => {
+      open();
 
-      // Check labels exist
-      expect(screen.getByText('Moped breakdown')).toBeTruthy();
-      expect(screen.getByText('Personal emergency')).toBeTruthy();
-      expect(screen.getByText('Other')).toBeTruthy();
-
-      // Check Paid / Not paid text
-      const paidTexts = screen.getAllByText(
-        i18n.t('translations:removal_paid'),
-      );
-      const notPaidTexts = screen.getAllByText(
-        i18n.t('translations:removal_not_paid'),
-      );
-
-      // reason-1 (paid: true) and reason-3 (paid: true) => 2 Paid badges
-      expect(paidTexts).toHaveLength(2);
-      // reason-2 (paid: false) => 1 Not paid badge
-      expect(notPaidTexts).toHaveLength(1);
-    });
-  });
-
-  describe('Note requirement and 500-char limit (AC-3, Behaviour 3)', () => {
-    it('does not require a note when needsNote is false; Send is enabled with empty note', () => {
-      render(<RequestRemoval {...defaultProps} />);
-
-      // Select reason-1 (needsNote: false)
-      fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
-
-      const noteInput = screen.getByTestId('removal-note');
-      expect(noteInput.props.placeholder).toBe(
-        i18n.t('translations:removal_note_optional'),
-      );
-      expect(noteInput.props.maxLength).toBe(500);
-
-      // Note count shows 0/500
-      expect(screen.getByText('0/500')).toBeTruthy();
-
-      // Send button is enabled
-      const sendButton = screen.getByText(i18n.t('translations:removal_send'));
-      expect(sendButton).toBeTruthy();
-
-      act(() => {
-        fireEvent.press(sendButton);
-      });
-      expect(mockSend).toHaveBeenCalledWith(
-        {
-          orderId: 'del-removal-1',
-          reasonId: 'reason-1',
-          note: undefined,
-        },
-        expect.any(Function),
-      );
-    });
-
-    it('requires a note when needsNote is true; Send is disabled until non-whitespace text is entered', () => {
-      render(<RequestRemoval {...defaultProps} />);
-
-      // Select reason-3 (needsNote: true)
-      fireEvent.press(screen.getByTestId('removal-reason-reason-3'));
-
-      const noteInput = screen.getByTestId('removal-note');
-      expect(noteInput.props.placeholder).toBe(
-        i18n.t('translations:removal_note_required'),
-      );
-      expect(noteInput.props.autoFocus).toBe(true);
-
-      // Send button is disabled with empty note
-      expect(mockSend).not.toHaveBeenCalled();
-
-      // Typing only whitespace keeps Send disabled
-      fireEvent.changeText(noteInput, '   ');
-      const sendButton = screen.getByText(i18n.t('translations:removal_send'));
-      fireEvent.press(sendButton);
-      expect(mockSend).not.toHaveBeenCalled();
-
-      // Typing valid text enables Send
-      fireEvent.changeText(noteInput, 'Flat tire on the highway');
-      expect(screen.getByText('24/500')).toBeTruthy();
-
-      act(() => {
-        fireEvent.press(sendButton);
-      });
-      expect(mockSend).toHaveBeenCalledWith(
-        {
-          orderId: 'del-removal-1',
-          reasonId: 'reason-3',
-          note: 'Flat tire on the highway',
-        },
-        expect.any(Function),
-      );
-
-      // Verify onSent callback navigates back
-      const onSentCallback = mockSend.mock.calls[0][1];
-      onSentCallback();
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-
-    it('caps note at 500 characters', () => {
-      render(<RequestRemoval {...defaultProps} />);
-      fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
-
-      const noteInput = screen.getByTestId('removal-note');
-      expect(noteInput.props.maxLength).toBe(500);
-    });
-  });
-
-  describe('Busy and error states', () => {
-    it('pressing Send while useRemovalBusy is true does not call send (reason already chosen, then mock turns busy)', () => {
-      (useRemovalBusy as jest.Mock).mockReturnValue(false);
-
-      const { UNSAFE_getByType, rerender } = render(
-        <RequestRemoval {...defaultProps} />,
-      );
-
-      // Choose reason-1 (needsNote is false)
-      fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
-
-      // Now mock turns busy (e.g. mutation started or background task in flight)
-      (useRemovalBusy as jest.Mock).mockReturnValue(true);
-      rerender(<RequestRemoval {...defaultProps} />);
-
-      // Press the button component (which renders ActivityIndicator while busy)
-      const button = UNSAFE_getByType(Button);
-      const indicator = button.findByType(ActivityIndicator);
-      fireEvent.press(indicator);
-
-      // send was NOT called
-      expect(mockSend).not.toHaveBeenCalled();
-    });
-
-    it('disables reasons and send button while sending is in flight', () => {
-      (useRemovalBusy as jest.Mock).mockReturnValue(true);
-
-      render(<RequestRemoval {...defaultProps} />);
-
-      const reasonRow = screen.getByTestId('removal-reason-reason-1');
-      expect(reasonRow.props.accessibilityState).toEqual(
-        expect.objectContaining({ disabled: true, checked: false }),
-      );
-      expect(reasonRow.props.accessibilityState.selected).toBeUndefined();
-    });
-
-    it('shows error message and retry button when reasons fail to load', () => {
-      const mockRefetch = jest.fn();
-      (useRemovalReasons as jest.Mock).mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        isError: true,
-        refetch: mockRefetch,
-      });
-
-      render(<RequestRemoval {...defaultProps} />);
-
-      expect(
-        screen.getByText(i18n.t('translations:removal_reasons_failed')),
-      ).toBeTruthy();
-
-      const retryButton = screen.getByText(
-        i18n.t('translations:removal_try_again'),
-      );
-      fireEvent.press(retryButton);
-      expect(mockRefetch).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Fresh reasons list on screen reopen (decision 24.50, minor 1)', () => {
-    it('after the screen closes and reopens, the list is fetched before anything is drawn, so an old list with old Paid marks is never shown', async () => {
-      (useRemovalReasons as jest.Mock).mockImplementation(
-        actualHooks.useRemovalReasons,
-      );
-
-      const queryClient = new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: false,
-          },
-        },
-      });
-
-      const firstAnswer: RemovalReason[] = [
-        {
-          id: 'reason-1',
-          label: 'Moped breakdown',
-          paid: true,
-          needsNote: false,
-        },
-      ];
-
-      const getReasonsSpy = jest
-        .spyOn(services.orderService, 'getRemovalReasons')
-        .mockResolvedValueOnce(firstAnswer);
-
-      // First opening: screen mounts with reason marked Paid
-      const { unmount } = render(
-        <QueryClientProvider client={queryClient}>
-          <RequestRemoval {...defaultProps} />
-        </QueryClientProvider>,
-      );
-
-      // Advance timers and flush microtasks to let the first fetch resolve
-      await act(async () => {
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(getReasonsSpy).toHaveBeenCalledTimes(1);
-      expect(screen.getByText('Moped breakdown')).toBeDefined();
-      expect(
-        screen.getByText(i18n.t('translations:removal_paid')),
-      ).toBeDefined();
-
-      // Close the screen: unmount
-      unmount();
-
-      // Give gc a chance to run after unmount (with gcTime 0 React Query removes the query on a timer)
-      act(() => {
-        jest.advanceTimersByTime(100);
-      });
-
-      // Change service answer so that reason is no longer Paid, held unresolved
-      let resolveSecondFetch!: (reasons: RemovalReason[]) => void;
-      const secondFetchPromise = new Promise<RemovalReason[]>(resolve => {
-        resolveSecondFetch = resolve;
-      });
-      getReasonsSpy.mockReturnValueOnce(secondFetchPromise);
-
-      // Second opening: render again with the SAME QueryClient
-      render(
-        <QueryClientProvider client={queryClient}>
-          <RequestRemoval {...defaultProps} />
-        </QueryClientProvider>,
-      );
-
-      // Assert that before the second fetch resolves the old list and its Paid mark are not on screen
-      expect(
-        screen.queryByText(i18n.t('translations:removal_paid')),
-      ).toBeNull();
-      expect(screen.queryByText('Moped breakdown')).toBeNull();
-
-      // Now resolve the second fetch with updated (unpaid) reason
-      await act(async () => {
-        resolveSecondFetch([
-          {
-            id: 'reason-1',
-            label: 'Moped breakdown',
-            paid: false,
-            needsNote: false,
-          },
-        ]);
-        await Promise.resolve();
-      });
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      // After it resolves, only the new answer is on screen
-      expect(screen.getByText('Moped breakdown')).toBeDefined();
-      expect(
-        screen.getByText(i18n.t('translations:removal_not_paid')),
-      ).toBeDefined();
-      expect(
-        screen.queryByText(i18n.t('translations:removal_paid')),
-      ).toBeNull();
-      expect(getReasonsSpy).toHaveBeenCalledTimes(2);
-
-      queryClient.clear();
-    });
-  });
-
-  describe('Nothing chosen at start, radio semantics, and chosen line while typing (row 234)', () => {
-    it('starts with nothing chosen: no reason is checked, and note and Send are hidden', () => {
-      render(<RequestRemoval {...defaultProps} />);
-
-      const radios = screen.getAllByRole('radio');
-      expect(radios).toHaveLength(sampleReasons.length);
-      radios.forEach(radio => {
-        expect(radio.props.accessibilityState).toEqual(
-          expect.objectContaining({ checked: false }),
+      screen
+        .getAllByRole('radio')
+        .forEach(item =>
+          expect(item.props.accessibilityState.checked).toBe(false),
         );
-        expect(radio.props.accessibilityState.selected).toBeUndefined();
-      });
-
       expect(screen.queryByTestId('removal-note')).toBeNull();
+      expect(sendButton().props.disabled).toBe(true);
+      await send();
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('one reason is checked at a time, in a group that says the question', async () => {
+      open();
       expect(
-        screen.queryByText(i18n.t('translations:removal_send')),
-      ).toBeNull();
-    });
+        screen.getByLabelText(tr('removal_intro')).props.accessibilityRole,
+      ).toBe('radiogroup');
 
-    it('renders the reasons list as a radiogroup with checked state following the chosen radio', () => {
-      render(<RequestRemoval {...defaultProps} />);
-
-      // The FlatList is the radiogroup and lets taps pass through the keyboard.
-      const list = screen.UNSAFE_getByType(FlatList);
-      expect(list.props.accessibilityRole).toBe('radiogroup');
-      expect(list.props.keyboardShouldPersistTaps).toBe('handled');
-
-      const reason1 = screen.getByTestId('removal-reason-reason-1');
-      const reason2 = screen.getByTestId('removal-reason-reason-2');
-      const reason3 = screen.getByTestId('removal-reason-reason-3');
-
-      expect(reason1.props.accessibilityRole).toBe('radio');
-      expect(reason2.props.accessibilityRole).toBe('radio');
-      expect(reason3.props.accessibilityRole).toBe('radio');
-
-      // Pick reason-1 -> only reason-1 is checked (never selected).
-      fireEvent.press(reason1);
-      expect(reason1.props.accessibilityState).toEqual(
-        expect.objectContaining({ checked: true }),
-      );
-      expect(reason1.props.accessibilityState.selected).toBeUndefined();
-      expect(reason2.props.accessibilityState).toEqual(
-        expect.objectContaining({ checked: false }),
-      );
-      expect(reason3.props.accessibilityState).toEqual(
-        expect.objectContaining({ checked: false }),
-      );
-
-      // Switch to reason-2 -> checked moves to reason-2.
-      fireEvent.press(reason2);
-      expect(reason1.props.accessibilityState).toEqual(
-        expect.objectContaining({ checked: false }),
-      );
-      expect(reason2.props.accessibilityState).toEqual(
-        expect.objectContaining({ checked: true }),
-      );
-      expect(reason2.props.accessibilityState.selected).toBeUndefined();
-    });
-
-    it('shows "<reason> · Paid" and "<reason> · Not paid" above the note only while focused and hides it on blur', () => {
-      render(<RequestRemoval {...defaultProps} />);
-
-      const paidWord = i18n.t('translations:removal_paid');
-      const notPaidWord = i18n.t('translations:removal_not_paid');
-      const paidLine = `Moped breakdown · ${paidWord}`;
-      const notPaidLine = `Personal emergency · ${notPaidWord}`;
-
-      // Choose a paid reason: line is NOT shown before note focus.
-      fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
-      expect(screen.queryByText(paidLine)).toBeNull();
-
-      // Focusing the note shows "<reason> · Paid".
-      const noteInput1 = screen.getByTestId('removal-note');
-      act(() => {
-        fireEvent(noteInput1, 'focus');
-      });
-      expect(screen.getByText(paidLine)).toBeTruthy();
-
-      // Blurring hides the chosen line.
-      act(() => {
-        fireEvent(noteInput1, 'blur');
-      });
-      expect(screen.queryByText(paidLine)).toBeNull();
-
-      // Switch to an unpaid reason: still hidden until focused.
-      fireEvent.press(screen.getByTestId('removal-reason-reason-2'));
-      expect(screen.queryByText(notPaidLine)).toBeNull();
-
-      // Focusing the note shows "<reason> · Not paid".
-      const noteInput2 = screen.getByTestId('removal-note');
-      act(() => {
-        fireEvent(noteInput2, 'focus');
-      });
-      expect(screen.getByText(notPaidLine)).toBeTruthy();
-
-      // Blurring hides it again.
-      act(() => {
-        fireEvent(noteInput2, 'blur');
-      });
-      expect(screen.queryByText(notPaidLine)).toBeNull();
-    });
-
-    it('allows up to two lines on the chosen line so a long reason does not cut off Paid / Not paid (row 234 review)', () => {
-      const longLabel =
-        'The restaurant told me the kitchen is backed up for more than forty minutes';
-      const longReasons: RemovalReason[] = [
-        {
-          id: 'reason-long',
-          label: longLabel,
-          paid: false,
-          needsNote: false,
-        },
-      ];
-      (useRemovalReasons as jest.Mock).mockReturnValue({
-        data: longReasons,
-        isLoading: false,
-        isError: false,
-        refetch: jest.fn(),
-      });
-
-      render(<RequestRemoval {...defaultProps} />);
-
-      fireEvent.press(screen.getByTestId('removal-reason-reason-long'));
-      const noteInput = screen.getByTestId('removal-note');
-      act(() => {
-        fireEvent(noteInput, 'focus');
-      });
-
-      const notPaidWord = i18n.t('translations:removal_not_paid');
-      const chosenLineText = screen.getByText(`${longLabel} · ${notPaidWord}`);
-      expect(chosenLineText).toBeTruthy();
-      expect(chosenLineText.props.numberOfLines).toBe(2);
-    });
-
-    it('hides the chosen line when keyboardDidHide fires even without blur (row 234 review)', () => {
-      let hideHandler: KeyboardEventListener | undefined;
-      const keyboardSpy = jest
-        .spyOn(Keyboard, 'addListener')
-        .mockImplementation((eventName, handler) => {
-          if (eventName === 'keyboardDidHide') {
-            hideHandler = handler;
-          }
-          return { remove: jest.fn() } as any;
-        });
-
-      try {
-        render(<RequestRemoval {...defaultProps} />);
-
-        const paidLine = `Moped breakdown · ${i18n.t(
-          'translations:removal_paid',
-        )}`;
-        fireEvent.press(screen.getByTestId('removal-reason-reason-1'));
-
-        const noteInput = screen.getByTestId('removal-note');
-        act(() => {
-          fireEvent(noteInput, 'focus');
-        });
-        expect(screen.getByText(paidLine)).toBeTruthy();
-
-        // Android back gesture closes the keyboard without blurring the input.
-        expect(hideHandler).toBeDefined();
-        act(() => {
-          hideHandler?.({} as KeyboardEvent);
-        });
-        expect(screen.queryByText(paidLine)).toBeNull();
-      } finally {
-        keyboardSpy.mockRestore();
-      }
+      await pick('z');
+      await pick('a');
+      expect(row('a').props.accessibilityState.checked).toBe(true);
+      expect(row('z').props.accessibilityState.checked).toBe(false);
     });
   });
 
-  describe('Keyboard padding on Android as well as iOS (row 114)', () => {
-    const originalOS = Platform.OS;
+  describe('the note', () => {
+    it('appears with a reason, optional and of 500 characters; Send sends without it', async () => {
+      open();
+      await pick('z');
 
-    afterEach(() => {
-      Platform.OS = originalOS;
+      expect(note().props.accessibilityLabel).toBe(tr('note_optional'));
+      expect(screen.queryByText(tr('removal_note_needed'))).toBeNull();
+      expect(note().props.maxLength).toBe(500);
+      expect(note().props.autoFocus).toBe(false);
+      await send();
+      expect(mockSend).toHaveBeenCalledWith(
+        { orderId: 'del-removal-1', reasonId: 'z', note: undefined },
+        expect.any(Function),
+      );
     });
 
-    it('uses behavior "padding" on KeyboardAvoidingView on Android as well as iOS', () => {
-      try {
-        // Test Android behavior
-        Platform.OS = 'android';
-        const androidRender = render(<RequestRemoval {...defaultProps} />);
-        const androidKav = androidRender.UNSAFE_getByType(KeyboardAvoidingView);
-        expect(androidKav.props.behavior).toBe('padding');
-        androidRender.unmount();
+    it('a reason that needs one says so, opens the keyboard, and cannot go without it', async () => {
+      open();
+      await pick('other');
 
-        // Test iOS behavior
-        Platform.OS = 'ios';
-        const iosRender = render(<RequestRemoval {...defaultProps} />);
-        const iosKav = iosRender.UNSAFE_getByType(KeyboardAvoidingView);
-        expect(iosKav.props.behavior).toBe('padding');
-        iosRender.unmount();
-      } finally {
-        Platform.OS = originalOS;
-      }
+      expect(note().props.accessibilityLabel).toBe(
+        `${tr('report_what_happened')}, ${tr('removal_note_needed')}`,
+      );
+      expect(screen.getByText(tr('removal_note_needed'))).toBeTruthy();
+      expect(note().props.autoFocus).toBe(true);
+      expect(sendButton().props.disabled).toBe(true);
+      await type('   ');
+      await send();
+      expect(mockSend).not.toHaveBeenCalled();
+
+      await type('  Flat tyre ');
+      await send();
+      expect(mockSend).toHaveBeenCalledWith(
+        { orderId: 'del-removal-1', reasonId: 'other', note: 'Flat tyre' },
+        expect.any(Function),
+      );
     });
+
+    it('keeps the words when another reason is chosen', async () => {
+      open();
+      await pick('z');
+      await type('Flat tyre');
+      await pick('a');
+
+      expect(note().props.value).toBe('Flat tyre');
+    });
+  });
+
+  describe('the choice while writing (AC-10, row 234)', () => {
+    it('stands above the note with paid or not paid, only while writing', async () => {
+      open();
+      await pick('z');
+      expect(screen.queryByTestId('chosen-line')).toBeNull();
+
+      await focus('focus');
+      const line = screen.getByTestId('chosen-line');
+      expect(line.props.children).toBe(
+        `Zebra crossing · ${tr('removal_paid')}`,
+      );
+      // Nothing may cut "Paid / Not paid" off a long reason.
+      expect(line.props.numberOfLines).toBeUndefined();
+      await focus('blur');
+      expect(screen.queryByTestId('chosen-line')).toBeNull();
+
+      await pick('a');
+      await focus('focus');
+      expect(screen.getByTestId('chosen-line').props.children).toBe(
+        `Apple fallen · ${tr('removal_not_paid')}`,
+      );
+    });
+
+    it('goes when the keyboard hides though the box keeps the focus', async () => {
+      let hide: (() => void) | undefined;
+      jest.spyOn(Keyboard, 'addListener').mockImplementation(((
+        name: string,
+        handler: () => void,
+      ) => {
+        if (name === 'keyboardDidHide') {
+          hide = handler;
+        }
+        return { remove: jest.fn() };
+      }) as any);
+      open();
+      await pick('z');
+      await focus('focus');
+      await act(async () => {
+        hide!();
+      });
+
+      expect(screen.queryByTestId('chosen-line')).toBeNull();
+    });
+  });
+
+  it('while it goes: spinner, no second send, nothing can be changed', async () => {
+    const view = open();
+    await pick('z');
+    (useRemovalBusy as jest.Mock).mockReturnValue(true);
+    view.rerender(element());
+
+    expect(sendButton().props.isLoading).toBe(true);
+    expect(sendButton().props.disabled).toBe(true);
+    expect(row('a').props.accessibilityState.disabled).toBe(true);
+    expect(note().props.editable).toBe(false);
+    await send();
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(useRemovalBusy).toHaveBeenCalledWith('del-removal-1');
+  });
+
+  describe('reasons that are not there (AC-9)', () => {
+    it('did not load: Try again and Call dispatch, and no Send', async () => {
+      answer(undefined, true);
+      open();
+
+      expect(screen.getByText(tr('removal_reasons_failed'))).toBeTruthy();
+      expect(screen.getByText(tr('removal_reasons_failed_line'))).toBeTruthy();
+      expect(screen.queryByText(tr('removal_send'))).toBeNull();
+      expect(screen.getByText(tr('call_dispatch'))).toBeTruthy();
+      await act(async () => {
+        fireEvent.press(screen.getByText(tr('removal_try_again')));
+      });
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('did not load and no number is set: no Call dispatch', () => {
+      (useJobContact as jest.Mock).mockReturnValue({
+        data: { dispatchPhoneNumber: null },
+      });
+      answer(undefined, true);
+      open();
+
+      expect(screen.getByText(tr('removal_try_again'))).toBeTruthy();
+      expect(screen.queryByText(tr('call_dispatch'))).toBeNull();
+    });
+
+    it('loading: grey blocks, no Send and no reasons', () => {
+      answer(undefined);
+      open();
+
+      expect(screen.getByTestId('loading-blocks')).toBeTruthy();
+      expect(screen.queryByText(tr('removal_send'))).toBeNull();
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    });
+
+    it('a list already read stays when a later read fails', () => {
+      answer(reasons, true);
+      open();
+
+      expect(screen.getAllByRole('radio')).toHaveLength(3);
+      expect(screen.queryByText(tr('removal_reasons_failed'))).toBeNull();
+    });
+
+    it('is read again each time the page opens, so an old Paid mark is never shown (decision 24.50)', async () => {
+      (useRemovalReasons as jest.Mock).mockImplementation(
+        actual.useRemovalReasons,
+      );
+      const fetch = jest
+        .spyOn(services.orderService, 'getRemovalReasons')
+        .mockResolvedValueOnce([reasons[0]]);
+      // The default gcTime, so only the hook's own `gcTime: 0` forgets the list.
+      client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const view = open();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10);
+      });
+      expect(screen.getByText(tr('removal_paid'))).toBeTruthy();
+      view.unmount();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
+      });
+
+      fetch.mockReturnValueOnce(new Promise(() => {}));
+      open();
+      expect(screen.queryByText(tr('removal_paid'))).toBeNull();
+      expect(screen.queryByText('Zebra crossing')).toBeNull();
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // The real sending hook, with only the server faked.
+  describe('what comes of a send (AC-5, AC-6)', () => {
+    let server: jest.SpyInstance;
+    let openDialog: jest.SpyInstance;
+    let alert: jest.SpyInstance;
+    let settle: { resolve: (v: any) => void; reject: (e: unknown) => void };
+
+    beforeEach(() => {
+      (useSendRemovalRequest as jest.Mock).mockImplementation(
+        actual.useSendRemovalRequest,
+      );
+      (useRemovalBusy as jest.Mock).mockImplementation(actual.useRemovalBusy);
+      server = jest
+        .spyOn(services.orderService, 'sendRemovalRequest')
+        .mockImplementation(
+          () =>
+            new Promise((resolve, reject) => {
+              settle = { resolve, reject };
+            }) as any,
+        );
+      openDialog = jest
+        .spyOn(dialog, 'showDialog')
+        .mockImplementation(() => {});
+      alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    });
+
+    const chooseAndSend = async () => {
+      await pick('other');
+      await type('Flat tyre');
+      await send();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+    };
+    const finish = async (run: () => void) => {
+      await act(async () => {
+        run();
+        await jest.advanceTimersByTimeAsync(1);
+      });
+    };
+
+    it('not sent: the red box, everything stays, and the next send sends the same', async () => {
+      open();
+      await chooseAndSend();
+      await finish(() => settle.reject(new AxiosError('Network')));
+
+      expect(screen.getByTestId('form-failure').props.accessibilityLabel).toBe(
+        `${tr('removal_send_failed_title')}. ${tr(
+          'removal_send_no_connection',
+        )}`,
+      );
+      expect(openDialog).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(row('other').props.accessibilityState.checked).toBe(true);
+      expect(note().props.value).toBe('Flat tyre');
+
+      await send();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByTestId('form-failure')).toBeNull();
+      expect(server.mock.calls[1]).toEqual(server.mock.calls[0]);
+    });
+
+    it.each(['reason', 'note'])(
+      'the box goes when the %s is changed',
+      async changed => {
+        open();
+        await chooseAndSend();
+        await finish(() => settle.reject(new AxiosError('Network')));
+        expect(screen.getByTestId('form-failure')).toBeTruthy();
+
+        if (changed === 'reason') {
+          await pick('a');
+        } else {
+          await type('Flat tyre now');
+        }
+        expect(screen.queryByTestId('form-failure')).toBeNull();
+      },
+    );
+
+    it('sent: goes back once, with no sent page and no pop up', async () => {
+      open();
+      await chooseAndSend();
+      await finish(() => settle.resolve({ id: 'request' }));
+
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('form-sent')).toBeNull();
+      expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('two taps send once', async () => {
+      open();
+      await chooseAndSend();
+      await send();
+
+      expect(server).toHaveBeenCalledTimes(1);
+    });
+
+    it('refused after the rider left: the dialog says it, and nothing goes back', async () => {
+      const view = open();
+      await chooseAndSend();
+      view.rerender(
+        <QueryClientProvider client={client}>{null}</QueryClientProvider>,
+      );
+      await finish(() => settle.reject(new AxiosError('Network')));
+
+      expect(openDialog.mock.calls).toEqual([
+        [
+          {
+            title: tr('removal_send_failed_title'),
+            body: tr('removal_send_no_connection'),
+          },
+        ],
+      ]);
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('sent after the rider left: nothing goes back a second time', async () => {
+      const view = open();
+      await chooseAndSend();
+      view.rerender(
+        <QueryClientProvider client={client}>{null}</QueryClientProvider>,
+      );
+      await finish(() => settle.resolve({ id: 'request' }));
+
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(openDialog).not.toHaveBeenCalled();
+    });
+  });
+
+  it('Back leaves without sending', () => {
+    open();
+    fireEvent.press(screen.getByTestId('screen-back'));
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockSend).not.toHaveBeenCalled();
   });
 });

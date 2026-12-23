@@ -18,11 +18,14 @@ import {
   useSendReviewRequest,
   useWithdrawReviewRequest,
 } from './useReviewRequests';
+import { coopDayAndClock } from '@app/utilities/dateLabels';
 import * as reviewSeen from '@app/services/reviewSeen';
 
 describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
+  const tellSent = jest.fn();
+  const tellFailure = jest.fn();
   let dialogSpy: jest.SpyInstance;
 
   const createWrapper = () => {
@@ -718,7 +721,10 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       const wrapper = createWrapper();
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-      const { result } = renderHook(() => useSendReviewRequest(), { wrapper });
+      const { result } = renderHook(
+        () => useSendReviewRequest(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         await result.current.mutateAsync({
@@ -733,6 +739,11 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         note: 'Please review pay',
         deliveryId: 'del-1',
       });
+      expect(tellSent).toHaveBeenCalledWith({
+        title: i18n.t('translations:review_sent_title'),
+        line: undefined,
+      });
+      expect(tellFailure).not.toHaveBeenCalled();
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [QueryKeys.reviewRequests],
       });
@@ -762,7 +773,10 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         .mockRejectedValueOnce(axios409Error);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useSendReviewRequest(), { wrapper });
+      const { result } = renderHook(
+        () => useSendReviewRequest(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -773,10 +787,12 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:review_send_failed_title'),
-          i18n.t('translations:review_send_already_open'),
-        );
+        // Spec 0091 (AC-12): a blue box (calm), not a failure in red.
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:review_already_open'),
+          line: i18n.t('translations:review_send_already_open'),
+          calm: true,
+        });
       });
     });
 
@@ -803,7 +819,10 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         .mockRejectedValueOnce(axios404Error);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useSendReviewRequest(), { wrapper });
+      const { result } = renderHook(
+        () => useSendReviewRequest(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -814,10 +833,10 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:review_send_failed_title'),
-          'Delivery del-999 not found or never offered to you',
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:review_send_failed_title'),
+          line: 'Delivery del-999 not found or never offered to you',
+        });
       });
     });
 
@@ -835,7 +854,10 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
         .mockRejectedValueOnce(networkError);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useSendReviewRequest(), { wrapper });
+      const { result } = renderHook(
+        () => useSendReviewRequest(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -845,10 +867,34 @@ describe('useReviewRequests hooks (spec 0038, AC-1, AC-2, AC-8, AC-11, AC-13)', 
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:review_send_failed_title'),
-          i18n.t('translations:review_send_no_connection'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:review_send_failed_title'),
+          line: i18n.t('translations:review_send_no_connection'),
+        });
+      });
+    });
+
+    // Spec 0091 (AC-12): the sent page says by when a representative answers.
+    it('says by when a person answers, from the server due date', async () => {
+      const dueAt = '2026-11-26T12:00:00.000Z';
+      jest
+        .spyOn(services.reviewService, 'sendReviewRequest')
+        .mockResolvedValueOnce({ id: 'rev-due', dueAt } as any);
+      const wrapper = createWrapper();
+      const { result } = renderHook(
+        () => useSendReviewRequest(tellSent, tellFailure),
+        { wrapper },
+      );
+
+      await act(async () => {
+        await result.current.mutateAsync({ topic: 'PAY', note: 'x' });
+      });
+
+      expect(tellSent).toHaveBeenCalledWith({
+        title: i18n.t('translations:review_sent_title'),
+        line: i18n.t('translations:review_due', {
+          when: coopDayAndClock(Date.parse(dueAt)),
+        }),
       });
     });
   });

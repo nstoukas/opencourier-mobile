@@ -84,20 +84,6 @@ jest.mock('@app/screens/AddNote/AddNote', () => {
   };
 });
 
-jest.mock('@app/screens/DeleteNote/DeleteNote', () => {
-  const { View } = require('react-native');
-  return {
-    DeleteNote: () => <View testID="mock-delete-note" />,
-  };
-});
-
-jest.mock('@app/screens/DatePicker/DatePicker', () => {
-  const { View } = require('react-native');
-  return {
-    DatePickerScreen: () => <View testID="mock-date-picker" />,
-  };
-});
-
 jest.mock('@app/screens/Sos/SosScreen', () => {
   const { View } = require('react-native');
   return {

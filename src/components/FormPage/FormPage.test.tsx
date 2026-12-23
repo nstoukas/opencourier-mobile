@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -136,4 +137,73 @@ describe('FormPage', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 0 });
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
+
+  // Spec 0091 (AC-4): a note at the end of a form stays in view while it is written.
+  describe('keeping its end in view', () => {
+    let scrollToEnd: jest.SpyInstance;
+
+    beforeEach(() => {
+      scrollToEnd = jest
+        .spyOn(ScrollView.prototype as any, 'scrollToEnd')
+        .mockImplementation(() => {});
+      jest
+        .spyOn(ScrollView.prototype as any, 'scrollTo')
+        .mockImplementation(() => {});
+    });
+
+    const form = (writingAtEnd: boolean, message?: React.ReactNode) => (
+      <FormPage
+        writingAtEnd={writingAtEnd}
+        message={message}
+        button={{ title: 'Save', onPress }}>
+        <Text>Fields</Text>
+      </FormPage>
+    );
+    const growAndResize = () => {
+      const scroll = screen.UNSAFE_getByType(ScrollView);
+      scroll.props.onLayout();
+      scroll.props.onContentSizeChange();
+    };
+
+    it('when the keyboard comes or the note grows, while writing', () => {
+      render(form(true));
+      growAndResize();
+
+      expect(scrollToEnd).toHaveBeenCalledTimes(2);
+    });
+
+    it('not when the rider is not writing', () => {
+      render(form(false));
+      growAndResize();
+
+      expect(scrollToEnd).not.toHaveBeenCalled();
+    });
+
+    it('never away from a message that has appeared', () => {
+      render(form(true, <Text>Not sent</Text>));
+      growAndResize();
+
+      expect(scrollToEnd).not.toHaveBeenCalled();
+    });
+  });
+
+  it('a tap on a button counts at once while the keyboard is open', () => {
+    render(page());
+
+    expect(
+      screen.UNSAFE_getByType(ScrollView).props.keyboardShouldPersistTaps,
+    ).toBe('handled');
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'makes room for the keyboard with padding on %s (row 114)',
+    os => {
+      jest.replaceProperty(Platform, 'OS', os);
+      render(page());
+
+      expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe(
+        'padding',
+      );
+    },
+  );
 });

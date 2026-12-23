@@ -7,30 +7,18 @@ import {
 } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
-import { Note, UserStatus } from '@app/types/types';
+import { UserStatus } from '@app/types/types';
 import { RootScreen } from '@app/navigation/types';
 import { StatusPopupScreen } from '@app/screens/StatusPopup/StatusPopupScreen';
-import { DeleteNote } from '@app/screens/DeleteNote/DeleteNote';
 import {
   resetModalCallbacksForTests,
-  runNoteDeleted,
   runStatusConfirm,
-  setNoteDeleted,
   setStatusConfirm,
 } from './modalCallbacks';
 
-// Row 237 (item 11): status confirm and delete-note confirm actions live in modalCallbacks,
-// never in React Navigation route params, and each action runs at most once.
+// Row 237 (item 11): the status confirm's action lives in modalCallbacks, never in React Navigation
+// route params, and runs at most once. Deleting a note asks with the app's dialog (spec 0091, AC-15).
 describe('modalCallbacks (row 237, item 11)', () => {
-  const sampleNote: Note = {
-    id: 'note-1',
-    note: 'Ring bell twice',
-    upvotes: 0,
-    upvotedByMe: false,
-    flaggedByMe: false,
-    mine: true,
-  };
-
   afterEach(() => {
     cleanup();
     resetModalCallbacksForTests();
@@ -63,23 +51,6 @@ describe('modalCallbacks (row 237, item 11)', () => {
       expect(stale).not.toHaveBeenCalled();
       expect(latest).toHaveBeenCalledTimes(1);
       expect(latest).toHaveBeenCalledWith(UserStatus.LastCall);
-    });
-  });
-
-  describe('delete note store', () => {
-    it('runs the set action exactly once with the note; a second run does nothing', () => {
-      const action = jest.fn();
-      setNoteDeleted(action);
-
-      runNoteDeleted(sampleNote);
-      runNoteDeleted(sampleNote);
-
-      expect(action).toHaveBeenCalledTimes(1);
-      expect(action).toHaveBeenCalledWith(sampleNote);
-    });
-
-    it('does nothing and does not throw when no action is set', () => {
-      expect(() => runNoteDeleted(sampleNote)).not.toThrow();
     });
   });
 
@@ -130,34 +101,6 @@ describe('modalCallbacks (row 237, item 11)', () => {
       fireEvent.press(screen.getByText(i18n.t('translations:cancel')));
       expect(onConfirm).not.toHaveBeenCalled();
       expect(mockNav.goBack).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('DeleteNote screen wiring', () => {
-    it('accepts plain-data params (no functions), runs the set action once with the note and navigates back', () => {
-      const onDelete = jest.fn();
-      const mockNav: any = { goBack: jest.fn() };
-      const params = { note: sampleNote };
-      expect(Object.values(params).some(v => typeof v === 'function')).toBe(
-        false,
-      );
-
-      setNoteDeleted(onDelete);
-      render(
-        <DeleteNote
-          navigation={mockNav}
-          route={{ key: 'k', name: RootScreen.DeleteNoteModal, params }}
-        />,
-      );
-
-      fireEvent.press(screen.getByText(i18n.t('translations:delete')));
-      expect(onDelete).toHaveBeenCalledTimes(1);
-      expect(onDelete).toHaveBeenCalledWith(sampleNote);
-      expect(mockNav.goBack).toHaveBeenCalledTimes(1);
-
-      // Second press does not fire again.
-      fireEvent.press(screen.getByText(i18n.t('translations:delete')));
-      expect(onDelete).toHaveBeenCalledTimes(1);
     });
   });
 });

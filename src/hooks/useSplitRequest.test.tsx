@@ -26,6 +26,8 @@ import {
 describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.Mock;
+  // Spec 0091: a send's failure goes to the form, not to a box of the hook's own.
+  const tellFailure = jest.fn();
   let consoleLogSpy: jest.SpyInstance;
 
   const created: SplitRequest = {
@@ -177,7 +179,9 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         .spyOn(services.orderService, 'sendSplitRequest')
         .mockResolvedValue(created);
       const onSent = jest.fn();
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
 
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, onSent);
@@ -214,7 +218,9 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         .spyOn(queryClient, 'invalidateQueries')
         .mockImplementation(() => Promise.resolve());
       const onSent = jest.fn();
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
 
       const before = Date.now();
       act(() => {
@@ -258,7 +264,9 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
 
       const onSent = jest.fn();
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, onSent);
       });
@@ -284,11 +292,13 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       (notifee.displayNotification as jest.Mock).mockClear();
       await showSplitDecision(refusedAnswer);
 
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, jest.fn());
       });
-      await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+      await waitFor(() => expect(tellFailure).toHaveBeenCalled());
 
       await showSplitDecision(refusedAnswer);
       expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
@@ -300,7 +310,9 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       jest
         .spyOn(services.orderService, 'sendSplitRequest')
         .mockResolvedValue(created);
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
       const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
 
       act(() => {
@@ -325,17 +337,20 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
           ),
         );
       const onSent = jest.fn();
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
 
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, onSent);
       });
 
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:split_send_failed_title'),
-        'This order already has a split request waiting for dispatch.',
-      );
+      await waitFor(() => expect(tellFailure).toHaveBeenCalledTimes(1));
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:split_send_failed_title'),
+        line: 'This order already has a split request waiting for dispatch.',
+      });
       expect(onSent).not.toHaveBeenCalled();
     });
 
@@ -346,17 +361,20 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
         .spyOn(services.orderService, 'sendSplitRequest')
         .mockRejectedValue(noConnection());
       const onSent = jest.fn();
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
 
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, onSent);
       });
 
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:split_send_failed_title'),
-        i18n.t('translations:split_send_no_connection'),
-      );
+      await waitFor(() => expect(tellFailure).toHaveBeenCalledTimes(1));
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:split_send_failed_title'),
+        line: i18n.t('translations:split_send_no_connection'),
+      });
       expect(onSent).not.toHaveBeenCalled();
       const jobs = queryClient.getQueryData<Order[]>([
         QueryKeys.inProgressOrders,
@@ -369,17 +387,20 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       jest
         .spyOn(services.orderService, 'sendSplitRequest')
         .mockRejectedValue(refusal(500, 'Internal stack trace'));
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
 
       act(() => {
         result.current.send({ orderId: 'del-A', legs }, jest.fn());
       });
 
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:split_send_failed_title'),
-        i18n.t('translations:split_send_failed'),
-      );
+      await waitFor(() => expect(tellFailure).toHaveBeenCalledTimes(1));
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:split_send_failed_title'),
+        line: i18n.t('translations:split_send_failed'),
+      });
     });
 
     it('a second tap while the first send is on its way sends nothing more', async () => {
@@ -392,7 +413,9 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
             resolveSend = resolve;
           }),
         );
-      const { result } = renderHook(() => useSendSplitRequest(), { wrapper });
+      const { result } = renderHook(() => useSendSplitRequest(tellFailure), {
+        wrapper,
+      });
       const busyA = renderHook(() => useSplitBusy('del-A'), { wrapper });
       const busyB = renderHook(() => useSplitBusy('del-B'), { wrapper });
 

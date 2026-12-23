@@ -1,19 +1,19 @@
 import React from 'react';
-import { Alert, KeyboardAvoidingView, StyleSheet } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import {
-  render,
-  fireEvent,
+  Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  TextInput,
+} from 'react-native';
+import { AxiosError } from 'axios';
+import {
   act,
   cleanup,
+  fireEvent,
+  render,
   screen,
-  waitFor,
-  within,
 } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
-import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -22,714 +22,469 @@ import {
   markAddressNotesRulesSeen,
 } from '@app/services/addressNotesRules';
 import { PERSONAL_DATA_WARNING_CODE } from '@app/hooks/useAddressNotes';
+import {
+  DialogHost,
+  DIALOG_GUARD_MS,
+} from '@app/components/DialogHost/DialogHost';
+import { ButtonType } from '@app/components/Button/Button';
+import { clearDialogs } from '@app/services/dialog';
 import { Note } from '@app/types/types';
 import { ADDRESS_NOTE_MAX_LENGTH, AddNote } from './AddNote';
 
-// Mock addressNotesRules service
 jest.mock('@app/services/addressNotesRules', () => ({
   hasSeenAddressNotesRules: jest.fn(),
   markAddressNotesRulesSeen: jest.fn().mockResolvedValue(undefined),
 }));
-
-// Mock services
 jest.mock('@app/services/service', () => ({
   services: {
-    commentService: {
-      createComment: jest.fn(),
-      updateComment: jest.fn(),
-    },
+    commentService: { createComment: jest.fn(), updateComment: jest.fn() },
   },
 }));
-
-// Mock useJobContact
 jest.mock('@app/hooks/useJobContact', () => ({
-  useJobContact: () => ({
-    data: { addressNoteRetentionDays: 182 },
-  }),
+  useJobContact: () => ({ data: { addressNoteRetentionDays: 182 } }),
 }));
 
-describe('AddNote screen (spec 0053, AC-2, AC-4, AC-8)', () => {
-  let queryClient: QueryClient;
-  let invalidateSpy: jest.SpyInstance;
-  let alertSpy: jest.SpyInstance;
+const tr = (key: string) => i18n.t(`translations:${key}`);
+const create = services.commentService.createComment as jest.Mock;
+const update = services.commentService.updateComment as jest.Mock;
+const seen = hasSeenAddressNotesRules as jest.Mock;
 
-  const mockNavigation: any = {
-    goBack: jest.fn(),
-    navigate: jest.fn(),
+const mine: Note = {
+  id: 'note-88',
+  note: 'Bell broken',
+  upvotes: 0,
+  upvotedByMe: false,
+  flaggedByMe: false,
+  mine: true,
+};
+
+const failureWith = (status: number, result: object[] = []) =>
+  new AxiosError('no', 'x', undefined, undefined, {
+    status,
+    data: { error: true, result },
+  } as any);
+const warning = () =>
+  failureWith(422, [{ code: PERSONAL_DATA_WARNING_CODE, statusCode: 422 }]);
+
+// Spec 0091 (AC-14), spec 0053 (AC-2, AC-4, AC-8).
+describe('AddNote screen', () => {
+  const navigation: any = { goBack: jest.fn() };
+  let client: QueryClient;
+  let invalidate: jest.SpyInstance;
+  let alert: jest.SpyInstance;
+
+  const element = (params: any) => (
+    <QueryClientProvider client={client}>
+      <AddNote navigation={navigation} route={{ params } as any} />
+      <DialogHost />
+    </QueryClientProvider>
+  );
+  const open = async (
+    params: any = { deliveryId: 'del-101', stop: 'DROPOFF' },
+  ) => {
+    const view = render(element(params));
+    await act(async () => {});
+    return view;
   };
+  const leave = (view: ReturnType<typeof render>) =>
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <DialogHost />
+      </QueryClientProvider>,
+    );
+  const box = () => screen.getByTestId('address-note-input');
+  const type = async (text: string) => {
+    await act(async () => {
+      fireEvent.changeText(box(), text);
+    });
+  };
+  const saveButton = () => screen.UNSAFE_getByProps({ title: tr('save') });
+  const save = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tr('save')));
+      await jest.advanceTimersByTimeAsync(1);
+    });
+  };
+  const answerDialog = async (key: string) => {
+    await act(async () => {
+      jest.advanceTimersByTime(DIALOG_GUARD_MS + 1);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText(tr(key)));
+      await jest.advanceTimersByTimeAsync(1);
+    });
+  };
+  const dialogShown = () => screen.queryByTestId('dialog');
 
-  const createWrapper = () => {
-    // Row 158: gcTime Infinity, so no garbage collection timer outlives the test and the Jest worker can exit.
-    queryClient = new QueryClient({
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    client = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: Infinity },
         mutations: { retry: false, gcTime: Infinity },
       },
     });
-    invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
-    return ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-  };
-
-  const buildProps = (
-    params: any = { deliveryId: 'del-101', stop: 'DROPOFF' },
-  ): any => ({
-    navigation: mockNavigation,
-    route: {
-      params,
-    },
-  });
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(true);
+    invalidate = jest.spyOn(client, 'invalidateQueries');
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    seen.mockResolvedValue(true);
+    create.mockResolvedValue({});
+    update.mockResolvedValue({});
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    cleanup();
+    act(() => {
+      clearDialogs();
+      jest.runOnlyPendingTimers();
+    });
+    client.clear();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
-  describe('First-time rules notice (AC-8)', () => {
-    it('shows the rules notice before the input the first time a rider adds a note on this phone', async () => {
-      (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(false);
+  describe('the rules first (AC-8)', () => {
+    it('shows "How notes work" with "Got it" the first time, then the note', async () => {
+      seen.mockResolvedValue(false);
+      await open();
 
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+      expect(screen.getByText(tr('address_note_rules_title'))).toBeTruthy();
+      expect(screen.getByTestId('address-notes-rules')).toBeTruthy();
+      expect(screen.queryByTestId('address-note-input')).toBeNull();
 
-      await waitFor(() => {
-        expect(
-          screen.getByText(i18n.t('translations:address_note_rules_title')),
-        ).toBeTruthy();
-        expect(screen.getByTestId('address-notes-rules')).toBeTruthy();
-      });
-
-      // Pressing "Got it" marks rules as seen and switches to the input
-      const gotItButton = screen.getByText(
-        i18n.t('translations:address_note_rules_ok'),
-      );
       await act(async () => {
-        fireEvent.press(gotItButton);
+        fireEvent.press(screen.getByText(tr('address_note_rules_ok')));
       });
-
       expect(markAddressNotesRulesSeen).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:address_note_title')),
-      ).toBeTruthy();
+      expect(box()).toBeTruthy();
+      expect(screen.getByText(tr('address_note_title'))).toBeTruthy();
     });
 
-    it('renders input directly if the rider has already seen the rules', async () => {
-      (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(true);
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
+    it('afterwards they are a link under the note, which opens in place and keeps the words', async () => {
+      await open();
+      await type('Side door');
       expect(screen.queryByTestId('address-notes-rules')).toBeNull();
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('address-note-rules-part'));
+      });
+      expect(screen.getByTestId('address-notes-rules')).toBeTruthy();
+      expect(box().props.value).toBe('Side door');
     });
 
-    it('skips the rules check when editing an existing note (noteToEdit provided)', () => {
-      (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(false);
+    it('are skipped for an edit', async () => {
+      seen.mockResolvedValue(false);
+      await open({ noteToEdit: mine });
 
-      const noteToEdit: Note = {
-        id: 'note-edit-1',
-        note: 'Dog in garden',
-        upvotes: 2,
-        upvotedByMe: false,
-        flaggedByMe: false,
-        mine: true,
-      };
-
-      render(<AddNote {...buildProps({ noteToEdit })} />, {
-        wrapper: createWrapper(),
-      });
-
-      // Rules are not shown, input is prepopulated with existing note
-      expect(screen.queryByTestId('address-notes-rules')).toBeNull();
-      expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      expect(screen.getByDisplayValue('Dog in garden')).toBeTruthy();
-      expect(
-        screen.getByText(i18n.t('translations:address_note_title_edit')),
-      ).toBeTruthy();
+      expect(box().props.value).toBe('Bell broken');
+      expect(screen.getByText(tr('address_note_title_edit'))).toBeTruthy();
     });
   });
 
-  describe('Input validation and constraints (AC-2)', () => {
-    it('disables Save button when input is empty or whitespace only', async () => {
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+  describe('the page', () => {
+    it.each([
+      ['a new note', { deliveryId: 'd', stop: 'PICKUP' }],
+      ['an edit', { noteToEdit: mine }],
+    ])('says which place %s is about', async (_name, params) => {
+      await open({ ...params, place: 'Taverna Alkyoni' });
+      expect(screen.getByText('Taverna Alkyoni')).toBeTruthy();
+    });
 
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
+    it('has the label, the hint with its example, and no words inside the box', async () => {
+      await open();
+
+      expect(box().props.accessibilityLabel).toBe(
+        `${tr('address_note_label')}, ${tr('address_note_hint')}`,
+      );
+      expect(tr('address_note_hint')).toContain('For example');
+      expect(box().props.placeholder).toBeUndefined();
+      expect(box().props.multiline).toBe(true);
+    });
+
+    it('opens the keyboard once the sheet behind has closed', async () => {
+      const focus = (TextInput as any).prototype.focus as jest.Mock;
+      await open();
+      expect(focus).not.toHaveBeenCalled();
+      await act(async () => {
+        jest.advanceTimersByTime(600);
       });
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
 
-      const getSaveButton = () =>
-        screen.UNSAFE_getByProps({
-          title: i18n.t('translations:save'),
+    it('takes 255 characters and counts them down near the end', async () => {
+      await open();
+      expect(ADDRESS_NOTE_MAX_LENGTH).toBe(255);
+      expect(box().props.maxLength).toBe(255);
+      await type('a'.repeat(203));
+      expect(screen.queryByText(/left$/)).toBeNull();
+      await type('a'.repeat(204));
+      expect(screen.getByText('51 characters left')).toBeTruthy();
+    });
+
+    it('cannot save nothing', async () => {
+      await open();
+      expect(saveButton().props.disabled).toBe(true);
+      await type('     ');
+      expect(saveButton().props.disabled).toBe(true);
+      await save();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('stays above the keyboard, and the first tap on Save counts', async () => {
+      await open();
+
+      expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe(
+        'padding',
+      );
+      expect(
+        screen.UNSAFE_getByType(ScrollView).props.keyboardShouldPersistTaps,
+      ).toBe('handled');
+    });
+
+    it('Back leaves without sending', async () => {
+      await open();
+      await type('words');
+      fireEvent.press(screen.getByTestId('screen-back'));
+
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('saving', () => {
+    it.each(['PICKUP', 'DROPOFF'])(
+      'creates the trimmed note on the %s stop, without "confirmed", and goes back to the job',
+      async stop => {
+        await open({ deliveryId: 'del-1', stop, place: 'x' });
+        await type('  Behind the bakery  ');
+        await save();
+
+        expect(create.mock.calls).toEqual([
+          [{ deliveryId: 'del-1', stop, note: 'Behind the bakery' }],
+        ]);
+        expect(invalidate).toHaveBeenCalledWith({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
+        expect(navigation.goBack).toHaveBeenCalledTimes(1);
+        expect(dialogShown()).toBeNull();
+      },
+    );
+
+    it("updates the rider's own note with confirmed false", async () => {
+      await open({ noteToEdit: mine });
+      await type('Bell broken, knock');
+      await save();
+
+      expect(update.mock.calls).toEqual([
+        [{ id: 'note-88', note: 'Bell broken, knock', confirmed: false }],
+      ]);
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes no second tap while saving, and the box cannot be changed', async () => {
+      create.mockReturnValue(new Promise(() => {}));
+      await open();
+      await type('words');
+      await save();
+      await save();
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(saveButton().props.isLoading).toBe(true);
+      expect(box().props.editable).toBe(false);
+    });
+  });
+
+  describe('a note that names a person (AC-4)', () => {
+    it.each([
+      'Call 6912345678 on arrival',
+      'Key is with Maria on 2nd floor',
+      'mail a@b.gr',
+    ])('%j is not sent; it asks Edit or Save anyway', async text => {
+      await open();
+      await type(text);
+      await save();
+
+      expect(create).not.toHaveBeenCalled();
+      expect(dialogShown()).toBeTruthy();
+      expect(screen.getByText(tr('address_note_warning_title'))).toBeTruthy();
+      expect(screen.getByText(tr('address_note_warning'))).toBeTruthy();
+      expect(alert).not.toHaveBeenCalled();
+      // Save anyway is the quiet one of the two.
+      expect(
+        screen.UNSAFE_getByProps({ title: tr('address_note_warning_save') })
+          .props.type,
+      ).toBe(ButtonType.white);
+      expect(
+        screen.UNSAFE_getByProps({ title: tr('address_note_warning_edit') })
+          .props.type,
+      ).toBe(ButtonType.black);
+    });
+
+    it.each(['edit', 'tap outside', 'back'])(
+      '%s closes it, keeps the words and sends nothing',
+      async way => {
+        await open();
+        await type('Call 6912345678');
+        await save();
+        await act(async () => {
+          jest.advanceTimersByTime(DIALOG_GUARD_MS + 1);
+        });
+        await act(async () => {
+          if (way === 'edit') {
+            fireEvent.press(screen.getByText(tr('address_note_warning_edit')));
+          } else if (way === 'tap outside') {
+            fireEvent.press(
+              screen.getByTestId('dialog-outside', {
+                includeHiddenElements: true,
+              }),
+            );
+          } else {
+            fireEvent(screen.getByTestId('dialog'), 'requestClose');
+          }
         });
 
-      // Initially empty: Save is disabled
-      expect(getSaveButton().props.disabled).toBe(true);
+        expect(dialogShown()).toBeNull();
+        expect(create).not.toHaveBeenCalled();
+        expect(box().props.value).toBe('Call 6912345678');
+        expect(navigation.goBack).not.toHaveBeenCalled();
+      },
+    );
 
-      // Typing spaces only keeps it disabled
-      fireEvent.changeText(screen.getByTestId('address-note-input'), '     ');
-      expect(getSaveButton().props.disabled).toBe(true);
+    it('only Save anyway sends it, with confirmed true', async () => {
+      await open();
+      await type('Call 6912345678');
+      await save();
+      await answerDialog('address_note_warning_save');
 
-      // Typing valid text enables Save
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Ring bell 4',
-      );
-      expect(getSaveButton().props.disabled).toBe(false);
+      expect(create.mock.calls).toEqual([
+        [
+          {
+            deliveryId: 'del-101',
+            stop: 'DROPOFF',
+            note: 'Call 6912345678',
+            confirmed: true,
+          },
+        ],
+      ]);
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
     });
 
-    it('enforces ADDRESS_NOTE_MAX_LENGTH (255 characters)', async () => {
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
+    it.each(['create', 'update'])(
+      "the server's 422 on %s asks the same, and only then sends confirmed true",
+      async kind => {
+        const call = kind === 'create' ? create : update;
+        call.mockRejectedValueOnce(warning());
+        await open(
+          kind === 'create'
+            ? { deliveryId: 'del-101', stop: 'DROPOFF' }
+            : { noteToEdit: mine },
+        );
+        await type('Ask at the kiosk');
+        await save();
 
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
+        expect(call).toHaveBeenCalledTimes(1);
+        expect(call.mock.calls[0][0].confirmed || false).toBe(false);
+        expect(screen.getByText(tr('address_note_warning'))).toBeTruthy();
+        expect(screen.queryByTestId('form-failure')).toBeNull();
+        expect(navigation.goBack).not.toHaveBeenCalled();
 
-      const input = screen.getByTestId('address-note-input');
-      expect(input.props.maxLength).toBe(ADDRESS_NOTE_MAX_LENGTH);
-      expect(ADDRESS_NOTE_MAX_LENGTH).toBe(255);
-    });
+        await answerDialog('address_note_warning_save');
+        expect(call).toHaveBeenCalledTimes(2);
+        expect(call.mock.calls[1][0].confirmed).toBe(true);
+        expect(navigation.goBack).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 
-  describe('Saving a safe note (Happy path, AC-2)', () => {
-    it('creates note and goes back when note does not look like personal data', async () => {
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockResolvedValueOnce({
-        error: false,
-      });
+  describe('not saved (AC-5)', () => {
+    it.each([
+      [
+        'no connection',
+        () => new AxiosError('Network'),
+        {},
+        'address_note_save_failed',
+      ],
+      [
+        'a server error',
+        () => failureWith(500),
+        {},
+        'address_note_failed_server',
+      ],
+      ['the job gone', () => failureWith(404), {}, 'address_note_job_gone'],
+      [
+        'the note gone',
+        () => failureWith(404),
+        { noteToEdit: mine },
+        'address_note_gone',
+      ],
+    ])(
+      '%s: a red box, no pop up, the words stay and the next Save sends the same',
+      async (_name, error, params, line) => {
+        const call = 'noteToEdit' in params ? update : create;
+        call.mockRejectedValueOnce(error());
+        await open({ deliveryId: 'del-101', stop: 'DROPOFF', ...params });
+        await type('Ring the lower bell');
+        await save();
 
-      render(
-        <AddNote
-          {...buildProps({ deliveryId: 'del-drop-42', stop: 'DROPOFF' })}
-        />,
-        { wrapper: createWrapper() },
-      );
+        expect(
+          screen.getByTestId('form-failure').props.accessibilityLabel,
+        ).toBe(`${tr('address_note_failed_title')}. ${tr(line)}`);
+        expect(dialogShown()).toBeNull();
+        expect(alert).not.toHaveBeenCalled();
+        expect(navigation.goBack).not.toHaveBeenCalled();
+        expect(box().props.value).toBe('Ring the lower bell');
 
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
+        await save();
+        expect(call.mock.calls[1]).toEqual(call.mock.calls[0]);
+        expect(navigation.goBack).toHaveBeenCalledTimes(1);
+      },
+    );
 
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        '  Entrance is behind the bakery  ',
-      );
+    it('the box goes when the words change', async () => {
+      create.mockRejectedValueOnce(new AxiosError('Network'));
+      await open();
+      await type('one');
+      await save();
+      await type('one two');
 
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(services.commentService.createComment).toHaveBeenCalledTimes(1);
-      expect(services.commentService.createComment).toHaveBeenCalledWith({
-        deliveryId: 'del-drop-42',
-        stop: 'DROPOFF',
-        note: 'Entrance is behind the bakery',
-      });
-
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: [QueryKeys.inProgressOrders],
-      });
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('form-failure')).toBeNull();
     });
 
-    it('creates pickup note on restaurant stop', async () => {
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockResolvedValueOnce({
-        error: false,
-      });
-
-      render(
-        <AddNote
-          {...buildProps({ deliveryId: 'del-pick-1', stop: 'PICKUP' })}
-        />,
-        { wrapper: createWrapper() },
-      );
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Pick up at back kitchen door',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(services.commentService.createComment).toHaveBeenCalledWith({
-        deliveryId: 'del-pick-1',
-        stop: 'PICKUP',
-        note: 'Pick up at back kitchen door',
-      });
-    });
-  });
-
-  describe('Personal data warnings (AC-4, AC-9)', () => {
-    it('shows warning alert and allows editing or saving anyway when text looks like a phone number', async () => {
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockResolvedValueOnce({
-        error: false,
-      });
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Call 6912345678 upon arrival',
-      );
-
-      // Press Save
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      // Does NOT call createComment directly
-      expect(services.commentService.createComment).not.toHaveBeenCalled();
-
-      // Warning alert is shown
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_warning_title'),
-        i18n.t('translations:address_note_warning'),
-        expect.any(Array),
-      );
-
-      const alertButtons = alertSpy.mock.calls[0][2];
-      const editOption = alertButtons.find(
-        (b: any) => b.text === i18n.t('translations:address_note_warning_edit'),
-      );
-      const saveAnywayOption = alertButtons.find(
-        (b: any) => b.text === i18n.t('translations:address_note_warning_save'),
-      );
-
-      expect(editOption).toBeTruthy();
-      expect(saveAnywayOption).toBeTruthy();
-
-      // Choosing Save anyway sends request with confirmed: true
-      await act(async () => {
-        await saveAnywayOption.onPress();
-      });
-
-      expect(services.commentService.createComment).toHaveBeenCalledWith({
-        deliveryId: 'del-101',
-        stop: 'DROPOFF',
-        note: 'Call 6912345678 upon arrival',
-        confirmed: true,
-      });
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-
-    it('shows warning alert when text contains a name (e.g. Maria)', async () => {
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Key is with Maria on 2nd floor',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(services.commentService.createComment).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_warning_title'),
-        expect.any(String),
-        expect.any(Array),
-      );
-    });
-
-    it('handles server 422 PERSONAL_DATA_WARNING by showing warning dialog and allowing Save anyway', async () => {
-      const warningError = new AxiosError('Unprocessable Entity');
-      warningError.response = {
-        status: 422,
-        statusText: 'Unprocessable Entity',
-        headers: {},
-        config: {} as any,
-        data: {
-          error: true,
-          result: [
-            {
-              code: PERSONAL_DATA_WARNING_CODE,
-              message: 'Name detected by server',
-              statusCode: 422,
-            },
-          ],
-        },
-      };
-
-      (services.commentService.createComment as jest.Mock)
-        .mockRejectedValueOnce(warningError)
-        .mockResolvedValueOnce({ error: false });
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      // Type text that passed client check (e.g. new name server has)
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Some entrance detail',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      // First attempt without confirmed: false
-      expect(services.commentService.createComment).toHaveBeenCalledWith({
-        deliveryId: 'del-101',
-        stop: 'DROPOFF',
-        note: 'Some entrance detail',
-      });
-
-      // Warning alert is presented from server response
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_warning_title'),
-        i18n.t('translations:address_note_warning'),
-        expect.any(Array),
-      );
-
-      const alertButtons = alertSpy.mock.calls[0][2];
-      const saveAnywayOption = alertButtons.find(
-        (b: any) => b.text === i18n.t('translations:address_note_warning_save'),
-      );
-
-      // Confirm Save anyway
-      await act(async () => {
-        await saveAnywayOption.onPress();
-      });
-
-      expect(services.commentService.createComment).toHaveBeenCalledWith({
-        deliveryId: 'del-101',
-        stop: 'DROPOFF',
-        note: 'Some entrance detail',
-        confirmed: true,
-      });
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Editing existing note (AC-4, cross check 7)', () => {
-    it('updates note and reruns personal data check without confirmed', async () => {
-      (
-        services.commentService.updateComment as jest.Mock
-      ).mockResolvedValueOnce({
-        error: false,
-      });
-
-      const noteToEdit: Note = {
-        id: 'note-to-edit-88',
-        note: 'Bell broken',
-        upvotes: 0,
-        upvotedByMe: false,
-        flaggedByMe: false,
-        mine: true,
-      };
-
-      render(<AddNote {...buildProps({ noteToEdit })} />, {
-        wrapper: createWrapper(),
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Bell broken, knock twice',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(services.commentService.updateComment).toHaveBeenCalledWith({
-        id: 'note-to-edit-88',
-        note: 'Bell broken, knock twice',
-        confirmed: false,
-      });
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: [QueryKeys.inProgressOrders],
-      });
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Error handling (Failure cases)', () => {
-    it('shows error alert on generic server error', async () => {
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockRejectedValueOnce(new Error('Server 500 error'));
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Ring intercom 42',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_failed_title'),
-        i18n.t('translations:address_note_failed_server'),
-      );
-      // Stays on screen
-      expect(mockNavigation.goBack).not.toHaveBeenCalled();
-    });
-
-    it('shows connection error alert when request has no response (network error)', async () => {
-      const netError = new AxiosError('Network Error');
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockRejectedValueOnce(netError);
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Ring intercom 42',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_failed_title'),
-        i18n.t('translations:address_note_save_failed'),
-      );
-      expect(mockNavigation.goBack).not.toHaveBeenCalled();
-    });
-
-    it('shows job gone alert on 404 when creating a new note (job handed back or cancelled)', async () => {
-      const error404 = new AxiosError('Not Found');
-      error404.response = {
-        status: 404,
-        statusText: 'Not Found',
-        headers: {},
-        config: {} as any,
-        data: {},
-      };
-      (
-        services.commentService.createComment as jest.Mock
-      ).mockRejectedValueOnce(error404);
-
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Ring intercom 42',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_failed_title'),
-        i18n.t('translations:address_note_job_gone'),
-      );
-      expect(mockNavigation.goBack).not.toHaveBeenCalled();
-    });
-
-    it('shows note gone alert on 404 when editing an existing note (note deleted meanwhile)', async () => {
-      const error404 = new AxiosError('Not Found');
-      error404.response = {
-        status: 404,
-        statusText: 'Not Found',
-        headers: {},
-        config: {} as any,
-        data: {},
-      };
-      (
-        services.commentService.updateComment as jest.Mock
-      ).mockRejectedValueOnce(error404);
-
-      const noteToEdit: Note = {
-        id: 'note-to-edit-88',
-        note: 'Bell broken',
-        upvotes: 0,
-        upvotedByMe: false,
-        flaggedByMe: false,
-        mine: true,
-      };
-
-      render(<AddNote {...buildProps({ noteToEdit })} />, {
-        wrapper: createWrapper(),
-      });
-
-      fireEvent.changeText(
-        screen.getByTestId('address-note-input'),
-        'Bell broken, knock twice',
-      );
-
-      await act(async () => {
-        fireEvent.press(screen.getByText(i18n.t('translations:save')));
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:address_note_failed_title'),
-        i18n.t('translations:address_note_gone'),
-      );
-      expect(mockNavigation.goBack).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Keyboard padding on Android as well as iOS (row 114)', () => {
-    it('uses behavior "padding" on KeyboardAvoidingView', async () => {
-      const renderResult = render(<AddNote {...buildProps()} />, {
-        wrapper: createWrapper(),
-      });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      const kav = renderResult.UNSAFE_getByType(KeyboardAvoidingView);
-      expect(kav.props.behavior).toBe('padding');
-    });
-  });
-
-  // Row 287 (clauses b and d): at font scale 2.0 in Greek on a 360 x 640 phone the note sheet and its
-  // rules are taller than the screen. They scroll, every button (close, OK, Save) is inside the part
-  // that scrolls, and the sheet stays above the keyboard: the keyboard's room is made AROUND the
-  // ScrollView (review finding 3), not inside it, where it pushed the card off the screen.
-  // Jest does not lay anything out, so these pin the structure that makes that true.
-  describe('large letters and the keyboard (row 287)', () => {
-    beforeEach(async () => {
-      await act(async () => {
-        await i18n.changeLanguage('el');
-      });
-    });
-
-    afterEach(async () => {
-      cleanup();
-      await act(async () => {
-        await i18n.changeLanguage('en');
-      });
-    });
-
-    const isInside = (node: any, container: any): boolean => {
-      for (let at = node.parent; at; at = at.parent) {
-        if (at === container) {
-          return true;
+    it.each(['saved', 'not saved'])(
+      '%s after the rider left: nothing goes back',
+      async outcome => {
+        let settle!: {
+          resolve: (v: any) => void;
+          reject: (e: unknown) => void;
+        };
+        create.mockReturnValue(
+          new Promise((resolve, reject) => {
+            settle = { resolve, reject };
+          }),
+        );
+        const view = await open();
+        await type('words');
+        await save();
+        leave(view);
+        await act(async () => {
+          if (outcome === 'saved') {
+            settle.resolve({});
+          } else {
+            settle.reject(new AxiosError('Network'));
+          }
+          await jest.advanceTimersByTimeAsync(1);
+        });
+
+        expect(navigation.goBack).not.toHaveBeenCalled();
+        if (outcome === 'saved') {
+          expect(dialogShown()).toBeNull();
+        } else {
+          expect(
+            screen.getByText(tr('address_note_failed_title')),
+          ).toBeTruthy();
+          expect(screen.getByText(tr('address_note_save_failed'))).toBeTruthy();
         }
-      }
-      return false;
-    };
-
-    it('scrolls the rules sheet with its close arrow and OK inside, in Greek', async () => {
-      (hasSeenAddressNotesRules as jest.Mock).mockResolvedValue(false);
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-      await waitFor(() => {
-        expect(screen.getByTestId('address-notes-rules')).toBeTruthy();
-      });
-      expect(i18n.language).toBe('el');
-
-      const scroll = screen.UNSAFE_getByType(ScrollView);
-      const inside = within(scroll);
-      expect(
-        inside.getByText(i18n.t('translations:address_note_rules_title')),
-      ).toBeTruthy();
-      expect(inside.getByTestId('address-notes-rules')).toBeTruthy();
-      expect(inside.getByLabelText(i18n.t('translations:close'))).toBeTruthy();
-      const ok = inside.getByText(i18n.t('translations:address_note_rules_ok'));
-      await act(async () => {
-        fireEvent.press(ok);
-      });
-      expect(markAddressNotesRulesSeen).toHaveBeenCalledTimes(1);
-
-      // The content may grow taller than the screen: `flex: 1` here held it to the screen's height,
-      // cut the rules at both ends and left nothing to scroll.
-      const content = StyleSheet.flatten(scroll.props.contentContainerStyle);
-      expect(content.flexGrow).toBe(1);
-      expect(content.flex).toBeUndefined();
-    });
-
-    it('scrolls the typing sheet with the box, close and Save inside, and lets the first tap on Save through while the keyboard is up', async () => {
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      const scroll = screen.UNSAFE_getByType(ScrollView);
-      const inside = within(scroll);
-      expect(inside.getByTestId('address-note-input')).toBeTruthy();
-      expect(inside.getByLabelText(i18n.t('translations:close'))).toBeTruthy();
-      expect(inside.getByText(i18n.t('translations:save'))).toBeTruthy();
-      // "handled": the first tap on Save presses it rather than only closing the keyboard.
-      expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
-    });
-
-    it('keeps the sheet above the keyboard: the KeyboardAvoidingView wraps the ScrollView and fills the screen (review finding 3)', async () => {
-      render(<AddNote {...buildProps()} />, { wrapper: createWrapper() });
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      const kav = screen.UNSAFE_getByType(KeyboardAvoidingView);
-      const scroll = screen.UNSAFE_getByType(ScrollView);
-      // Around, not inside: the card scrolls in the room left above the keyboard.
-      expect(isInside(scroll, kav)).toBe(true);
-      expect(isInside(kav, scroll)).toBe(false);
-      // Padding on Android too (edge to edge since SDK 35), and it takes the whole screen, so the
-      // padding shrinks the room the ScrollView gets rather than adding to its content.
-      expect(kav.props.behavior).toBe('padding');
-      expect(kav.props.enabled).not.toBe(false);
-      expect(StyleSheet.flatten(kav.props.style).flex).toBe(1);
-    });
-
-    it("keeps the sheet clear of the clock and of Android's bottom bar", async () => {
-      const insets = { top: 24, bottom: 48, left: 0, right: 0 };
-      const Wrapper = createWrapper();
-      render(
-        <SafeAreaInsetsContext.Provider value={insets}>
-          <Wrapper>
-            <AddNote {...buildProps()} />
-          </Wrapper>
-        </SafeAreaInsetsContext.Provider>,
-      );
-      await waitFor(() => {
-        expect(screen.getByTestId('address-note-input')).toBeTruthy();
-      });
-
-      const kav = screen.UNSAFE_getByType(KeyboardAvoidingView);
-      const outer = StyleSheet.flatten(kav.parent!.props.style);
-      expect(outer.paddingTop).toBe(24);
-      expect(outer.paddingBottom).toBe(48);
-    });
+      },
+    );
   });
 });

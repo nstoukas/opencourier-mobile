@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Platform, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 import { EmptyPage } from './EmptyPage';
@@ -44,5 +44,20 @@ describe('EmptyPage', () => {
     view.rerender(<EmptyPage icon={KeyIcon} title="Nothing here" />);
     expect(say).toHaveBeenLastCalledWith('Nothing here');
     jest.restoreAllMocks();
+  });
+
+  // Spec 0091: a second button under the first.
+  it('draws what it is given under its button', () => {
+    render(
+      <EmptyPage
+        icon={KeyIcon}
+        title="Did not load"
+        button={{ title: 'Try again', onPress: jest.fn() }}>
+        <Text>Call dispatch</Text>
+      </EmptyPage>,
+    );
+
+    expect(screen.getByText('Try again')).toBeTruthy();
+    expect(screen.getByText('Call dispatch')).toBeTruthy();
   });
 });

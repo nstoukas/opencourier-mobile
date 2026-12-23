@@ -20,9 +20,6 @@ const sources = (dir: string): string[] =>
 const NAMED =
   /['"`]translations:([A-Za-z0-9_]+)(?![A-Za-z0-9_$])(?!['"]\s*\+)/g;
 
-// DatePicker asks for `done`, which neither language has: a gap older than spec 0090.
-const OLD_GAPS = ['done'];
-
 // The file without its comment lines, which name keys as examples.
 const code = (file: string) =>
   fs.readFileSync(file, 'utf-8').replace(/^\s*\/\/.*$/gm, '');
@@ -33,7 +30,7 @@ const used = [
       [...code(file).matchAll(NAMED)].map(m => m[1]),
     ),
   ),
-].filter(key => !OLD_GAPS.includes(key));
+];
 
 describe('every translation key the app names exists', () => {
   it('finds the keys', () => {

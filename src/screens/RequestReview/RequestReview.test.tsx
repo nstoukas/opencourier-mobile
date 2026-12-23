@@ -1,414 +1,352 @@
 import React from 'react';
-import { ActivityIndicator, Alert } from 'react-native';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import moment from 'moment';
-import '@app/localization/i18n';
+import { Alert } from 'react-native';
+import { AxiosError } from 'axios';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
-import elTranslations from '@app/localization/el/translations';
+import el from '@app/localization/el/translations';
 import { setAppLocale } from '@app/utilities/locale';
-import { formatShift, formatSpaced } from '@app/utilities/dates';
+import { coopDayAndClock } from '@app/utilities/dateLabels';
+import { color } from '@app/styles/theme';
+import * as dialog from '@app/services/dialog';
+import { services } from '@app/services/service';
 import { RequestReview, REVIEW_NOTE_MAX_LENGTH } from './RequestReview';
-import { useSendReviewRequest } from '@app/hooks/useReviewRequests';
 
-jest.mock('@app/hooks/useReviewRequests', () => ({
-  useSendReviewRequest: jest.fn(),
-}));
+const tr = (key: string, values?: Record<string, string>) =>
+  i18n.t(`translations:${key}`, values ?? {});
 
-describe('RequestReview screen (spec 0038, AC-1, AC-2)', () => {
-  const mockNavigation: any = {
-    goBack: jest.fn(),
+// Spec 0091 (AC-12), spec 0038 (AC-1, AC-2), row 230. The real hook, with only the server faked.
+describe('RequestReview screen', () => {
+  const navigation: any = { goBack: jest.fn() };
+  const fromJob = {
+    deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
+    deliveryLabel: 'R101 Kitchen · #tz8n38',
   };
+  let client: QueryClient;
+  let server: jest.SpyInstance;
+  let openDialog: jest.SpyInstance;
+  let alert: jest.SpyInstance;
+  let settle: { resolve: (v: any) => void; reject: (e: unknown) => void };
 
-  let mockMutate: jest.Mock;
+  const element = (params: any) => (
+    <QueryClientProvider client={client}>
+      <RequestReview navigation={navigation} route={{ params } as any} />
+    </QueryClientProvider>
+  );
+  const open = (params: any = {}) => render(element(params));
+  const topic = (code: string) => screen.getByTestId(`review-topic-${code}`);
+  const checked = (code: string) =>
+    topic(code).props.accessibilityState.checked;
+  const note = () => screen.getByTestId('review-note');
+  const pick = async (code: string) => {
+    await act(async () => {
+      fireEvent.press(topic(code));
+    });
+  };
+  const type = async (text: string) => {
+    await act(async () => {
+      fireEvent.changeText(note(), text);
+    });
+  };
+  const sendButton = () =>
+    screen.UNSAFE_getByProps({ title: tr('review_send') });
+  const tick = async (run: () => void = () => {}) => {
+    await act(async () => {
+      run();
+      await jest.advanceTimersByTimeAsync(1);
+    });
+  };
+  const send = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tr('review_send')));
+    });
+    await tick();
+  };
+  const failure = () => screen.getByTestId('form-failure');
+  const refused = (status: number, message?: string) =>
+    new AxiosError('no', 'x', undefined, undefined, {
+      status,
+      data: { result: message ? [{ message }] : [] },
+    } as any);
 
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
-    mockMutate = jest.fn();
-    (useSendReviewRequest as jest.Mock).mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    });
-  });
-
-  describe('General review request (no delivery)', () => {
-    const props: any = {
-      navigation: mockNavigation,
-      route: { params: {} },
-    };
-
-    it('renders general intro, no topic preselected, and Send disabled', () => {
-      render(<RequestReview {...props} />);
-
-      expect(
-        screen.getByText(i18n.t('translations:review_intro_general')),
-      ).toBeTruthy();
-      expect(screen.getByText('0/1000')).toBeTruthy();
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      expect(sendButtonText).toBeTruthy();
-    });
-
-    it('allows selecting OFFER, PAY, OTHER topics', () => {
-      render(<RequestReview {...props} />);
-
-      const offerRadio = screen.getByTestId('review-topic-OFFER');
-      const payRadio = screen.getByTestId('review-topic-PAY');
-      const otherRadio = screen.getByTestId('review-topic-OTHER');
-
-      expect(offerRadio.props.accessibilityState.selected).toBe(false);
-      expect(payRadio.props.accessibilityState.selected).toBe(false);
-      expect(otherRadio.props.accessibilityState.selected).toBe(false);
-
-      act(() => {
-        fireEvent.press(offerRadio);
-      });
-      expect(offerRadio.props.accessibilityState.selected).toBe(true);
-
-      act(() => {
-        fireEvent.press(otherRadio);
-      });
-      expect(offerRadio.props.accessibilityState.selected).toBe(false);
-      expect(otherRadio.props.accessibilityState.selected).toBe(true);
-    });
-
-    it('keeps Send disabled when note is whitespace only', () => {
-      render(<RequestReview {...props} />);
-
-      act(() => {
-        fireEvent.press(screen.getByTestId('review-topic-OTHER'));
-        fireEvent.changeText(screen.getByTestId('review-note'), '     ');
-      });
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      act(() => {
-        fireEvent.press(sendButtonText);
-      });
-      expect(mockMutate).not.toHaveBeenCalled();
-    });
-
-    it('trims note and sends general request without deliveryId', () => {
-      render(<RequestReview {...props} />);
-
-      act(() => {
-        fireEvent.press(screen.getByTestId('review-topic-OFFER'));
-        fireEvent.changeText(
-          screen.getByTestId('review-note'),
-          '   Why did I receive no offers?   ',
-        );
-      });
-
-      expect(screen.getByText('34/1000')).toBeTruthy();
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      act(() => {
-        fireEvent.press(sendButtonText);
-      });
-
-      expect(mockMutate).toHaveBeenCalledWith(
-        {
-          topic: 'OFFER',
-          note: 'Why did I receive no offers?',
-        },
-        expect.objectContaining({ onSuccess: expect.any(Function) }),
-      );
-    });
-
-    it('on success with dueAt: shows alert titled "Sent" with formatted due date line and navigates back', () => {
-      render(<RequestReview {...props} />);
-
-      act(() => {
-        fireEvent.press(screen.getByTestId('review-topic-OFFER'));
-        fireEvent.changeText(
-          screen.getByTestId('review-note'),
-          'Why did I receive no offers?',
-        );
-      });
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      act(() => {
-        fireEvent.press(sendButtonText);
-      });
-
-      const alertSpy = jest.spyOn(Alert, 'alert');
-      const { onSuccess } = mockMutate.mock.calls[0][1];
-
-      const dueAtString = '2026-11-26T12:00:00.000Z';
-      const due = moment(dueAtString);
-      const expectedWhen = `${due.format(formatSpaced)}, ${due.format(
-        formatShift,
-      )}`;
-
-      act(() => {
-        onSuccess({ dueAt: dueAtString });
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:review_sent_title'),
-        i18n.t('translations:review_due', { when: expectedWhen }),
-      );
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-
-    it('on success with no dueAt in answer: shows alert titled "Sent" with undefined message and navigates back', () => {
-      render(<RequestReview {...props} />);
-
-      act(() => {
-        fireEvent.press(screen.getByTestId('review-topic-OTHER'));
-        fireEvent.changeText(
-          screen.getByTestId('review-note'),
-          'General feedback note',
-        );
-      });
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      act(() => {
-        fireEvent.press(sendButtonText);
-      });
-
-      const alertSpy = jest.spyOn(Alert, 'alert');
-      const { onSuccess } = mockMutate.mock.calls[0][1];
-
-      act(() => {
-        onSuccess({});
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:review_sent_title'),
-        undefined,
-      );
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Delivery-linked review request', () => {
-    const props: any = {
-      navigation: mockNavigation,
-      route: {
-        params: {
-          deliveryId: 'del-99',
-          deliveryLabel: 'Souvlaki Express, 19 Nov',
-        },
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
       },
-    };
+    });
+    server = jest
+      .spyOn(services.reviewService, 'sendReviewRequest')
+      .mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle = { resolve, reject };
+          }) as any,
+      );
+    openDialog = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
 
-    it('preselects PAY topic and displays delivery intro', () => {
-      render(<RequestReview {...props} />);
+  afterEach(async () => {
+    cleanup();
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    client.clear();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    await i18n.changeLanguage('en');
+    setAppLocale('en');
+  });
+
+  describe('the form', () => {
+    it('asks what to look again at, nothing picked, no order line on a general request', () => {
+      open();
 
       expect(
-        screen.getByText(
-          i18n.t('translations:review_intro_delivery', {
-            delivery: 'Souvlaki Express, 19 Nov',
-          }),
-        ),
-      ).toBeTruthy();
-
-      const payRadio = screen.getByTestId('review-topic-PAY');
-      expect(payRadio.props.accessibilityState.selected).toBe(true);
+        screen.getByLabelText(tr('review_question')).props.accessibilityRole,
+      ).toBe('radiogroup');
+      expect(['OFFER', 'PAY', 'OTHER'].map(checked)).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(screen.queryByTestId('order-line')).toBeNull();
+      expect(screen.queryByTestId('review-pay-day')).toBeNull();
+      expect(note().props.accessibilityLabel).toBe(
+        `${tr('review_note_label')}, ${tr('review_note_hint')}`,
+      );
+      expect(screen.getByText(tr('review_note_hint'))).toBeTruthy();
+      expect(note().props.placeholder).toBeUndefined();
+      expect(sendButton().props.disabled).toBe(true);
     });
 
-    it('sends deliveryId with trimmed note when submitted', () => {
-      render(<RequestReview {...props} />);
+    it('from a job picks Pay and shows the label Earnings hands over, never the full id', () => {
+      open(fromJob);
 
-      act(() => {
-        fireEvent.changeText(
-          screen.getByTestId('review-note'),
-          'Wait time compensation was missing.',
-        );
-      });
-
-      const sendButtonText = screen.getByText(
-        i18n.t('translations:review_send'),
-      );
-      act(() => {
-        fireEvent.press(sendButtonText);
-      });
-
-      expect(mockMutate).toHaveBeenCalledWith(
-        {
-          topic: 'PAY',
-          note: 'Wait time compensation was missing.',
-          deliveryId: 'del-99',
-        },
-        expect.any(Object),
-      );
+      expect(checked('PAY')).toBe(true);
+      expect(screen.getByText('R101 Kitchen · #tz8n38')).toBeTruthy();
+      expect(screen.queryByText(new RegExp(fromJob.deliveryId))).toBeNull();
+      expect(screen.queryByTestId('review-pay-day')).toBeNull();
     });
 
-    it('enforces maxLength of 1000 characters on note input', () => {
-      render(<RequestReview {...props} />);
+    it('takes 1000 characters and counts them down only near the end', async () => {
+      open();
+      expect(REVIEW_NOTE_MAX_LENGTH).toBe(1000);
+      expect(note().props.maxLength).toBe(1000);
+      await type('a'.repeat(799));
+      expect(screen.queryByText(/left$/)).toBeNull();
+      await type('a'.repeat(800));
+      expect(screen.getByText('200 characters left')).toBeTruthy();
+    });
 
-      const noteInput = screen.getByTestId('review-note');
-      expect(noteInput.props.maxLength).toBe(REVIEW_NOTE_MAX_LENGTH);
-      expect(noteInput.props.maxLength).toBe(1000);
+    it('needs both a topic and words', async () => {
+      open();
+      await type('Why?');
+      expect(sendButton().props.disabled).toBe(true);
+      await send();
+      await pick('OFFER');
+      await type('     ');
+      expect(sendButton().props.disabled).toBe(true);
+      await send();
+
+      expect(server).not.toHaveBeenCalled();
+    });
+
+    it.each<['en' | 'el', string]>([
+      ['en', 'Pay counts on the day you accepted it: 1 Dec'],
+      ['el', 'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 1 Δεκ'],
+    ])(
+      'says the day the pay counts on, when Earnings sends it (row 230, %s)',
+      async (language, line) => {
+        await i18n.changeLanguage(language);
+        setAppLocale(language);
+        open({ ...fromJob, payDay: language === 'en' ? '1 Dec' : '1 Δεκ' });
+
+        expect(screen.getByTestId('review-pay-day').props.children).toBe(line);
+        expect(el.earnings_pay_day).toContain('{{day}}');
+      },
+    );
+  });
+
+  describe('sending', () => {
+    it('sends the topic and the trimmed words, with no delivery on a general request', async () => {
+      open();
+      await pick('OFFER');
+      await type('   Why no offers?   ');
+      await send();
+
+      expect(server.mock.calls[0][0]).toStrictEqual({
+        topic: 'OFFER',
+        note: 'Why no offers?',
+      });
+    });
+
+    it('sends the delivery it is about', async () => {
+      open(fromJob);
+      await type('Wait pay is missing');
+      await send();
+
+      expect(server.mock.calls[0][0]).toStrictEqual({
+        topic: 'PAY',
+        note: 'Wait pay is missing',
+        deliveryId: fromJob.deliveryId,
+      });
+    });
+
+    it('while it goes: spinner, no second send, nothing can be changed', async () => {
+      open(fromJob);
+      await type('words');
+      await send();
+      await send();
+
+      expect(server).toHaveBeenCalledTimes(1);
+      expect(sendButton().props.isLoading).toBe(true);
+      expect(topic('OFFER').props.accessibilityState.disabled).toBe(true);
+      expect(note().props.editable).toBe(false);
     });
   });
 
-  describe('Pending mutation state', () => {
-    const props: any = {
-      navigation: mockNavigation,
-      route: { params: {} },
-    };
+  describe('not sent (AC-5, AC-12)', () => {
+    it.each([
+      [
+        'no signal',
+        () => new AxiosError('Network'),
+        'review_send_no_connection',
+      ],
+      ['a refusal with no sentence', () => refused(500), 'review_send_failed'],
+    ])(
+      '%s: a red box, everything stays, and the next send sends the same',
+      async (_name, error, body) => {
+        open(fromJob);
+        await pick('OTHER');
+        await type('words');
+        await send();
+        await tick(() => settle.reject(error()));
 
-    it('disables radio buttons and shows spinner when mutation isPending', () => {
-      (useSendReviewRequest as jest.Mock).mockReturnValue({
-        mutate: mockMutate,
-        isPending: true,
-      });
+        expect(failure().props.accessibilityLabel).toBe(
+          `${tr('review_send_failed_title')}. ${tr(body)}`,
+        );
+        expect(alert).not.toHaveBeenCalled();
+        expect(openDialog).not.toHaveBeenCalled();
+        expect(checked('OTHER')).toBe(true);
+        expect(note().props.value).toBe('words');
 
-      render(<RequestReview {...props} />);
+        await send();
+        expect(screen.queryByTestId('form-failure')).toBeNull();
+        expect(server.mock.calls[1][0]).toEqual(server.mock.calls[0][0]);
+      },
+    );
 
-      const offerRadio = screen.getByTestId('review-topic-OFFER');
-      expect(offerRadio.props.accessibilityState.disabled).toBe(true);
+    it('one already open about this order (409): a blue box saying where to follow it, over the words', async () => {
+      open(fromJob);
+      await type('my words');
+      await send();
+      await tick(() => settle.reject(refused(409, 'rev-open-1 is open')));
 
-      // When isPending is true, Button renders ActivityIndicator
-      expect(screen.UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
-      expect(mockMutate).not.toHaveBeenCalled();
+      expect(failure().props.accessibilityLabel).toBe(
+        `${tr('review_already_open')}. ${tr('review_send_already_open')}`,
+      );
+      expect(screen.queryByText(/rev-open-1/)).toBeNull();
+      const flat = [failure().props.style].flat(3);
+      expect(flat).toContainEqual(
+        expect.objectContaining({ borderColor: color.info }),
+      );
+      expect(note().props.value).toBe('my words');
     });
+
+    it.each(['topic', 'words'])(
+      'the box goes when the %s change',
+      async changed => {
+        open(fromJob);
+        await type('words');
+        await send();
+        await tick(() => settle.reject(new AxiosError('Network')));
+        expect(failure()).toBeTruthy();
+
+        if (changed === 'topic') {
+          await pick('OFFER');
+        } else {
+          await type('words and more');
+        }
+        expect(screen.queryByTestId('form-failure')).toBeNull();
+      },
+    );
   });
 
-  describe('Order code label and pay day line (row 230)', () => {
-    it('shows the order-code label in the intro and the pay day with reason when payDay is passed', () => {
-      const fullId = 'cmx6u22gz000mnpz3m7tz8n38';
-      render(
-        <RequestReview
-          navigation={mockNavigation}
-          route={
-            {
-              params: {
-                deliveryId: fullId,
-                deliveryLabel: 'R101 Kitchen · #tz8n38',
-                payDay: '4 Dec',
-              },
-            } as any
-          }
-        />,
-      );
+  describe('sent (AC-6, AC-12)', () => {
+    it('ends on a page that says by when a representative answers, with one button back', async () => {
+      const dueAt = '2026-11-26T12:00:00.000Z';
+      open(fromJob);
+      await type('words');
+      await send();
+      await tick(() => settle.resolve({ id: 'r', dueAt }));
 
+      expect(screen.getByTestId('form-sent')).toBeTruthy();
+      expect(screen.getByText(tr('review_sent_title'))).toBeTruthy();
       expect(
         screen.getByText(
-          'About R101 Kitchen · #tz8n38. Pick what you want looked at again and say why. A person answers in writing.',
+          tr('review_due', { when: coopDayAndClock(Date.parse(dueAt)) }),
         ),
       ).toBeTruthy();
-      expect(screen.queryByText(new RegExp(fullId))).toBeNull();
-
-      const payDayLine = screen.getByTestId('review-pay-day');
-      expect(payDayLine.props.children).toBe(
-        'Pay counts on the day you accepted it: 4 Dec',
-      );
-    });
-
-    it('shows no pay day line on a general request without payDay', () => {
-      render(
-        <RequestReview
-          navigation={mockNavigation}
-          route={{ params: {} } as any}
-        />,
-      );
-
-      expect(screen.queryByTestId('review-pay-day')).toBeNull();
-      expect(screen.queryByText(/Pay counts on/)).toBeNull();
-    });
-
-    it('shows no pay day line on a delivery request when payDay is omitted', () => {
-      render(
-        <RequestReview
-          navigation={mockNavigation}
-          route={
-            {
-              params: {
-                deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
-                deliveryLabel: 'R101 Kitchen · #tz8n38',
-              },
-            } as any
-          }
-        />,
-      );
-
-      expect(screen.getByText(/R101 Kitchen · #tz8n38/)).toBeTruthy();
-      expect(screen.queryByTestId('review-pay-day')).toBeNull();
-      expect(screen.queryByText(/Pay counts on/)).toBeNull();
-    });
-
-    it('renders the Greek pay day line with {{day}} interpolated', async () => {
-      expect(elTranslations.earnings_pay_day).toContain('{{day}}');
+      expect(screen.queryByTestId('review-note')).toBeNull();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(openDialog).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
 
       await act(async () => {
-        await i18n.changeLanguage('el');
-        setAppLocale('el');
+        fireEvent.press(screen.getByLabelText(tr('session_notice_ok')));
       });
-      try {
-        const { unmount } = render(
-          <RequestReview
-            navigation={mockNavigation}
-            route={
-              {
-                params: {
-                  deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
-                  deliveryLabel: 'R101 Kitchen · #tz8n38',
-                  payDay: '4 Δεκ',
-                },
-              } as any
-            }
-          />,
-        );
-
-        expect(screen.getByTestId('review-pay-day').props.children).toBe(
-          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 4 Δεκ',
-        );
-
-        unmount();
-      } finally {
-        await act(async () => {
-          await i18n.changeLanguage('en');
-          setAppLocale('en');
-        });
-      }
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the Greek pay day line on the 1st of a month without "στις 1"', async () => {
-      await act(async () => {
-        await i18n.changeLanguage('el');
-        setAppLocale('el');
-      });
-      try {
-        const { unmount } = render(
-          <RequestReview
-            navigation={mockNavigation}
-            route={
-              {
-                params: {
-                  deliveryId: 'cmx6u22gz000mnpz3m7tz8n38',
-                  deliveryLabel: 'R101 Kitchen · #tz8n38',
-                  payDay: '1 Δεκ',
-                },
-              } as any
-            }
-          />,
-        );
+    it('says only that it was sent when the answer has no due date', async () => {
+      open(fromJob);
+      await type('words');
+      await send();
+      await tick(() => settle.resolve({ id: 'r' }));
 
-        const payDayText: string =
-          screen.getByTestId('review-pay-day').props.children;
-        expect(payDayText).toBe(
-          'Η αμοιβή μετρά στη μέρα που αποδεχτήκατε: 1 Δεκ',
-        );
-        expect(payDayText).not.toContain('στις 1');
-
-        unmount();
-      } finally {
-        await act(async () => {
-          await i18n.changeLanguage('en');
-          setAppLocale('en');
-        });
-      }
+      expect(screen.getByText(tr('review_sent_title'))).toBeTruthy();
+      expect(screen.queryByText(/undefined|Invalid/)).toBeNull();
     });
+
+    it.each(['sent', 'not sent'])(
+      '%s after the rider left: said once in the dialog',
+      async outcome => {
+        const view = open(fromJob);
+        await type('words');
+        await send();
+        view.rerender(
+          <QueryClientProvider client={client}>{null}</QueryClientProvider>,
+        );
+        await tick(() =>
+          outcome === 'sent'
+            ? settle.resolve({ id: 'r' })
+            : settle.reject(new AxiosError('Network')),
+        );
+
+        expect(openDialog.mock.calls).toEqual([
+          [
+            outcome === 'sent'
+              ? { title: tr('review_sent_title'), body: undefined }
+              : {
+                  title: tr('review_send_failed_title'),
+                  body: tr('review_send_no_connection'),
+                },
+          ],
+        ]);
+        expect(navigation.goBack).not.toHaveBeenCalled();
+      },
+    );
   });
 });

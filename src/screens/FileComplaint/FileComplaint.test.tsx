@@ -1,202 +1,241 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { AxiosError } from 'axios';
 import { launchImageLibrary } from 'react-native-image-picker';
-import '@app/localization/i18n';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
 import { FileComplaint } from './FileComplaint';
-import { useFileComplaint } from '@app/hooks/useComplaints';
+import * as dialog from '@app/services/dialog';
+import { services } from '@app/services/service';
 import { COMPLAINT_PHOTO_MAX_BYTES } from '@app/services/complaintService';
 import { tidyPickedPhotos } from '@app/services/complaintPhotoFiles';
 
 jest.mock('@app/services/complaintPhotoFiles', () => ({
   tidyPickedPhotos: jest.fn(),
 }));
-
 jest.mock('react-native-image-picker', () => ({
   launchImageLibrary: jest.fn(),
 }));
 
-jest.mock('@app/hooks/useComplaints', () => ({
-  useFileComplaint: jest.fn(),
-}));
+const tr = (key: string) => i18n.t(`translations:${key}`);
+const URI = 'file:///cache/rn_image_picker_lib_temp_one.jpg';
+const picker = launchImageLibrary as jest.Mock;
+const tidy = tidyPickedPhotos as jest.Mock;
 
-// Spec 0052 (AC-2, AC-9): FileComplaint screen tests.
-describe('FileComplaint screen (spec 0052, AC-2, AC-9)', () => {
-  const mockNavigation: any = {
-    goBack: jest.fn(),
+// Spec 0091 (AC-13), spec 0052 (AC-2, AC-9), row 83. The real filing hook, with only the server faked.
+describe('FileComplaint screen', () => {
+  const navigation: any = { goBack: jest.fn() };
+  let client: QueryClient;
+  let server: jest.SpyInstance;
+  let openDialog: jest.SpyInstance;
+  let alert: jest.SpyInstance;
+  let settle: { resolve: (v: any) => void; reject: (e: unknown) => void };
+
+  const element = () => (
+    <QueryClientProvider client={client}>
+      <FileComplaint
+        navigation={navigation}
+        route={
+          {
+            params: {
+              deliveryId: 'del-comp-100',
+              deliveryLabel: 'Souvlaki Express, 19 Nov',
+            },
+          } as any
+        }
+      />
+    </QueryClientProvider>
+  );
+  const open = () => render(element());
+  const leave = (view: ReturnType<typeof open>) =>
+    view.rerender(
+      <QueryClientProvider client={client}>{null}</QueryClientProvider>,
+    );
+  const tick = async (run: () => void = () => {}) => {
+    await act(async () => {
+      run();
+      await jest.advanceTimersByTimeAsync(1);
+    });
   };
-
-  const defaultProps: any = {
-    navigation: mockNavigation,
-    route: {
-      params: {
-        deliveryId: 'del-comp-100',
-        deliveryLabel: 'Souvlaki Express, 19 Nov',
-      },
-    },
+  const tap = async (testID: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(testID));
+    });
   };
-
-  let mockMutate: jest.Mock;
-  let alertSpy: jest.SpyInstance;
+  const about = (who: 'RESTAURANT' | 'CUSTOMER') =>
+    tap(`complaint-about-${who}`);
+  const category = (code: string) => tap(`complaint-category-${code}`);
+  const checked = (testID: string) =>
+    screen.getByTestId(testID).props.accessibilityState.checked;
+  const words = () => screen.getByTestId('complaint-text');
+  const type = async (text: string) => {
+    await act(async () => {
+      fireEvent.changeText(words(), text);
+    });
+  };
+  const button = async (key: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByText(tr(key)));
+    });
+  };
+  const sendButton = () =>
+    screen.UNSAFE_getByProps({ title: tr('complaint_send') });
+  const send = async () => {
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(tr('complaint_send')));
+    });
+    await tick();
+  };
+  const fill = async () => {
+    await about('RESTAURANT');
+    await category('LONG_WAIT');
+    await type('  Waited 25 minutes  ');
+  };
+  const addPhoto = async (asset: object = {}) => {
+    picker.mockResolvedValueOnce({
+      assets: [{ uri: URI, type: 'image/jpeg', fileSize: 1000, ...asset }],
+    });
+    await button('complaint_add_photo');
+  };
+  const failureWords = () =>
+    screen.getByTestId('form-failure').props.accessibilityLabel;
 
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert');
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    mockMutate = jest.fn();
-    (useFileComplaint as jest.Mock).mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
     });
+    server = jest
+      .spyOn(services.complaintService, 'fileComplaint')
+      .mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle = { resolve, reject };
+          }) as any,
+      );
+    openDialog = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    alertSpy.mockRestore();
+    cleanup();
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    client.clear();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
-  describe('Form rendering and intro', () => {
-    it('renders intro naming the delivery, both party choices, and disabled Send button', () => {
-      render(<FileComplaint {...defaultProps} />);
+  describe('one question at a time', () => {
+    it('opens on the order and "Who is it about?" alone', () => {
+      open();
 
+      expect(screen.getByText('Souvlaki Express, 19 Nov')).toBeTruthy();
       expect(
-        screen.getByText(
-          i18n.t('translations:complaint_intro', {
-            delivery: 'Souvlaki Express, 19 Nov',
-          }),
-        ),
-      ).toBeTruthy();
-
-      expect(screen.getByTestId('complaint-about-RESTAURANT')).toBeTruthy();
-      expect(screen.getByTestId('complaint-about-CUSTOMER')).toBeTruthy();
-
-      // Send button initially disabled
-      const sendButton = screen.getByText(i18n.t('translations:complaint_send'));
-      expect(sendButton).toBeTruthy();
-      fireEvent.press(sendButton);
-      expect(mockMutate).not.toHaveBeenCalled();
+        screen.getByLabelText(tr('complaint_who')).props.accessibilityRole,
+      ).toBe('radiogroup');
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(screen.queryByTestId('complaint-text')).toBeNull();
+      expect(screen.queryByText(tr('complaint_add_photo'))).toBeNull();
+      expect(sendButton().props.disabled).toBe(true);
     });
 
-    it('navigates back when back button pressed', () => {
-      render(<FileComplaint {...defaultProps} />);
+    it.each([
+      [
+        'RESTAURANT',
+        'LONG_WAIT,FOOD_NOT_READY,UNSAFE_PACKAGING,RUDE_STAFF,OTHER',
+        'complaint_only_coop_restaurant',
+      ],
+      [
+        'CUSTOMER',
+        'ABUSE_OR_THREAT,UNSAFE_ADDRESS,NOT_ANSWERING,OTHER',
+        'complaint_only_coop_customer',
+      ],
+    ] as const)(
+      "about the %s: that side's categories, who reads it, and that the place of a photo is removed",
+      async (who, codes, reader) => {
+        open();
+        await about(who);
 
-      const backNav = screen.getByTestId(
-        'phosphor-react-native-arrow-left-bold',
-      );
-      fireEvent.press(backNav);
+        expect(checked(`complaint-about-${who}`)).toBe(true);
+        expect(
+          screen
+            .getAllByTestId(/^complaint-category-/)
+            .map(row => row.props.testID.replace('complaint-category-', ''))
+            .filter((code, i, all) => all.indexOf(code) === i)
+            .sort(),
+        ).toEqual(codes.split(',').sort());
+        expect(screen.getByText(tr(reader))).toBeTruthy();
+        expect(screen.getByText(tr('complaint_photo_hint'))).toBeTruthy();
+        expect(tr('complaint_photo_hint')).toContain('removed');
+        expect(words().props.maxLength).toBe(1000);
+        expect(words().props.placeholder).toBeUndefined();
+      },
+    );
 
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
-    });
-  });
+    it('a change of side clears the category; the same side again keeps it', async () => {
+      open();
+      await about('RESTAURANT');
+      await category('OTHER');
+      await about('RESTAURANT');
+      expect(checked('complaint-category-OTHER')).toBe(true);
 
-  describe('Party selection and dynamic categories (AC-1, AC-2)', () => {
-    it('selecting The restaurant displays restaurant categories and coop-only restaurant explanation', () => {
-      render(<FileComplaint {...defaultProps} />);
-
-      const restChoice = screen.getByTestId('complaint-about-RESTAURANT');
-      fireEvent.press(restChoice);
-
-      expect(restChoice.props.accessibilityState.selected).toBe(true);
-
-      // Restaurant categories are shown
-      expect(screen.getByTestId('complaint-category-LONG_WAIT')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-FOOD_NOT_READY')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-UNSAFE_PACKAGING')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-RUDE_STAFF')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-OTHER')).toBeTruthy();
-
-      // Customer categories not shown
-      expect(screen.queryByTestId('complaint-category-ABUSE_OR_THREAT')).toBeNull();
-
-      // Coop only hint for restaurant
-      expect(
-        screen.getByText(i18n.t('translations:complaint_only_coop_restaurant')),
-      ).toBeTruthy();
-    });
-
-    it('selecting The customer displays customer categories and coop-only customer explanation', () => {
-      render(<FileComplaint {...defaultProps} />);
-
-      const custChoice = screen.getByTestId('complaint-about-CUSTOMER');
-      fireEvent.press(custChoice);
-
-      expect(custChoice.props.accessibilityState.selected).toBe(true);
-
-      // Customer categories shown
-      expect(screen.getByTestId('complaint-category-ABUSE_OR_THREAT')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-UNSAFE_ADDRESS')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-NOT_ANSWERING')).toBeTruthy();
-      expect(screen.getByTestId('complaint-category-OTHER')).toBeTruthy();
-
-      // Restaurant categories not shown
-      expect(screen.queryByTestId('complaint-category-LONG_WAIT')).toBeNull();
-
-      // Coop only hint for customer
-      expect(
-        screen.getByText(i18n.t('translations:complaint_only_coop_customer')),
-      ).toBeTruthy();
+      await about('CUSTOMER');
+      // "OTHER" exists on both sides, and must not come across.
+      expect(checked('complaint-category-OTHER')).toBe(false);
+      await type('words');
+      expect(sendButton().props.disabled).toBe(true);
+      await send();
+      expect(server).not.toHaveBeenCalled();
     });
 
-    it('changing party selection resets the previously selected category', () => {
-      render(<FileComplaint {...defaultProps} />);
+    it.each(['', '     '])('cannot go with the words %j', async text => {
+      open();
+      await about('RESTAURANT');
+      await category('LONG_WAIT');
+      await type(text);
 
-      // Select restaurant and LONG_WAIT category
-      fireEvent.press(screen.getByTestId('complaint-about-RESTAURANT'));
-      const longWait = screen.getByTestId('complaint-category-LONG_WAIT');
-      fireEvent.press(longWait);
-      expect(longWait.props.accessibilityState.selected).toBe(true);
-
-      // Switch to customer
-      fireEvent.press(screen.getByTestId('complaint-about-CUSTOMER'));
-
-      // Switch back to restaurant; category should be cleared
-      fireEvent.press(screen.getByTestId('complaint-about-RESTAURANT'));
-      const newLongWait = screen.getByTestId('complaint-category-LONG_WAIT');
-      expect(newLongWait.props.accessibilityState.selected).toBe(false);
-    });
-  });
-
-  describe('Text input and validation', () => {
-    it('enforces 1000 max character length and updates counter', () => {
-      render(<FileComplaint {...defaultProps} />);
-
-      const textInput = screen.getByTestId('complaint-text');
-      expect(textInput.props.maxLength).toBe(1000);
-
-      fireEvent.changeText(textInput, 'Short note about the issue');
-      expect(screen.getByText('26/1000')).toBeTruthy();
+      expect(sendButton().props.disabled).toBe(true);
+      await send();
+      expect(server).not.toHaveBeenCalled();
     });
 
-    it('whitespace-only text keeps Send disabled', () => {
-      render(<FileComplaint {...defaultProps} />);
+    it('sends the side, the category, the trimmed words and no photo', async () => {
+      open();
+      await fill();
+      await send();
 
-      fireEvent.press(screen.getByTestId('complaint-about-RESTAURANT'));
-      fireEvent.press(screen.getByTestId('complaint-category-LONG_WAIT'));
-      fireEvent.changeText(screen.getByTestId('complaint-text'), '     ');
-
-      const sendButton = screen.getByText(i18n.t('translations:complaint_send'));
-      fireEvent.press(sendButton);
-
-      expect(mockMutate).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Photo picker (AC-2, AC-9, slice 2)', () => {
-    it('launches image library with quality 0.8, maxWidth/maxHeight 1600, photo only and selection limit 1', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        didCancel: true,
+      expect(server.mock.calls[0][0]).toEqual({
+        deliveryId: 'del-comp-100',
+        about: 'RESTAURANT',
+        category: 'LONG_WAIT',
+        text: 'Waited 25 minutes',
+        photo: null,
       });
+    });
+  });
 
-      render(<FileComplaint {...defaultProps} />);
+  describe('the photo', () => {
+    it('asks the picker for one small photo', async () => {
+      open();
+      await about('RESTAURANT');
+      picker.mockResolvedValueOnce({ didCancel: true });
+      await button('complaint_add_photo');
 
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      expect(launchImageLibrary).toHaveBeenCalledWith({
+      expect(picker).toHaveBeenCalledWith({
         mediaType: 'photo',
         selectionLimit: 1,
         maxWidth: 1600,
@@ -205,315 +244,235 @@ describe('FileComplaint screen (spec 0052, AC-2, AC-9)', () => {
         includeBase64: false,
         includeExtra: false,
       });
-    });
-
-    it('cancelling photo picker keeps current state without alerting', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        didCancel: true,
-      });
-
-      render(<FileComplaint {...defaultProps} />);
-
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      expect(alertSpy).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('form-failure')).toBeNull();
       expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
     });
 
-    it('shows complaint_photo_failed alert when picker returns errorCode', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        errorCode: 'permission',
+    it('shows the photo with "Photo attached" and "Remove photo"; removing deletes the copy', async () => {
+      open();
+      await about('RESTAURANT');
+      await addPhoto();
+
+      expect(screen.getByTestId('complaint-photo-thumb').props.source).toEqual({
+        uri: URI,
       });
+      expect(screen.getByText(tr('complaint_photo_attached'))).toBeTruthy();
+      expect(screen.queryByText(tr('complaint_add_photo'))).toBeNull();
+      tidy.mockClear();
 
-      render(<FileComplaint {...defaultProps} />);
-
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:complaint_photo_failed'),
-      );
+      await button('complaint_remove_photo');
+      expect(tidy).toHaveBeenCalledWith(URI);
       expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
+      expect(screen.getByText(tr('complaint_add_photo'))).toBeTruthy();
     });
 
-    it('catches picker rejection and shows complaint_photo_failed alert (row 83 review)', async () => {
-      (launchImageLibrary as jest.Mock).mockRejectedValueOnce(
-        new Error('Native picker error'),
-      );
+    it('deletes the copy when the rider leaves without sending', async () => {
+      const view = open();
+      await about('RESTAURANT');
+      await addPhoto();
+      tidy.mockClear();
+      leave(view);
 
-      render(<FileComplaint {...defaultProps} />);
-
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:complaint_photo_failed'),
-      );
-      expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
+      expect(tidy).toHaveBeenCalledWith(URI);
     });
 
-    it('shows complaint_photo_too_big alert when photo fileSize exceeds 5 MB and tidies photo (AC-2, AC-9, row 83 review)', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///path/to/big.jpg',
-            fileSize: COMPLAINT_PHOTO_MAX_BYTES + 1, // 5MB + 1 byte
-            type: 'image/jpeg',
-          },
-        ],
-      });
+    it.each([
+      ['image/png', 'photo.png'],
+      ['image/jpeg', 'photo.jpg'],
+    ])('sends a %s as %s', async (mime, name) => {
+      open();
+      await fill();
+      await addPhoto({ type: mime });
+      await send();
 
-      render(<FileComplaint {...defaultProps} />);
-
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:complaint_photo_too_big'),
-      );
-      expect(tidyPickedPhotos).toHaveBeenCalledWith(
-        'file:///path/to/big.jpg',
-        undefined,
-      );
-      expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
-    });
-
-    it('attaches valid photo, displays thumbnail, tidies on removal, and tidies on replacement (row 83 review)', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///data/user/0/cache/picked.jpg',
-            fileSize: 2 * 1024 * 1024,
-            type: 'image/jpeg',
-          },
-        ],
-      });
-
-      render(<FileComplaint {...defaultProps} />);
-
-      const addPhotoButton = screen.getByText(
-        i18n.t('translations:complaint_add_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(addPhotoButton);
-      });
-
-      // Thumbnail displayed
-      const thumb = screen.getByTestId('complaint-photo-thumb');
-      expect(thumb).toBeTruthy();
-      expect(thumb.props.source).toEqual({
-        uri: 'file:///data/user/0/cache/picked.jpg',
-      });
-      expect(tidyPickedPhotos).toHaveBeenCalledWith(
-        undefined,
-        'file:///data/user/0/cache/picked.jpg',
-      );
-
-      // Replace photo with another photo
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///data/user/0/cache/replacement.jpg',
-            fileSize: 1024 * 1024,
-            type: 'image/jpeg',
-          },
-        ],
-      });
-
-      const changePhotoButton = screen.getByText(
-        i18n.t('translations:complaint_change_photo'),
-      );
-      await act(async () => {
-        fireEvent.press(changePhotoButton);
-      });
-
-      // The old photo is tidied
-      expect(tidyPickedPhotos).toHaveBeenCalledWith(
-        'file:///data/user/0/cache/picked.jpg',
-        'file:///data/user/0/cache/replacement.jpg',
-      );
-
-      // Remove photo button
-      const removeButton = screen.getByTestId('complaint-photo-remove');
-      expect(removeButton).toBeTruthy();
-
-      fireEvent.press(removeButton);
-
-      // Removed photo is tidied
-      expect(tidyPickedPhotos).toHaveBeenCalledWith(
-        'file:///data/user/0/cache/replacement.jpg',
-      );
-
-      // Photo removed; Add photo button returns
-      expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
-      expect(
-        screen.getByText(i18n.t('translations:complaint_add_photo')),
-      ).toBeTruthy();
-    });
-
-    it('cleans up picked photo on unmount when leaving form unsent (row 83 review)', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///cache/rn_image_picker_lib_temp_unsent.jpg',
-            fileSize: 1024 * 1024,
-            type: 'image/jpeg',
-          },
-        ],
-      });
-
-      const { unmount } = render(<FileComplaint {...defaultProps} />);
-
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:complaint_add_photo')),
-        );
-      });
-
-      (tidyPickedPhotos as jest.Mock).mockClear();
-
-      // Rider leaves form without submitting
-      unmount();
-
-      expect(tidyPickedPhotos).toHaveBeenCalledWith(
-        'file:///cache/rn_image_picker_lib_temp_unsent.jpg',
-      );
-    });
-
-    it('does not clean up photo on unmount when mutation is in flight (handled by hook)', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///cache/rn_image_picker_lib_temp_uploading.jpg',
-            fileSize: 1024 * 1024,
-            type: 'image/jpeg',
-          },
-        ],
-      });
-
-      const { rerender, unmount } = render(<FileComplaint {...defaultProps} />);
-
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:complaint_add_photo')),
-        );
-      });
-
-      (tidyPickedPhotos as jest.Mock).mockClear();
-
-      // Mutation starts in flight
-      (useFileComplaint as jest.Mock).mockReturnValue({
-        mutate: mockMutate,
-        isPending: true,
-      });
-      rerender(<FileComplaint {...defaultProps} />);
-
-      // Screen unmounts during active upload
-      unmount();
-
-      expect(tidyPickedPhotos).not.toHaveBeenCalled();
-
-      // Restore mock for subsequent tests
-      (useFileComplaint as jest.Mock).mockReturnValue({
-        mutate: mockMutate,
-        isPending: false,
+      expect(server.mock.calls[0][0].photo).toEqual({
+        uri: URI,
+        type: mime,
+        name,
       });
     });
 
-    it('correctly sets PNG mime type and name when image is PNG', async () => {
-      (launchImageLibrary as jest.Mock).mockResolvedValueOnce({
-        assets: [
-          {
-            uri: 'file:///cache/screenshot.png',
-            fileSize: 1024,
-            type: 'image/png',
-          },
-        ],
-      });
+    it('keeps the copy while it is being sent, even if the rider leaves, and deletes it once sent', async () => {
+      const view = open();
+      await fill();
+      await addPhoto();
+      tidy.mockClear();
+      await send();
+      expect(tidy).not.toHaveBeenCalled();
+      leave(view);
+      expect(tidy).not.toHaveBeenCalled();
 
-      render(<FileComplaint {...defaultProps} />);
+      await tick(() => settle.resolve({ id: 'c' }));
+      expect(tidy.mock.calls).toEqual([[URI]]);
+    });
 
-      await act(async () => {
-        fireEvent.press(
-          screen.getByText(i18n.t('translations:complaint_add_photo')),
-        );
-      });
+    it.each([
+      [
+        'too big',
+        { assets: [{ uri: URI, fileSize: COMPLAINT_PHOTO_MAX_BYTES + 1 }] },
+        'complaint_photo_too_big',
+      ],
+      ['not opened', { errorCode: 'others' }, 'complaint_photo_failed'],
+      ['with no file', { assets: [] }, 'complaint_photo_failed'],
+    ])(
+      'a photo that is %s: a red box, no pop up',
+      async (_name, answer, title) => {
+        open();
+        await fill();
+        picker.mockResolvedValueOnce(answer);
+        await button('complaint_add_photo');
 
-      expect(screen.getByTestId('complaint-photo-thumb')).toBeTruthy();
+        expect(failureWords()).toBe(tr(title));
+        expect(alert).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('complaint-photo-thumb')).toBeNull();
+        expect(words().props.value).toBe('  Waited 25 minutes  ');
+        if (title === 'complaint_photo_too_big') {
+          expect(tidy).toHaveBeenCalledWith(URI);
+        }
+      },
+    );
 
-      // Fill remaining fields and submit to verify payload
-      fireEvent.press(screen.getByTestId('complaint-about-CUSTOMER'));
-      fireEvent.press(screen.getByTestId('complaint-category-NOT_ANSWERING'));
-      fireEvent.changeText(screen.getByTestId('complaint-text'), 'No answer');
+    it('a picker that throws gets the same box, and trying again takes it away', async () => {
+      open();
+      await about('CUSTOMER');
+      picker.mockRejectedValueOnce(new Error('native'));
+      await button('complaint_add_photo');
+      expect(failureWords()).toBe(tr('complaint_photo_failed'));
 
-      fireEvent.press(screen.getByText(i18n.t('translations:complaint_send')));
-
-      expect(mockMutate).toHaveBeenCalledWith(
-        {
-          deliveryId: 'del-comp-100',
-          about: 'CUSTOMER',
-          category: 'NOT_ANSWERING',
-          text: 'No answer',
-          photo: {
-            uri: 'file:///cache/screenshot.png',
-            type: 'image/png',
-            name: 'photo.png',
-          },
-        },
-        expect.any(Object),
-      );
+      await addPhoto();
+      expect(screen.queryByTestId('form-failure')).toBeNull();
     });
   });
 
-  describe('Form submission and success flow (AC-2)', () => {
-    it('submits complaint with trimmed text and navigates back on success (alert shown by hook)', () => {
-      render(<FileComplaint {...defaultProps} />);
+  describe('while it goes (AC-2, AC-4)', () => {
+    it('shows a spinner, takes no second tap, and nothing can be changed', async () => {
+      open();
+      await fill();
+      await addPhoto();
+      await send();
+      await send();
 
-      fireEvent.press(screen.getByTestId('complaint-about-RESTAURANT'));
-      fireEvent.press(screen.getByTestId('complaint-category-LONG_WAIT'));
-      fireEvent.changeText(
-        screen.getByTestId('complaint-text'),
-        '   Waited for 25 minutes after arrived   ',
-      );
-
-      const sendButton = screen.getByText(i18n.t('translations:complaint_send'));
-      fireEvent.press(sendButton);
-
-      expect(mockMutate).toHaveBeenCalledWith(
-        {
-          deliveryId: 'del-comp-100',
-          about: 'RESTAURANT',
-          category: 'LONG_WAIT',
-          text: 'Waited for 25 minutes after arrived',
-          photo: null,
-        },
-        expect.objectContaining({ onSuccess: expect.any(Function) }),
-      );
-
-      // Trigger onSuccess callback: the hook handles the alert, screen only navigates back
-      const { onSuccess } = mockMutate.mock.calls[0][1];
-      act(() => {
-        onSuccess();
-      });
-
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+      expect(server).toHaveBeenCalledTimes(1);
+      expect(sendButton().props.isLoading).toBe(true);
+      screen
+        .getAllByRole('radio')
+        .forEach(row =>
+          expect(row.props.accessibilityState.disabled).toBe(true),
+        );
+      expect(words().props.editable).toBe(false);
+      expect(
+        screen.UNSAFE_getByProps({ title: tr('complaint_remove_photo') }).props
+          .disabled,
+      ).toBe(true);
     });
+  });
+
+  describe('not sent (AC-5)', () => {
+    it('keeps every choice, word and the photo, and the next send sends the same', async () => {
+      open();
+      await fill();
+      await addPhoto();
+      tidy.mockClear();
+      await send();
+      await tick(() => settle.reject(new AxiosError('Network')));
+
+      expect(failureWords()).toBe(
+        `${tr('complaint_send_failed_title')}. ${tr(
+          'complaint_no_connection',
+        )}`,
+      );
+      expect(alert).not.toHaveBeenCalled();
+      expect(openDialog).not.toHaveBeenCalled();
+      expect(checked('complaint-about-RESTAURANT')).toBe(true);
+      expect(checked('complaint-category-LONG_WAIT')).toBe(true);
+      expect(words().props.value).toBe('  Waited 25 minutes  ');
+      expect(screen.getByTestId('complaint-photo-thumb')).toBeTruthy();
+      expect(tidy).not.toHaveBeenCalled();
+
+      await send();
+      expect(screen.queryByTestId('form-failure')).toBeNull();
+      expect(server.mock.calls[1][0]).toEqual(server.mock.calls[0][0]);
+    });
+
+    it.each(['side', 'category', 'words', 'photo'])(
+      'the box goes when the %s is changed',
+      async changed => {
+        open();
+        await fill();
+        await addPhoto();
+        await send();
+        await tick(() => settle.reject(new AxiosError('Network')));
+        expect(screen.getByTestId('form-failure')).toBeTruthy();
+
+        if (changed === 'side') {
+          await about('CUSTOMER');
+        } else if (changed === 'category') {
+          await category('OTHER');
+        } else if (changed === 'words') {
+          await type('new');
+        } else {
+          await button('complaint_remove_photo');
+        }
+        expect(screen.queryByTestId('form-failure')).toBeNull();
+      },
+    );
+  });
+
+  describe('sent (AC-6)', () => {
+    it('ends on the sent page with one button back', async () => {
+      open();
+      await fill();
+      await send();
+      await tick(() => settle.resolve({ id: 'c' }));
+
+      expect(screen.getByTestId('form-sent')).toBeTruthy();
+      expect(screen.getByText(tr('complaint_sent_title'))).toBeTruthy();
+      expect(screen.getByText(tr('complaint_sent_body'))).toBeTruthy();
+      expect(screen.queryByTestId('complaint-text')).toBeNull();
+      expect(openDialog).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(screen.getByLabelText(tr('session_notice_ok')));
+      });
+      expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['sent', 'not sent'])(
+      '%s after the rider left: said once in the dialog',
+      async outcome => {
+        const view = open();
+        await fill();
+        await send();
+        leave(view);
+        await tick(() =>
+          outcome === 'sent'
+            ? settle.resolve({ id: 'c' })
+            : settle.reject(new AxiosError('Network')),
+        );
+
+        expect(openDialog.mock.calls).toEqual([
+          [
+            outcome === 'sent'
+              ? {
+                  title: tr('complaint_sent_title'),
+                  body: tr('complaint_sent_body'),
+                }
+              : {
+                  title: tr('complaint_send_failed_title'),
+                  body: tr('complaint_no_connection'),
+                },
+          ],
+        ]);
+        expect(navigation.goBack).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('Back leaves without sending', () => {
+    open();
+    fireEvent.press(screen.getByTestId('screen-back'));
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(server).not.toHaveBeenCalled();
   });
 });

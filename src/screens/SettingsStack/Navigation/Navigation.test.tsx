@@ -60,13 +60,14 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
     expect(
       getByTestId(`navigation-app-${MapLinkingOptions.google}`).props
         .accessibilityState,
-    ).toEqual({ checked: true });
+    ).toEqual({ checked: true, disabled: false });
     expect(
       getByTestId(`navigation-app-${MapLinkingOptions.waze}`).props
         .accessibilityState,
-    ).toEqual({ checked: false });
+    ).toEqual({ checked: false, disabled: false });
     expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
       checked: false,
+      disabled: false,
     });
   });
 
@@ -91,7 +92,7 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
     expect(
       getByTestId(`navigation-app-${MapLinkingOptions.waze}`).props
         .accessibilityState,
-    ).toEqual({ checked: true });
+    ).toEqual({ checked: true, disabled: false });
   });
 
   it('saves null when "Ask every time" is chosen', async () => {
@@ -112,6 +113,7 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
 
     expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
       checked: true,
+      disabled: false,
     });
   });
 
@@ -150,11 +152,12 @@ describe('Settings NavigationScreen (spec 0018, AC-12)', () => {
     expect(
       getByTestId(`navigation-app-${MapLinkingOptions.google}`).props
         .accessibilityState,
-    ).toEqual({ checked: false });
+    ).toEqual({ checked: false, disabled: false });
 
     // "Ask every time" is checked
     expect(getByTestId('navigation-app-ask').props.accessibilityState).toEqual({
       checked: true,
+      disabled: false,
     });
   });
 

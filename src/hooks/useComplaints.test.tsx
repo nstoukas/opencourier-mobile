@@ -22,6 +22,8 @@ jest.mock('@app/services/complaintPhotoFiles', () => ({
 describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
   let queryClient: QueryClient;
   let alertSpy: jest.SpyInstance;
+  const tellSent = jest.fn();
+  const tellFailure = jest.fn();
 
   const createWrapper = () => {
     queryClient = new QueryClient({
@@ -84,7 +86,7 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
   });
 
   describe('useFileComplaint (AC-2)', () => {
-    it('calls fileComplaint, tidies photo, shows Sent alert, and invalidates complaints cache on success (row 83 review)', async () => {
+    it('calls fileComplaint, tidies photo, says Sent, and invalidates complaints cache on success (row 83 review)', async () => {
       const created = { id: 'comp-new', status: 'OPEN' } as any;
       const fileSpy = jest
         .spyOn(services.complaintService, 'fileComplaint')
@@ -93,7 +95,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       const wrapper = createWrapper();
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         await result.current.mutateAsync({
@@ -120,20 +125,21 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
           name: 'photo.jpg',
         },
       });
-      // Review fix (row 83): picker photo copy is deleted and Sent is alerted by the hook
+      // Review fix (row 83): picker photo copy is deleted and Sent is said by the hook
       expect(tidyPickedPhotos).toHaveBeenCalledWith(
         'file:///cache/rn_image_picker_lib_temp_photo.jpg',
       );
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:complaint_sent_title'),
-        i18n.t('translations:complaint_sent_body'),
-      );
+      expect(tellSent).toHaveBeenCalledWith({
+        title: i18n.t('translations:complaint_sent_title'),
+        line: i18n.t('translations:complaint_sent_body'),
+      });
+      expect(alertSpy).not.toHaveBeenCalled();
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [QueryKeys.complaints],
       });
     });
 
-    it('shows Alert with complaint_photo_too_big when server answers 413 (row 83 review)', async () => {
+    it('says complaint_photo_too_big when server answers 413 (row 83 review)', async () => {
       const error413 = new axios.AxiosError(
         'Payload Too Large',
         '413',
@@ -147,7 +153,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(error413);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -159,14 +168,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_photo_too_big'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_photo_too_big'),
+        });
       });
     });
 
-    it('shows Alert with complaint_already_open sentence on 409 conflict', async () => {
+    it('says complaint_already_open sentence on 409 conflict', async () => {
       const error409 = new axios.AxiosError(
         'Conflict',
         '409',
@@ -180,7 +189,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(error409);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -192,14 +204,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_already_open'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_already_open'),
+        });
       });
     });
 
-    it('shows Alert with complaint_not_found sentence on 404', async () => {
+    it('says complaint_not_found sentence on 404', async () => {
       const error404 = new axios.AxiosError(
         'Not Found',
         '404',
@@ -213,7 +225,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(error404);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -225,14 +240,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_not_found'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_not_found'),
+        });
       });
     });
 
-    it('shows Alert with complaint_no_connection when network error has no response', async () => {
+    it('says complaint_no_connection when network error has no response', async () => {
       const networkError = new axios.AxiosError(
         'Network Error',
         'ERR_NETWORK',
@@ -246,7 +261,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(networkError);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -258,14 +276,14 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          i18n.t('translations:complaint_no_connection'),
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: i18n.t('translations:complaint_no_connection'),
+        });
       });
     });
 
-    it('shows Alert with serverMessage on 400 error', async () => {
+    it('says serverMessage on 400 error', async () => {
       const error400 = new axios.AxiosError(
         'Bad Request',
         '400',
@@ -274,9 +292,7 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         {
           status: 400,
           data: {
-            result: [
-              { message: 'Text must not exceed 1000 characters' },
-            ],
+            result: [{ message: 'Text must not exceed 1000 characters' }],
           },
         } as any,
       );
@@ -286,7 +302,10 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         .mockRejectedValueOnce(error400);
 
       const wrapper = createWrapper();
-      const { result } = renderHook(() => useFileComplaint(), { wrapper });
+      const { result } = renderHook(
+        () => useFileComplaint(tellSent, tellFailure),
+        { wrapper },
+      );
 
       await act(async () => {
         result.current.mutate({
@@ -298,17 +317,21 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
       });
 
       await waitFor(() => {
-        expect(alertSpy).toHaveBeenCalledWith(
-          i18n.t('translations:complaint_send_failed_title'),
-          'Text must not exceed 1000 characters',
-        );
+        expect(tellFailure).toHaveBeenCalledWith({
+          title: i18n.t('translations:complaint_send_failed_title'),
+          line: 'Text must not exceed 1000 characters',
+        });
       });
     });
   });
 
   describe('useReplyToComplaint (AC-5)', () => {
     it('calls replyToComplaint, updates complaint in query cache, alerts Reply sent, and invalidates complaints cache on success (row 83 review)', async () => {
-      const replied = { id: 'comp-1', status: 'OPEN', riderReply: 'My reply' } as any;
+      const replied = {
+        id: 'comp-1',
+        status: 'OPEN',
+        riderReply: 'My reply',
+      } as any;
       const replySpy = jest
         .spyOn(services.complaintService, 'replyToComplaint')
         .mockResolvedValueOnce(replied);
@@ -413,7 +436,11 @@ describe('useComplaints hooks (spec 0052, AC-2, AC-4, AC-5, AC-7)', () => {
         pages: [
           {
             data: [
-              { id: 'comp-1', status: 'OPEN', riderReply: 'My first tap reply' },
+              {
+                id: 'comp-1',
+                status: 'OPEN',
+                riderReply: 'My first tap reply',
+              },
             ],
             pagination: { currentPage: 1, nextPage: null },
           },

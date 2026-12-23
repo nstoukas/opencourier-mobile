@@ -24,6 +24,8 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
   let queryClient: QueryClient;
   let alertSpy: jest.Mock;
   let consoleLogSpy: jest.SpyInstance;
+  // Spec 0091: a send's failure goes to the form, not to a box of the hook's own.
+  const tellFailure = jest.fn();
 
   const createWrapper = () => {
     queryClient = new QueryClient({
@@ -81,7 +83,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       expect(busyB.current).toBe(false);
 
       // Render the real send hook
-      const sendHook = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const sendHook = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
 
       // Start the send
       act(() => {
@@ -193,7 +197,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockReturnValue(sendPromise as any);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
 
       // First send
       act(() => {
@@ -238,9 +244,12 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockReturnValue(sendPromise as any);
 
-      const { result: sendHook } = renderHook(() => useSendRemovalRequest(), {
-        wrapper,
-      });
+      const { result: sendHook } = renderHook(
+        () => useSendRemovalRequest(tellFailure),
+        {
+          wrapper,
+        },
+      );
       const { result: withdrawHook } = renderHook(() => useWithdrawRemoval(), {
         wrapper,
       });
@@ -300,7 +309,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
 
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
 
       const onSent = jest.fn();
 
@@ -347,7 +358,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockRejectedValueOnce(error);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
 
       const onSent = jest.fn();
 
@@ -359,10 +372,10 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       });
 
       expect(onSent).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:removal_send_failed_title'),
-        i18n.t('translations:removal_send_no_connection'),
-      );
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:removal_send_failed_title'),
+        line: i18n.t('translations:removal_send_no_connection'),
+      });
     });
 
     it('runs forgetRemovalDecision after a send fails with no response and leaves in progress orders cache unchanged', async () => {
@@ -384,7 +397,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockRejectedValueOnce(networkError);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
 
       const onSent = jest.fn();
 
@@ -434,7 +449,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockRejectedValueOnce(error);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
       const onSent = jest.fn();
 
       await act(async () => {
@@ -446,12 +463,12 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
 
       expect(sendSpy).toHaveBeenCalledTimes(1);
       expect(onSent).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:removal_send_failed_title'),
-        i18n.t('translations:removal_send_refused', {
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:removal_send_failed_title'),
+        line: i18n.t('translations:removal_send_refused', {
           reason: 'An open removal request already exists for this order',
         }),
-      );
+      });
     });
 
     it('refused send with no message: shows removal_send_failed (AC-4)', async () => {
@@ -470,7 +487,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockRejectedValueOnce(error);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
       const onSent = jest.fn();
 
       await act(async () => {
@@ -481,10 +500,10 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       });
 
       expect(onSent).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:removal_send_failed_title'),
-        i18n.t('translations:removal_send_failed'),
-      );
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:removal_send_failed_title'),
+        line: i18n.t('translations:removal_send_failed'),
+      });
     });
 
     it('404 error: shows removal_send_refused naming hand_back_not_yours (AC-4)', async () => {
@@ -503,7 +522,9 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
         .spyOn(services.orderService, 'sendRemovalRequest')
         .mockRejectedValueOnce(error);
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
       const onSent = jest.fn();
 
       await act(async () => {
@@ -514,12 +535,12 @@ describe('useRemovalRequest hooks (spec 0035, AC-3, AC-4, AC-5, decision 24.24, 
       });
 
       expect(onSent).not.toHaveBeenCalled();
-      expect(alertSpy).toHaveBeenCalledWith(
-        i18n.t('translations:removal_send_failed_title'),
-        i18n.t('translations:removal_send_refused', {
+      expect(tellFailure).toHaveBeenCalledWith({
+        title: i18n.t('translations:removal_send_failed_title'),
+        line: i18n.t('translations:removal_send_refused', {
           reason: i18n.t('translations:hand_back_not_yours'),
         }),
-      );
+      });
     });
   });
 

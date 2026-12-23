@@ -54,7 +54,10 @@ describe('Removal requests worker-centered audit guard (spec 0035, AC-22, value 
           } as RemovalRequest;
         });
 
-      const { result } = renderHook(() => useSendRemovalRequest(), { wrapper });
+      const tellFailure = jest.fn();
+      const { result } = renderHook(() => useSendRemovalRequest(tellFailure), {
+        wrapper,
+      });
       const onSent = jest.fn();
 
       // Send 5 times in a row, allowing each to complete (e.g. after a decline or withdrawal)
@@ -71,6 +74,9 @@ describe('Removal requests worker-centered audit guard (spec 0035, AC-22, value 
           );
         });
       }
+
+      // Nothing was said to have failed (spec 0091: the words go to the form).
+      expect(tellFailure).not.toHaveBeenCalled();
 
       // All 5 reached the service without being capped
       expect(sendSpy).toHaveBeenCalledTimes(sendCount);
