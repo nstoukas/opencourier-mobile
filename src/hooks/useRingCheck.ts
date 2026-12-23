@@ -37,7 +37,7 @@ export const useRingCheck = () => {
     // methods; the real navigation always has them.
     const offFocus = navigation.addListener?.('focus', recheck);
     const subscription = AppState.addEventListener('change', state => {
-      // Only while this screen is the one in view: Settings is a drawer
+      // Only while this screen is the one in view: Settings is a tab
       // screen, which stays mounted after the rider leaves it.
       if (state === 'active' && (navigation.isFocused?.() ?? true)) {
         recheck();

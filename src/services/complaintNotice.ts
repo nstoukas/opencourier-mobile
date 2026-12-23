@@ -5,7 +5,6 @@ import { queryClient } from '@app/services/queryClient';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { MainScreens } from '@app/navigation/main/types';
-import { DrawerScreens } from '@app/navigation/drawer/types';
 import { RootScreen } from '@app/navigation/types';
 import { MESSAGES_CHANNEL_ID, ensureChannel } from './chat/chatNotice';
 
@@ -51,7 +50,7 @@ export function clearComplaintNotice(): void {
 let openWhenReady = false;
 let stopWaiting: (() => void) | null = null;
 
-// Opens the Complaints screen (a drawer screen, inside the Main stack) once the rider's screens exist.
+// Opens the Complaints screen (inside the Main stack) once the rider's screens exist.
 const openNow = (): boolean => {
   if (
     !navigationRef.isReady() ||
@@ -60,13 +59,10 @@ const openNow = (): boolean => {
     return false;
   }
   // The ref is not typed with the app's screens, so `as never` lets this call name a screen (as in
-  // chatNotice.ts). The nested params open Complaints inside the drawer, inside the Main stack.
+  // chatNotice.ts). `initial: false` keeps the tabs under it, so Back leads there.
   navigationRef.navigate(
     RootScreen.Main as never,
-    {
-      screen: MainScreens.Drawer,
-      params: { screen: DrawerScreens.Complaints },
-    } as never,
+    { screen: MainScreens.Complaints, initial: false } as never,
   );
   return true;
 };

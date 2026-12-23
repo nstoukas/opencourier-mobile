@@ -12,6 +12,8 @@ import { color, control, space } from '@app/styles/theme';
 // longer, so an offer is never turned down by accident either.
 export const ACCEPT_HOLD_MS = 200;
 export const DECLINE_HOLD_MS = 1000;
+// The answers appear where the tabs were: a tap that was meant for a tab must not answer an offer.
+export const ANSWERS_DEAD_MS = 500;
 
 type Props = {
   order: Order;
@@ -42,6 +44,7 @@ export const OfferAnswers = ({
       <View style={styles.row}>
         <HoldButton
           holdMs={DECLINE_HOLD_MS}
+          deadMs={ANSWERS_DEAD_MS}
           onHeld={() => onDecline(order)}
           icon={XIcon}
           label={t('translations:decline')}
@@ -53,6 +56,7 @@ export const OfferAnswers = ({
         />
         <HoldButton
           holdMs={ACCEPT_HOLD_MS}
+          deadMs={ANSWERS_DEAD_MS}
           onHeld={() => onAccept(order)}
           icon={CheckIcon}
           label={acceptLabel}

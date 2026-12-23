@@ -2,7 +2,7 @@ import { Note, UserStatus } from '@app/types/types';
 
 // Row 237 (test round F14): what a modal does when the rider confirms, kept here rather than in its
 // navigation params. React Navigation wants params to be plain data (it can save and restore them),
-// and warned in development, over the Go online swipe, about the functions Home and the side menu
+// and warned in development, over the Go online swipe, about the functions Home and the old side menu
 // passed. One modal of each kind is open at a time, so the screen that opens it sets its action
 // just before, and the modal reads the newest one.
 

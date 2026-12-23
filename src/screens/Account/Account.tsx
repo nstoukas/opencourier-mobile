@@ -38,7 +38,7 @@ const ROWS = [
 ] as const;
 
 // Row 84: Settings holds only the six settings now, so the rider's account
-// lives here, opened from the side menu: Change password and Changes by the
+// lives here, opened from More: Change password and Changes by the
 // co-op (spec 0051, which first put them under Settings) and the open source
 // licences (the old Settings "Dev" section).
 export const Account = ({ navigation }: Props) => {

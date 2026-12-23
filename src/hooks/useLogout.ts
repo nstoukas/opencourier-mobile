@@ -1,0 +1,119 @@
+import { useTranslation } from 'react-i18next';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
+import useUser from '@app/hooks/useUser';
+import { showDialog } from '@app/services/dialog';
+import { waitingCount } from '@app/services/jobStepOutbox';
+import { cancelAllOfferAlerts } from '@app/services/offerPush/offerAlert';
+import { unregisterThisPhone } from '@app/services/offerPush/registration';
+import { clearSavedQueries } from '@app/services/queryPersistence';
+import { services } from '@app/services/service';
+import { syncShiftReminders } from '@app/services/shifts/shiftReminder';
+import {
+  isSharing,
+  loadSosRecord,
+  stopSosForLogout,
+} from '@app/services/sosStore';
+import { UserStatus } from '@app/types/types';
+import { LOGOUT_OFFLINE_TIMEOUT_MS } from '@app/utilities/constants';
+
+// Spec 0088 (AC-9): what a tap on Log out does, moved whole from the old side menu. It returns the
+// function the button calls; the order of the steps matters.
+export const useLogout = () => {
+  const { t } = useTranslation();
+  const { user } = useUser();
+  const queryClient = useQueryClient();
+
+  const logOut = async (): Promise<void> => {
+    // Take this phone off the rider's push list first, while the session
+    // still works (spec 0003, AC-1), so the next person to log in here never
+    // gets this rider's offers. It waits at most 3 s and never stops logout.
+    await unregisterThisPhone(LOGOUT_OFFLINE_TIMEOUT_MS);
+    // Then go Offline, while the session still works (spec 0002, AC-6): the
+    // server then ends any offer this rider holds at once and gives it to the
+    // next rider, instead of it waiting on a phone that has logged out.
+    try {
+      // At most 3 s, not the client's usual 10 s.
+      await services.userService.setUserStatus(UserStatus.Offline, {
+        timeoutMs: LOGOUT_OFFLINE_TIMEOUT_MS,
+      });
+    } catch (error) {
+      // No network, or no answer within 3 s. Logging out must still work, so
+      // carry on; an offer left behind still ends at its deadline when expiry
+      // is on, and the next login starts Offline.
+      console.log('Could not go Offline before logging out', error);
+    }
+    await AsyncStorage.multiRemove(['token', 'refreshToken']);
+    // Nothing may keep ringing on a phone nobody is logged in on.
+    await cancelAllOfferAlerts();
+    // Nor remind anyone of this rider's shifts (spec 0027, row 78 review).
+    await syncShiftReminders([], 0).catch(() => undefined);
+    // An active SOS stops being shared (spec 0022, AC-12); a start the
+    // server has not had yet waits for this rider's next login.
+    if (user?.id) {
+      await stopSosForLogout(user.id).catch(error =>
+        console.log('Could not stop the SOS before logging out', error),
+      );
+    }
+    services.logout();
+    queryClient.resetQueries();
+    // The deliveries and earnings kept on the phone for reading offline go
+    // too, so the next rider here never sees them (spec 0009, AC-11).
+    await clearSavedQueries();
+  };
+
+  // A step tapped with no signal is part of the rider's pay record: it can
+  // only be sent with this rider's login, so logging out waits for it
+  // (spec 0009, AC-8). Reading the count waits for the stored list.
+  // If the stored list cannot be read, logout waits too (it fails closed):
+  // a step that cannot be counted may still be waiting (row 20 review).
+  return async (): Promise<void> => {
+    let waiting = 0;
+    try {
+      waiting = user?.id ? await waitingCount(user.id) : 0;
+    } catch (error) {
+      console.log('Could not read the job step outbox before logout', error);
+      showDialog({
+        title: t('translations:logout_waiting_title'),
+        body: t('translations:logout_outbox_unreadable'),
+      });
+      return;
+    }
+    if (waiting > 0) {
+      showDialog({
+        title: t('translations:logout_waiting_title'),
+        body: t('translations:logout_waiting_body', { count: waiting }),
+      });
+      return;
+    }
+    // During an active SOS, logging out stops the sharing: say so first
+    // (spec 0022, AC-12). The co-op still sees the SOS until they close it.
+    const sos = user?.id
+      ? await loadSosRecord(user.id).catch(() => undefined)
+      : undefined;
+    if (isSharing(sos)) {
+      showDialog({
+        title: t('translations:sos_logout_title'),
+        body: t('translations:sos_logout_body'),
+        buttons: [
+          {
+            text: t('translations:sos_logout_confirm'),
+            tone: 'destructive',
+            onPress: logOut,
+          },
+          { text: t('translations:cancel'), tone: 'cancel' },
+        ],
+      });
+      return;
+    }
+    showDialog({
+      title: t('translations:logout_confirm_title'),
+      body: t('translations:logout_confirm_body'),
+      buttons: [
+        // Row 237: the button names the act, not "Yes".
+        { text: t('translations:logout_confirm_button'), onPress: logOut },
+        { text: t('translations:cancel'), tone: 'cancel' },
+      ],
+    });
+  };
+};

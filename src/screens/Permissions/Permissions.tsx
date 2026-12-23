@@ -37,7 +37,7 @@ export const Permissions = ({ navigation }: Props) => {
 
   // Replaces this screen, so Back from Home never returns here.
   const goHome = () =>
-    navigation.dispatch(StackActions.replace(MainScreens.Drawer));
+    navigation.dispatch(StackActions.replace(MainScreens.Tabs));
 
   useEffect(() => {
     let cancelled = false;

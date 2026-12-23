@@ -15,7 +15,7 @@ import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { useShifts } from '@app/hooks/useShifts';
 import { serverMessage } from '@app/hooks/useMoveDropoffPin';
-import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
+import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import {
   BookingAction,
   MyShiftBooking,
@@ -29,7 +29,7 @@ import { whenText } from '@app/localization/serverText';
 import { toAppLanguage } from '@app/localization/appLanguage';
 import { color, space, typeScale } from '@app/styles/theme';
 
-type Props = DrawerScreenProp<DrawerScreens.Shifts>;
+type Props = MainScreenProp<MainScreens.Shifts>;
 
 // What a button press asks the server for.
 type ShiftRequest =
@@ -52,7 +52,7 @@ const dropUntilWords = (
 export const ShiftsScreen = ({ navigation }: Props) => {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  // The drawer keeps this screen mounted: it polls only while in front (row 78 review).
+  // It polls only while in front (row 78 review).
   const isFocused = useIsFocused();
   const { data, isFetching, isLoading, refetch } = useShifts(isFocused);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,7 +109,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     <View style={styles.container} testID="shifts-screen">
       <ScreenSafeArea style={styles.safe}>
         <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.toggleDrawer()} />
+          <BackNavButton onPress={() => navigation.goBack()} />
           <Text style={styles.title}>{t('translations:shifts')}</Text>
         </View>
         {message ? (

@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { styles } from './Settings.styles';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
-import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { useTranslation } from 'react-i18next';
 import { MapLinkingOptions, SettingsOptions } from '@app/types/types';
@@ -18,7 +17,7 @@ import {
   SettingsCellType,
 } from '@app/components/SettingsCell/SettingsCell';
 
-type Props = DrawerScreenProp<DrawerScreens.Settings>;
+type Props = TabScreenProp<TabScreens.Settings>;
 
 // Row 84 (wishlist item 35): Settings holds exactly six things, in this order.
 // Each saves somewhere real and is used by its feature:
@@ -28,7 +27,7 @@ type Props = DrawerScreenProp<DrawerScreens.Settings>;
 // - Auto accept: on the server (`deliverySetting`), used by the offer loop (spec 0020).
 // - Emergency contact: on the server, seen by the co-op on an SOS (spec 0051).
 // - Is my phone set up to ring?: a check, it saves nothing (value 5).
-// The account rows moved to the side menu's Account screen; the rest saved nothing and is gone.
+// The account rows are on More's Account screen; the rest saved nothing and is gone.
 export const SETTINGS_ROWS = [
   SettingsOptions.language,
   SettingsOptions.navigation,
@@ -125,7 +124,6 @@ export const SettingsScreen = ({ navigation }: Props) => {
     <View style={styles.container}>
       <ScreenSafeArea style={styles.safe}>
         <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.toggleDrawer()} />
           <Text style={styles.title}>{t('translations:settings')}</Text>
         </View>
         <ScrollView

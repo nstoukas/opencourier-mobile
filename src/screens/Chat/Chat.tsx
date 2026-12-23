@@ -41,7 +41,7 @@ type Row =
   | { kind: 'outgoing'; key: string; item: OutgoingChat };
 
 // Spec 0034 (chat), AC-12: the rider's one conversation with dispatch. Opened from a job (its messages
-// are tagged with that delivery) or from the side menu (no tag). Presets first and typing second, so
+// are tagged with that delivery) or from More (no tag). Presets first and typing second, so
 // help is one tap away (AC-13). Nothing here tells dispatch whether the rider read anything (AC-6).
 export const Chat = ({ navigation, route }: Props) => {
   const { t } = useTranslation();

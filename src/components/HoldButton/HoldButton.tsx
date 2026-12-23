@@ -36,6 +36,8 @@ type Props = {
   // What a screen reader says the button is, and how to use it.
   accessibilityLabel: string;
   accessibilityHint: string;
+  // A press that starts this soon after the button appeared does nothing (spec 0088, AC-2).
+  deadMs?: number;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -54,6 +56,7 @@ export const HoldButton = ({
   tone,
   accessibilityLabel,
   accessibilityHint,
+  deadMs = 0,
   testID,
   style,
 }: Props) => {
@@ -71,6 +74,13 @@ export const HoldButton = ({
   // again, so an answer the server refuses leaves the button ready for another try.
   const { progress, begin, release } = useHoldTimer(holdMs, fire);
 
+  const [appearedAt] = useState(() => Date.now());
+  const beginUnlessDead = () => {
+    if (Date.now() - appearedAt >= deadMs) {
+      begin();
+    }
+  };
+
   // White (the tone's own foreground), so the tick and X stay white too.
   const foreground =
     tone === 'success' ? 'success-foreground' : 'destructive-foreground';
@@ -82,7 +92,7 @@ export const HoldButton = ({
 
   return (
     <Pressable
-      onPressIn={begin}
+      onPressIn={beginUnlessDead}
       // Released before the hold time: nothing happens.
       onPressOut={release}
       onLayout={(event: LayoutChangeEvent) =>

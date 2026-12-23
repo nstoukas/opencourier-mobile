@@ -1,11 +1,12 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { AppState, Linking, View } from 'react-native';
+import { AppState, Linking, View, useWindowDimensions } from 'react-native';
 import Geolocation from 'react-native-geolocation-service';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -27,7 +28,7 @@ import { NoteStop, Order, UserStatus } from '@app/types/types';
 import { OrderSetting, OrderStatus } from '@app/types/enums';
 import { streetLineOf } from '@app/utilities/dropoffPlace';
 import { RoutePoint } from '@app/types/route';
-import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { useHomeOrders } from '@app/hooks/useHomeOrders';
@@ -94,7 +95,7 @@ import { kmNumber } from '@app/utilities/locale';
 import { RouteLeg } from '@app/types/route';
 import { useChatUnseen } from '@app/hooks/useChat';
 
-type Props = DrawerScreenProp<DrawerScreens.Home>;
+type Props = TabScreenProp<TabScreens.Home>;
 
 // `partner` (spec 0048): the other order of a stack shown on the same card.
 // For a stacked job, `order` is the one whose stop comes next.
@@ -302,6 +303,14 @@ export const HomeScreen = ({ navigation }: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem, listKey]);
   const shown: CardItem | undefined = items[Math.min(index, items.length - 1)];
+  // Spec 0088 (AC-2): no tabs under an offer, so its answers have the bottom edge to themselves. A layout
+  // effect runs before the screen is drawn, so the two are never seen together.
+  const offerShown = shown?.kind === 'offer';
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: offerShown ? { display: 'none' } : undefined,
+    });
+  }, [navigation, offerShown]);
   // Spec 0035: true while a removal request for the shown job is on its way,
   // even if the rider left the Request removal screen meanwhile.
   const removalBusy = useRemovalBusy(
@@ -384,6 +393,10 @@ export const HomeScreen = ({ navigation }: Props) => {
   };
 
   const [cardHeight, setCardHeight] = useState(0);
+  // Spec 0088 (AC-14): the height above the tabs, the window's until it is measured.
+  const { height: windowHeight } = useWindowDimensions();
+  const [measuredRoom, setMeasuredRoom] = useState(0);
+  const roomHeight = measuredRoom || windowHeight;
   // The top slot's height (the bar and its notices), so the map's fit keeps
   // pins out from under it, as the card's height does at the bottom.
   const [topSlotHeight, setTopSlotHeight] = useState(0);
@@ -688,7 +701,10 @@ export const HomeScreen = ({ navigation }: Props) => {
       : pointOf(shown?.order.dropoffLocation);
 
   return (
-    <View style={styles.container} testID="home-screen">
+    <View
+      style={styles.container}
+      testID="home-screen"
+      onLayout={event => setMeasuredRoom(event.nativeEvent.layout.height)}>
       <RouteMap
         legs={legs}
         pickup={shownPickup}
@@ -707,13 +723,14 @@ export const HomeScreen = ({ navigation }: Props) => {
         fitKey={`${shown?.order.id ?? 'none'}-${shown?.partner?.id ?? ''}-${
           (shownStack ? stackServerStatuses : serverStatus) ?? ''
         }`}
+        inFront={isFocused}
+        mapHeight={roomHeight}
         bottomInset={cardHeight}
         topInset={topSlotHeight}
         buttonsHidden={noticesOpen}
       />
       <HomeBar
         userStatus={userStatus}
-        onMenu={() => navigation.toggleDrawer()}
         onStatus={() => navigation.navigate(RootScreen.StatusSheet)}
         inFront={isFocused}
         onHeight={setBarHeight}
@@ -724,6 +741,7 @@ export const HomeScreen = ({ navigation }: Props) => {
           notices={notices}
           offerId={shown?.kind === 'offer' ? shown.order.id : null}
           inFront={isFocused}
+          roomHeight={roomHeight}
           panelHeight={cardHeight}
           open={noticesOpen}
           onOpenChange={setNoticesOpen}
@@ -755,6 +773,8 @@ export const HomeScreen = ({ navigation }: Props) => {
         onLastCall={() => changeStatus(UserStatus.LastCall)}
         onStayOnline={() => updateStatus(UserStatus.Online)}
         onGoOffline={() => changeStatus(UserStatus.Offline)}
+        roomHeight={roomHeight}
+        tabsShown={!offerShown}
         onHeight={setCardHeight}
         dispatchStopped={dispatchStopped}
         header={renderHeader()}

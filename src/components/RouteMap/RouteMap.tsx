@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import MapView, { Callout, Polyline } from 'react-native-maps';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +53,10 @@ type Props = {
   // Changes when the view should fit again: the delivery id and its server
   // status. Later refetches of the same key only swap the lines (AC-6).
   fitKey: string;
+  // Whether Home is the screen in front. A map that is not may drop a fit, so it fits again on return.
+  inFront: boolean;
+  // The map's own height: the screen above the tabs (spec 0088, AC-14).
+  mapHeight: number;
   // Room the bottom card takes, so the fit keeps the route above it.
   bottomInset: number;
   // Room the top slot takes (the bar and its notices), so the fit keeps the
@@ -89,14 +92,13 @@ export const RouteMap = ({
   pickupPoints,
   onToggleRestaurantLayer,
   fitKey,
+  inFront,
+  mapHeight,
   bottomInset,
   topInset = 0,
   buttonsHidden = false,
 }: Props) => {
   const { t } = useTranslation();
-  // The window's height now; unlike a value read once at start, this hook
-  // gives the new height after the phone turns, and redraws with it.
-  const { height: windowHeight } = useWindowDimensions();
   // `useRef` holds the map itself, so the fit and recentre can move it.
   const mapRef = useRef<MapView>(null);
 
@@ -121,23 +123,26 @@ export const RouteMap = ({
     return legs.reduce((all, leg) => all.concat(leg.points), points);
   }, [ownPosition, pickup, dropoff, stops, legs]);
 
+  // With an offer or job: everything on it. With nothing: the rider, then the
+  // restaurants, then Volos (AC-5).
+  const hasJob =
+    pickup !== undefined || dropoff !== undefined || stops.length > 0;
+
+  // The rider moved the map by hand since the last fit (spec 0088, AC-15).
+  const movedByHand = useRef(false);
+  // A fit ran while another screen covered the map.
+  const fittedUnseen = useRef(false);
+
   const frame = () => {
     const map = mapRef.current;
     if (!map) {
       return;
     }
+    movedByHand.current = false;
+    fittedUnseen.current = !inFront;
     // The room each fit leaves around the points: clear of the top slot and
     // the card, but always leaving a band of map to fit into (row 215).
-    const edgePadding = fitPadding(
-      windowHeight,
-      topInset,
-      bottomInset,
-      hasLabel,
-    );
-    // With an offer or job: everything on it. With nothing: the rider, then the
-    // restaurants, then Volos (AC-5).
-    const hasJob =
-      pickup !== undefined || dropoff !== undefined || stops.length > 0;
+    const edgePadding = fitPadding(mapHeight, topInset, bottomInset, hasLabel);
     if (hasJob && fitPoints.length > 1) {
       map.fitToCoordinates(fitPoints, { edgePadding, animated: true });
       return;
@@ -160,8 +165,7 @@ export const RouteMap = ({
   // route's lines, the rider's own position, the street label (spec 0083: it
   // needs more room), or (with no job) the restaurants (Fable's review). Each of
   // these is checked as "known yet or not", so the fit runs a few times at most
-  // per delivery and status; a later change in a height (a banner, the card
-  // growing) does not fit again by itself, except right after a new card (below).
+  // per delivery and status; a later change in a height has its own rule (below).
   const [mapReady, setMapReady] = useState(false);
   const hasOwnPosition = ownPosition !== null;
   const hasLegs = legs.length > 0;
@@ -186,19 +190,30 @@ export const RouteMap = ({
   ]);
 
   // Row 311: the fit above runs before the new card is measured, so it leaves the room the old card
-  // needed. A height that arrives within a moment of a new card fits again; a later one never does, so
-  // the rider keeps their own zoom.
+  // needed. A height that arrives within a moment of a new card fits again. A later one does too, while
+  // an order is on screen and the rider has not moved the map by hand (spec 0088, AC-15). Only Google's
+  // map can say who moved it, so on an iPhone a later height leaves the map alone.
   const newCardAt = useRef(0);
   useEffect(() => {
     newCardAt.current = Date.now();
   }, [fitKey]);
   useEffect(() => {
-    if (mapReady && Date.now() - newCardAt.current < CARD_SETTLES_MS) {
+    const cardIsNew = Date.now() - newCardAt.current < CARD_SETTLES_MS;
+    const free = Platform.OS === 'android' && hasJob && !movedByHand.current;
+    if (mapReady && (cardIsNew || free)) {
       frame();
     }
     // As above: only a new height should move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bottomInset]);
+  }, [bottomInset, topInset, mapHeight]);
+
+  useEffect(() => {
+    if (mapReady && inFront && fittedUnseen.current) {
+      frame();
+    }
+    // Only coming back to the front counts here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inFront]);
 
   return (
     <View style={StyleSheet.absoluteFill} testID="route-map">
@@ -210,6 +225,11 @@ export const RouteMap = ({
       <MapView
         ref={mapRef}
         onMapReady={() => setMapReady(true)}
+        onRegionChangeComplete={(_region, details) => {
+          if (details?.isGesture) {
+            movedByHand.current = true;
+          }
+        }}
         style={StyleSheet.absoluteFill}
         initialRegion={{ ...(ownPosition ?? FALLBACK_CENTRE), ...ZOOMED_IN }}
         // The rider is drawn below from the phone's own fix; the map's own
@@ -318,7 +338,7 @@ export const RouteMap = ({
       {/* Just above the panel. Hidden when the map left between the notices and the panel is too
           short for them, so they never lie under a notice (spec 0084, AC-11). */}
       {!buttonsHidden &&
-        windowHeight - topInset - bottomInset >= MAP_BUTTONS_HEIGHT && (
+        mapHeight - topInset - bottomInset >= MAP_BUTTONS_HEIGHT && (
           <View
             style={[styles.mapButtons, { bottom: bottomInset + space['4'] }]}>
             <TouchableOpacity

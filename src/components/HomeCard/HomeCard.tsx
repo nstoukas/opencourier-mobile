@@ -69,6 +69,10 @@ type Props = {
   onLastCall: () => void;
   onStayOnline: () => void;
   onGoOffline: () => void;
+  // The height Home has above the tabs; the card's limit is a share of it (spec 0088, AC-14).
+  roomHeight: number;
+  // The tabs are under the card, and keep clear of the phone's own strip themselves.
+  tabsShown: boolean;
   // Reported so the map keeps the route above the card.
   onHeight?: (height: number) => void;
   // Row 237: a dispatch stop is on, so no offers come; "Waiting for offers" is left out under its banner.
@@ -90,6 +94,8 @@ export const HomeCard = ({
   onLastCall,
   onStayOnline,
   onGoOffline,
+  roomHeight,
+  tabsShown,
   onHeight,
   dispatchStopped = false,
 }: Props) => {
@@ -103,8 +109,7 @@ export const HomeCard = ({
     }
   }, [scrollToTopKey]);
   const holdsOrder = mode === HomeCardMode.Offer || mode === HomeCardMode.Job;
-  // Row 217: the window's current height, so the cap follows a resize.
-  const { height: windowHeight, width, fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
 
   // Side by side, or one above the other when large letters or a narrow phone need the width (AC-7).
   // Under 400 for normal letters the Greek "Μετάβαση εκτός σύνδεσης" needs a third row, which is cut.
@@ -193,8 +198,8 @@ export const HomeCard = ({
     <View
       style={[
         styles.card,
-        { paddingBottom: bottom + space['3'] },
-        holdsOrder && { maxHeight: windowHeight * PANEL_MAX_SHARE },
+        { paddingBottom: (tabsShown ? 0 : bottom) + space['3'] },
+        holdsOrder && { maxHeight: roomHeight * PANEL_MAX_SHARE },
       ]}
       testID={`home-card-${mode}`}
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
@@ -242,7 +247,7 @@ export const HomeCard = ({
           {/* The words scroll at the largest letters; the buttons stay (AC-10). */}
           {words && (
             <ScrollView
-              style={{ maxHeight: windowHeight / 3 }}
+              style={{ maxHeight: roomHeight / 3 }}
               testID="home-card-words">
               <Text style={styles.title} accessibilityRole="header">
                 {words.title}

@@ -23,7 +23,7 @@
         "licenseUrl": "https://github.com/invertase/react-native-firebase/tree/main/packages/messaging/raw/master/LICENSE",
         "parents": "opencourier"
     },
-    "@react-navigation/drawer@6.7.2": {
+    "@react-navigation/bottom-tabs@6.6.1": {
         "licenses": "MIT",
         "repository": "https://github.com/react-navigation/react-navigation",
         "licenseUrl": "https://github.com/react-navigation/react-navigation/raw/master/LICENSE",

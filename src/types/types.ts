@@ -20,23 +20,6 @@ export enum UserStatus {
   LastCall = 'LAST_CALL',
 }
 
-export enum SideMenuItem {
-  // Row 233: the phone's location permission, worded as such (value 5), never "real time".
-  Location = 'location_permission',
-  Orders = 'orders',
-  // Spec 0034: the chat with dispatch, with no delivery tag.
-  Chat = 'chat',
-  Earnings = 'earnings',
-  // Spec 0027: booking shifts, only while the co-op runs them.
-  Shifts = 'shifts',
-  // Spec 0052: complaints both ways.
-  Complaints = 'complaints',
-  // Row 84: the rider's account, out of Settings.
-  Account = 'account',
-  Settings = 'settings',
-  Logout = 'log_out',
-}
-
 export enum OrderStatus {
   created = 'created',
   dispatched = 'dispatched',

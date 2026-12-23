@@ -52,7 +52,6 @@ export default {
   remember_login: 'Remember login for 2 weeks',
   show: 'show',
   hide: 'hide',
-  hi: 'Hi',
   online: 'Online',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'This shift: {{money}}, {{time}}',
@@ -118,15 +117,18 @@ export default {
   shift_action_failed:
     "Couldn't reach the co-op. Try again when you have signal.",
   waitingNewOrders: 'WaitingNewOrders',
-  // Row 233: the side menu's switch is the permission, not live tracking (value 5).
+  // Row 233: More's switch is the permission, not live tracking (value 5).
   location_permission: 'Location permission',
   // Row 233 review: the SOS shares the position too, so the line names it.
   location_permission_hint: 'For dispatch, delivery and SOS',
+  location_permission_off: 'Off. You get no offers.',
+  // The tabs' own words; the other two are `earnings` and `settings` (spec 0088).
+  tab_map: 'Map',
+  tab_more: 'More',
   auto_accept_orders: 'Auto accept orders',
-  orders: 'Orders',
   earnings: 'Earnings',
   settings: 'Settings',
-  // Row 84 (wishlist item 35): Settings holds six things; the account moved to the side menu.
+  // Row 84 (wishlist item 35): Settings holds six things; the account is in More.
   account: 'Account',
   change_password_more: 'You need your current password.',
   account_changes_more: 'What the co-op changed on your account, and when.',
@@ -404,7 +406,6 @@ export default {
   confirm_last_call: 'Confirm Last Call',
   later_stay_offline: 'Later & Stay Offline',
   stay_online: 'Stay Online',
-  menu_button_a11y_plain: 'Menu',
   continue_orders: 'Continue Orders',
   decline: 'Decline',
   // Spec 0019: the offer card.

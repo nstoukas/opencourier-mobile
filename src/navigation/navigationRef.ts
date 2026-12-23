@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { createNavigationContainerRef } from '@react-navigation/native';
-import { DrawerScreens } from './drawer/types';
+import { TabScreens } from './tabs/types';
 import { isAlertScreenInFront } from '@app/services/offerPush/phone';
 
 // A handle on the app's navigator that works outside any screen (row 58). The
@@ -14,5 +14,5 @@ export const navigationRef = createNavigationContainerRef();
 export const isHomeInFront = async (): Promise<boolean> =>
   AppState.currentState === 'active' &&
   navigationRef.isReady() &&
-  navigationRef.getCurrentRoute()?.name === DrawerScreens.Home &&
+  navigationRef.getCurrentRoute()?.name === TabScreens.Home &&
   !(await isAlertScreenInFront());

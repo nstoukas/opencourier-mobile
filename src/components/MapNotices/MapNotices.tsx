@@ -30,6 +30,8 @@ type Props = {
   // The offer in the panel, or null. An offer leaves room for one notice, and a new one closes the list.
   offerId: string | null;
   inFront: boolean;
+  // The height Home has above the tabs.
+  roomHeight: number;
   // How tall the panel at the bottom is, so the opened list stays above it.
   panelHeight: number;
   open: boolean;
@@ -41,11 +43,13 @@ export const MapNotices = ({
   notices,
   offerId,
   inFront,
+  roomHeight,
   panelHeight,
   open,
   onOpenChange,
 }: Props) => {
   const { t } = useTranslation();
+  // How many show counts the phone's own height, not the room: the tabs must not cost a notice.
   const { height, fontScale } = useWindowDimensions();
   const { shown, hidden } = splitNotices(
     notices,
@@ -53,10 +57,11 @@ export const MapNotices = ({
   );
 
   // Where the opened list starts, from the top of the screen. It gets the room down to the panel, less
-  // the "Less" button and the gaps, and never more than half the screen; the rest scrolls.
+  // the "Less" button and the gaps, and never more than half the room; the rest scrolls.
   const [listTop, setListTop] = useState(0);
-  const freeRoom = height - listTop - panelHeight - control.xl - 2 * space['2'];
-  const listHeight = Math.max(Math.min(height / 2, freeRoom), control.xl);
+  const freeRoom =
+    roomHeight - listTop - panelHeight - control.xl - 2 * space['2'];
+  const listHeight = Math.max(Math.min(roomHeight / 2, freeRoom), control.xl);
 
   // An offer arriving, or leaving Home, closes the list, so it never sits over a counting offer.
   useEffect(() => {

@@ -90,7 +90,8 @@ const openChatNow = (): boolean => {
   // check (as in session.ts). The nested `screen` opens Chat inside the Main stack.
   navigationRef.navigate(
     RootScreen.Main as never,
-    { screen: MainScreens.Chat } as never,
+    // `initial: false` keeps the tabs under it, so Back leads there.
+    { screen: MainScreens.Chat, initial: false } as never,
   );
   return true;
 };

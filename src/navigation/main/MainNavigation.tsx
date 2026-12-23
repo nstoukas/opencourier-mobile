@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { MainScreens, MainStackParamList } from './types';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { DrawerStack } from '../drawer/DrawerNavigation';
+import { Tabs } from '../tabs/TabNavigation';
+import { ShiftsScreen } from '@app/screens/Shifts/Shifts';
+import { Complaints } from '@app/screens/Complaints/Complaints';
 import { PayoutActivity } from '@app/screens/PayoutActivity/PayoutActivity';
 import { LicencesScreen } from '@app/screens/Licences/Licences';
 import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
@@ -36,13 +38,23 @@ export const MainStack = () => {
   // to Home when nothing is missing. Never on a restart while logged in (AC-15).
   // `useState(() => ...)` reads the one time flag once, when the stack appears.
   const [firstRoute] = useState(() =>
-    takeJustLoggedIn() ? MainScreens.Permissions : MainScreens.Drawer,
+    takeJustLoggedIn() ? MainScreens.Permissions : MainScreens.Tabs,
   );
   return (
     <MainStackNavigator.Navigator initialRouteName={firstRoute}>
       <MainStackNavigator.Screen
-        name={MainScreens.Drawer}
-        component={DrawerStack}
+        name={MainScreens.Tabs}
+        component={Tabs}
+        options={DEFAULT_OPTIONS}
+      />
+      <MainStackNavigator.Screen
+        name={MainScreens.Shifts}
+        component={ShiftsScreen}
+        options={DEFAULT_OPTIONS}
+      />
+      <MainStackNavigator.Screen
+        name={MainScreens.Complaints}
+        component={Complaints}
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen

@@ -2,7 +2,6 @@ import React, { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ListIcon } from 'phosphor-react-native/src/icons/List';
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { Icon } from '@app/components/Icon/Icon';
 import { StatusDot } from '@app/components/HomeBar/StatusDot';
@@ -19,8 +18,6 @@ import {
 
 type Props = {
   userStatus: UserStatus;
-  // Opens the side menu, until row 312 brings the tabs.
-  onMenu: () => void;
   // Opens the sheet with the status choices.
   onStatus: () => void;
   // Whether Home is the screen in front: the shift's figures are asked for only then.
@@ -38,7 +35,6 @@ type Props = {
 // open shift; it never says anything about the network (AC-16).
 export const HomeBar = ({
   userStatus,
-  onMenu,
   onStatus,
   inFront,
   sosAction,
@@ -56,14 +52,6 @@ export const HomeBar = ({
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
       <View style={styles.row} pointerEvents="box-none">
         <View style={styles.bar}>
-          <Pressable
-            style={styles.menu}
-            onPress={onMenu}
-            accessibilityRole="button"
-            accessibilityLabel={t('translations:menu_button_a11y_plain')}
-            testID="home-menu-button">
-            <Icon icon={ListIcon} />
-          </Pressable>
           {/* The words wrap under each other when they don't fit side by side (AC-10). */}
           <View style={styles.words}>
             <Pressable
@@ -114,17 +102,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: space['1'],
-    paddingLeft: space['1'],
-    paddingRight: space['3'],
+    paddingHorizontal: space['3'],
     borderRadius: radius.xl,
     backgroundColor: color.popover,
     ...shadow.md,
-  },
-  menu: {
-    width: control.xl,
-    height: control.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // `flexWrap` moves the figures to a second row when the first is full.
   words: {

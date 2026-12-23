@@ -63,7 +63,8 @@ const openNow = (): boolean => {
   // The ref is not typed with the app's screens, so `as never` lets this call name a screen (as in chatNotice.ts).
   navigationRef.navigate(
     RootScreen.Main as never,
-    { screen: MainScreens.HowItWorks } as never,
+    // `initial: false` keeps the tabs under it, so Back leads there.
+    { screen: MainScreens.HowItWorks, initial: false } as never,
   );
   return true;
 };

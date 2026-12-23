@@ -18,7 +18,7 @@ import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { CaseText } from '@app/components/CaseText/CaseText';
-import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
+import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { Colors } from '@app/styles/colors';
 import { useComplaints, useReplyToComplaint } from '@app/hooks/useComplaints';
 import { clearComplaintNotice } from '@app/services/complaintNotice';
@@ -32,7 +32,7 @@ import {
 import { coopClock, coopDate } from '@app/utilities/timeWorked';
 import { styles } from './Complaints.styles';
 
-type Props = DrawerScreenProp<DrawerScreens.Complaints>;
+type Props = MainScreenProp<MainScreens.Complaints>;
 
 // Days and times are the co-op's (Europe/Athens), as on Earnings, never the phone's zone.
 const day = (iso: string) =>
@@ -214,7 +214,7 @@ const ComplaintCard = ({ complaint }: { complaint: Complaint }) => {
 };
 
 // Spec 0052 (AC-4, AC-5, AC-7; cross check 11): the complaints the rider filed and the ones about them,
-// newest first, in the side menu. A complaint about the rider shows its full words and a reply box;
+// newest first, opened from More. A complaint about the rider shows its full words and a reply box;
 // every complaint shows its outcome once there is one. New complaints are filed from a job in Earnings.
 export const Complaints = ({ navigation }: Props) => {
   const { t } = useTranslation();
@@ -228,7 +228,7 @@ export const Complaints = ({ navigation }: Props) => {
     complaints.refetch().finally(() => setPulling(false));
   };
 
-  // Drawer screens stay mounted, so the list is read again each time the screen is shown (as Earnings),
+  // The list is read again each time the screen is shown (as Earnings),
   // and the notice in the shade goes: the rider is reading the complaints now.
   useEffect(
     () =>
@@ -286,7 +286,7 @@ export const Complaints = ({ navigation }: Props) => {
       />
       <ScreenSafeArea style={styles.safe}>
         <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.toggleDrawer()} />
+          <BackNavButton onPress={() => navigation.goBack()} />
           <Text style={styles.title}>{t('translations:complaints')}</Text>
         </View>
         {/* Lifts a reply box above the keyboard on both systems (SDK 35, row 114). */}

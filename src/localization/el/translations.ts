@@ -63,7 +63,6 @@ const translations: typeof en = {
   remember_login: 'Διατήρηση σύνδεσης για 2 εβδομάδες',
   show: 'εμφάνιση',
   hide: 'απόκρυψη',
-  hi: 'Γεια σας',
   online: 'Σε σύνδεση',
   // What a screen reader says for the money and the time in Home's bar.
   shift_figures_a11y: 'Αυτή η βάρδια: {{money}}, {{time}}',
@@ -132,11 +131,14 @@ const translations: typeof en = {
   waitingNewOrders: 'Αναμονή νέων παραγγελιών',
   location_permission: 'Άδεια τοποθεσίας',
   location_permission_hint: 'Για προτάσεις, παράδοση και SOS',
+  location_permission_off: 'Κλειστή. Δεν λαμβάνετε προτάσεις.',
+  // The tabs' own words; the other two are `earnings` and `settings` (spec 0088).
+  tab_map: 'Χάρτης',
+  tab_more: 'Περισσότερα',
   auto_accept_orders: 'Αυτόματη αποδοχή παραγγελιών',
-  orders: 'Παραγγελίες',
   earnings: 'Αποδοχές',
   settings: 'Ρυθμίσεις',
-  // Row 84 (wishlist item 35): Settings holds six things; the account moved to the side menu.
+  // Row 84 (wishlist item 35): Settings holds six things; the account is in More.
   account: 'Λογαριασμός',
   change_password_more: 'Χρειάζεστε τον τωρινό σας κωδικό.',
   account_changes_more:
@@ -429,7 +431,6 @@ const translations: typeof en = {
   confirm_last_call: 'Επιβεβαίωση τελευταίας παραγγελίας',
   later_stay_offline: 'Αργότερα, παραμονή εκτός σύνδεσης',
   stay_online: 'Παραμονή σε σύνδεση',
-  menu_button_a11y_plain: 'Μενού',
   continue_orders: 'Συνέχεια παραγγελιών',
   decline: 'Απόρριψη',
   // Spec 0019: the offer card.

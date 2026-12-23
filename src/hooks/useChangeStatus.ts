@@ -10,7 +10,7 @@ export const canChangeStatus = (from: UserStatus, to: UserStatus): boolean =>
   from !== to && !(from === UserStatus.Offline && to === UserStatus.LastCall);
 
 // Spec 0084 (AC-5): the one way to ask for a new status and confirm it, shared by Home's bar, its
-// panel and the side menu. A custom hook is a function that may use other hooks; it returns the
+// panel and the status sheet. A custom hook is a function that may use other hooks; it returns the
 // function the screens call. `openConfirm` opens the popup, each screen in its own way.
 export const useChangeStatus = (openConfirm: (status: UserStatus) => void) => {
   const { user, updateStatus } = useUser();

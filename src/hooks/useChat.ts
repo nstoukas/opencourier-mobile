@@ -50,7 +50,7 @@ export const useChatQuickReplies = () =>
   });
 
 // AC-12: the unread dot, worked out on the phone from the last dispatch message seen on screen.
-// Shared by the Chat action on the job and the Chat entry in the side menu.
+// Shared by the Chat action on the job and the Chat row and the tab of More.
 export const useChatUnseen = (): boolean => {
   const { data } = useChatMessages();
   const [, setLoaded] = useState(false);

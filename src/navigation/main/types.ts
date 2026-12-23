@@ -8,7 +8,12 @@ import {
 import type { RootStackParamList } from '../types';
 
 export enum MainScreens {
-  Drawer = 'Drawer',
+  // The four tabs (spec 0088).
+  Tabs = 'Tabs',
+  // Spec 0027: booking shifts, from More while the co-op runs them.
+  Shifts = 'Shifts',
+  // Spec 0052: complaints the rider filed and the ones about them, with the reply box.
+  Complaints = 'Complaints',
   // Location and notifications, once after a login (row 17, spec 0039, AC-15).
   Permissions = 'Permissions',
   PayoutActivity = 'PayoutActivity',
@@ -23,7 +28,7 @@ export enum MainScreens {
   // Spec 0051 (row 108).
   ChangePassword = 'ChangePassword',
   AccountChanges = 'AccountChanges',
-  // Row 84: Change password, Changes by the co-op and the licences, from the side menu.
+  // Row 84: Change password, Changes by the co-op and the licences, from More.
   Account = 'Account',
   NavigationScreen = 'NavigationScreen',
   ReportIssue = 'ReportIssue',
@@ -41,7 +46,9 @@ export enum MainScreens {
 }
 
 export type MainStackParamList = {
-  Drawer: undefined;
+  Tabs: undefined;
+  Shifts: undefined;
+  Complaints: undefined;
   Permissions: undefined;
   PayoutActivity: undefined;
   Licences: undefined;
@@ -67,7 +74,7 @@ export type MainStackParamList = {
   RequestSplit: {
     order: Order;
   };
-  // Opened from a job, its messages are tagged with that delivery; from the side menu, with none.
+  // Opened from a job, its messages are tagged with that delivery; from More, with none.
   Chat:
     | {
         deliveryId?: string;

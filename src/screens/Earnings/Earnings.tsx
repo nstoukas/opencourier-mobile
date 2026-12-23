@@ -15,14 +15,13 @@ import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank
 import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
-import { BackNavButton } from '@app/components/BackNavButton/BackNavButton';
 import { Icon } from '@app/components/Icon/Icon';
 import { MonthCalendar } from '@app/components/MonthCalendar/MonthCalendar';
 import {
   CoopWeekCard,
   ShiftRow,
 } from '@app/components/TimeWorkedSection/TimeWorkedSection';
-import { DrawerScreenProp, DrawerScreens } from '@app/navigation/drawer/types';
+import { TabScreenProp, TabScreens } from '@app/navigation/tabs/types';
 import { MainScreens } from '@app/navigation/main/types';
 import { Colors } from '@app/styles/colors';
 import {
@@ -71,7 +70,7 @@ import {
 import { styles } from './Earnings.styles';
 import { StatementsSection } from '@app/components/StatementsSection/StatementsSection';
 
-type Props = DrawerScreenProp<DrawerScreens.Earnings>;
+type Props = TabScreenProp<TabScreens.Earnings>;
 
 // Spec 0042: one Earnings screen in place of Earnings, Earnings day, the old delivery screen and History
 // (AC-6). The rider picks a day or a week; the screen shows that period's four figures (AC-1), the co-op
@@ -373,12 +372,12 @@ export const Earnings = ({ navigation }: Props) => {
   );
   const coop = useCoopTotals();
 
-  // Drawer screens stay mounted, so the screen keeps the day it was showing. After midnight, a screen
+  // The tabs stay mounted, so the screen keeps the day it was showing. After midnight, a screen
   // that was showing "today" moves to the new today on coming back into view; a day the rider picked on
   // purpose stays. A ref (a value kept between renders that does not cause one) holds the last today.
   const lastToday = useRef(today);
 
-  // Drawer screens stay mounted, so the month, the co-op card and the review answers are read again
+  // The tabs stay mounted, so the month, the co-op card and the review answers are read again
   // each time Earnings comes into view (AC-13). An Offline rider gets no push for a review answer.
   useEffect(
     () =>
@@ -563,7 +562,6 @@ export const Earnings = ({ navigation }: Props) => {
       />
       <ScreenSafeArea style={styles.safe}>
         <View style={styles.navHeader}>
-          <BackNavButton onPress={() => navigation.toggleDrawer()} />
           <Text style={styles.title}>{t('translations:earnings')}</Text>
         </View>
         <ScrollView
