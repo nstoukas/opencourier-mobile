@@ -5,7 +5,7 @@ import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { spokenField } from '@app/utilities/spokenField';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
-export const CODE_LENGTH = 6;
+const CODE_LENGTH = 6;
 const BOXES = [0, 1, 2, 3, 4, 5];
 
 type Props = { value: string; onChange: (code: string) => void };

@@ -215,12 +215,6 @@ describe('TextField label, hint and error (spec 0089, AC-4)', () => {
     expect(input().props.accessibilityLabel).toBe('Phone, Not a number');
   });
 
-  it("a caller's own accessibilityLabel wins", () => {
-    render(field({ accessibilityLabel: 'Mine', error: 'Bad' }));
-
-    expect(input().props.accessibilityLabel).toBe('Mine');
-  });
-
   it("keeps the caller's autoCapitalize, and none when not given", () => {
     const view = render(field());
     expect(input().props.autoCapitalize).toBe('none');

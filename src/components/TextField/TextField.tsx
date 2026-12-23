@@ -17,9 +17,12 @@ import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { spokenField } from '@app/utilities/spokenField';
 import { color, control, radius, space, typeScale } from '@app/styles/theme';
 
-// `Omit<..., 'placeholder' | 'style'>`: everything a TextInput takes but these two. The label stands above
+// `Omit<..., 'placeholder' | ...>`: everything a TextInput takes but these. The label stands above
 // the box and stays there, so there are never words inside it.
-type Props = Omit<TextInputProps, 'placeholder' | 'style'> & {
+type Props = Omit<
+  TextInputProps,
+  'placeholder' | 'style' | 'accessibilityLabel'
+> & {
   label: string;
   // Under the box, until there is an error to say.
   hint?: string;
@@ -44,6 +47,24 @@ const CharactersLeft = ({
   ) : null;
 };
 
+// What is wrong with the field, or else its hint.
+const LineUnder = ({ error, hint }: { error?: string; hint?: string }) => {
+  if (error) {
+    return (
+      <Text
+        style={[styles.under, styles.error]}
+        accessibilityRole="alert"
+        // Android reads a line out when it appears only if it is a live region.
+        accessibilityLiveRegion="polite">
+        {withRoomForAccent(error)}
+      </Text>
+    );
+  }
+  return hint ? (
+    <Text style={styles.under}>{withRoomForAccent(hint)}</Text>
+  ) : null;
+};
+
 // Spec 0089 (AC-4). forwardRef<TextInput, ...> says what the ref points at (the inner TextInput), so a
 // parent's ref type is checked.
 export const TextField = forwardRef<TextInput, Props>(
@@ -55,7 +76,6 @@ export const TextField = forwardRef<TextInput, Props>(
       style,
       secureTextEntry = false,
       autoCapitalize = 'none',
-      accessibilityLabel,
       onFocus,
       onBlur,
       multiline = false,
@@ -90,10 +110,10 @@ export const TextField = forwardRef<TextInput, Props>(
             secureTextEntry={hidden}
             autoCapitalize={autoCapitalize}
             accessibilityLabel={spokenField(
-              accessibilityLabel ?? label,
+              label,
               // Not a password, not even while it is shown: it would be said out loud.
               secureTextEntry ? undefined : input.value,
-              accessibilityLabel ? undefined : error ?? hint,
+              error ?? hint,
             )}
             onFocus={event => {
               setIsFocused(true);
@@ -116,17 +136,7 @@ export const TextField = forwardRef<TextInput, Props>(
             </Pressable>
           ) : null}
         </View>
-        {error ? (
-          <Text
-            style={[styles.under, styles.error]}
-            accessibilityRole="alert"
-            // Android reads a line out when it appears only if it is a live region.
-            accessibilityLiveRegion="polite">
-            {withRoomForAccent(error)}
-          </Text>
-        ) : hint ? (
-          <Text style={styles.under}>{withRoomForAccent(hint)}</Text>
-        ) : null}
+        <LineUnder error={error} hint={hint} />
         {multiline ? (
           <CharactersLeft
             length={input.value?.length ?? 0}

@@ -21,7 +21,7 @@ type Props = AuthScreenProp<AuthScreen.EnterCode>;
 
 // How long before "Send a new code" works (AC-6): the server makes at most one
 // code a minute per account, so an earlier ask would only be ignored.
-export const RESEND_WAIT_SECONDS = 60;
+const RESEND_WAIT_SECONDS = 60;
 
 // The rules the server checks too (AC-10, AC-11). Checked here first, so a
 // malformed code or password never costs one of the code's five tries.

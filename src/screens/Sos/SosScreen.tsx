@@ -39,6 +39,57 @@ const CONFIRM_TITLE = {
   falseAlarm: 'translations:sos_confirm_false_alarm_title',
 } as const;
 
+// AC-2: without the exact position the co-op cannot see where the rider is. `saysWhy` is off when the state
+// above already says it.
+const TurnOnLocation = ({ saysWhy }: { saysWhy: boolean }) => {
+  const { t } = useTranslation();
+  const { requestLocationPermission } = useLocationPermission();
+  const locationOff = useLocationOff();
+  return (
+    <>
+      {saysWhy ? (
+        <Text style={[pageStyles.body, styles.centred]}>
+          {t('translations:sos_no_location')}
+        </Text>
+      ) : null}
+      <Button
+        type={ButtonType.white}
+        icon={CrosshairIcon}
+        title={t('translations:sos_turn_on_location')}
+        onPress={() =>
+          locationOff
+            ? openLocationSettings()
+            : requestLocationPermission({ openSettingsIfBlocked: true })
+        }
+      />
+    </>
+  );
+};
+
+// Gathers what the phone knows and asks `sosStateOf` which state that is (AC-1). `ReturnType<typeof
+// useSosRecord>` is whatever type that hook returns.
+const useSosState = (
+  record: ReturnType<typeof useSosRecord>,
+  closedByCoop: boolean,
+) => {
+  const outcome = useSosSendOutcome();
+  const { locationPermission } = useLocationPermission();
+  const locationOff = useLocationOff();
+  const hasFix = useLatestFix() !== null;
+  const hasLocation = locationPermission && !locationOff;
+  const pointsWaiting = (record?.points.length ?? 0) > 0;
+  const state = sosStateOf({
+    closedByCoop,
+    alerted: !!record?.incidentId,
+    noSignal: outcome === 'noSignal',
+    mustRetry: outcome === 'retry',
+    pointsWaiting,
+    hasLocation,
+    hasFix,
+  });
+  return { state, pointsWaiting, hasLocation };
+};
+
 // Specs 0022 (AC-3, AC-6) and 0093: the rider's SOS. Opened by the 3 s hold, after a restart while the
 // SOS is active, or from Home's "SOS active" notice. One line says what is happening, and 112 is always the
 // first button. Back only leaves the screen: the SOS stays active and Home shows the notice.
@@ -51,13 +102,7 @@ export const SosScreen = () => {
   const { user } = useUser();
   const courierId = user?.id;
   const record = useSosRecord(courierId);
-  const outcome = useSosSendOutcome();
   const dialerFailed = useDialerFailed();
-  const { locationPermission, requestLocationPermission } =
-    useLocationPermission();
-  const locationOff = useLocationOff();
-  const hasLocation = locationPermission && !locationOff;
-  const hasFix = useLatestFix() !== null;
   const sharing = isSharing(record);
 
   // The co-op closed it (AC-6): said here until the rider leaves, and not again after that.
@@ -65,6 +110,8 @@ export const SosScreen = () => {
   useEffect(() => {
     return () => setSosClosedByCoop(false);
   }, []);
+
+  const { state, pointsWaiting, hasLocation } = useSosState(record, closed);
 
   const leave = () => {
     if (navigation.canGoBack()) {
@@ -104,17 +151,6 @@ export const SosScreen = () => {
       ],
     });
   };
-
-  const pointsWaiting = (record?.points.length ?? 0) > 0;
-  const state = sosStateOf({
-    closedByCoop: closed,
-    alerted: !!record?.incidentId,
-    noSignal: outcome === 'noSignal',
-    mustRetry: outcome === 'retry',
-    pointsWaiting,
-    hasLocation,
-    hasFix,
-  });
 
   const endButtons = closed ? (
     <Button title={t('translations:session_notice_ok')} onPress={leave} />
@@ -159,23 +195,7 @@ export const SosScreen = () => {
           />
         ) : null}
         {!hasLocation && !closed ? (
-          <>
-            {state === 'alertedNoLocation' ? null : (
-              <Text style={[pageStyles.body, styles.centred]}>
-                {t('translations:sos_no_location')}
-              </Text>
-            )}
-            <Button
-              type={ButtonType.white}
-              icon={CrosshairIcon}
-              title={t('translations:sos_turn_on_location')}
-              onPress={() =>
-                locationOff
-                  ? openLocationSettings()
-                  : requestLocationPermission({ openSettingsIfBlocked: true })
-              }
-            />
-          </>
+          <TurnOnLocation saysWhy={state !== 'alertedNoLocation'} />
         ) : null}
         {largeLetters ? endButtons : null}
       </ScrollView>
