@@ -5,14 +5,18 @@
 // and decides. Keep the two the same.
 
 // + then the country code (which never starts with 0) and the rest: 7 to 15 digits in all (E.164).
-const INTERNATIONAL_NUMBER = /^\+[1-9][0-9]{6,14}$/;
+// `(?!300)`: no Greek number starts with 0 after its +30 (row 349).
+const INTERNATIONAL_NUMBER = /^\+(?!300)[1-9][0-9]{6,14}$/;
 
 // The number as the server will store it: spaces, dashes, dots and brackets taken out. '' means the
 // phone is cleared (allowed), null means it is not an international number.
 export const normalizeEmergencyContactPhone = (
   typed: string,
 ): string | null => {
-  const compact = typed.replace(/[\s().-]/g, '');
+  // Row 349: "+30 (0)691 234 5678" loses its 0, which no phone can dial.
+  const compact = typed
+    .replace(/[\s().-]/g, '')
+    .replace(/^\+300(?=[0-9]{10}$)/, '+30');
   if (compact === '') {
     return '';
   }
