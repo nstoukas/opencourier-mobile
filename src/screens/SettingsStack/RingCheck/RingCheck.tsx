@@ -59,7 +59,7 @@ export const RingCheck = ({ navigation }: Props) => {
         <View style={pageStyles.content}>
           {items === null ? (
             <Text style={pageStyles.note}>
-              {t('translations:ring_check_checking')}
+              {withRoomForAccent(t('translations:ring_check_checking'))}
             </Text>
           ) : (
             <StatusBox

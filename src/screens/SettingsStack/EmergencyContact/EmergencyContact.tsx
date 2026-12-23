@@ -125,7 +125,9 @@ export const EmergencyContact = ({ navigation }: Props) => {
   const send = async (contact: Contact) => {
     setOutcome(null);
     // Row 227: the server's own rule, checked first so the rider sees why at once; nothing is sent.
-    if (normalizeEmergencyContactPhone(contact.phone ?? '') === null) {
+    // It gives the number as the server keeps it, and '' for none: only dashes are no number.
+    const kept = normalizeEmergencyContactPhone(contact.phone ?? '');
+    if (kept === null) {
       setPhoneError(renderServerText(`server.error.${NOT_INTERNATIONAL}`));
       return;
     }
@@ -133,13 +135,18 @@ export const EmergencyContact = ({ navigation }: Props) => {
     setBusy(true);
     try {
       await saveEmergencyContact(contact);
-      setStored(contact);
+      setStored({ name: contact.name, phone: kept || null });
       if (contact === NOBODY) {
         setName('');
         setPhone('');
+      } else {
+        // As it is kept now, unless the rider typed on meanwhile.
+        setPhone(shown =>
+          shown.trim() === (contact.phone ?? '') ? kept : shown,
+        );
       }
       // No number left is said plainly: the co-op now has nobody to call (row 227).
-      const removed = !contact.phone && (!!stored?.phone || !contact.name);
+      const removed = !kept && (!!stored?.phone || !contact.name);
       tell(removed ? 'removed' : 'saved');
     } catch (failure) {
       // A 400 carries the server's coded refusal, in the rider's language when the app knows the code.
