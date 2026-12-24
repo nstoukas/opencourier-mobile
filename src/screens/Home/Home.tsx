@@ -304,11 +304,11 @@ export const HomeScreen = ({ navigation }: Props) => {
   // first card. Go to the offer the rider answered, so they see why. It must stay after the effect above.
   // Once for each problem: a later change of the list must not take the rider back to it (row 372).
   const problem = useAnswerProblem();
-  const shownProblem = useRef<AnswerProblem | null>(null);
+  const problemGoneTo = useRef<AnswerProblem | null>(null);
   useEffect(() => {
     const answered = items.findIndex(item => isAbout(problem, item));
-    if (answered >= 0 && shownProblem.current !== problem) {
-      shownProblem.current = problem;
+    if (answered >= 0 && problemGoneTo.current !== problem) {
+      problemGoneTo.current = problem;
       setFrontKey(cardKeyOf(items[answered]));
     }
     // `listKey` stands for `items`, a new array on many draws.
