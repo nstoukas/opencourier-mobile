@@ -124,11 +124,13 @@ export const useHomeNotices = ({
   const endedOffer = useEndedOfferNotice(orderKeys);
   const done = useDoneNotice();
 
-  const accuracy = useLatestFix()?.accuracyMetres ?? null;
+  const fix = useLatestFix();
+  const accuracy = fix?.accuracyMetres ?? null;
+  const askedRough = fix?.askedRough ?? false;
   const [signalWeak, setSignalWeak] = useState(false);
   useEffect(
-    () => setSignalWeak(wasWeak => isSignalWeak(wasWeak, accuracy)),
-    [accuracy],
+    () => setSignalWeak(wasWeak => isSignalWeak(wasWeak, accuracy, askedRough)),
+    [accuracy, askedRough],
   );
 
   const online = userStatus !== UserStatus.Offline;

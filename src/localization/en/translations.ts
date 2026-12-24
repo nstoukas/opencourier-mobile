@@ -246,6 +246,9 @@ export default {
   // SOS (spec 0022).
   online_service_title_sos: 'SOS active',
   online_service_body_sos: 'Your position is shared with the co-op.',
+  // Row 375: location is off, so nothing is shared.
+  online_service_body_sos_no_location:
+    'Location is off. The co-op cannot see where you are.',
   sos_button: 'SOS',
   sos_button_hint: 'Hold for 3 seconds to call 112 and alert the co-op',
   sos_active_banner: 'SOS active',
@@ -880,6 +883,14 @@ export default {
   split_send_failed: 'Dispatch did not get it. Try again, or call dispatch.',
   split_send_no_connection: 'No connection. Try again when you have signal.',
   split_leave_button: 'Leave',
+  // Row 377: after leaving, on the sheet and in the notice.
+  split_left_title: 'You left this order',
+  split_left_line: 'Dispatch did not answer in time.',
+  split_left_food: 'Leave the food at the restaurant.',
+  split_left_pay: 'You are paid {{amount}} for the trip.',
+  split_left_pay_with_wait:
+    'You are paid {{amount}} for the trip and the wait.',
+  split_left_body_unknown: 'Open the app to see your pay.',
   split_leave_title: 'Leave this order?',
   split_leave_body:
     'Dispatch did not answer in time. The order goes back to the restaurant to send again with the right boxes. You are paid for the trip and the wait.',

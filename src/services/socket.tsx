@@ -253,11 +253,17 @@ const SocketProvider = ({ children }: Props) => {
       },
       onChatReadByDispatch: () => refetch([QueryKeys.chatMessages]),
       // After any (re)connect, fetch what may have been sent while away.
+      // Row 370: cancelled and taken away jobs too, so a job that went meanwhile says why at once, and Earnings, so it
+      // stops saying there is no connection.
       onConnected: () =>
         refetch([
           QueryKeys.newOrders,
           QueryKeys.inProgressOrders,
+          QueryKeys.cancelledJobs,
+          QueryKeys.takenAwayJobs,
           QueryKeys.chatMessages,
+          QueryKeys.earningsMonth,
+          QueryKeys.earningsDelivery,
         ]),
     });
   }

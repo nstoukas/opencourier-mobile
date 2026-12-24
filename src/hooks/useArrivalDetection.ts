@@ -81,6 +81,13 @@ export const useArrivalDetection = (courierId: string | undefined): void => {
           console.log('Could not tidy held arrivals', error),
         );
       }
+      // A job that left and comes back to this rider starts over (row 370).
+      for (const key of [...stageSince.current.keys()]) {
+        if (!ids.has(key.split(':')[0])) {
+          stageSince.current.delete(key);
+          queued.current.delete(key);
+        }
+      }
     }
 
     for (const job of jobs) {

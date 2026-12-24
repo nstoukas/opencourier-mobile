@@ -259,6 +259,8 @@ const translations: typeof en = {
   // SOS (spec 0022).
   online_service_title_sos: 'SOS ενεργό',
   online_service_body_sos: 'Η θέση σας κοινοποιείται στον συνεταιρισμό.',
+  online_service_body_sos_no_location:
+    'Η τοποθεσία είναι κλειστή. Ο συνεταιρισμός δεν βλέπει πού είστε.',
   sos_button: 'SOS',
   sos_button_hint:
     'Κρατήστε πατημένο 3 δευτερόλεπτα για να καλέσετε το 112 και να ειδοποιήσετε τον συνεταιρισμό',
@@ -913,6 +915,13 @@ const translations: typeof en = {
   split_send_no_connection:
     'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά όταν έχετε σήμα.',
   split_leave_button: 'Αποχώρηση',
+  split_left_title: 'Αφήσατε την παραγγελία',
+  split_left_line: 'Ο συντονισμός δεν απάντησε εγκαίρως.',
+  split_left_food: 'Αφήστε το φαγητό στο κατάστημα.',
+  split_left_pay: 'Πληρώνεστε {{amount}} για τη διαδρομή.',
+  split_left_pay_with_wait:
+    'Πληρώνεστε {{amount}} για τη διαδρομή και την αναμονή.',
+  split_left_body_unknown: 'Ανοίξτε την εφαρμογή για να δείτε την αμοιβή σας.',
   split_leave_title: 'Να αφήσετε αυτή την παραγγελία;',
   split_leave_body:
     'Ο συντονισμός δεν απάντησε εγκαίρως. Η παραγγελία επιστρέφει στο κατάστημα για να σταλεί ξανά με τα σωστά κουτιά. Πληρώνεστε για τη διαδρομή και την αναμονή.',

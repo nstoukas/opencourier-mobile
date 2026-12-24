@@ -134,7 +134,12 @@ export const useLocationTracking = (
         setOwnPosition({ latitude, longitude });
         // The arrival check reads it with its accuracy and time (spec 0021).
         // Memory only: nothing more about the position is sent than before.
-        setLatestFix({ latitude, longitude, ...info });
+        setLatestFix({
+          latitude,
+          longitude,
+          ...info,
+          askedRough: !osWatchOptions(mode).enableHighAccuracy,
+        });
         if (mode === TrackingMode.Sos) {
           const courierId = courierIdNow.current;
           // Kept on the phone and sent by the SOS sender, to the SOS only
@@ -227,8 +232,8 @@ export const useLocationTracking = (
   // `useRef` holds a value across renders without causing one: whether the
   // service runs, and the latest mode and tracking state for async callbacks.
   const serviceRunning = useRef(false);
-  const latest = useRef({ mode, tracking });
-  latest.current = { mode, tracking };
+  const latest = useRef({ mode, tracking, locationOff });
+  latest.current = { mode, tracking, locationOff };
 
   // On and off. Keyed on tracking and on the app being in front, never on the
   // mode itself, so a change between waiting and a job never stops the service
@@ -248,7 +253,8 @@ export const useLocationTracking = (
       return;
     }
     const shownMode = latest.current.mode as TrackingOnMode;
-    showOnlineService(shownMode)
+    const shownLocationOff = latest.current.locationOff;
+    showOnlineService(shownMode, shownLocationOff)
       .then(shown => {
         if (!shown) {
           return;
@@ -261,10 +267,11 @@ export const useLocationTracking = (
             console.log('Could not stop the online service', error),
           );
         }
-        // The mode may have changed meanwhile (a job arriving at start up),
+        // The mode or the phone's location may have changed meanwhile (a job arriving at start up),
         // and the text effect skipped it because the service was not running.
-        if (latest.current.mode !== shownMode) {
-          showOnlineService(latest.current.mode as TrackingOnMode).catch(
+        const now = latest.current;
+        if (now.mode !== shownMode || now.locationOff !== shownLocationOff) {
+          showOnlineService(now.mode as TrackingOnMode, now.locationOff).catch(
             error => console.log('Could not update the online service', error),
           );
         }
@@ -272,15 +279,15 @@ export const useLocationTracking = (
       .catch(error => console.log('Could not start the online service', error));
   }, [tracking, appActive]);
 
-  // The text: waiting or on a job. Updates the running service in place.
+  // The text: waiting, on a job or an SOS, and an SOS with location off (row 375). Updates the running service in place.
   useEffect(() => {
     if (!serviceRunning.current || mode === TrackingMode.Off) {
       return;
     }
-    showOnlineService(mode).catch(error =>
+    showOnlineService(mode, locationOff).catch(error =>
       console.log('Could not update the online service', error),
     );
-  }, [mode]);
+  }, [mode, locationOff]);
 
   // The sign never outlives the app's screens. Resetting the mark lets the
   // effect above start it again if the hook runs again (Fast Refresh in dev).

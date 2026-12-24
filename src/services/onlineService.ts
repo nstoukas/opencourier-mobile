@@ -44,6 +44,8 @@ const SIGN_TEXT: Record<TrackingOnMode, { title: string; body: string }> = {
 // The mode the sign shows now, or null while it is stopped. Kept here so the
 // notification event handler, which has no screen state, can put the sign back.
 let shownMode: TrackingOnMode | null = null;
+// Row 375: whether it was shown for a phone with location off.
+let shownLocationOff = false;
 // Counts the stops. A show that sees the count change while it waits on
 // Android gives up instead of displaying: displaying would start the service
 // again after it was stopped, and the sign would stay with tracking off.
@@ -55,6 +57,8 @@ let stops = 0;
 // caller tries again when the app returns.
 export const showOnlineService = async (
   mode: TrackingOnMode,
+  // Row 375: during an SOS with the phone's location off nothing is shared, and the sign says so.
+  locationOff = false,
 ): Promise<boolean> => {
   if (Platform.OS !== 'android') {
     return true;
@@ -73,7 +77,11 @@ export const showOnlineService = async (
   await notifee.displayNotification({
     id: ONLINE_NOTIFICATION_ID,
     title: i18next.t(SIGN_TEXT[mode].title),
-    body: i18next.t(SIGN_TEXT[mode].body),
+    body: i18next.t(
+      mode === TrackingMode.Sos && locationOff
+        ? 'translations:online_service_body_sos_no_location'
+        : SIGN_TEXT[mode].body,
+    ),
     android: {
       channelId: ONLINE_CHANNEL_ID,
       asForegroundService: true,
@@ -88,6 +96,7 @@ export const showOnlineService = async (
     return false;
   }
   shownMode = mode;
+  shownLocationOff = locationOff;
   return true;
 };
 
@@ -113,7 +122,7 @@ export const onOnlineSignDismissed = async (
   }
   console.log('The online sign was swiped away; showing it again');
   try {
-    await showOnlineService(shownMode);
+    await showOnlineService(shownMode, shownLocationOff);
   } catch (error) {
     // Android refused (the app is not in front); the sign returns with the
     // next start, when the app comes back.

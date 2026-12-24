@@ -135,6 +135,12 @@ const isAbout = (problem: AnswerProblem | null, item: CardItem): boolean =>
     offerKeyOf(item.order.id, item.order.offeredAt),
   );
 
+// Which card this is, whatever its place in the list. A new offer of the same order is another card.
+const cardKeyOf = (item: CardItem): string =>
+  `${item.kind}:${item.order.id}:${item.order.offeredAt ?? ''}:${
+    item.partner?.id ?? ''
+  }`;
+
 export const HomeScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const { user, isLoading, updateStatus } = useUser();
@@ -279,30 +285,36 @@ export const HomeScreen = ({ navigation }: Props) => {
     ],
     [autoAcceptOrders, dataSourceNew, dataSourceInProgress, handAnswerIds],
   );
-  // Back to the first whenever the list changes (an offer ending, a 409 on
-  // accept, a job finishing), so the position never points past the end.
-  const listKey = items
-    .map(
-      item =>
-        `${item.kind}:${item.order.id}:${item.order.offeredAt ?? ''}:${
-          item.partner?.id ?? ''
-        }`,
-    )
-    .join('|');
-  const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [listKey]);
+  const keys = items.map(cardKeyOf);
+  const listKey = keys.join('|');
+  // Row 372: the card in front is kept by its key, not its place. Null: the first one.
+  const [frontKey, setFrontKey] = useState<string | null>(null);
+  // -1 when that card is gone (an offer ended, a 409 on accept, a job finished): back to the first.
+  const index = Math.max(frontKey === null ? 0 : keys.indexOf(frontKey), 0);
+  const frontOffer =
+    items[index]?.kind === 'offer' ? keys[index] ?? null : null;
+  // When the list changes, an offer in front stays in front, so its pay and map never change under the rider's thumb. A
+  // job gives way to a new offer as before.
+  useEffect(() => {
+    setFrontKey(frontOffer ?? keys[0] ?? null);
+    // Only a change of the list may move the card: turning to a job with the arrows must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey]);
   // Spec 0085 (AC-9): a failed answer puts its offer back in the list, which has just sent the pager to the
   // first card. Go to the offer the rider answered, so they see why. It must stay after the effect above.
+  // Once for each problem: a later change of the list must not take the rider back to it (row 372).
   const problem = useAnswerProblem();
+  const shownProblem = useRef<AnswerProblem | null>(null);
   useEffect(() => {
     const answered = items.findIndex(item => isAbout(problem, item));
-    if (answered >= 0) {
-      setIndex(answered);
+    if (answered >= 0 && shownProblem.current !== problem) {
+      shownProblem.current = problem;
+      setFrontKey(cardKeyOf(items[answered]));
     }
     // `listKey` stands for `items`, a new array on many draws.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem, listKey]);
-  const shown: CardItem | undefined = items[Math.min(index, items.length - 1)];
+  const shown: CardItem | undefined = items[index];
   // Spec 0088 (AC-2): no tabs under an offer, so its answers have the bottom edge to themselves. A layout
   // effect runs before the screen is drawn, so the two are never seen together.
   const offerShown = shown?.kind === 'offer';
@@ -790,11 +802,11 @@ export const HomeScreen = ({ navigation }: Props) => {
       <HomeCard
         mode={cardMode()}
         pager={{
-          index: Math.min(index, Math.max(items.length - 1, 0)),
+          index,
           count: items.length,
           onPrevious: () =>
-            setIndex(current => (current - 1 + items.length) % items.length),
-          onNext: () => setIndex(current => (current + 1) % items.length),
+            setFrontKey(keys[(index - 1 + keys.length) % keys.length] ?? null),
+          onNext: () => setFrontKey(keys[(index + 1) % keys.length] ?? null),
         }}
         isLoading={isLoading ?? false}
         onGoOnline={onGoOnline}

@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { services } from '@app/services/service';
 import {
   OutboxItem,
+  dropDetectedFor,
+  hasDetectedWaiting,
   flushOutbox,
   getOutboxItems,
   subscribeOutbox,
@@ -82,36 +84,58 @@ export const useJobStepOutbox = (
     if (!courierId) {
       return;
     }
-    flushOutbox(
-      courierId,
-      services.orderService.sendJobStep,
-      (item, outcome) => {
-        // An answer that comes after a logout says nothing to whoever logs in next.
-        const sameRider = riderNow.current === courierId;
-        if (outcome === 'sent' && item.step === 'delivered') {
-          // Its row must not come back from a list fetched a moment too early.
-          hideInProgressOrderAfterDelivery(item.deliveryId);
-          [QueryKeys.earningsMonth, QueryKeys.earningsDelivery].forEach(key =>
-            queryClient.invalidateQueries({ queryKey: [key] }),
-          );
-          if (
-            sameRider &&
-            Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS
-          ) {
-            sayDelivered(item.deliveryId);
+    const send = () =>
+      flushOutbox(
+        courierId,
+        services.orderService.sendJobStep,
+        (item, outcome) => {
+          // An answer that comes after a logout says nothing to whoever logs in next.
+          const sameRider = riderNow.current === courierId;
+          if (outcome === 'sent' && item.step === 'delivered') {
+            // Its row must not come back from a list fetched a moment too early.
+            hideInProgressOrderAfterDelivery(item.deliveryId);
+            [QueryKeys.earningsMonth, QueryKeys.earningsDelivery].forEach(key =>
+              queryClient.invalidateQueries({ queryKey: [key] }),
+            );
+            if (
+              sameRider &&
+              Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS
+            ) {
+              sayDelivered(item.deliveryId);
+            }
           }
-        }
-        if (sameRider && outcome === 'sent' && item.step === 'picked_up') {
-          // On to the next job: the last one's notice has been there long enough.
-          clearDoneNotice();
-        }
-        // Sent or refused, the server has the last word on the list.
-        queryClient.invalidateQueries({
-          queryKey: [QueryKeys.inProgressOrders],
-        });
-      },
-      () => riderNow.current,
-    ).catch(error => console.log('Job step outbox: send failed', error));
+          if (sameRider && outcome === 'sent' && item.step === 'picked_up') {
+            // On to the next job: the last one's notice has been there long enough.
+            clearDoneNotice();
+          }
+          // Sent or refused, the server has the last word on the list.
+          queryClient.invalidateQueries({
+            queryKey: [QueryKeys.inProgressOrders],
+          });
+        },
+        () => riderNow.current,
+      );
+    // Row 370: an arrival the app noticed goes out only for a job the rider still has, by the server's own list (the
+    // phone's may be old after a loss of signal). With no answer the steps are tried as before.
+    const dropWhatIsGone = async () => {
+      if (!(await hasDetectedWaiting(courierId))) {
+        return;
+      }
+      const jobs = await queryClient.fetchQuery({
+        queryKey: [QueryKeys.inProgressOrders],
+        queryFn: services.orderService.getInProgressOrders,
+        staleTime: 0,
+        retry: false,
+      });
+      // The list of whoever is logged in: another rider's says nothing about this one's jobs.
+      if (riderNow.current === courierId) {
+        await dropDetectedFor(courierId, new Set(jobs.map(job => job.id)));
+      }
+    };
+    dropWhatIsGone()
+      .catch(error => console.log('Could not check the jobs held', error))
+      .then(send)
+      .catch(error => console.log('Job step outbox: send failed', error));
   }, [courierId, queryClient, sayDelivered]);
 
   // A new tap, or a login with steps left from before.

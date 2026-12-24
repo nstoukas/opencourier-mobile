@@ -33,6 +33,10 @@ export type CancelledJob = {
   payAmount: number | null;
   currencyCode: string;
   foodOutcome: FoodOutcome | null;
+  // Row 377: the rider left it after a split nobody answered, and the cents paid for that wait (0 none, null still
+  // being recorded). Both missing from an older server.
+  leftSplit?: boolean;
+  splitWaitPayAmount?: number | null;
 };
 
 export const fetchCancelledJobs = async (): Promise<CancelledJob[]> => {
@@ -73,12 +77,49 @@ const CANCELLED_BY_KEYS: Record<CancelledBy, string> = {
 export const cancelledByText = (by: CancelledBy): string =>
   i18next.t(CANCELLED_BY_KEYS[by] ?? CANCELLED_BY_KEYS.COOP);
 
-export const cancelledPayText = (job: CancelledJob): string =>
-  job.payAmount === null
-    ? i18next.t('translations:cancelled_pay_recording')
-    : i18next.t('translations:cancelled_pay', {
-        amount: formatCurrencyFromCents(job.payAmount, job.currencyCode),
-      });
+export const cancelledPayText = (job: CancelledJob): string => {
+  const wait = job.leftSplit ? job.splitWaitPayAmount : 0;
+  // `== null` is true for null and for undefined.
+  if (job.payAmount === null || wait == null) {
+    return i18next.t('translations:cancelled_pay_recording');
+  }
+  return i18next.t(
+    !job.leftSplit
+      ? 'translations:cancelled_pay'
+      : wait > 0
+      ? 'translations:split_left_pay_with_wait'
+      : 'translations:split_left_pay',
+    { amount: formatCurrencyFromCents(job.payAmount + wait, job.currencyCode) },
+  );
+};
+
+// "Job cancelled", or that the rider left it themselves (row 377).
+export const cancelledTitle = (job: Pick<CancelledJob, 'leftSplit'>): string =>
+  i18next.t(
+    job.leftSplit
+      ? 'translations:split_left_title'
+      : 'translations:cancelled_title',
+  );
+
+// The notice's line under the title. A push knows only the id: no restaurant, no canceller and no pay.
+const alertBody = (job: AlertJob): string => {
+  if (!job.pickupBusinessName) {
+    return i18next.t(
+      job.leftSplit
+        ? 'translations:split_left_body_unknown'
+        : 'translations:cancelled_body_unknown',
+    );
+  }
+  // The restaurant's name is outside text: escaped on Android (row 105).
+  return notificationText(
+    job.leftSplit
+      ? `${job.pickupBusinessName}: ${cancelledPayText(job as CancelledJob)}`
+      : i18next.t('translations:cancelled_body', {
+          restaurant: job.pickupBusinessName,
+          by: cancelledByText(job.cancelledBy ?? 'COOP'),
+        }),
+  );
+};
 
 // --- The alert, once per job ---------------------------------------------
 
@@ -153,12 +194,15 @@ export const loadAcknowledged = async (
 export const acknowledgeJob = (id: string, now = Date.now()) =>
   addId(ACKNOWLEDGED_KEY, id, now);
 
+// What an alert needs: a whole job from the list, or the little a push carries.
+type AlertJob = Pick<CancelledJob, 'id' | 'pickupBusinessName'> &
+  Partial<CancelledJob>;
+
 // Raises the alert for each job not alerted before, and remembers it (AC-7). Returns the ids it
 // alerted. The open app and a push both call this, so a job alerts once whichever comes first.
 // A push knows only the id: no name and no canceller, which the generic body covers.
 export const alertNewCancelledJobs = async (
-  jobs: (Pick<CancelledJob, 'id' | 'pickupBusinessName'> &
-    Partial<Pick<CancelledJob, 'cancelledBy'>>)[],
+  jobs: AlertJob[],
   now = Date.now(),
 ): Promise<string[]> => {
   const alerted = await readIds(ALERTED_KEY, now);
@@ -170,16 +214,8 @@ export const alertNewCancelledJobs = async (
   for (const job of fresh) {
     await notifee.displayNotification({
       id: `cancelled-${job.id}`,
-      title: i18next.t('translations:cancelled_title'),
-      // The restaurant's name is outside text: escaped on Android (row 105).
-      body: job.pickupBusinessName
-        ? notificationText(
-            i18next.t('translations:cancelled_body', {
-              restaurant: job.pickupBusinessName,
-              by: cancelledByText(job.cancelledBy ?? 'COOP'),
-            }),
-          )
-        : i18next.t('translations:cancelled_body_unknown'),
+      title: cancelledTitle(job),
+      body: alertBody(job),
       android: {
         channelId: CANCELLED_JOBS_CHANNEL_ID,
         importance: AndroidImportance.HIGH,

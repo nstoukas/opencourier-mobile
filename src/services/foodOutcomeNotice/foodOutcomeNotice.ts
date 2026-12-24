@@ -121,6 +121,8 @@ export const receiveFoodOutcome = async (
   }
   [
     QueryKeys.cancelledJobs,
+    // The figure on the Map: food returned pays the trip (row 371).
+    QueryKeys.timeWorkedCurrent,
     QueryKeys.earningsMonth,
     QueryKeys.earningsDelivery,
   ].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));

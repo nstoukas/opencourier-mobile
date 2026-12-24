@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import moment from 'moment';
 import { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
@@ -102,7 +103,7 @@ export const Earnings = ({ navigation }: Props) => {
     month =>
       month <= monthOf(today) && (!knownReach || month >= monthOf(knownReach)),
   );
-  const queries = useEarningsMonths(months);
+  const queries = useEarningsMonths(months, useIsFocused());
   const loaded = queries
     .map(query => query.data)
     .filter((data): data is EarningsMonth => data !== undefined);

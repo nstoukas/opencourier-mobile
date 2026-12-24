@@ -7,13 +7,22 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 // for 24 hours (`queryPersistence.ts`), so a month or a delivery the rider opened stays readable with no
 // signal (AC-13). `staleTime: 0` asks the server again each time one is shown.
 
+// Row 370: an Offline rider has no live connection to say the signal is back, so a month whose read failed is asked
+// for again this often while Earnings is in front.
+const RETRY_FAILED_MS = 30_000;
+
 // One or two months: a week that crosses a month's end needs both to list all its jobs.
-export const useEarningsMonths = (months: string[]) =>
+export const useEarningsMonths = (months: string[], inFront: boolean = true) =>
   useQueries({
     queries: months.map(month => ({
       queryKey: [QueryKeys.earningsMonth, month],
       queryFn: () => services.earningsService.getMonth(month),
       staleTime: 0,
+      // `as const` keeps the plain `false` a `false`, the type React Query asks for.
+      refetchInterval: (query: { state: { status: string } }) =>
+        inFront && query.state.status === 'error'
+          ? RETRY_FAILED_MS
+          : (false as const),
     })),
   });
 

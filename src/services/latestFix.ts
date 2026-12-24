@@ -13,6 +13,8 @@ export type Fix = {
   // `Date.now()` when the fix was handled, never the GPS timestamp: tap times
   // are measured on the phone's clock (spec 0009), and GPS time can differ.
   at: number;
+  // Row 374: the app asked for a rough position (about 100 m) when it took this fix, as it does while waiting.
+  askedRough?: boolean;
 };
 
 let current: Fix | null = null;

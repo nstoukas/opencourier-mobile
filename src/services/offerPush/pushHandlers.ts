@@ -86,7 +86,14 @@ export const onRemoteMessage = async (
       typeof deliveryId === 'string' &&
       (await AsyncStorage.getItem('token'))
     ) {
-      await alertNewCancelledJobs([{ id: deliveryId, pickupBusinessName: '' }]);
+      await alertNewCancelledJobs([
+        {
+          id: deliveryId,
+          pickupBusinessName: '',
+          // Row 377: the rider left it themselves. A push carries only text.
+          leftSplit: message.data.leftSplit === 'true',
+        },
+      ]);
       queryClient.invalidateQueries({ queryKey: [QueryKeys.cancelledJobs] });
     }
     return;

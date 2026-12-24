@@ -18,6 +18,7 @@ import {
   acknowledgeJob,
   cancelledByText,
   cancelledPayText,
+  cancelledTitle,
   FoodOutcome,
   jobNeedingAttention,
   loadAcknowledged,
@@ -110,7 +111,7 @@ export const CancelledJobCard = ({
       ? {
           kind: 'job-cancelled',
           id: job.id,
-          title: t('translations:cancelled_title'),
+          title: cancelledTitle(job),
           line: job.pickedUp
             ? t('translations:cancelled_reminder_food', {
                 restaurant: job.pickupBusinessName || job.pickupName,
@@ -130,6 +131,17 @@ export const CancelledJobCard = ({
     return null;
   }
 
+  // The job, and the money: food brought back pays the trip, which the server saves before it answers (row 371).
+  const readAgain = () =>
+    Promise.all(
+      [
+        QueryKeys.cancelledJobs,
+        QueryKeys.timeWorkedCurrent,
+        QueryKeys.earningsMonth,
+        QueryKeys.earningsDelivery,
+      ].map(key => queryClient.invalidateQueries({ queryKey: [key] })),
+    );
+
   const recordOutcome = async (outcome: FoodOutcome) => {
     // A failed send's message needs the keyboard's room.
     Keyboard.dismiss();
@@ -145,15 +157,11 @@ export const CancelledJobCard = ({
         kind: outcome === 'RETURNED' ? 'food-returned' : 'food-note-sent',
         deliveryId: job.id,
       });
-      await queryClient.invalidateQueries({
-        queryKey: [QueryKeys.cancelledJobs],
-      });
+      await readAgain();
     } catch (error: any) {
       // 409: already recorded (another phone, or a tap that reached the server twice): just refresh.
       if (error?.response?.status === 409) {
-        await queryClient.invalidateQueries({
-          queryKey: [QueryKeys.cancelledJobs],
-        });
+        await readAgain();
       } else {
         setErrorText(t('translations:cancelled_send_failed'));
       }
@@ -238,13 +246,15 @@ export const CancelledJobCard = ({
 
   return (
     <EndedJobSheet
-      title={t('translations:cancelled_title')}
+      title={cancelledTitle(job)}
       pay={cancelledPayText(job)}
       lines={[
         `${restaurant} · #${orderCodeOf(job.id)}`,
-        t('translations:cancelled_by_line', {
-          by: cancelledByText(job.cancelledBy),
-        }),
+        job.leftSplit
+          ? t('translations:split_left_line')
+          : t('translations:cancelled_by_line', {
+              by: cancelledByText(job.cancelledBy),
+            }),
       ]}
       onLater={setAside}
       busy={sending}
@@ -289,7 +299,11 @@ export const CancelledJobCard = ({
         </View>
       ) : (
         <Text style={styles.strong}>
-          {t('translations:cancelled_food_none')}
+          {t(
+            job.leftSplit
+              ? 'translations:split_left_food'
+              : 'translations:cancelled_food_none',
+          )}
         </Text>
       )}
       <RestaurantButtons
