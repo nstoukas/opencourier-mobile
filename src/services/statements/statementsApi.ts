@@ -17,7 +17,7 @@ export const fetchStatementMonths = async (): Promise<string[]> => {
 };
 
 // Row 352: a month's amount in cents, as its statement totals it.
-export type StatementAmount = { amountCents: number; currencyCode: string };
+type StatementAmount = { amountCents: number; currencyCode: string };
 
 // By month ("2026-11"). A month the server could not work out is not in it. Its
 // own request, as it takes longer than the list; an older server has no such

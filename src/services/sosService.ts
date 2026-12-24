@@ -5,7 +5,7 @@ import { UClient } from './Client';
 
 // The state the server reports: active (the phone shares its position),
 // awaiting close (the rider ended it, an admin has not closed it yet), closed.
-export type SosIncidentState = 'ACTIVE' | 'AWAITING_CLOSE' | 'CLOSED';
+type SosIncidentState = 'ACTIVE' | 'AWAITING_CLOSE' | 'CLOSED';
 
 export type SosIncident = {
   id: string;
@@ -25,11 +25,11 @@ export type SosPointToSend = {
 // The error codes the server sends with a 409: the SOS is no longer active
 // (points after it ended), or an admin already closed it.
 export const SOS_NOT_ACTIVE_CODE = 'SOS_NOT_ACTIVE';
-export const SOS_CLOSED_CODE = 'SOS_CLOSED';
+const SOS_CLOSED_CODE = 'SOS_CLOSED';
 
 // The question about an SOS's state waits less than other requests: an "I'm
 // safe" tapped meanwhile goes out only after it.
-export const SOS_STATE_TIMEOUT_MS = 3000;
+const SOS_STATE_TIMEOUT_MS = 3000;
 
 // What came back from one request: the server's answer, an error status with
 // its code, or nothing at all (no signal, a timeout, or an answer that is not
