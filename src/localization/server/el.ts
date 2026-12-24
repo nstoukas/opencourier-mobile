@@ -426,9 +426,9 @@ export const serverEl: ServerTranslations = {
       PRIVACY_DETAIL_TOO_LONG:
         'Η ρύθμιση {{setting}} μπορεί να έχει έως {{max}} χαρακτήρες.',
       PRIVACY_EMAIL_INVALID:
-        'Η ρύθμιση privacyEmail πρέπει να είναι διεύθυνση email, για παράδειγμα privacy@example.coop',
+        'Η ρύθμιση {{setting}} πρέπει να είναι διεύθυνση email, για παράδειγμα privacy@example.coop',
       PRIVACY_PHONE_INVALID:
-        'Η ρύθμιση privacyPhone πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + μπροστά, για παράδειγμα +30 24210 12345',
+        'Η ρύθμιση {{setting}} πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + μπροστά, για παράδειγμα +30 24210 12345',
       PRIVACY_DETAIL_IN_USE:
         'Η ρύθμιση {{setting}} δεν μπορεί να αδειάσει όσο υπάρχει εγκεκριμένη ενημέρωση απορρήτου: οι ενημερώσεις την τυπώνουν.',
       ACCOUNT_JUST_OFFERED:

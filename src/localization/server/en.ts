@@ -412,9 +412,9 @@ export const serverEn = {
         'The marker {{marker}} has no value yet. Fill it in under Settings first.',
       PRIVACY_DETAIL_TOO_LONG: '{{setting}} can be at most {{max}} characters.',
       PRIVACY_EMAIL_INVALID:
-        'privacyEmail must be an email address, for example privacy@example.coop',
+        '{{setting}} must be an email address, for example privacy@example.coop',
       PRIVACY_PHONE_INVALID:
-        'privacyPhone must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
+        '{{setting}} must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
       PRIVACY_DETAIL_IN_USE:
         "{{setting}} can't be emptied while a privacy notice is approved: the notices print it.",
       ACCOUNT_JUST_OFFERED:
