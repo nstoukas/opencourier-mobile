@@ -10,6 +10,8 @@ has the full reasoning and verification notes.
 ---
 The two new server sentences of scope rows 384 and 400 were copied on the branch `feat/second-round-server` on 24 December.
 
+Scope rows 373, 387 and 403 were built on the branch `feat/second-round-greek-and-more` on 24 December. The route line stays during a ride: it is measured against the whole road and only the part ahead is drawn, on the phone alone. A shift's Offline records and more refusals read in Greek. Small fixes: one notice when the map has little room, a white moped as notification icon (needs a new build), one pin for stops at the same place, shorter texts. Not seen on a phone yet.
+
 Scope rows 370, 371, 372, 374, 375 and 377 were built on the branch `feat/rider-app-second-round` on 24 December. When the connection returns, cancelled jobs, jobs taken away and Earnings are read again at once, and an arrival the app noticed is not sent for a job that is gone (steps the rider tapped always are). The Map's figure includes the paid trip back. A new offer never replaces the one being read. No weak GPS warning for a position asked for roughly. The SOS sign says when location is off. Leaving after an unanswered split has its own words (after its backend half).
 
 Scope rows 378 to 383 were built on the same branch on 24 December. A day in Earnings opens at its top. A shift's deadline names its day, and a new letter size reaches the buttons at once. A licence opens its page, the battery button opens this app's settings, and a statement no app can open says so. A blocked permission opens the settings only on a tap. A password reset whose answer was lost says the password may already be set. A button is no longer read as busy after a failed send.
