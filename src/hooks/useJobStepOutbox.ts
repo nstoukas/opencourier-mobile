@@ -23,6 +23,9 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 // constant, not a co-op setting: it decides no pay and no assignment.
 export const OUTBOX_RETRY_MS = 30 * 1000;
 
+// How long a send waits for the server's list of jobs before it goes on without it (row 370).
+const LIST_WAIT_MS = 3 * 1000;
+
 // A "Delivered" that waited longer than this for signal says nothing on Home: it would speak of an old job
 // (spec 0087, AC-11).
 const DONE_NOTICE_MAX_WAIT_MS = 30 * 60 * 1000;
@@ -121,15 +124,27 @@ export const useJobStepOutbox = (
       if (!(await hasDetectedWaiting(courierId))) {
         return;
       }
-      const jobs = await queryClient.fetchQuery({
-        queryKey: [QueryKeys.inProgressOrders],
-        queryFn: services.orderService.getInProgressOrders,
-        staleTime: 0,
-        retry: false,
-      });
+      // Asked directly, not through the query cache: a refetch of that list would cancel this read and skip the check.
+      // `Promise.race` answers with whichever ends first, so a weak signal never holds a tapped step for long.
+      const jobs = await Promise.race([
+        services.orderService.getInProgressOrders(),
+        new Promise<never>((_resolve, reject) =>
+          setTimeout(() => reject(new Error('timed out')), LIST_WAIT_MS),
+        ),
+      ]);
       // The list of whoever is logged in: another rider's says nothing about this one's jobs.
-      if (riderNow.current === courierId) {
-        await dropDetectedFor(courierId, new Set(jobs.map(job => job.id)));
+      if (riderNow.current !== courierId) {
+        return;
+      }
+      const dropped = await dropDetectedFor(
+        courierId,
+        new Set(jobs.map(job => job.id)),
+      );
+      if (dropped) {
+        // The phone still showed a job that is gone.
+        queryClient.invalidateQueries({
+          queryKey: [QueryKeys.inProgressOrders],
+        });
       }
     };
     dropWhatIsGone()

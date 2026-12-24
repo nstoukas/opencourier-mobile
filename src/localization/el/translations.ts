@@ -919,6 +919,7 @@ const translations: typeof en = {
   split_left_line: 'Ο συντονισμός δεν απάντησε εγκαίρως.',
   split_left_food: 'Αφήστε το φαγητό στο κατάστημα.',
   split_left_pay: 'Πληρώνεστε {{amount}} για τη διαδρομή.',
+  split_left_pay_wait_only: 'Πληρώνεστε {{amount}} για την αναμονή.',
   split_left_pay_with_wait:
     'Πληρώνεστε {{amount}} για τη διαδρομή και την αναμονή.',
   split_left_body_unknown: 'Ανοίξτε την εφαρμογή για να δείτε την αμοιβή σας.',

@@ -18,6 +18,8 @@ export const useEarningsMonths = (months: string[], inFront: boolean = true) =>
       queryKey: [QueryKeys.earningsMonth, month],
       queryFn: () => services.earningsService.getMonth(month),
       staleTime: 0,
+      // One more try, not the usual three: the read below comes back by itself.
+      retry: 1,
       // `as const` keeps the plain `false` a `false`, the type React Query asks for.
       refetchInterval: (query: { state: { status: string } }) =>
         inFront && query.state.status === 'error'

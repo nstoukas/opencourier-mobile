@@ -83,9 +83,13 @@ export const cancelledPayText = (job: CancelledJob): string => {
   if (job.payAmount === null || wait == null) {
     return i18next.t('translations:cancelled_pay_recording');
   }
+  // Each sentence names only what paid: the co-op's rules can give nothing for the trip, or for the wait.
+  const trip = job.payAmount > 0;
   return i18next.t(
-    !job.leftSplit
+    !job.leftSplit || (!trip && wait === 0)
       ? 'translations:cancelled_pay'
+      : !trip
+      ? 'translations:split_left_pay_wait_only'
       : wait > 0
       ? 'translations:split_left_pay_with_wait'
       : 'translations:split_left_pay',

@@ -888,6 +888,7 @@ export default {
   split_left_line: 'Dispatch did not answer in time.',
   split_left_food: 'Leave the food at the restaurant.',
   split_left_pay: 'You are paid {{amount}} for the trip.',
+  split_left_pay_wait_only: 'You are paid {{amount}} for the wait.',
   split_left_pay_with_wait:
     'You are paid {{amount}} for the trip and the wait.',
   split_left_body_unknown: 'Open the app to see your pay.',

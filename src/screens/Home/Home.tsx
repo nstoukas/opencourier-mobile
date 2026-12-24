@@ -137,9 +137,13 @@ const isAbout = (problem: AnswerProblem | null, item: CardItem): boolean =>
 
 // Which card this is, whatever its place in the list. A new offer of the same order is another card.
 const cardKeyOf = (item: CardItem): string =>
-  `${item.kind}:${item.order.id}:${item.order.offeredAt ?? ''}:${
-    item.partner?.id ?? ''
-  }`;
+  `${item.kind}:${item.order.id}:${item.order.offeredAt ?? ''}`;
+
+// The same card also when a stack's other order arrived a moment later and now comes first on it.
+const isCard = (item: CardItem, key: string | null): boolean =>
+  cardKeyOf(item) === key ||
+  (item.partner !== undefined &&
+    cardKeyOf({ kind: item.kind, order: item.partner }) === key);
 
 export const HomeScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
@@ -286,11 +290,16 @@ export const HomeScreen = ({ navigation }: Props) => {
     [autoAcceptOrders, dataSourceNew, dataSourceInProgress, handAnswerIds],
   );
   const keys = items.map(cardKeyOf);
-  const listKey = keys.join('|');
+  const listKey = items
+    .map(item => `${cardKeyOf(item)}:${item.partner?.id ?? ''}`)
+    .join('|');
   // Row 372: the card in front is kept by its key, not its place. Null: the first one.
   const [frontKey, setFrontKey] = useState<string | null>(null);
   // -1 when that card is gone (an offer ended, a 409 on accept, a job finished): back to the first.
-  const index = Math.max(frontKey === null ? 0 : keys.indexOf(frontKey), 0);
+  const index = Math.max(
+    items.findIndex(item => isCard(item, frontKey)),
+    0,
+  );
   const frontOffer =
     items[index]?.kind === 'offer' ? keys[index] ?? null : null;
   // When the list changes, an offer in front stays in front, so its pay and map never change under the rider's thumb. A

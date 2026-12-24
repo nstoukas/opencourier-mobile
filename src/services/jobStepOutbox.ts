@@ -211,18 +211,20 @@ export const dropWaitingSteps = (
 // Row 370: removes arrivals the app noticed by itself for jobs this rider no longer has, so none is sent only to be
 // refused. A step the rider tapped always goes out: the server keeps its time even when it says no (spec 0009). An
 // arrival with a tapped step waiting behind it stays too, so the steps go in order.
-export const dropDetectedFor = (
+// Answers whether anything was removed.
+export const dropDetectedFor = async (
   courierId: string,
   heldIds: ReadonlySet<string>,
-): Promise<void> =>
-  change(current => {
+): Promise<boolean> => {
+  let dropped = false;
+  await change(current => {
     const mine = current.filter(
       item => item.courierId === courierId && item.state === 'waiting',
     );
     const tapped = new Set(
       mine.filter(item => !item.detected).map(item => item.deliveryId),
     );
-    return current.filter(
+    const kept = current.filter(
       item =>
         !(
           mine.includes(item) &&
@@ -231,7 +233,11 @@ export const dropDetectedFor = (
           !tapped.has(item.deliveryId)
         ),
     );
+    dropped = kept.length < current.length;
+    return kept;
   });
+  return dropped;
+};
 
 // Whether such an arrival waits to be sent, once the stored list is read (as waitingCount, below).
 export const hasDetectedWaiting = async (
