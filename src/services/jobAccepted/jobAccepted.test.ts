@@ -76,59 +76,52 @@ describe('parseJobAccepted (row 368)', () => {
 });
 
 describe('jobAcceptedNoticeText (row 368)', () => {
-  const job: JobAcceptedByDispatch = { ...live };
-  const before = Date.parse(ACCEPTED_AT) + 5000;
-  const words = (j: JobAcceptedByDispatch, now: number) =>
-    jobAcceptedNoticeText(j, now, i18n.t.bind(i18n));
+  // Built from local parts, so the clock time reads the same in any time zone.
+  const until = new Date(2026, 11, 24, 14, 32, 10).toISOString();
+  const job: JobAcceptedByDispatch = { ...live, handBackUntil: until };
+  const words = (j: JobAcceptedByDispatch) =>
+    jobAcceptedNoticeText(j, i18n.t.bind(i18n));
 
   afterEach(async () => {
+    jest.useRealTimers();
     await i18n.changeLanguage('en');
   });
 
-  it('says which job and how long it can be handed back, in English', async () => {
+  it('says which job and until what time it can be handed back, in English', async () => {
     await i18n.changeLanguage('en');
-    expect(words(job, before)).toEqual({
+    expect(words(job)).toEqual({
       title: 'Dispatch accepted for you: Nosh · #pabc12',
-      body: 'You can hand it back within 60 s.',
+      body: 'You can hand it back until 14:32:10.',
     });
   });
 
   it('says the same in Greek', async () => {
     await i18n.changeLanguage('el');
-    expect(words(job, before)).toEqual({
+    expect(words(job)).toEqual({
       title: 'Ο συντονισμός αποδέχτηκε για εσάς: Nosh · #pabc12',
-      body: 'Μπορείτε να την επιστρέψετε μέσα σε 60 δευτ.',
+      body: 'Μπορείτε να την επιστρέψετε έως τις 14:32:10.',
     });
   });
 
-  it('counts the seconds from the two server times, not from the phone clock', () => {
-    const atAccept = words(job, Date.parse(ACCEPTED_AT));
-    // A phone clock an hour slow.
-    expect(words(job, Date.parse(ACCEPTED_AT) - 3_600_000)).toEqual(atAccept);
-    expect(words(job, Date.parse(UNTIL) - 1000)).toEqual(atAccept);
-    expect(atAccept.body).toBe('You can hand it back within 60 s.');
-    expect(
-      words({ ...job, handBackUntil: '2026-12-24T12:02:30.000Z' }, before).body,
-    ).toBe('You can hand it back within 150 s.');
+  it('says the same whatever the phone clock reads', () => {
+    for (const year of [2000, 2050]) {
+      jest.useFakeTimers().setSystemTime(new Date(year, 0, 1));
+      expect(words(job).body).toBe('You can hand it back until 14:32:10.');
+    }
   });
 
-  it.each<[string, Partial<JobAcceptedByDispatch>, number]>([
-    ['there is none', { handBackUntil: null }, before],
-    ['it is already over', {}, Date.parse(UNTIL) + 1],
-    ['it ends this instant', {}, Date.parse(UNTIL)],
-    ['the accept time is unreadable', { acceptedAt: '' }, before],
-    ['the end time is unreadable', { handBackUntil: 'soon' }, before],
-    [
-      'it ends before the accept',
-      { handBackUntil: ACCEPTED_AT },
-      before - 9000,
-    ],
-  ])('has no hand back line when %s', (_name, change, now) => {
-    expect(words({ ...job, ...change }, now).body).toBeUndefined();
-  });
+  it.each([null, '', 'soon'])(
+    'leaves the hand back line out when the time is %p',
+    handBackUntil => {
+      // moment warns about text it cannot read.
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(words({ ...job, handBackUntil }).body).toBeUndefined();
+      warn.mockRestore();
+    },
+  );
 
   it('names just the code when there is no restaurant name', () => {
-    expect(words({ ...job, restaurantName: '' }, before).title).toBe(
+    expect(words({ ...job, restaurantName: '' }).title).toBe(
       'Dispatch accepted for you: #pabc12',
     );
   });
@@ -173,7 +166,9 @@ describe('receiveJobAccepted (row 368)', () => {
       expect.objectContaining({
         id: `job-accepted-${ID}`,
         title: 'Dispatch accepted for you: Nosh · #pabc12',
-        body: 'You can hand it back within 60 s.',
+        body: expect.stringMatching(
+          /^You can hand it back until \d\d:\d\d:\d\d\.$/,
+        ),
         android: expect.objectContaining({
           channelId: JOB_ACCEPTED_CHANNEL_ID,
           importance: AndroidImportance.HIGH,
