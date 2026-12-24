@@ -131,6 +131,30 @@ describe('statementsApi (spec 0050)', () => {
       await expect(fetchStatementAmounts()).resolves.toEqual({});
     });
 
+    it.each([
+      ['null', { amountCents: null }],
+      ['missing', {}],
+      ['a text', { amountCents: '100' }],
+      ['not whole', { amountCents: 10.5 }],
+    ])(
+      'an entry whose amount is %s is left out, and the others stay',
+      async (_what, bad) => {
+        mockGet.mockResolvedValue({
+          data: {
+            error: null,
+            result: {
+              amounts: [
+                { month: '2026-10', currencyCode: 'EUR', ...bad },
+                { month: '2026-09', currencyCode: 'EUR', amountCents: 0 },
+              ],
+            },
+          },
+        });
+
+        expect(Object.keys(await fetchStatementAmounts())).toEqual(['2026-09']);
+      },
+    );
+
     it('a failed request throws', async () => {
       mockGet.mockRejectedValue(new Error('Network Error'));
 
