@@ -2,6 +2,7 @@ import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import i18next from 'i18next';
 import { escapeHtml } from '@app/utilities/escapeHtml';
+import { orderCodeOf } from '@app/utilities/jobCard';
 
 // Spec 0055 (AC-10): dispatch marked a job this rider held delivered for them (their phone had died). The server
 // sends it over the live connection and by push; the phone shows one quiet notice per delivery. The refetch of the
@@ -28,7 +29,7 @@ export const parseJobFinished = (raw: unknown): JobFinished | null => {
   const shortId =
     typeof m.shortId === 'string' && m.shortId.length > 0
       ? m.shortId
-      : m.deliveryId.slice(0, 8);
+      : orderCodeOf(m.deliveryId);
   return {
     deliveryId: m.deliveryId,
     shortId,

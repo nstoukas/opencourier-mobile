@@ -5,6 +5,7 @@ import i18next from 'i18next';
 import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { notificationText } from '@app/utilities/notificationText';
+import { orderCodeOf } from '@app/utilities/jobCard';
 import {
   addId,
   FoodOutcome,
@@ -46,7 +47,7 @@ export const parseFoodOutcomeRecorded = (
   const shortId =
     typeof m.shortId === 'string' && m.shortId.length > 0
       ? m.shortId
-      : m.deliveryId.slice(0, 8);
+      : orderCodeOf(m.deliveryId);
   return { deliveryId: m.deliveryId, shortId, outcome: m.outcome };
 };
 

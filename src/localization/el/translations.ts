@@ -295,6 +295,11 @@ const translations: typeof en = {
     'Ο συντονισμός σημείωσε την #{{shortId}} ως παραδομένη.',
   job_finished_offline: 'Είσαι εκτός σύνδεσης.',
   job_finished_channel: 'Παραγγελίες που ολοκλήρωσε ο συντονισμός',
+  // Row 368: dispatch accepted an offer for the rider. {{job}} is the restaurant and the order's code.
+  job_accepted_by_dispatch: 'Ο συντονισμός αποδέχτηκε για εσάς: {{job}}',
+  job_accepted_hand_back:
+    'Μπορείτε να την επιστρέψετε μέσα σε {{seconds}} δευτ.',
+  job_accepted_channel: 'Παραγγελίες που αποδέχτηκε ο συντονισμός',
   // Spec 0081 (AC-13): dispatch recorded what happened to cancelled food for the rider.
   food_outcome_returned: 'Η διανομή κατέγραψε επιστροφή φαγητού, #{{code}}',
   food_outcome_not_returned:

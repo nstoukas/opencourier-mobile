@@ -1,4 +1,5 @@
 import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
+import { receiveJobAccepted } from '@app/services/jobAccepted/jobAccepted';
 import { receiveFoodOutcome } from '@app/services/foodOutcomeNotice/foodOutcomeNotice';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
 import {
@@ -171,6 +172,13 @@ const SocketProvider = ({ children }: Props) => {
         queryClient.invalidateQueries({
           queryKey: [QueryKeys.inProgressOrders],
         });
+      },
+      // Row 368: dispatch accepted an open offer for the rider. A notice with a
+      // sound, since the time to hand it back is already running.
+      onJobAcceptedByDispatch: (message: unknown) => {
+        receiveJobAccepted(message, queryClient).catch(error =>
+          console.log('Could not show the job accepted notice', error),
+        );
       },
       // Spec 0055 (AC-10): dispatch finished a held job for the rider. One quiet
       // notice; the job list and the rider's status are read again on the

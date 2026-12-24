@@ -26,6 +26,7 @@ import { clearRemovalNotices } from './removalNotice/removalNotice';
 import { clearJobEditMarks } from './jobEdits/jobEditMarks';
 import { clearJobEditedNotices } from './readyNotice/readyNotice';
 import { clearJobFinishedNotices } from './jobFinished/jobFinished';
+import { clearJobAcceptedNotices } from './jobAccepted/jobAccepted';
 import { clearFoodOutcomeNotices } from './foodOutcomeNotice/foodOutcomeNotice';
 import { clearSplitNotices } from './splitNotice/splitNotice';
 import { clearDispatchStopNotices } from './dispatchStopNotice/dispatchStopNotice';
@@ -85,6 +86,8 @@ const Services = (): Services => {
     clearJobEditMarks();
     clearJobEditedNotices().catch(() => undefined);
     clearJobFinishedNotices().catch(() => undefined);
+    // Nor the notices that dispatch accepted an order for them (row 368).
+    clearJobAcceptedNotices().catch(() => undefined);
     // Nor the notices that dispatch recorded what happened to their cancelled food (spec 0081).
     clearFoodOutcomeNotices().catch(() => undefined);
     clearSplitNotices();

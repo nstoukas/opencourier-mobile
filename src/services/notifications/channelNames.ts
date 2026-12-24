@@ -18,6 +18,7 @@ import { REMOVAL_CHANNEL_ID } from '@app/services/removalNotice/removalNotice';
 import { MESSAGES_CHANNEL_ID } from '@app/services/chat/chatNotice';
 import { SPLIT_CHANNEL_ID } from '@app/services/splitNotice/splitNotice';
 import { JOB_FINISHED_CHANNEL_ID } from '@app/services/jobFinished/jobFinished';
+import { JOB_ACCEPTED_CHANNEL_ID } from '@app/services/jobAccepted/jobAccepted';
 import { DISPATCH_STOP_CHANNEL_ID } from '@app/services/dispatchStopNotice/dispatchStopNotice';
 
 // Row 237 (test round F13): Android shows each notification channel under the name it was given when
@@ -39,6 +40,7 @@ export const CHANNEL_NAME_KEYS: Record<string, string> = {
   [MESSAGES_CHANNEL_ID]: 'chat_channel',
   [SPLIT_CHANNEL_ID]: 'split_channel',
   [JOB_FINISHED_CHANNEL_ID]: 'job_finished_channel',
+  [JOB_ACCEPTED_CHANNEL_ID]: 'job_accepted_channel',
   [DISPATCH_STOP_CHANNEL_ID]: 'dispatch_stop_channel',
 };
 

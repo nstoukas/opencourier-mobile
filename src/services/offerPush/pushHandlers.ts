@@ -7,6 +7,7 @@
 // about an offer the server has already made, ended or recorded.
 
 import { receiveJobFinished } from '@app/services/jobFinished/jobFinished';
+import { receiveJobAccepted } from '@app/services/jobAccepted/jobAccepted';
 import { receiveFoodOutcome } from '@app/services/foodOutcomeNotice/foodOutcomeNotice';
 import { receiveDispatchStopNotice } from '@app/services/dispatchStopNotice/dispatchStopNotice';
 import { parseJobReadyUpdate } from '@app/utilities/readySignals';
@@ -127,6 +128,16 @@ export const onRemoteMessage = async (
         console.log('Could not show the job edited notice', error),
       );
       queryClient.invalidateQueries({ queryKey: [QueryKeys.inProgressOrders] });
+    }
+    return;
+  }
+  // Row 368: dispatch accepted an open offer for the rider. Only a phone still
+  // logged in shows it; the live copy and this one show once.
+  if (message.data?.type === 'JOB_ACCEPTED_BY_DISPATCH') {
+    if (await AsyncStorage.getItem('token')) {
+      await receiveJobAccepted(message.data, queryClient).catch(error =>
+        console.log('Could not show the job accepted notice', error),
+      );
     }
     return;
   }

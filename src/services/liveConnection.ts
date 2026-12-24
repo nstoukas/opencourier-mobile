@@ -26,6 +26,8 @@ export const OFFER_ENDED_EVENT = 'OFFER_ENDED';
 export const JOB_READY_UPDATED_EVENT = 'JOB_READY_UPDATED';
 // The restaurant changed a held job's notes or times (row 164).
 export const JOB_EDITED_EVENT = 'JOB_EDITED';
+// Dispatch accepted this rider's open offer for them (row 368).
+export const JOB_ACCEPTED_BY_DISPATCH_EVENT = 'JOB_ACCEPTED_BY_DISPATCH';
 // Dispatch marked a job this rider held delivered for them (spec 0055).
 export const JOB_FINISHED_BY_DISPATCH_EVENT = 'JOB_FINISHED_BY_DISPATCH';
 // Dispatch recorded for this rider what happened to cancelled food (spec 0081).
@@ -134,6 +136,8 @@ export type LiveConnectionHandlers = {
   onJobEdited?: (message: unknown) => void;
   // Dispatch finished a held job for the rider (spec 0055); the raw message, read by `parseJobFinished`.
   onJobFinishedByDispatch?: (message: unknown) => void;
+  // Dispatch accepted an offer for the rider (row 368); the raw message, read by `parseJobAccepted`.
+  onJobAcceptedByDispatch?: (message: unknown) => void;
   // Dispatch recorded what happened to cancelled food (spec 0081); the raw message, read by `parseFoodOutcomeRecorded`.
   onFoodOutcomeByDispatch?: (message: unknown) => void;
   // Dispatch answered a removal request (spec 0035); the raw message, read by `parseRemovalDecision`.
@@ -218,6 +222,9 @@ export class LiveConnection {
     );
     socket.on(JOB_EDITED_EVENT, (message: unknown) =>
       this.handlers.onJobEdited?.(message),
+    );
+    socket.on(JOB_ACCEPTED_BY_DISPATCH_EVENT, (message: unknown) =>
+      this.handlers.onJobAcceptedByDispatch?.(message),
     );
     socket.on(JOB_FINISHED_BY_DISPATCH_EVENT, (message: unknown) =>
       this.handlers.onJobFinishedByDispatch?.(message),
