@@ -4,24 +4,26 @@ import { useTranslation } from 'react-i18next';
 import { Button, ButtonType } from '@app/components/Button/Button';
 import { Tag } from '@app/components/Tag/Tag';
 import { toAppLanguage } from '@app/localization/appLanguage';
-import { whenText } from '@app/localization/serverText';
+import { dayText } from '@app/localization/serverText';
 import { BookingAction, MyShiftBooking } from '@app/services/shifts/shiftsApi';
 import { pageStyles } from '@app/styles/page';
 import { color, space, typeScale } from '@app/styles/theme';
 import { dayLabel } from '@app/utilities/dateLabels';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { shiftHours } from '@app/utilities/shiftStrip';
+import { coopClock } from '@app/utilities/timeWorked';
 
 // "Πέμπτη 24 Δεκ, 17:00 – 23:00"
 export const shiftName = (booking: MyShiftBooking): string =>
   `${dayLabel(booking.date)}, ${shiftHours(booking)}`;
 
-// Until when it can be dropped, in the rider's language from its ISO time, else the server's own text.
+// Until when it can be dropped, in the rider's language from its ISO time, else the server's own text. Always with
+// its day, today included: the shift itself is often tomorrow's (row 379).
 const dropUntilWords = (booking: MyShiftBooking, language: string): string => {
   const ms = Date.parse(booking.dropUntil);
   return Number.isNaN(ms)
     ? booking.dropUntilText
-    : whenText(ms, toAppLanguage(language));
+    : `${coopClock(ms)} ${dayText(ms, toAppLanguage(language))}`;
 };
 
 type Props = {

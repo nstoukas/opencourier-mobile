@@ -135,8 +135,10 @@ export const Button = ({
       disabled={disabled}
       // Row 138 review: a screen reader says "button" for every one.
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={isLoading ? { busy: true } : undefined}
+      // Row 383: always both. React Native on Android ignores a state that goes away, and takes the word "busy" off a
+      // button only when it has a label to put there, so a button that worked again was still read as busy.
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ busy: isLoading === true }}
       style={[
         styles.container,
         {

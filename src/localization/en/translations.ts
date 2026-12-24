@@ -174,7 +174,7 @@ export default {
     'Your phone is on vibrate only. Offers will not ring.',
   ring_problem_do_not_disturb: 'Do Not Disturb is on. Offers may not ring.',
   ring_problem_battery_optimised:
-    'Battery saving can hold back offers while the screen is off. Set this app to "Not optimised" or "Unrestricted".',
+    'Battery saving can hold back offers while the screen is off. In the settings, under "Battery", choose "Unrestricted" or "Not optimised".',
   log_out: 'Log out',
   delivered: 'Delivered',
   canceled: 'Canceled',
@@ -314,6 +314,7 @@ export default {
   statements_note: 'A record of your work, not an invoice.',
   statements_none: 'No statement yet',
   statements_failed: 'The statement did not open',
+  statements_no_app: 'No app on this phone opens {{format}} files',
   statements_load_failed: 'Your statements did not load',
   statements_open: 'Statement, {{month}}, {{format}}',
   account_change_statement: 'The co-op downloaded your statement for {{month}}',
@@ -1111,6 +1112,9 @@ export default {
   permission_location_why:
     'For offers near you. Only while Online, on a job or in an SOS, never to watch you.',
   permission_notifications_title: 'Notifications',
+  permission_location_blocked: "Allow location in the phone's settings.",
+  permission_notifications_blocked:
+    "Allow notifications in the phone's settings.",
   permission_notifications_why: 'New offers ring even when the app is closed.',
   location_off_title: "Can't go Online",
   location_off_online:
@@ -1363,6 +1367,7 @@ export default {
   sos_turn_on_location: 'Turn on location',
   sos_confirm_body: 'Your position stops being shared.',
   sos_ended_line: 'Your position is no longer shared.',
+  page_failed_title: 'The page did not open',
   sos_dialer_failed_title: 'The dialer did not open',
   sos_dialer_failed_line: 'Call 112 from your phone.',
   sos_start_failed_title: 'The co-op was not alerted',
@@ -1380,6 +1385,8 @@ export default {
   auth_other: 'Something went wrong',
   auth_other_line: 'Try again in a minute.',
   code_no_mail: 'No mail? Ask the co-op.',
+  reset_maybe_title: 'Your new password may already be set',
+  reset_maybe_line: 'Try logging in with it, or ask for a new code.',
   reset_done_title: 'Your new password is set',
   reset_done_line: 'The login did not finish. Try again.',
 };

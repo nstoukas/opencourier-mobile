@@ -185,7 +185,7 @@ const translations: typeof en = {
   ring_problem_do_not_disturb:
     'Το «Μην ενοχλείτε» είναι ανοιχτό. Οι προτάσεις μπορεί να μη χτυπήσουν.',
   ring_problem_battery_optimised:
-    'Η εξοικονόμηση μπαταρίας μπορεί να καθυστερεί τις προτάσεις όταν η οθόνη είναι σβηστή. Ορίστε την εφαρμογή σε «Χωρίς βελτιστοποίηση» ή «Χωρίς περιορισμούς».',
+    'Η εξοικονόμηση μπαταρίας μπορεί να καθυστερεί τις προτάσεις όταν η οθόνη είναι σβηστή. Στις ρυθμίσεις, στο «Μπαταρία», επιλέξτε «Χωρίς περιορισμούς» ή «Χωρίς βελτιστοποίηση».',
   log_out: 'Αποσύνδεση',
   delivered: 'Παραδόθηκε',
   canceled: 'Ακυρώθηκε',
@@ -328,6 +328,8 @@ const translations: typeof en = {
   statements_note: 'Αρχείο της εργασίας σας, όχι τιμολόγιο.',
   statements_none: 'Καμία εκκαθάριση ακόμη',
   statements_failed: 'Δεν ήταν δυνατό να ανοίξει η εκκαθάριση',
+  statements_no_app:
+    'Καμία εφαρμογή στο τηλέφωνο δεν ανοίγει αρχεία {{format}}',
   statements_load_failed: 'Οι εκκαθαρίσεις δεν φορτώθηκαν',
   statements_open: 'Εκκαθάριση, {{month}}, {{format}}',
   account_change_statement:
@@ -1153,6 +1155,10 @@ const translations: typeof en = {
   permission_location_why:
     'Για προτάσεις κοντά σας. Μόνο σε σύνδεση, σε παραγγελία ή σε SOS, ποτέ για να σας παρακολουθεί.',
   permission_notifications_title: 'Ειδοποιήσεις',
+  permission_location_blocked:
+    'Επιτρέψτε την τοποθεσία στις ρυθμίσεις του τηλεφώνου.',
+  permission_notifications_blocked:
+    'Επιτρέψτε τις ειδοποιήσεις στις ρυθμίσεις του τηλεφώνου.',
   permission_notifications_why:
     'Οι νέες προτάσεις χτυπούν ακόμη και με κλειστή εφαρμογή.',
   location_off_title: 'Δεν μπορείτε να μπείτε σε σύνδεση',
@@ -1419,6 +1425,7 @@ const translations: typeof en = {
   sos_turn_on_location: 'Άνοιγμα τοποθεσίας',
   sos_confirm_body: 'Σταματά να κοινοποιείται η θέση σας.',
   sos_ended_line: 'Η θέση σας δεν κοινοποιείται πια.',
+  page_failed_title: 'Η σελίδα δεν άνοιξε',
   sos_dialer_failed_title: 'Η οθόνη κλήσης δεν άνοιξε',
   sos_dialer_failed_line: 'Καλέστε το 112 από το τηλέφωνό σας.',
   sos_start_failed_title: 'Ο συνεταιρισμός δεν ειδοποιήθηκε',
@@ -1437,6 +1444,9 @@ const translations: typeof en = {
   auth_other: 'Κάτι πήγε στραβά',
   auth_other_line: 'Δοκιμάστε ξανά σε ένα λεπτό.',
   code_no_mail: 'Δεν ήρθε μήνυμα; Ρωτήστε τον συνεταιρισμό.',
+  reset_maybe_title: 'Ο νέος κωδικός πρόσβασης ίσως έχει ήδη οριστεί',
+  reset_maybe_line:
+    'Δοκιμάστε να συνδεθείτε με αυτόν ή ζητήστε νέο 6ψήφιο κωδικό.',
   reset_done_title: 'Ο νέος κωδικός πρόσβασης ορίστηκε',
   reset_done_line: 'Η σύνδεση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.',
 };

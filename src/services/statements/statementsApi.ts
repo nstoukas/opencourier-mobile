@@ -52,6 +52,11 @@ export const statementUrl = (
     month,
   )}?format=${format}&lang=${lang}`;
 
+// Whether opening failed because no app on the phone opens such a file (row 380). `ENOAPP` is the code
+// react-native-blob-util gives when Android finds none.
+export const isNoAppForFile = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === 'ENOAPP';
+
 // Downloads the statement with this session's token and hands it to the phone. The list request just
 // before it went through the usual client, so an expired token has been renewed by then.
 export const openStatement = async (

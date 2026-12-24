@@ -3,6 +3,7 @@ package com.opendeli
 import android.view.ViewGroup
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactRootView
+import com.facebook.react.modules.deviceinfo.DeviceInfoModule
 import com.facebook.react.uimanager.DisplayMetricsHolder
 import com.facebook.react.uimanager.ReactShadowNode
 import com.facebook.react.uimanager.UIManagerModule
@@ -25,6 +26,10 @@ fun ReactActivity.redrawTextAtPhoneFontSize() {
   // updates the metrics React Native reads in place, so the first draw already uses the new size.
   val reactContext = root.currentReactContext ?: return
   DisplayMetricsHolder.initDisplayMetrics(applicationContext)
+  // Row 379: React Native tells JavaScript the new size only when the app comes back to the front. With
+  // the app in front (the font size tile in Android's quick settings) buttons that stack at large letters
+  // stayed side by side, with cut words. This is the check it runs on coming back.
+  reactContext.getNativeModule(DeviceInfoModule::class.java)?.onHostResume()
   reactContext.runOnNativeModulesQueueThread {
     val ui = reactContext.getNativeModule(UIManagerModule::class.java)?.uiImplementation
     val rootNode = ui?.resolveShadowNode(root.rootViewTag)

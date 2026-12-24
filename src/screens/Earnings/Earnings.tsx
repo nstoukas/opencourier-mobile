@@ -117,6 +117,7 @@ export const Earnings = ({ navigation }: Props) => {
   // that was showing "today" moves to the new today on coming back into view; a day the rider picked on
   // purpose stays. A ref (a value kept between renders that does not cause one) holds the last today.
   const lastToday = useRef(today);
+  const page = useRef<ScrollView>(null);
 
   // The tabs stay mounted, so the month, the co-op's week and the review answers are read again
   // each time Earnings comes into view (AC-13). An Offline rider gets no push for a review answer.
@@ -233,6 +234,8 @@ export const Earnings = ({ navigation }: Props) => {
           onPress={() => {
             setPicked(day);
             setMode('day');
+            // The week was scrolled down to this row: the day opens at its date and total (row 378).
+            page.current?.scrollTo({ y: 0, animated: false });
           }}
           testID={`earnings-day-${day}`}
         />
@@ -413,6 +416,7 @@ export const Earnings = ({ navigation }: Props) => {
     <ScreenSafeArea edges={TAB_EDGES} style={pageStyles.screen}>
       <ScreenHeader title={t('translations:earnings')} />
       <ScrollView
+        ref={page}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={refresh} />

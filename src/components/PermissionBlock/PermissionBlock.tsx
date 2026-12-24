@@ -19,6 +19,8 @@ type Props = {
   fix?: string;
   granted: boolean;
   onAllow: () => void;
+  // Set when only the phone's settings can allow it: the button opens them instead of asking (row 381).
+  onSettings?: () => void;
   testID: string;
 };
 
@@ -30,9 +32,13 @@ export const PermissionBlock = ({
   fix,
   granted,
   onAllow,
+  onSettings,
   testID,
 }: Props) => {
   const { t } = useTranslation();
+  const button = onSettings
+    ? t('translations:open_settings')
+    : t('translations:allow');
   return (
     <View style={styles.block} testID={testID}>
       <Icon icon={icon} />
@@ -57,10 +63,10 @@ export const PermissionBlock = ({
             <View style={styles.button}>
               <Button
                 type={ButtonType.white}
-                title={t('translations:allow')}
+                title={button}
                 // Two buttons say the same word: a screen reader hears which one this is.
-                accessibilityLabel={`${t('translations:allow')}, ${title}`}
-                onPress={onAllow}
+                accessibilityLabel={`${button}, ${title}`}
+                onPress={onSettings ?? onAllow}
               />
             </View>
           </>

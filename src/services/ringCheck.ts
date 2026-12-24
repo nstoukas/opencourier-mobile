@@ -165,7 +165,8 @@ export const openFixFor = async (problem: RingProblem): Promise<void> => {
         openSoundSettings();
         return;
       case 'battery_optimised':
-        await notifee.openBatteryOptimizationSettings();
+        // This app's own page, where "Battery" is one tap away. Android's battery screen lists every app (row 380).
+        await Linking.openSettings();
         return;
     }
   } catch (error) {

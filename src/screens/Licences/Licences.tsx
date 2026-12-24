@@ -10,6 +10,7 @@ import {
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { usePageBottom } from '@app/hooks/usePageBottom';
+import { showDialog } from '@app/services/dialog';
 import { pageStyles } from '@app/styles/page';
 import { color, control, space, typeScale } from '@app/styles/theme';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -34,6 +35,10 @@ export const licenceNameAndVersion = (
     : { name: key, version: '' };
 };
 
+// "github:owner/name", npm's short form, as the address a browser opens.
+export const licencePageUrl = (repository: string): string =>
+  repository.replace(/^github:/, 'https://github.com/');
+
 interface ILicense {
   licenses: string;
   repository: string;
@@ -57,12 +62,12 @@ export const LicencesScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const bottom = usePageBottom();
 
+  // Opened without asking `canOpenURL` first: Android answers no to that for every web page (row 380).
   const onCellPress = (license: IFinalLicense) => {
-    Linking.canOpenURL(license.licenseSpecs.repository).then(supported => {
-      if (supported) {
-        Linking.openURL(license.licenseSpecs.repository);
-      }
-    });
+    const url = licencePageUrl(license.licenseSpecs.repository);
+    Linking.openURL(url).catch(() =>
+      showDialog({ title: t('translations:page_failed_title'), body: url }),
+    );
   };
 
   const renderItem = ({ item }: { item: IFinalLicense }) => {

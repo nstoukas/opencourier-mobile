@@ -12,10 +12,10 @@ export const useLocationPermission = (
   // Asks for location and answers whether the app may use it (row 17, spec
   // 0039, AC-16: going Online needs the answer). With `openSettingsIfBlocked`,
   // an Android "don't ask again" opens this app's page in the phone's settings,
-  // the only place left where the rider can allow it (AC-15).
+  // the only place left where the rider can allow it (AC-15). With `onBlocked` the screen says so itself (row 381).
   const requestLocationPermission = useCallback(
     async (
-      options: { openSettingsIfBlocked?: boolean } = {},
+      options: { openSettingsIfBlocked?: boolean; onBlocked?: () => void } = {},
     ): Promise<boolean> => {
       if (Platform.OS === 'ios') {
         // Answers at once, with no prompt, when location is already allowed.
@@ -34,6 +34,9 @@ export const useLocationPermission = (
       const granted = answer === 'granted';
       if (answer === 'blocked' && options.openSettingsIfBlocked) {
         Linking.openSettings().catch(() => undefined);
+      }
+      if (answer === 'blocked') {
+        options.onBlocked?.();
       }
       setLocationPermission(granted);
       return granted;

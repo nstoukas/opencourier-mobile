@@ -24,6 +24,7 @@ import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import {
   fetchStatementAmounts,
   fetchStatementMonths,
+  isNoAppForFile,
   openStatement,
   StatementFormat,
 } from '@app/services/statements/statementsApi';
@@ -33,6 +34,12 @@ import { pageStyles } from '@app/styles/page';
 import { color, space, typeScale } from '@app/styles/theme';
 
 type Props = MainScreenProp<MainScreens.Statements>;
+
+// Why the last tap opened nothing, and for which kind of file.
+type Failure = {
+  why: 'failed' | 'notKept' | 'noApp';
+  format: StatementFormat;
+};
 
 const FORMATS: StatementFormat[] = ['pdf', 'csv'];
 
@@ -61,7 +68,7 @@ export const Statements = ({ navigation }: Props) => {
   };
   // The file on its way, as "2026-11:pdf".
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<'failed' | 'notKept' | null>(null);
+  const [failed, setFailed] = useState<Failure | null>(null);
   const [pulling, setPulling] = useState(false);
   const months = query.data ?? [];
 
@@ -79,12 +86,12 @@ export const Statements = ({ navigation }: Props) => {
       const language = i18n.language?.startsWith('el') ? 'el' : 'en';
       const result = await openStatement(month, format, language, stillOpen);
       if (result === 'notKept') {
-        setFailed('notKept');
+        setFailed({ why: 'notKept', format });
         // The list without that month.
         query.refetch();
       }
-    } catch {
-      setFailed('failed');
+    } catch (error) {
+      setFailed({ why: isNoAppForFile(error) ? 'noApp' : 'failed', format });
     } finally {
       setBusy(null);
     }
@@ -166,12 +173,16 @@ export const Statements = ({ navigation }: Props) => {
               redWords
               icon={XCircleIcon}
               title={
-                failed === 'notKept'
+                failed.why === 'notKept'
                   ? renderServerText('server.error.TIME_WORKED_NOT_KEPT')
+                  : failed.why === 'noApp'
+                  ? t('translations:statements_no_app', {
+                      format: failed.format.toUpperCase(),
+                    })
                   : t('translations:statements_failed')
               }
               line={
-                failed === 'failed'
+                failed.why === 'failed'
                   ? t('translations:try_again_line')
                   : undefined
               }

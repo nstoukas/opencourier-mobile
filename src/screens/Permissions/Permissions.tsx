@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Text } from 'react-native';
+import { AppState, Linking, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { StackActions } from '@react-navigation/native';
 import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
@@ -16,6 +16,7 @@ import {
   isNotificationsGranted,
   requestNotifications,
 } from '@app/utilities/permissions';
+import { openFixFor } from '@app/services/ringCheck';
 import { pageStyles } from '@app/styles/page';
 
 type Props = MainScreenProp<MainScreens.Permissions>;
@@ -33,6 +34,9 @@ export const Permissions = ({ navigation }: Props) => {
   const [notifications, setNotifications] = useState<boolean | null>(null);
   // Location allowed only as "Approximate": the card asks for Precise (decision 17.22).
   const [approximate, setApproximate] = useState(false);
+  // Android asks no more ("don't ask again"): the card says how, and its button opens the settings (row 381).
+  const [locationBlocked, setLocationBlocked] = useState(false);
+  const [notificationsBlocked, setNotificationsBlocked] = useState(false);
   const [checked, setChecked] = useState(false);
 
   // Replaces this screen, so Back from Home never returns here.
@@ -96,12 +100,16 @@ export const Permissions = ({ navigation }: Props) => {
 
   const allowLocation = async () => {
     setLocation(
-      await requestLocationPermission({ openSettingsIfBlocked: true }),
+      await requestLocationPermission({
+        onBlocked: () => setLocationBlocked(true),
+      }),
     );
     setApproximate(await isApproximateLocationOnly());
   };
   const allowNotifications = async () => {
-    setNotifications(await requestNotifications());
+    const answer = await requestNotifications();
+    setNotifications(answer === 'granted');
+    setNotificationsBlocked(answer === 'blocked');
   };
 
   return (
@@ -116,18 +124,37 @@ export const Permissions = ({ navigation }: Props) => {
           title={t('translations:permission_location_title')}
           why={t('translations:permission_location_why')}
           fix={
-            approximate ? t('translations:location_precise_needed') : undefined
+            approximate
+              ? t('translations:location_precise_needed')
+              : locationBlocked
+              ? t('translations:permission_location_blocked')
+              : undefined
           }
           granted={location === true}
           onAllow={allowLocation}
+          onSettings={
+            locationBlocked
+              ? () => Linking.openSettings().catch(() => undefined)
+              : undefined
+          }
           testID="permission-location"
         />
         <PermissionBlock
           icon={BellRingingIcon}
           title={t('translations:permission_notifications_title')}
           why={t('translations:permission_notifications_why')}
+          fix={
+            notificationsBlocked
+              ? t('translations:permission_notifications_blocked')
+              : undefined
+          }
           granted={notifications === true}
           onAllow={allowNotifications}
+          onSettings={
+            notificationsBlocked
+              ? () => openFixFor('notifications_off')
+              : undefined
+          }
           testID="permission-notifications"
         />
       </FormPage>

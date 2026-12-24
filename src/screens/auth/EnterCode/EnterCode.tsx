@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
+import type { AxiosError } from 'axios';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { AuthScreen, AuthScreenProp } from '@app/navigation/auth/types';
@@ -29,6 +30,10 @@ export const isCodeComplete = (code: string): boolean => /^\d{6}$/.test(code);
 export const isNewPasswordLongEnough = (password: string): boolean =>
   password.length >= 8 && password.length <= 72;
 
+// The HTTP status of a failed request, or undefined when no answer came.
+const statusOf = (error: unknown): number | undefined =>
+  (error as AxiosError | null)?.response?.status;
+
 const secondsLeft = (sentAt: number, now: number): number =>
   Math.max(0, RESEND_WAIT_SECONDS - Math.floor((now - sentAt) / 1000));
 
@@ -51,8 +56,15 @@ export const EnterCode = ({ navigation, route }: Props) => {
   }, []);
   const wait = secondsLeft(sentAt, now);
 
+  // The code of a try that got no answer. The server may have done it all the same, and then the code is spent.
+  const [lostCode, setLostCode] = useState<string | null>(null);
   const reset = useMutation({
     mutationFn: services.userService.resetPassword,
+    onError: (error, sent) => {
+      if (statusOf(error) === undefined) {
+        setLostCode(sent.code);
+      }
+    },
     onSuccess: () => {
       markJustLoggedIn();
       // The server words this rider's emails in the phone's language (spec 0054, decision 47.34).
@@ -90,7 +102,12 @@ export const EnterCode = ({ navigation, route }: Props) => {
     setResent(false);
     resend.mutate(email);
   };
-  const failure = reset.error
+  // Row 382: only this phone knows an earlier try was lost, so the server tells a stranger no more than before.
+  const mayBeDone =
+    statusOf(reset.error) === 400 && reset.variables?.code === lostCode;
+  const failure = mayBeDone
+    ? null
+    : reset.error
     ? authFailureOf(reset.error, 'reset')
     : resend.error
     ? authFailureOf(resend.error, 'forgot')
@@ -103,7 +120,15 @@ export const EnterCode = ({ navigation, route }: Props) => {
       onBack={() => navigation.goBack()}
       failure={failure}
       message={
-        notLoaded ? (
+        mayBeDone ? (
+          <StatusBox
+            tone="yellow"
+            icon={WarningCircleIcon}
+            title={t('translations:reset_maybe_title')}
+            line={t('translations:reset_maybe_line')}
+            announce
+          />
+        ) : notLoaded ? (
           <StatusBox
             tone="yellow"
             icon={WarningCircleIcon}

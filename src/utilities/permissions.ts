@@ -1,6 +1,5 @@
 import {
   AppState,
-  Linking,
   Permission,
   PermissionsAndroid,
   Platform,
@@ -146,25 +145,23 @@ export const isNotificationsGranted = async (): Promise<boolean | null> => {
   }
 };
 
-// Asks for notifications and answers whether they are allowed. An Android
-// "don't ask again" opens this app's page in the phone's settings instead.
-export const requestNotifications = async (): Promise<boolean> => {
+// Asks for notifications. `blocked` is an Android "don't ask again": only the phone's settings can
+// allow them now, and the screen says so instead of opening them by itself (row 381).
+export const requestNotifications = async (): Promise<AndroidAnswer> => {
   if (Platform.OS === 'android') {
     if (!asksForNotifications()) {
-      return true;
+      return 'granted';
     }
-    const answer = await requestAndroidPermission(
+    return requestAndroidPermission(
       PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
     );
-    if (answer === 'blocked') {
-      Linking.openSettings().catch(() => undefined);
-    }
-    return answer === 'granted';
   }
   try {
     const settings = await notifee.requestPermission();
-    return settings.authorizationStatus >= AuthorizationStatus.AUTHORIZED;
+    return settings.authorizationStatus >= AuthorizationStatus.AUTHORIZED
+      ? 'granted'
+      : 'denied';
   } catch {
-    return false;
+    return 'denied';
   }
 };
