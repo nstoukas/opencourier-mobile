@@ -48,7 +48,7 @@ describe('channelNames (row 237, item 1)', () => {
   });
 
   describe('CHANNEL_NAME_KEYS coverage guard', () => {
-    it('has one entry per createChannel id used anywhere in src/ (15 channels) and matching name keys', () => {
+    it('has one entry per createChannel id used anywhere in src/ (16 channels) and matching name keys', () => {
       const files = listSourceFiles(SRC_DIR).filter(
         file => !file.endsWith(path.join('notifications', 'channelNames.ts')),
       );
@@ -86,9 +86,9 @@ describe('channelNames (row 237, item 1)', () => {
         }
       }
 
-      // Every createChannel id in src/ is present (15) with the exact same name key.
-      expect(Object.keys(found)).toHaveLength(15);
-      expect(Object.keys(CHANNEL_NAME_KEYS)).toHaveLength(15);
+      // Every createChannel id in src/ is present (16) with the exact same name key.
+      expect(Object.keys(found)).toHaveLength(16);
+      expect(Object.keys(CHANNEL_NAME_KEYS)).toHaveLength(16);
       expect(CHANNEL_NAME_KEYS).toEqual(found);
     });
 
@@ -116,7 +116,7 @@ describe('channelNames (row 237, item 1)', () => {
 
       // Phone has: one English channel with rider-lowered importance (LOW),
       // one already in Greek, and one unknown channel from outside CHANNEL_NAME_KEYS.
-      // All other 13 channels have never been created on this phone.
+      // All other 14 channels have never been created on this phone.
       (notifee.getChannels as jest.Mock).mockResolvedValueOnce([
         {
           id: DISPATCH_STOP_CHANNEL_ID,

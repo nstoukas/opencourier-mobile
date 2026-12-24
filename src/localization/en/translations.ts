@@ -284,7 +284,7 @@ export default {
   job_finished_channel: 'Jobs finished by dispatch',
   // Row 368: dispatch accepted an offer for the rider. {{job}} is the restaurant and the order's code.
   job_accepted_by_dispatch: 'Dispatch accepted for you: {{job}}',
-  job_accepted_hand_back: 'You can hand it back within {{seconds}} s.',
+  job_accepted_hand_back: 'You can hand it back until {{time}}.',
   job_accepted_channel: 'Orders dispatch accepted for you',
   // Spec 0081 (AC-13): dispatch recorded what happened to cancelled food for the rider.
   food_outcome_returned: 'Dispatch recorded food returned, #{{code}}',

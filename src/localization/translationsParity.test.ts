@@ -307,7 +307,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_MESSAGE_CODE has a non-empty template in both server/en and server/el', () => {
       const codeNames = Object.keys(EVENT_MESSAGE_CODES);
-      expect(codeNames.length).toBe(99); // 99 since row 334 (ACCEPTED_BY_ADMIN)
+      expect(codeNames.length).toBe(100); // 100 since row 369 (NO_COURIER_AVAILABLE_WITHDRAWN)
 
       for (const code of codeNames) {
         expect(serverEnEvents[code]).toBeDefined();
@@ -333,7 +333,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_PART_CODE has a non-empty template in both server/en and server/el', () => {
       const partNames = Object.keys(EVENT_PART_CODES);
-      expect(partNames.length).toBe(16); // 16 since row 262 (SKIPPED_UNTIL)
+      expect(partNames.length).toBe(17); // 17 since row 369 (SKIPPED_FOR_GOOD)
 
       for (const part of partNames) {
         expect(serverEnParts[part]).toBeDefined();

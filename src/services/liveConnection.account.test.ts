@@ -52,6 +52,7 @@ describe('LiveConnection: a connection the server refused with a code (spec 0051
       onJobReadyUpdated: jest.fn(),
       onJobEdited: jest.fn(),
       onJobFinishedByDispatch: jest.fn(),
+      onJobAcceptedByDispatch: jest.fn(),
       onFoodOutcomeByDispatch: jest.fn(),
       onRemovalRequestDecided: jest.fn(),
       onSplitRequestDecided: jest.fn(),

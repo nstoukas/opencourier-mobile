@@ -4,6 +4,7 @@ import notifee, {
 } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import i18next from 'i18next';
+import moment from 'moment';
 // `type` brings in only the TypeScript description, no code.
 import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -47,35 +48,25 @@ export const parseJobAccepted = (
   };
 };
 
-// How long the free hand back lasts, in whole seconds, or 0 when there is none or it is over. The length is the
-// difference of two server times, so a wrong phone clock cannot change it; the phone's clock only decides whether a push
-// that came late still speaks of it.
-const handBackSeconds = (job: JobAcceptedByDispatch, now: number): number => {
-  if (job.handBackUntil === null) {
-    return 0;
-  }
-  const until = Date.parse(job.handBackUntil);
-  const seconds = Math.round((until - Date.parse(job.acceptedAt)) / 1000);
-  // A time that could not be read gives NaN, and every comparison with NaN is false.
-  return seconds > 0 && until > now ? seconds : 0;
-};
-
-// The notice's words in the phone's language: which job, then how long it can be handed back.
+// The notice's words in the phone's language: which job, then until when it can be handed back. A clock time and not a
+// count of seconds, so the sentence is still true for a push that came late or a notice read later.
 // `t` is i18next's translate function, passed in so the words can be tested.
 export const jobAcceptedNoticeText = (
   job: JobAcceptedByDispatch,
-  now: number,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): { title: string; body?: string } => {
   const code = `#${job.shortId}`;
-  const seconds = handBackSeconds(job, now);
+  // An unreadable time gives an invalid moment: then the line is left out.
+  const until = moment(job.handBackUntil);
   return {
     title: t('translations:job_accepted_by_dispatch', {
       job: job.restaurantName ? `${job.restaurantName} · ${code}` : code,
     }),
     body:
-      seconds > 0
-        ? t('translations:job_accepted_hand_back', { seconds })
+      job.handBackUntil !== null && until.isValid()
+        ? t('translations:job_accepted_hand_back', {
+            time: until.format('HH:mm:ss'),
+          })
         : undefined,
   };
 };
@@ -118,11 +109,7 @@ export const receiveJobAccepted = async (
   shown.add(key);
   try {
     await ensureChannel();
-    const text = jobAcceptedNoticeText(
-      job,
-      Date.now(),
-      i18next.t.bind(i18next),
-    );
+    const text = jobAcceptedNoticeText(job, i18next.t.bind(i18next));
     await notifee.displayNotification({
       id: `${NOTICE_PREFIX}${job.deliveryId}`,
       // The restaurant's name is outside text: escaped on Android (row 105).

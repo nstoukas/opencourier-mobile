@@ -76,14 +76,14 @@ describe('parseJobFinished (spec 0055, AC-10)', () => {
     });
   });
 
-  it('falls back to the first 8 characters of deliveryId when shortId is missing or empty', () => {
+  it('falls back to the last 6 characters of deliveryId (row 376: the code on the job panel) when shortId is missing or empty', () => {
     const missing = parseJobFinished({
       deliveryId: '99887766-5544-3322-1100-aabbccddeeff',
       setOffline: false,
     });
     expect(missing).toEqual({
       deliveryId: '99887766-5544-3322-1100-aabbccddeeff',
-      shortId: '99887766',
+      shortId: 'ddeeff',
       finishedAt: '',
       setOffline: false,
     });
@@ -93,7 +93,7 @@ describe('parseJobFinished (spec 0055, AC-10)', () => {
       shortId: '',
       setOffline: 'false',
     });
-    expect(empty?.shortId).toBe('99887766');
+    expect(empty?.shortId).toBe('ddeeff');
   });
 
   it('returns null when deliveryId is missing, empty, or the input is not an object', () => {

@@ -77,7 +77,7 @@ describe('parseFoodOutcomeRecorded (spec 0081, AC-13)', () => {
     expect(parsed).not.toHaveProperty('amount');
   });
 
-  it('falls back to the first 8 characters of deliveryId when shortId is missing or empty', () => {
+  it('falls back to the last 6 characters of deliveryId (row 376: the code on the job panel) when shortId is missing or empty', () => {
     expect(
       parseFoodOutcomeRecorded({
         deliveryId: '99887766-5544-3322-1100-aabbccddeeff',
@@ -85,7 +85,7 @@ describe('parseFoodOutcomeRecorded (spec 0081, AC-13)', () => {
       }),
     ).toEqual({
       deliveryId: '99887766-5544-3322-1100-aabbccddeeff',
-      shortId: '99887766',
+      shortId: 'ddeeff',
       outcome: 'RETURNED',
     });
 
@@ -97,7 +97,7 @@ describe('parseFoodOutcomeRecorded (spec 0081, AC-13)', () => {
       }),
     ).toEqual({
       deliveryId: '99887766-5544-3322-1100-aabbccddeeff',
-      shortId: '99887766',
+      shortId: 'ddeeff',
       outcome: 'NOT_RETURNED',
     });
   });
