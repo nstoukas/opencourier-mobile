@@ -1,5 +1,6 @@
 package com.opendeli
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -19,6 +20,12 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
  * phone can reach the rest of the app (earnings, a customer's address on a job).
  */
 class OfferAlertActivity : ReactActivity() {
+
+  /** Row 353: before anything is drawn, so that bold text cuts no words. */
+  override fun attachBaseContext(newBase: Context?) {
+    super.attachBaseContext(newBase)
+    ignoreBoldTextSetting()
+  }
 
   override fun getMainComponentName(): String = "OfferAlert"
 

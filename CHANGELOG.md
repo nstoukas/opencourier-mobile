@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 353 (the phone's bold text cuts no words in the rider app) was built on the branch `fix/bold-text-cuts-words` on 24 December. The app's two Android screens ignore the phone's bold text setting (`BoldText.kt`), which React Native 0.74 measures wrongly. Font size still follows the phone. Riders get it with the next build of the app.
+
 Scope row 350 (SOS requests don't trust a Wi-Fi login page) was built on the branch `fix/sos-strange-answers` on 24 December. A login page can answer 200 or 404 to any address. SOS positions now count as sent only when the server says how many it took, an error without the server's own code counts as no signal, and only an empty answer means "no SOS is going".
 
 Scope row 349 (a Greek number with an extra 0 is saved so it can be dialled) was built on the branch `fix/greek-number-extra-zero` on 24 December. "+30 (0)691 234 5678" is saved as +306912345678, for a rider's emergency contact, as in the backend; any other number with a 0 after +30 is refused. Numbers of other countries stay as typed.

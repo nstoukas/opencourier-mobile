@@ -1,5 +1,6 @@
 package com.opendeli
 
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import com.facebook.react.ReactActivity
@@ -8,6 +9,12 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+
+  /** Row 353: before anything is drawn, so that bold text cuts no words. */
+  override fun attachBaseContext(newBase: Context?) {
+    super.attachBaseContext(newBase)
+    ignoreBoldTextSetting()
+  }
 
   /**
    * Row 286: start with no saved state, always. When Android rebuilds this screen (a changed
