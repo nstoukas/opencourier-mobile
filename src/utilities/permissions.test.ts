@@ -237,26 +237,23 @@ describe('permissions utilities (spec 0039, AC-15, AC-16, decision 17.22)', () =
     });
   });
 
+  // Row 381: asking never opens the phone's settings; the screen says so and offers a tap.
   describe('requestNotifications (AC-15)', () => {
-    it('when Android answers "never_ask_again", calls Linking.openSettings and returns false', async () => {
-      requestSpy.mockResolvedValue(PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
-
-      const result = await requestNotifications();
-
-      expect(openSettingsSpy).toHaveBeenCalledTimes(1);
-      expect(result).toBe(false);
-    });
-
-    it('when Android answers "granted", does not call Linking.openSettings and returns true', async () => {
-      requestSpy.mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
-
-      const result = await requestNotifications();
-
+    afterEach(() => {
       expect(openSettingsSpy).not.toHaveBeenCalled();
-      expect(result).toBe(true);
     });
 
-    it('when notification request is still pending after 1.5 s, treats as blocked, calls Linking.openSettings and returns false', async () => {
+    it.each([
+      [PermissionsAndroid.RESULTS.GRANTED, 'granted'],
+      [PermissionsAndroid.RESULTS.DENIED, 'denied'],
+      [PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN, 'blocked'],
+    ])('when Android answers "%s", answers "%s"', async (android, answer) => {
+      requestSpy.mockResolvedValue(android);
+
+      expect(await requestNotifications()).toBe(answer);
+    });
+
+    it('when the request is still pending after 1.5 s with no dialog, answers "blocked"', async () => {
       jest.useFakeTimers();
       requestSpy.mockReturnValue(new Promise(() => {}));
 
@@ -266,13 +263,10 @@ describe('permissions utilities (spec 0039, AC-15, AC-16, decision 17.22)', () =
         jest.advanceTimersByTime(BLOCKED_DIALOG_WAIT_MS);
       });
 
-      const result = await promise;
-
-      expect(openSettingsSpy).toHaveBeenCalledTimes(1);
-      expect(result).toBe(false);
+      expect(await promise).toBe('blocked');
     });
 
-    it('does NOT call Linking.openSettings when notification dialog was shown and rider denies after > 1.5 s', async () => {
+    it('a dialog that was shown and refused after more than 1.5 s is "denied"', async () => {
       jest.useFakeTimers();
       let resolveRequest!: (value: any) => void;
       requestSpy.mockReturnValue(
@@ -292,9 +286,7 @@ describe('permissions utilities (spec 0039, AC-15, AC-16, decision 17.22)', () =
         resolveRequest(PermissionsAndroid.RESULTS.DENIED);
       });
 
-      const result = await promise;
-      expect(result).toBe(false);
-      expect(openSettingsSpy).not.toHaveBeenCalled();
+      expect(await promise).toBe('denied');
     });
   });
 

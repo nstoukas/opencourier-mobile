@@ -216,15 +216,14 @@ export const dropDetectedFor = async (
   courierId: string,
   heldIds: ReadonlySet<string>,
 ): Promise<boolean> => {
-  let dropped = false;
-  await change(current => {
+  const withoutGone = (current: OutboxItem[]) => {
     const mine = current.filter(
       item => item.courierId === courierId && item.state === 'waiting',
     );
     const tapped = new Set(
       mine.filter(item => !item.detected).map(item => item.deliveryId),
     );
-    const kept = current.filter(
+    return current.filter(
       item =>
         !(
           mine.includes(item) &&
@@ -233,10 +232,15 @@ export const dropDetectedFor = async (
           !tapped.has(item.deliveryId)
         ),
     );
-    dropped = kept.length < current.length;
-    return kept;
-  });
-  return dropped;
+  };
+  // Nothing to drop changes nothing: any change of the list makes the app send again, and so ask the server for the
+  // jobs again, over and over.
+  await load();
+  if (withoutGone(items).length === items.length) {
+    return false;
+  }
+  await change(withoutGone);
+  return true;
 };
 
 // Whether such an arrival waits to be sent, once the stored list is read (as waitingCount, below).

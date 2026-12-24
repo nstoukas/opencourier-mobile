@@ -248,20 +248,27 @@ describe('ringCheck (row 84, decisions 84.4, 84.5)', () => {
       expect(soundSpy).toHaveBeenCalledTimes(3);
     });
 
-    it('opens battery optimization settings for battery_optimised', async () => {
-      await openFixFor('battery_optimised');
-      expect(notifee.openBatteryOptimizationSettings).toHaveBeenCalledTimes(1);
-    });
-
-    it('falls back to Linking.openSettings when opening setting throws', async () => {
-      (
-        notifee.openBatteryOptimizationSettings as jest.Mock
-      ).mockRejectedValueOnce(new Error('Activity not found'));
+    // Row 380: this app's own page, not Android's list of every app.
+    it("opens this app's own settings page for battery_optimised", async () => {
       const openSettingsSpy = jest
         .spyOn(Linking, 'openSettings')
         .mockResolvedValueOnce();
 
       await openFixFor('battery_optimised');
+
+      expect(openSettingsSpy).toHaveBeenCalledTimes(1);
+      expect(notifee.openBatteryOptimizationSettings).not.toHaveBeenCalled();
+    });
+
+    it('falls back to Linking.openSettings when opening setting throws', async () => {
+      (notifee.openNotificationSettings as jest.Mock).mockRejectedValueOnce(
+        new Error('Activity not found'),
+      );
+      const openSettingsSpy = jest
+        .spyOn(Linking, 'openSettings')
+        .mockResolvedValueOnce();
+
+      await openFixFor('notifications_off');
 
       expect(openSettingsSpy).toHaveBeenCalledTimes(1);
     });

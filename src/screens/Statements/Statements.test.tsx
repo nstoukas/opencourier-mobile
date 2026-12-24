@@ -24,6 +24,8 @@ import { Statements } from './Statements';
 // months the server offers, each with PDF and CSV, and a line saying it is not an invoice.
 
 jest.mock('@app/services/statements/statementsApi', () => ({
+  isNoAppForFile: jest.requireActual('@app/services/statements/statementsApi')
+    .isNoAppForFile,
   fetchStatementAmounts: jest.fn(),
   fetchStatementMonths: jest.fn(),
   openStatement: jest.fn(),
@@ -398,6 +400,34 @@ describe('Statements screen (specs 0050 and 0090)', () => {
     fireEvent.press(screen.getByLabelText(BUTTONS[0]));
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(FAILED)).toBeNull());
+  });
+
+  // Row 380: a file no app opens is named; `ENOAPP` is react-native-blob-util's code for it.
+  it.each([
+    ['en', 'PDF', 'Statement, October 2026, PDF'],
+    ['en', 'CSV', 'Statement, October 2026, CSV'],
+  ])(
+    'in %s, a %s no app opens is named, with no "Try again"',
+    async (_language, format, button) => {
+      mockOpen.mockRejectedValueOnce(
+        Object.assign(new Error('No app'), { code: 'ENOAPP' }),
+      );
+      renderSection();
+
+      fireEvent.press(await screen.findByLabelText(button));
+
+      const box = await screen.findByTestId('statement-failed');
+      expect(
+        within(box).getByText(`No app on this phone opens ${format} files`),
+      ).toBeTruthy();
+      expect(within(box).queryByText('Try again.')).toBeNull();
+    },
+  );
+
+  it('names a missing app in Greek too', () => {
+    expect(
+      i18n.t('translations:statements_no_app', { lng: 'el', format: 'CSV' }),
+    ).toBe('Καμία εφαρμογή στο τηλέφωνο δεν ανοίγει αρχεία CSV');
   });
 
   it('a download that works shows no failure line', async () => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Linking, Platform } from 'react-native';
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -11,6 +12,7 @@ import {
 import { StackActions } from '@react-navigation/native';
 import { Permissions } from './Permissions';
 import * as permissionsUtil from '@app/utilities/permissions';
+import * as ringCheck from '@app/services/ringCheck';
 import { MainScreens } from '@app/navigation/main/types';
 import i18n from '@app/localization/i18n';
 
@@ -120,27 +122,77 @@ describe('Permissions screen (spec 0039, AC-15, decision 17.22, Clause 4)', () =
     });
   });
 
-  it('on Android "never_ask_again" (blocked) Allow opens settings via Linking.openSettings (AC-15)', async () => {
-    jest.spyOn(permissionsUtil, 'isLocationGranted').mockResolvedValue(false);
-    jest
-      .spyOn(permissionsUtil, 'isNotificationsGranted')
-      .mockResolvedValue(false);
+  // Row 381: after "don't ask again" the card says how, and the settings open only on a tap.
+  describe('a permission Android asks no more about (row 381)', () => {
+    const LOCATION = "Allow location in the phone's settings.";
+    const NOTIFICATIONS = "Allow notifications in the phone's settings.";
+    const ASKS = {
+      location: () => jest.spyOn(permissionsUtil, 'requestAndroidLocation'),
+      notifications: () => jest.spyOn(permissionsUtil, 'requestNotifications'),
+    };
 
-    Platform.OS = 'android';
-    jest
-      .spyOn(permissionsUtil, 'requestAndroidLocation')
-      .mockResolvedValue('blocked');
+    const draw = async () => {
+      Platform.OS = 'android';
+      jest.spyOn(permissionsUtil, 'isLocationGranted').mockResolvedValue(false);
+      jest
+        .spyOn(permissionsUtil, 'isNotificationsGranted')
+        .mockResolvedValue(false);
+      render(<Permissions navigation={mockNavigation} route={{} as any} />);
+      await screen.findByText(i18n.t('translations:continue'));
+    };
+    const block = (id: 'location' | 'notifications') =>
+      within(screen.getByTestId(`permission-${id}`));
 
-    render(<Permissions navigation={mockNavigation} route={{} as any} />);
+    it.each([
+      ['location', LOCATION],
+      ['notifications', NOTIFICATIONS],
+    ] as const)(
+      '%s blocked: says how, and opens the settings only on a tap',
+      async (id, sentence) => {
+        const openFix = jest.spyOn(ringCheck, 'openFixFor').mockResolvedValue();
+        const asked = ASKS[id]().mockResolvedValue('blocked');
+        await draw();
 
-    const allowButtons = await screen.findAllByText(
-      i18n.t('translations:allow'),
+        fireEvent.press(block(id).getByText('Allow'));
+
+        expect(await block(id).findByText(sentence)).toBeTruthy();
+        expect(block(id).queryByText('Allow')).toBeNull();
+        expect(openSettingsSpy).not.toHaveBeenCalled();
+        expect(openFix).not.toHaveBeenCalled();
+
+        fireEvent.press(block(id).getByText('Open settings'));
+
+        if (id === 'location') {
+          expect(openSettingsSpy).toHaveBeenCalledTimes(1);
+        } else {
+          expect(openFix).toHaveBeenCalledWith('notifications_off');
+        }
+        expect(asked).toHaveBeenCalledTimes(1);
+      },
     );
-    fireEvent.press(allowButtons[0]);
 
-    await waitFor(() => {
-      expect(openSettingsSpy).toHaveBeenCalledTimes(1);
-    });
+    it.each([
+      ['location', LOCATION],
+      ['notifications', NOTIFICATIONS],
+    ] as const)(
+      '%s refused in the ordinary way can be asked again',
+      async (id, sentence) => {
+        const asked = ASKS[id]().mockResolvedValue('denied');
+        await draw();
+
+        await act(async () => {
+          fireEvent.press(block(id).getByText('Allow'));
+        });
+        await act(async () => {
+          fireEvent.press(block(id).getByText('Allow'));
+        });
+
+        expect(asked).toHaveBeenCalledTimes(2);
+        expect(block(id).queryByText(sentence)).toBeNull();
+        expect(block(id).queryByText('Open settings')).toBeNull();
+        expect(openSettingsSpy).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('precise location sentence under location card (decision 17.22, Clause 4)', () => {
@@ -254,7 +306,7 @@ describe('Permissions screen (spec 0039, AC-15, decision 17.22, Clause 4)', () =
         .mockResolvedValue('denied');
       const askNotifications = jest
         .spyOn(permissionsUtil, 'requestNotifications')
-        .mockResolvedValue(false);
+        .mockResolvedValue('denied');
       await draw(false, false);
 
       fireEvent.press(screen.getByLabelText('Allow, Location'));

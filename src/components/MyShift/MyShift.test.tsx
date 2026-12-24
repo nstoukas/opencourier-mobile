@@ -6,7 +6,8 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import type { MyShiftBooking } from '@app/services/shifts/shiftsApi';
 import { MyShift, shiftName } from './MyShift';
 
@@ -157,6 +158,32 @@ describe('MyShift', () => {
       expect(screen.queryByRole('button')).toBeNull();
       expect(screen.getByText('Booked')).toBeTruthy();
       expect(screen.queryByText(/You can drop it until|Offered as/)).toBeNull();
+    });
+  });
+  // Row 379: the shift is often tomorrow's, so the deadline always names its day. 05:00 UTC is 07:00 in Athens.
+  describe('the deadline names its day (row 379)', () => {
+    afterEach(async () => {
+      jest.useRealTimers();
+      await i18n.changeLanguage('en');
+    });
+
+    it.each([
+      ['en', '2026-11-06T01:00:00.000Z', /until 07:00 today\./],
+      ['en', '2026-11-05T10:00:00.000Z', /until 07:00 tomorrow\./],
+      ['en', '2026-11-02T10:00:00.000Z', /until 07:00 on 6 November\./],
+      ['el', '2026-11-06T01:00:00.000Z', /τις 07:00 σήμερα\./],
+      ['el', '2026-11-05T10:00:00.000Z', /τις 07:00 αύριο\./],
+      ['el', '2026-11-02T10:00:00.000Z', /τις 07:00 στις 6 Νοεμβρίου\./],
+    ])('in %s, read at %s', async (language, readAt, words) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(readAt));
+      await i18n.changeLanguage(language);
+      setAppLocale(language as 'en' | 'el');
+
+      show({ now: Date.parse(readAt) });
+
+      expect(screen.getByText(words)).toBeTruthy();
+      setAppLocale('en');
     });
   });
 });

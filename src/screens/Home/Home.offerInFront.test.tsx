@@ -267,4 +267,38 @@ describe('Home keeps the offer being read in front (row 372)', () => {
 
     expect(front(screen)).toEqual(['Burger House']);
   });
+  // A stack: two orders of one offer group share a card, and the second may arrive a moment after the first.
+  const paired = (offered: Order): Order =>
+    ({ ...offered, offerGroupId: 'g1' } as Order);
+
+  it.each([
+    ['first', [burger, roma]],
+    ['last', [roma, burger]],
+  ])(
+    'the offer in front stays when its stack partner arrives, listed %s',
+    async (_where, [one, two]) => {
+      mockServerOffers = [sushi, paired(roma)];
+      const screen = await open();
+      fireEvent.press(screen.getByTestId('home-card-next'));
+      expect(front(screen)).toEqual(['Pizza Roma']);
+
+      await offersAre([sushi, paired(one!), paired(two!)]);
+
+      // A pair's card shows both pays, not the restaurants' names.
+      expect(screen.getByText(/5\.10/)).toBeTruthy();
+      expect(screen.queryByText(/7\.30/)).toBeNull();
+      expect(pager(screen)).toBe('2 of 2');
+
+      // And it stays through the next change too.
+      await offersAre([
+        order('d', 'Another', 940),
+        sushi,
+        paired(one!),
+        paired(two!),
+      ]);
+      expect(screen.getByText(/5\.10/)).toBeTruthy();
+      expect(screen.queryByText(/9\.40/)).toBeNull();
+      expect(pager(screen)).toBe('3 of 3');
+    },
+  );
 });

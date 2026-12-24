@@ -174,7 +174,7 @@ export default {
     'Your phone is on vibrate only. Offers will not ring.',
   ring_problem_do_not_disturb: 'Do Not Disturb is on. Offers may not ring.',
   ring_problem_battery_optimised:
-    'Battery saving can hold back offers while the screen is off. In the settings, under "Battery", choose "Unrestricted" or "Not optimised".',
+    'Battery saving can hold back offers while the screen is off. In the app\'s settings, open the battery and choose "Unrestricted" or "Not optimised".',
   log_out: 'Log out',
   delivered: 'Delivered',
   canceled: 'Canceled',

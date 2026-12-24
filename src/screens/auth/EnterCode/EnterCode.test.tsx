@@ -435,4 +435,87 @@ describe('EnterCode screen (specs 0039, AC-6, AC-10, AC-11; 0093, AC-9, AC-12)',
       },
     );
   });
+  // Row 382: a try that got no answer may have changed the password, and then the code is spent.
+  describe('a reset whose answer was lost (row 382)', () => {
+    const MAYBE = 'Your new password may already be set';
+    const lost = () => new Error('Network Error');
+    const tries = (...errors: Error[]) => {
+      const spy = jest.spyOn(services.userService, 'resetPassword');
+      errors.forEach(error => spy.mockRejectedValueOnce(error));
+      return spy;
+    };
+    const press = async (spy: jest.SpyInstance, times: number) => {
+      fireEvent.press(submitButton()!);
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(times));
+      await act(async () => {
+        jest.advanceTimersByTime(10);
+      });
+    };
+
+    it('a lost try, then a 400 for the same code: says it may be set, not a wrong code', async () => {
+      const spy = tries(lost(), refused(400));
+      renderScreen();
+      fill();
+
+      await press(spy, 1);
+      expect(screen.queryByText(MAYBE)).toBeNull();
+      await press(spy, 2);
+
+      expect(screen.getByText(MAYBE)).toBeTruthy();
+      expect(
+        screen.getByText('Try logging in with it, or ask for a new code.'),
+      ).toBeTruthy();
+      expect(box()).toBeNull();
+    });
+
+    it('a 400 with no lost try is still the wrong code', async () => {
+      const spy = tries(refused(400));
+      renderScreen();
+      fill();
+
+      await press(spy, 1);
+
+      expect(box()).toBeTruthy();
+      expect(screen.queryByText(MAYBE)).toBeNull();
+    });
+
+    it('a 400 for another code than the lost one is still the wrong code', async () => {
+      const spy = tries(lost(), refused(400));
+      renderScreen();
+      fill();
+      await press(spy, 1);
+
+      fireEvent.changeText(code(), '654321');
+      await press(spy, 2);
+
+      expect(box()).toBeTruthy();
+      expect(screen.queryByText(MAYBE)).toBeNull();
+    });
+
+    it('asking for a new code clears it', async () => {
+      const spy = tries(lost(), refused(400));
+      jest
+        .spyOn(services.userService, 'forgotPassword')
+        .mockResolvedValue(undefined);
+      renderScreen();
+      fill();
+      await press(spy, 1);
+      await press(spy, 2);
+      expect(screen.getByText(MAYBE)).toBeTruthy();
+
+      waitOutCountdown();
+      fireEvent.press(screen.getByText(i18n.t('translations:send_new_code')));
+
+      await waitFor(() =>
+        expect(screen.getByText('A new code is on its way.')).toBeTruthy(),
+      );
+      expect(screen.queryByText(MAYBE)).toBeNull();
+    });
+
+    it('has its words in Greek', () => {
+      expect(i18n.t('translations:reset_maybe_title', { lng: 'el' })).toBe(
+        'Ο νέος κωδικός πρόσβασης ίσως έχει ήδη οριστεί',
+      );
+    });
+  });
 });

@@ -195,8 +195,8 @@ describe('AC-5, AC-6, AC-7: Button component', () => {
       );
       const touchable = view.UNSAFE_getByType(TouchableOpacity);
       expect(touchable.props.accessibilityRole).toBe('button');
-      // No name of its own: the title is what is read.
-      expect(touchable.props.accessibilityLabel).toBeUndefined();
+      // No name of its own: the title is its label (row 383: a button always has one).
+      expect(touchable.props.accessibilityLabel).toBe('Send it');
       expect(view.getByRole('button', { name: 'Send it' })).toBeTruthy();
       expect(view.getAllByRole('button')).toHaveLength(1);
     });

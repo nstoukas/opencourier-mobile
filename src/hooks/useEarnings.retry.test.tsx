@@ -19,7 +19,7 @@ describe('useEarningsMonths asks again after a failed read (row 370)', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+      defaultOptions: { queries: { retry: 3, gcTime: Infinity } },
     });
   });
 
@@ -47,39 +47,44 @@ describe('useEarningsMonths asks again after a failed read (row 370)', () => {
       },
     );
 
-  it('asks again 30 s after a failure, and stops once it is read', async () => {
-    mockGetMonth
-      .mockRejectedValueOnce(new Error('Network Error'))
-      .mockRejectedValueOnce(new Error('Network Error'))
-      .mockResolvedValue({ month: '2026-12' });
+  it('tries once more, then comes back every 30 s, and stops once it is read', async () => {
+    mockGetMonth.mockRejectedValue(new Error('Network Error'));
     const view = show(true);
     await pass(10);
+    expect(mockGetMonth).toHaveBeenCalledTimes(1);
+
+    // The one more try, about a second later, and no third.
+    await pass(1_500);
+    expect(mockGetMonth).toHaveBeenCalledTimes(2);
+    expect(view.result.current).toBe('error');
+    await pass(28_000);
+    expect(mockGetMonth).toHaveBeenCalledTimes(2);
+
+    await pass(3_000);
+    expect(mockGetMonth).toHaveBeenCalledTimes(4);
     expect(view.result.current).toBe('error');
 
-    await pass(29_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(1);
-    await pass(2_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(2);
+    mockGetMonth.mockResolvedValue({ month: '2026-12' });
     await pass(31_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(3);
     expect(view.result.current).toBe('success');
+    expect(mockGetMonth).toHaveBeenCalledTimes(5);
 
     await pass(120_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(3);
+    expect(mockGetMonth).toHaveBeenCalledTimes(5);
   });
 
   it('does not ask again while Earnings is behind another screen, and does once it is back', async () => {
     mockGetMonth.mockRejectedValue(new Error('Network Error'));
     const view = show(false);
     await pass(120_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(1);
+    expect(mockGetMonth).toHaveBeenCalledTimes(2);
 
     view.rerender(true);
-    await pass(31_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(2);
+    await pass(31_500);
+    expect(mockGetMonth).toHaveBeenCalledTimes(4);
 
     view.rerender(false);
     await pass(120_000);
-    expect(mockGetMonth).toHaveBeenCalledTimes(2);
+    expect(mockGetMonth).toHaveBeenCalledTimes(4);
   });
 });

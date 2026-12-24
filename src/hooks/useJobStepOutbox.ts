@@ -126,12 +126,16 @@ export const useJobStepOutbox = (
       }
       // Asked directly, not through the query cache: a refetch of that list would cancel this read and skip the check.
       // `Promise.race` answers with whichever ends first, so a weak signal never holds a tapped step for long.
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const jobs = await Promise.race([
         services.orderService.getInProgressOrders(),
-        new Promise<never>((_resolve, reject) =>
-          setTimeout(() => reject(new Error('timed out')), LIST_WAIT_MS),
-        ),
-      ]);
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('timed out')),
+            LIST_WAIT_MS,
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
       // The list of whoever is logged in: another rider's says nothing about this one's jobs.
       if (riderNow.current !== courierId) {
         return;

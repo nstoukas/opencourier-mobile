@@ -61,7 +61,8 @@ export const EnterCode = ({ navigation, route }: Props) => {
   const reset = useMutation({
     mutationFn: services.userService.resetPassword,
     onError: (error, sent) => {
-      if (statusOf(error) === undefined) {
+      // 502 and 504 come from a proxy in front of the server: the server's own answer was lost too.
+      if ([undefined, 502, 504].includes(statusOf(error))) {
         setLostCode(sent.code);
       }
     },

@@ -52,7 +52,14 @@ describe('useJobStepOutbox and jobs the rider no longer has (row 370)', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
-    mockGetInProgress.mockResolvedValue([{ id: 'held' }]);
+    // Answers ten times and then fails, so a send that keeps asking by itself stops instead of filling the memory.
+    let asked = 0;
+    mockGetInProgress.mockImplementation(() => {
+      asked += 1;
+      return asked <= 10
+        ? Promise.resolve([{ id: 'held' }])
+        : Promise.reject(new Error('asked too often'));
+    });
     mockSendJobStep.mockResolvedValue({
       kind: 'delivery',
       status: OrderStatus.dropped_off,
@@ -113,6 +120,18 @@ describe('useJobStepOutbox and jobs the rider no longer has (row 370)', () => {
     await start();
 
     expect(sent()).toEqual([]);
+  });
+
+  // A detected arrival that stays in the outbox (no answer to its send) must not set off the next check by itself.
+  it('asks for the list once for each reason to send, not over and over', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockSendJobStep.mockResolvedValue({ kind: 'none' });
+    await addJobSteps([step('held', { detected: true })]);
+
+    await start();
+
+    // Two reasons at the start: a step waits, and the live connection is up.
+    expect(mockGetInProgress.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
   it('always sends a tapped step, also for a gone job', async () => {
@@ -190,4 +209,91 @@ describe('useJobStepOutbox and jobs the rider no longer has (row 370)', () => {
     expect(sent()).toEqual([]);
     expect(getOutboxItems().map(item => item.deliveryId)).toEqual(['theirs']);
   });
+  // Review fixes: the list is asked directly and briefly.
+  it('still checks when the job list query is cancelled and read again meanwhile', async () => {
+    let answer!: (jobs: unknown[]) => void;
+    mockGetInProgress.mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    await addJobSteps([step('gone', { detected: true })]);
+    await start();
+
+    await act(async () => {
+      queryClient.cancelQueries({ queryKey: ['inProgressOrders'] });
+      queryClient.invalidateQueries({ queryKey: ['inProgressOrders'] });
+    });
+    await settle();
+    expect(sent()).toEqual([]);
+    await act(async () => answer([{ id: 'held' }]));
+    await settle();
+
+    expect(sent()).toEqual([]);
+    expect(getOutboxItems()).toEqual([]);
+  });
+
+  it('waits at most 3 s for the list, then sends without it', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockGetInProgress.mockReturnValue(new Promise(() => {}));
+    await addJobSteps([step('gone', { detected: true }), step('held')]);
+    await start();
+
+    await act(async () => {
+      jest.advanceTimersByTime(2_999);
+    });
+    await settle();
+    expect(sent()).toEqual([]);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    await settle();
+    expect(sent()).toEqual([
+      'gone arrived_at_pickup',
+      'held arrived_at_pickup',
+    ]);
+    jest.useRealTimers();
+  });
+
+  it('sends nothing when another rider logged in while the list was slow', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockGetInProgress.mockReturnValue(new Promise(() => {}));
+    await addJobSteps([step('mine', { detected: true })]);
+    const view = await start();
+
+    view.rerender('courier-2');
+    await act(async () => {
+      jest.advanceTimersByTime(3_000);
+    });
+    await settle();
+
+    expect(sent()).toEqual([]);
+    expect(getOutboxItems().map(item => item.deliveryId)).toEqual(['mine']);
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['a gone job was dropped', 'gone', true],
+    ['nothing was dropped', 'held', false],
+  ])(
+    'reads the job list again on the screen when %s: %s',
+    async (_when, deliveryId, refreshed) => {
+      // No answer to the send, so only the drop can ask for the list again.
+      mockSendJobStep.mockResolvedValue({ kind: 'none' });
+      const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+      await addJobSteps([step(deliveryId, { detected: true })]);
+
+      await start();
+
+      expect(invalidate.mock.calls.length > 0).toBe(refreshed);
+      if (refreshed) {
+        expect(invalidate).toHaveBeenCalledWith({
+          queryKey: ['inProgressOrders'],
+        });
+      }
+    },
+  );
 });

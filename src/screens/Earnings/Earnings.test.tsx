@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React from 'react';
-import { RefreshControl, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import {
   render,
   screen,
@@ -1429,5 +1429,17 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
     } finally {
       mockInFront = true;
     }
+  });
+  it('row 378: a day tapped in the week opens at the top of the page', () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype as any, 'scrollTo');
+    render(<Earnings {...defaultProps} />);
+    fireEvent.press(screen.getByTestId('earnings-mode-week'));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('earnings-day-2026-11-20'));
+
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    scrollTo.mockRestore();
   });
 });

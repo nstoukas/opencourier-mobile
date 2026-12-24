@@ -8,7 +8,12 @@ import {
   screen,
 } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
-import { LicencesScreen, licenceNameAndVersion } from './Licences';
+import * as dialogs from '@app/services/dialog';
+import {
+  LicencesScreen,
+  licenceNameAndVersion,
+  licencePageUrl,
+} from './Licences';
 
 // Row 237 (item 6 & item 2): licence keys split at the last "@", preserving scoped "@" and digits
 // inside package names.
@@ -66,8 +71,9 @@ describe('Licences (row 237, items 6 and 2)', () => {
       expect(screen.getByText(/^7\.9\.0 · .+/)).toBeTruthy();
     });
 
-    it("opens the project's page when a row is tapped", async () => {
-      jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    // Row 380: Android answers no to canOpenURL for every web page.
+    it("opens the project's page on a tap, without asking canOpenURL", async () => {
+      const can = jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
       render(<LicencesScreen navigation={mockNavigation} route={{} as any} />);
 
@@ -76,6 +82,33 @@ describe('Licences (row 237, items 6 and 2)', () => {
       });
 
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https?:/));
+      expect(can).not.toHaveBeenCalled();
+    });
+
+    it('turns a "github:" short form into an https address', () => {
+      expect(licencePageUrl('github:owner/name')).toBe(
+        'https://github.com/owner/name',
+      );
+      expect(licencePageUrl('https://example.org/x')).toBe(
+        'https://example.org/x',
+      );
+    });
+
+    it('shows the address when the page does not open', async () => {
+      const open = jest
+        .spyOn(Linking, 'openURL')
+        .mockRejectedValue(new Error('No browser'));
+      const dialog = jest.spyOn(dialogs, 'showDialog');
+      render(<LicencesScreen navigation={mockNavigation} route={{} as any} />);
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('@notifee/react-native'));
+      });
+
+      expect(dialog).toHaveBeenCalledWith({
+        title: 'The page did not open',
+        body: open.mock.calls[0][0],
+      });
     });
   });
 });

@@ -268,6 +268,31 @@ describe('cancelledJobs service (spec 0015, AC-7, AC-8, AC-12, decisions 32.9, 3
       },
     );
 
+    it.each([
+      [350, 0, 'You are paid €3.50 for the trip.'],
+      [350, 120, 'You are paid €4.70 for the trip and the wait.'],
+      [0, 120, 'You are paid €1.20 for the wait.'],
+      [0, 0, 'You are paid €0.00 for this job.'],
+    ])(
+      'names only what paid: trip %s, wait %s',
+      (payAmount, splitWaitPayAmount, line) => {
+        expect(
+          cancelledPayText({ ...job, payAmount, splitWaitPayAmount }),
+        ).toBe(line);
+      },
+    );
+
+    it('says the wait alone in Greek', async () => {
+      await i18next.changeLanguage('el');
+      try {
+        expect(
+          cancelledPayText({ ...job, payAmount: 0, splitWaitPayAmount: 120 }),
+        ).toMatch(/^Πληρώνεστε .*1\.20.* για την αναμονή\.$/);
+      } finally {
+        await i18next.changeLanguage('en');
+      }
+    });
+
     it('an ordinary cancel is unchanged, also with the new fields', () => {
       expect(
         cancelledPayText({ ...job, leftSplit: false, splitWaitPayAmount: 0 }),
