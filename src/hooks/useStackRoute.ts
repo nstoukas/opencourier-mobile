@@ -3,9 +3,8 @@ import { AppState } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { StackRoute } from '@app/types/route';
-
-const EVERY_MINUTE = 60 * 1000;
+import { RoutePoint, StackRoute } from '@app/types/route';
+import { routeRefetchMs } from '@app/utilities/routeLegs';
 
 type Options = {
   // The order of the stack the card shows, or nothing when the card shows no
@@ -20,19 +19,23 @@ type Options = {
   waitingToSend: boolean;
   // Home is the screen in front.
   inFront: boolean;
+  // The phone's own newest position, or null: off the drawn road the route is asked for sooner (row 373).
+  ownPosition: RoutePoint | null;
 };
 
 // Spec 0048 (AC-10): the route of a stack, two orders offered or carried
 // together, with its numbered stops, from the co-op's backend. The same rules
 // as useDeliveryRoute (spec 0018): asked again when a server status changes
-// and every minute while a stacked job is shown and the app is in use; a
-// failed refetch keeps the last line.
+// and, while a stacked job is shown and the app is in use, every minute, or
+// every 15 s while the rider is off the drawn road; a failed refetch keeps the
+// last line.
 export const useStackRoute = ({
   deliveryId,
   serverStatuses,
   isJob,
   waitingToSend,
   inFront,
+  ownPosition,
 }: Options) => {
   const [appActive, setAppActive] = useState(
     AppState.currentState === 'active',
@@ -51,7 +54,11 @@ export const useStackRoute = ({
       deliveryId !== undefined &&
       serverStatuses !== undefined &&
       !waitingToSend,
-    refetchInterval: isJob && inFront && appActive ? EVERY_MINUTE : false,
+    // A function here is worked out again by TanStack Query on every render and every answer.
+    refetchInterval:
+      isJob && inFront && appActive
+        ? query => routeRefetchMs(query.state.data?.legs, ownPosition)
+        : false,
     staleTime: isJob ? 0 : Infinity,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === deliveryId ? previous : undefined,

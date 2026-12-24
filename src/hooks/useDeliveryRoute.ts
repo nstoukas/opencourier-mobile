@@ -4,9 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { OrderStatus } from '@app/types/enums';
-import { RouteLeg } from '@app/types/route';
-
-const EVERY_MINUTE = 60 * 1000;
+import { RouteLeg, RoutePoint } from '@app/types/route';
+import { routeRefetchMs } from '@app/utilities/routeLegs';
 
 type Options = {
   // The delivery shown in the card, or nothing.
@@ -20,19 +19,23 @@ type Options = {
   waitingToSend: boolean;
   // Home is the screen in front.
   inFront: boolean;
+  // The phone's own newest position, or null: off the drawn road the route is asked for sooner (row 373).
+  ownPosition: RoutePoint | null;
 };
 
 // Spec 0018 (AC-6): the road route of the offer or job in the home card, from
 // the co-op's backend. Fetched again when the server's status changes (it is
-// part of the key) and every minute while a job is shown and the app is in
-// use. A failed refetch keeps the last line, and the same delivery's last line
-// stays while its next status's route loads (never another delivery's line).
+// part of the key) and, while a job is shown and the app is in use, every
+// minute, or every 15 s while the rider is off the drawn road. A failed refetch
+// keeps the last line, and the same delivery's last line stays while its next
+// status's route loads (never another delivery's line).
 export const useDeliveryRoute = ({
   deliveryId,
   serverStatus,
   isJob,
   waitingToSend,
   inFront,
+  ownPosition,
 }: Options) => {
   const [appActive, setAppActive] = useState(
     AppState.currentState === 'active',
@@ -55,7 +58,11 @@ export const useDeliveryRoute = ({
       serverStatus !== undefined &&
       !waitingToSend &&
       serverStatus !== OrderStatus.dropped_off,
-    refetchInterval: isJob && inFront && appActive ? EVERY_MINUTE : false,
+    // A function here is worked out again by TanStack Query on every render and every answer.
+    refetchInterval:
+      isJob && inFront && appActive
+        ? query => routeRefetchMs(query.state.data, ownPosition)
+        : false,
     // An offer's route does not change while it is shown.
     staleTime: isJob ? 0 : Infinity,
     placeholderData: (previous, previousQuery) =>

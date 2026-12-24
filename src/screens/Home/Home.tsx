@@ -382,6 +382,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     isJob: shown?.kind === 'job',
     waitingToSend: !!shown?.order.waitingToSend,
     inFront: isFocused,
+    ownPosition,
   });
   const stackRoute = useStackRoute({
     deliveryId: shownStack ? shown?.order.id : undefined,
@@ -390,6 +391,7 @@ export const HomeScreen = ({ navigation }: Props) => {
     waitingToSend:
       !!shown?.order.waitingToSend || !!shown?.partner?.waitingToSend,
     inFront: isFocused,
+    ownPosition,
   });
   const shownRoute = shownStack ? stackRoute : route;
   const allLegs = (shownStack ? stackRoute.data?.legs : route.data) ?? [];
