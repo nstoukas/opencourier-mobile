@@ -773,6 +773,8 @@ const translations: typeof en = {
   earnings_waiting: 'Αναμονή',
   earnings_paid_on: 'Ημερομηνία πληρωμής',
   hand_back_button: 'Επιστροφή · {{seconds}} δευτ.',
+  // Row 362: two orders carried together. {{name}} is the street the order goes to, or its code.
+  hand_back_button_named: 'Επιστροφή · {{name}} · {{seconds}} δευτ.',
   hand_back_confirm_title: 'Να επιστρέψετε αυτή την παραγγελία;',
   hand_back_confirm_body: 'Θα πάει σε άλλον διανομέα. Χωρίς κόστος για εσάς.',
   hand_back_confirm: 'Επιστροφή',
@@ -910,6 +912,9 @@ const translations: typeof en = {
   split_leave_title: 'Να αφήσετε αυτή την παραγγελία;',
   split_leave_body:
     'Ο συντονισμός δεν απάντησε εγκαίρως. Η παραγγελία επιστρέφει στο κατάστημα για να σταλεί ξανά με τα σωστά κουτιά. Πληρώνεστε για τη διαδρομή και την αναμονή.',
+  // Row 363: the same, unless the wait is known to be paid.
+  split_leave_body_trip_only:
+    'Ο συντονισμός δεν απάντησε εγκαίρως. Η παραγγελία επιστρέφει στο κατάστημα για να σταλεί ξανά με τα σωστά κουτιά. Πληρώνεστε για τη διαδρομή.',
   split_leave_confirm: 'Αποχώρηση',
   split_leave_keep: 'Συνέχεια αναμονής',
   split_leave_failed_title: 'Δεν έγινε αποχώρηση',
@@ -1356,6 +1361,10 @@ const translations: typeof en = {
   removal_note_needed: 'Ο συντονισμός χρειάζεται σημείωση για αυτόν τον λόγο.',
   removal_reasons_failed_line: 'Δοκιμάστε ξανά ή καλέστε τον συντονισμό.',
   split_question: 'Πόσα κουτιά χρειάζεται;',
+  // Row 363: while waiting is not paid, and when the phone does not know.
+  split_unpaid_wait:
+    'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Η αναμονή δεν πληρώνεται τώρα.',
+  split_other_riders: 'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα.',
   split_paid_wait:
     'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Πληρώνεστε όσο περιμένετε την απάντηση.',
   review_question: 'Τι θέλετε να εξεταστεί ξανά;',

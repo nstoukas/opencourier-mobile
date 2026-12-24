@@ -165,6 +165,36 @@ describe('useHandBack & useHandBackCountdown (spec 0020, AC-9)', () => {
       expect(handBackSpy).not.toHaveBeenCalled();
     });
 
+    // Row 362: with two orders carried together the question says which one it is about.
+    it('with a name, the question carries it and only that order is sent', async () => {
+      const wrapper = createWrapper();
+      queryClient.setQueryData<Order[]>(
+        [QueryKeys.inProgressOrders],
+        [{ id: 'del-other' } as Order, mockOrder],
+      );
+      const { result } = renderHook(() => useHandBack('courier-1'), {
+        wrapper,
+      });
+
+      act(() => {
+        result.current.handBack(mockOrder, 'Iasonos 50');
+      });
+      const [title, body, buttons] = alertSpy.mock.calls[0];
+      expect(title).toBe('Give this order back?');
+      expect(body).toBe(
+        'Iasonos 50\nIt goes to another rider. No cost to you.',
+      );
+      expect(handBackSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await buttons.find((b: any) => b.text === 'Give it back').onPress();
+      });
+      expect(handBackSpy.mock.calls).toEqual([[mockOrder.id]]);
+      expect(
+        queryClient.getQueryData<Order[]>([QueryKeys.inProgressOrders]),
+      ).toEqual([{ id: 'del-other' }]);
+    });
+
     it('on success: calls handBack, dropWaitingSteps, removes job from cache, invalidates queries', async () => {
       const wrapper = createWrapper();
       queryClient.setQueryData<Order[]>(

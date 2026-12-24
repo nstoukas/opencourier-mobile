@@ -746,6 +746,8 @@ export default {
   earnings_waiting: 'Waiting',
   earnings_paid_on: 'Paid on',
   hand_back_button: 'Hand back · {{seconds}} s',
+  // Row 362: two orders carried together. {{name}} is the street the order goes to, or its code.
+  hand_back_button_named: 'Hand back · {{name}} · {{seconds}} s',
   hand_back_confirm_title: 'Give this order back?',
   hand_back_confirm_body: 'It goes to another rider. No cost to you.',
   hand_back_confirm: 'Give it back',
@@ -877,6 +879,9 @@ export default {
   split_leave_title: 'Leave this order?',
   split_leave_body:
     'Dispatch did not answer in time. The order goes back to the restaurant to send again with the right boxes. You are paid for the trip and the wait.',
+  // Row 363: the same, unless the wait is known to be paid.
+  split_leave_body_trip_only:
+    'Dispatch did not answer in time. The order goes back to the restaurant to send again with the right boxes. You are paid for the trip.',
   split_leave_confirm: 'Leave',
   split_leave_keep: 'Keep waiting',
   split_leave_failed_title: 'Not left',
@@ -1298,6 +1303,10 @@ export default {
   removal_note_needed: 'Dispatch needs a note for this reason.',
   removal_reasons_failed_line: 'Try again, or call dispatch.',
   split_question: 'How many boxes does it need?',
+  // Row 363: while waiting is not paid, and when the phone does not know.
+  split_unpaid_wait:
+    'Each other box goes to another rider. The wait is not paid now.',
+  split_other_riders: 'Each other box goes to another rider.',
   split_paid_wait:
     'Each other box goes to another rider. You are paid while you wait for the answer.',
   review_question: 'What do you want looked at again?',

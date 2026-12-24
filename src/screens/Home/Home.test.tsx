@@ -34,6 +34,8 @@ import { RootScreen } from '@app/navigation/types';
 import * as dialogModule from '@app/services/dialog';
 import { RouteLeg, RouteLegKind, StackRoute } from '@app/types/route';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { client as api } from '@app/services/Client';
+import { useJobContact } from '@app/hooks/useJobContact';
 import { services } from '@app/services/service';
 import * as mapPreferences from '@app/services/mapPreferences';
 import * as ownPositionModule from '@app/services/ownPosition';
@@ -728,6 +730,57 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       });
     });
 
+    // Row 363: the real contact hook here, so the setting travels from the server's answer to the question.
+    it.each([
+      [true, 'You are paid for the trip and the wait.'],
+      [false, 'You are paid for the trip.'],
+    ])(
+      'leaving a split nobody answered: waitPayOn %s from config/contact reaches the question',
+      async (waitPayOn, ending) => {
+        const contactHook = jest.mocked(useJobContact);
+        const faked = contactHook.getMockImplementation()!;
+        contactHook.mockImplementation(
+          jest.requireActual('@app/hooks/useJobContact').useJobContact,
+        );
+        const get = jest.spyOn(api, 'get').mockImplementation((url: string) =>
+          url === 'config/contact'
+            ? Promise.resolve({
+                data: { result: { dispatchPhoneNumber: null, waitPayOn } },
+              })
+            : new Promise<never>(() => {}),
+        );
+        const ask = jest
+          .spyOn(dialogModule, 'showDialog')
+          .mockImplementation(() => {});
+        try {
+          const held = {
+            ...mockJob,
+            status: OrderStatus.courier_arrived_at_pickup_location,
+            splitRequest: { id: 'split-1', status: 'OPEN' },
+            splitCreatedAtOnPhone: Date.now() - 600_000,
+            splitLeaveFromOnPhone: Date.now() - 1000,
+          } as unknown as Order;
+          mockHomeOrders.dataSourceInProgress = [held];
+          mockHomeOrders.serverInProgress = [held];
+          const { getByText, unmount } = renderHome();
+          await act(async () => {
+            await jest.advanceTimersByTimeAsync(1);
+          });
+
+          fireEvent.press(getByText(i18n.t('translations:split_leave_button')));
+          expect(ask).toHaveBeenCalledTimes(1);
+          expect(ask.mock.calls[0][0].body).toMatch(
+            new RegExp(`right boxes\\. ${ending}$`),
+          );
+          unmount();
+        } finally {
+          ask.mockRestore();
+          get.mockRestore();
+          contactHook.mockImplementation(faked);
+        }
+      },
+    );
+
     // Row 138 and spec 0086: the actions sit behind one ⋯ button on the panel; the footer under it
     // takes the same job actions, for the timed buttons and the swipe.
     it('draws the ⋯ button for the shown job inside the job panel, and gives panel and footer the same actions', () => {
@@ -736,7 +789,11 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       const cell = UNSAFE_getByType(InProgressCell);
       const footer = UNSAFE_getByType(JobFooter);
       expect(footer.props.order.id).toBe(cell.props.order.id);
-      expect(Object.keys(footer.props).sort()).toEqual(
+      // The footer also hears of the other order of a pair (row 362); a single job has none.
+      const { partner, partnerHandingBack, ...shared } = footer.props;
+      expect(partner).toBeUndefined();
+      expect(partnerHandingBack).toBe(false);
+      expect(Object.keys(shared).sort()).toEqual(
         Object.keys(cell.props.jobActions).sort(),
       );
       expect(getByTestId('job-actions-button')).toBeTruthy();
@@ -1118,6 +1175,155 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(queryByTestId('stack-job')).toBeNull();
       expect(UNSAFE_getByType(InProgressCell)).toBeTruthy();
       unmount();
+    });
+
+    // Row 362: the real hand back hook, with only the dialog and the server faked.
+    describe('Hand back of each order (row 362)', () => {
+      const HAND_BACK = /^Hand back/;
+      let ask: jest.SpyInstance;
+      let server: jest.SpyInstance;
+      let answer: (value: any) => void;
+
+      const heldPair = (
+        a: Partial<Order> = {},
+        b: Partial<Order> = {},
+      ): Order[] => [
+        {
+          ...stackJobA,
+          dropoffName: 'Eleni Alpha',
+          dropoffLocation: { street: 'Iasonos', houseNumber: '50' },
+          handBackUntilOnPhone: Date.now() + 20_000,
+          ...a,
+        } as unknown as Order,
+        {
+          ...stackJobB,
+          dropoffName: 'Petros Beta',
+          dropoffLocation: { street: 'Dimitriados', houseNumber: '12' },
+          handBackUntilOnPhone: Date.now() + 45_000,
+          ...b,
+        } as unknown as Order,
+      ];
+      const hold = (jobs: Order[]) => {
+        mockHomeOrders.dataSourceNew = [];
+        mockHomeOrders.dataSourceInProgress = jobs;
+        mockHomeOrders.serverInProgress = jobs;
+        return renderHome();
+      };
+      const wordsOf = (view: ReturnType<typeof renderHome>) =>
+        view.queryAllByText(HAND_BACK).map(node => node.props.children);
+      const states = (view: ReturnType<typeof renderHome>) =>
+        view
+          .getAllByRole('button', { name: HAND_BACK })
+          .map(node => !!node.props.accessibilityState?.disabled);
+
+      beforeEach(() => {
+        ask = jest
+          .spyOn(dialogModule, 'showDialog')
+          .mockImplementation(() => {});
+        server = jest
+          .spyOn(services.orderService, 'handBack')
+          .mockImplementation(
+            () =>
+              new Promise(resolve => {
+                answer = resolve;
+              }) as any,
+          );
+      });
+      afterEach(() => {
+        ask.mockRestore();
+        server.mockRestore();
+      });
+
+      it.each([
+        ['Hand back · Dimitriados 12 · 45 s', 'Dimitriados 12', 'job-stack-2'],
+        ['Hand back · Iasonos 50 · 20 s', 'Iasonos 50', 'job-stack-1'],
+      ])(
+        'a pair: "%s" asks about that order, sends only its id, and neither can be pressed meanwhile',
+        async (label, name, id) => {
+          const view = hold(heldPair());
+          expect(wordsOf(view)).toEqual([
+            'Hand back · Iasonos 50 · 20 s',
+            'Hand back · Dimitriados 12 · 45 s',
+          ]);
+          expect(states(view)).toEqual([false, false]);
+
+          fireEvent.press(view.getByText(label));
+          expect(ask).toHaveBeenCalledTimes(1);
+          const question = ask.mock.calls[0][0];
+          expect(question.body).toBe(
+            `${name}\nIt goes to another rider. No cost to you.`,
+          );
+          expect(server).not.toHaveBeenCalled();
+
+          await act(async () => {
+            question.buttons[0].onPress();
+          });
+          expect(server.mock.calls).toEqual([[id]]);
+          expect(states(view)).toEqual([true, true]);
+
+          await act(async () => {
+            answer({ status: 'ASSIGNING_COURIER' });
+            await jest.advanceTimersByTimeAsync(1);
+          });
+          expect(states(view)).toEqual([false, false]);
+          expect(server).toHaveBeenCalledTimes(1);
+          view.unmount();
+        },
+      );
+
+      it('an order added after the first was picked up can be given back while the panel is about the first', () => {
+        // The first is on its way to its customer, whose stop comes before the added pickup.
+        const stops = [
+          { deliveryId: 'job-stack-1', stop: 'PICKUP' as const },
+          { deliveryId: 'job-stack-1', stop: 'DROPOFF' as const },
+          { deliveryId: 'job-stack-2', stop: 'PICKUP' as const },
+          { deliveryId: 'job-stack-2', stop: 'DROPOFF' as const },
+        ];
+        const view = hold(
+          heldPair(
+            {
+              status: OrderStatus.on_the_way,
+              handBackUntilOnPhone: null,
+              stackStops: stops,
+            },
+            { stackStops: stops },
+          ),
+        );
+
+        expect(view.UNSAFE_getByType(InProgressCell).props.order.id).toBe(
+          'job-stack-1',
+        );
+        expect(wordsOf(view)).toEqual(['Hand back · Dimitriados 12 · 45 s']);
+        fireEvent.press(view.getByText(HAND_BACK));
+        expect(ask.mock.calls[0][0].body).toContain('Dimitriados 12');
+        view.unmount();
+      });
+
+      it('two jobs that are not a pair: one plain button at a time, and a question with no name', async () => {
+        const view = hold(
+          heldPair({ stackStops: undefined }, { stackStops: undefined }),
+        );
+
+        expect(view.getByTestId('home-card-pager')).toBeTruthy();
+        expect(wordsOf(view)).toEqual(['Hand back · 20 s']);
+        fireEvent.press(view.getByTestId('home-card-next'));
+        expect(wordsOf(view)).toEqual(['Hand back · 45 s']);
+
+        fireEvent.press(view.getByText(HAND_BACK));
+        const question = ask.mock.calls[0][0];
+        expect(question.body).toBe('It goes to another rider. No cost to you.');
+        await act(async () => {
+          question.buttons[0].onPress();
+        });
+        expect(server.mock.calls).toEqual([['job-stack-2']]);
+        view.unmount();
+      });
+
+      it('a single job keeps its plain button', () => {
+        const view = hold([heldPair()[0]]);
+        expect(wordsOf(view)).toEqual(['Hand back · 20 s']);
+        view.unmount();
+      });
     });
   });
 

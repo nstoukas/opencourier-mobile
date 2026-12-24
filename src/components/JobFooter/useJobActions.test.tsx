@@ -338,6 +338,210 @@ describe('the job actions: the ⋯ rows and the timed buttons (row 138, spec 008
     });
   });
 
+  // Row 362: each order of two carried together has its own free window (spec 0048).
+  describe('Hand back with two orders carried together (row 362)', () => {
+    const NAME = 'Eleni Customer';
+    const place = (street: string | null, houseNumber: string | null = null) =>
+      ({ street, houseNumber } as unknown as Order['dropoffLocation']);
+    const first = (overrides: Partial<Order> = {}) =>
+      job({
+        id: 'delivery-one-aaa111',
+        dropoffName: NAME,
+        dropoffLocation: place('Iasonos', '50'),
+        handBackUntilOnPhone: NOW + 20_000,
+        ...overrides,
+      });
+    const second = (overrides: Partial<Order> = {}) =>
+      job({
+        id: 'delivery-two-bbb222',
+        dropoffName: NAME,
+        dropoffLocation: place('Dimitriados', '12/A'),
+        handBackUntilOnPhone: NOW + 45_000,
+        ...overrides,
+      });
+    const pair = (
+      order: Order,
+      partner: Order,
+      props: Partial<JobActionProps> = {},
+    ) => actionsFor(order, { partner, onHandBack: jest.fn(), ...props });
+    const labelsOf = (view: ReturnType<typeof actionsFor>) =>
+      view.result.current.timed.map(action => action.label);
+    const pass = (ms: number) =>
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+
+    // The name before the seconds: a label cut at its end loses the seconds, never the house number.
+    it('offers one for each, with the street and number it goes to, then its own seconds', () => {
+      expect(labelsOf(pair(first(), second()))).toEqual([
+        'Hand back · Iasonos 50 · 20 s',
+        'Hand back · Dimitriados 12/A · 45 s',
+      ]);
+    });
+
+    it('says the same in Greek', async () => {
+      await i18n.changeLanguage('el');
+      try {
+        expect(labelsOf(pair(first(), second()))).toEqual([
+          'Επιστροφή · Iasonos 50 · 20 δευτ.',
+          'Επιστροφή · Dimitriados 12/A · 45 δευτ.',
+        ]);
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('each button gives back its own order, with the name it carries', () => {
+      const onHandBack = jest.fn();
+      const [order, partner] = [first(), second()];
+      const { timed } = pair(order, partner, { onHandBack }).result.current;
+
+      timed[1].onPress();
+      expect(onHandBack.mock.calls).toEqual([[partner, 'Dimitriados 12/A']]);
+      timed[0].onPress();
+      expect(onHandBack.mock.calls[1]).toEqual([order, 'Iasonos 50']);
+      expect(onHandBack).toHaveBeenCalledTimes(2);
+    });
+
+    it('each counts down and goes by itself when its own window ends, the first one first', () => {
+      const view = pair(first(), second());
+      pass(19_000);
+      expect(labelsOf(view)).toEqual([
+        'Hand back · Iasonos 50 · 1 s',
+        'Hand back · Dimitriados 12/A · 26 s',
+      ]);
+      pass(1000);
+      expect(labelsOf(view)).toEqual(['Hand back · Dimitriados 12/A · 25 s']);
+      pass(1000);
+      expect(labelsOf(view)).toEqual(['Hand back · Dimitriados 12/A · 24 s']);
+      pass(24_000);
+      expect(labelsOf(view)).toEqual([]);
+    });
+
+    it('the other one can end first', () => {
+      const view = pair(first(), second({ handBackUntilOnPhone: NOW + 2000 }));
+      pass(2000);
+      expect(labelsOf(view)).toEqual(['Hand back · Iasonos 50 · 18 s']);
+    });
+
+    it.each([
+      ['its window is over', { handBackUntilOnPhone: NOW - 1 }],
+      ['it never had a window', { handBackUntilOnPhone: null }],
+      [
+        'its food is picked up',
+        { status: OrderStatus.on_the_way, handBackUntilOnPhone: null },
+      ],
+      [
+        'the rider is at its customer',
+        { status: OrderStatus.courier_arrived_at_dropoff_location },
+      ],
+    ])(
+      'the added order can still be given back when, for the first, %s',
+      (_, overrides) => {
+        const view = pair(first(overrides), second());
+        expect(labelsOf(view)).toEqual(['Hand back · Dimitriados 12/A · 45 s']);
+        pass(5000);
+        expect(labelsOf(view)).toEqual(['Hand back · Dimitriados 12/A · 40 s']);
+      },
+    );
+
+    it.each([
+      ['a step of it waits to be sent', { waitingToSend: true }],
+      [
+        'the rider is at its restaurant',
+        { status: OrderStatus.courier_arrived_at_pickup_location },
+      ],
+      ['its food is picked up', { status: OrderStatus.picked_up }],
+      ['its window is over', { handBackUntilOnPhone: NOW }],
+      ['it has no window', { handBackUntilOnPhone: null }],
+    ])('the partner has no button when %s', (_, overrides) => {
+      expect(labelsOf(pair(first(), second(overrides)))).toEqual([
+        'Hand back · Iasonos 50 · 20 s',
+      ]);
+    });
+
+    it('names by the code an order with no street, and the other still by its street', () => {
+      expect(
+        labelsOf(pair(first({ dropoffLocation: place(null) }), second())),
+      ).toEqual([
+        'Hand back · #aaa111 · 20 s',
+        'Hand back · Dimitriados 12/A · 45 s',
+      ]);
+      expect(
+        labelsOf(pair(first(), second({ dropoffLocation: undefined }))),
+      ).toEqual([
+        'Hand back · Iasonos 50 · 20 s',
+        'Hand back · #bbb222 · 45 s',
+      ]);
+    });
+
+    it('names both by their codes when they go to the same street and number', () => {
+      const onHandBack = jest.fn();
+      const partner = second({ dropoffLocation: place('Iasonos 50') });
+      const view = pair(first(), partner, { onHandBack });
+      expect(labelsOf(view)).toEqual([
+        'Hand back · #aaa111 · 20 s',
+        'Hand back · #bbb222 · 45 s',
+      ]);
+      actionOf(view, 'hand-back-partner').onPress();
+      expect(onHandBack).toHaveBeenCalledWith(partner, '#bbb222');
+    });
+
+    it('tells apart two doors of one street by the house number', () => {
+      const partner = second({ dropoffLocation: place('Iasonos', '52') });
+      expect(labelsOf(pair(first(), partner))).toEqual([
+        'Hand back · Iasonos 50 · 20 s',
+        'Hand back · Iasonos 52 · 45 s',
+      ]);
+    });
+
+    it.each([
+      ['first', { handingBack: true, partnerHandingBack: false }],
+      ['other', { handingBack: false, partnerHandingBack: true }],
+    ])('neither can be pressed while the %s is being sent', (_, sending) => {
+      const view = pair(first(), second(), sending);
+      expect(view.result.current.timed.map(a => a.disabled)).toEqual([
+        true,
+        true,
+      ]);
+    });
+
+    it('both can be pressed while nothing is being sent', () => {
+      const view = pair(first(), second(), {
+        handingBack: false,
+        partnerHandingBack: false,
+      });
+      expect(view.result.current.timed.map(a => !!a.disabled)).toEqual([
+        false,
+        false,
+      ]);
+    });
+
+    it('offers neither when the screen gave no handler', () => {
+      expect(
+        labelsOf(pair(first(), second(), { onHandBack: undefined })),
+      ).toEqual([]);
+    });
+
+    it('a single order keeps its plain button and its call with no name', () => {
+      const onHandBack = jest.fn();
+      const order = first();
+      const view = actionsFor(order, { onHandBack });
+      expect(labelsOf(view)).toEqual(['Hand back · 20 s']);
+      view.result.current.timed[0].onPress();
+      // The whole argument list: a trailing name would show here.
+      expect(onHandBack.mock.calls).toEqual([[order]]);
+    });
+
+    it('the ⋯ rows stay about the first order alone', () => {
+      const props = { onHandBack: jest.fn(), onRequestRemoval: jest.fn() };
+      const order = first({ handBackUntilOnPhone: null });
+      expect(keysOf(pair(order, second(), props))).toEqual(
+        keysOf(actionsFor(order, props)),
+      );
+    });
+  });
+
   describe('Leave a late order (spec 0033, AC-6): once the co-op’s limit has passed', () => {
     const atRestaurant = (overrides: Partial<Order> = {}) =>
       job({
