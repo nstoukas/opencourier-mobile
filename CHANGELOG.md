@@ -8,6 +8,10 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope rows 370, 371, 372, 374, 375 and 377 were built on the branch `feat/rider-app-second-round` on 24 December. When the connection returns, cancelled jobs, jobs taken away and Earnings are read again at once, and an arrival the app noticed is not sent for a job that is gone (steps the rider tapped always are). The Map's figure includes the paid trip back. A new offer never replaces the one being read. No weak GPS warning for a position asked for roughly. The SOS sign says when location is off. Leaving after an unanswered split has its own words (after its backend half).
+
+Scope rows 378 to 383 were built on the same branch on 24 December. A day in Earnings opens at its top. A shift's deadline names its day, and a new letter size reaches the buttons at once. A licence opens its page, the battery button opens this app's settings, and a statement no app can open says so. A blocked permission opens the settings only on a tap. A password reset whose answer was lost says the password may already be set. A button is no longer read as busy after a failed send.
+
 Scope row 368 (the rider hears when dispatch accepts an offer for them) was built on the branch `feat/dispatch-second-round` on 24 December, after its backend half. A notice with a sound says which order, and until what time it can be handed back, also with the app in the background. The notices of row 376 fall back to the same 6 character code as the job panel.
 
 Scope row 362 (each of two orders can be handed back) was built on the branch `fix/second-round-majors` on 24 December. Two orders carried together each have a Hand back button while their own free time is open, named by the street and number the order goes to. Before, only the order on the panel had one.
