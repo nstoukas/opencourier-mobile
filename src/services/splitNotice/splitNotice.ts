@@ -9,6 +9,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { notificationText } from '@app/utilities/notificationText';
 import { SplitBoxSize } from '@app/types/types';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0047 (cross check 12), row 11 review: dispatch answered a split request. The rider is told the way
 // a removal answer reaches them (spec 0035): the job list is read again (the card shows the answer) and a
@@ -113,6 +114,7 @@ export const showSplitDecision = async (
     // Android reads the body as HTML, and dispatch's sentence comes from outside the app (row 105).
     body: notificationText(splitNoticeText(decision, t)),
     android: {
+      smallIcon: SMALL_ICON,
       channelId: SPLIT_CHANNEL_ID,
       importance: AndroidImportance.HIGH,
       pressAction: { id: 'default' },

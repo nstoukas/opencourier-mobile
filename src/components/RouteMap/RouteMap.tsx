@@ -76,6 +76,30 @@ const ROUTE_NEXT_WIDTH = 4;
 // The two map buttons, one over the other, with the gap between them and above the panel.
 const MAP_BUTTONS_HEIGHT = 2 * control.xl + space['2'] + 2 * space['4'];
 
+type StopPin = { place: string; words: string; done: boolean; at: RouteStop };
+
+// Row 403: stops at one place (two orders from one restaurant) share one pin, or the second would hide the
+// first. It shows the numbers still to do ("1, 2"), and all of them, greyed, once every one is done.
+export const stopPins = (stops: RouteStop[]): StopPin[] => {
+  // Five decimals of a degree is about a metre. A `Map` keeps the places in the order they were added.
+  const byPlace = new Map<string, RouteStop[]>();
+  stops.forEach(stop => {
+    const place = `${stop.latitude.toFixed(5)},${stop.longitude.toFixed(5)}`;
+    byPlace.set(place, [...(byPlace.get(place) ?? []), stop]);
+  });
+  // `[...map]` turns the Map into a list of [key, value] pairs.
+  return [...byPlace].map(([place, here]) => {
+    const toDo = here.filter(stop => !stop.done);
+    const shown = toDo.length > 0 ? toDo : here;
+    return {
+      place,
+      words: shown.map(stop => stop.number).join(', '),
+      done: toDo.length === 0,
+      at: shown[0],
+    };
+  });
+};
+
 const ZOOMED_IN = { latitudeDelta: 0.02, longitudeDelta: 0.02 };
 
 // Spec 0018: the full screen map behind home. It draws the rider (from the
@@ -267,21 +291,23 @@ export const RouteMap = ({
               </Callout>
             </StillMarker>
           ))}
-        {stops.map(stop => (
+        {stopPins(stops).map(pin => (
           <StillMarker
-            key={`${stop.number}`}
-            // The pin shows its number and turns grey once done: either change redraws it.
-            lookKey={`${stop.number}-${stop.done ? 'done' : 'todo'}`}
-            coordinate={stop}
-            testID={`stack-stop-pin-${stop.number}`}
+            // New words make a new marker: "1, 2" is wider than "2", and Android would otherwise
+            // stretch the old picture.
+            key={`${pin.place}-${pin.words}`}
+            // The pin turns grey once done: that redraws it.
+            lookKey={`${pin.words}-${pin.done ? 'done' : 'todo'}`}
+            coordinate={pin.at}
+            testID={`stack-stop-pin-${pin.at.number}`}
             anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[styles.stopPin, stop.done && styles.stopPinDone]}>
+            <View style={[styles.stopPin, pin.done && styles.stopPinDone]}>
               <Text
                 style={[
                   styles.stopPinText,
-                  stop.done && styles.stopPinTextDone,
+                  pin.done && styles.stopPinTextDone,
                 ]}>
-                {stop.number}
+                {pin.words}
               </Text>
             </View>
           </StillMarker>
@@ -408,9 +434,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.md,
   },
-  // Spec 0048: a stack's numbered stop, the same size as a job pin.
+  // Spec 0048: a stack's numbered stop, the same size as a job pin, wider with two numbers in it.
   stopPin: {
-    width: control.lg,
+    minWidth: control.lg,
+    paddingHorizontal: space['2'],
     height: control.lg,
     borderRadius: radius.full,
     backgroundColor: color.primary,

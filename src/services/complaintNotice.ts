@@ -7,6 +7,7 @@ import { navigationRef } from '@app/navigation/navigationRef';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
 import { MESSAGES_CHANNEL_ID, ensureChannel } from './chat/chatNotice';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0052 (AC-4): a complaint about this rider needs their reply. The push carries only the complaint
 // id, never the words (nothing anyone wrote passes through Google); the phone draws a fixed line on
@@ -23,6 +24,7 @@ export async function showComplaintNotice(): Promise<void> {
     title: notificationText(i18next.t('translations:complaint_notice_title')),
     data: { type: COMPLAINT_NEEDS_REPLY_TYPE },
     android: {
+      smallIcon: SMALL_ICON,
       channelId: MESSAGES_CHANNEL_ID,
       pressAction: { id: 'default' },
     },

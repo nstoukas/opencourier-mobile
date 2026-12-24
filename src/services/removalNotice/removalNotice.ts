@@ -15,6 +15,7 @@ import {
   removalNoticeText,
   removalNoticeTitle,
 } from '@app/utilities/removalRequest';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0035 (AC-11): dispatch answered a removal request. The rider gets a notice on Home that stays
 // until tapped, and a system notification for when the app is not in front.
@@ -110,6 +111,7 @@ export const showRemovalDecision = async (
     // Android reads the body as HTML, and dispatch's sentence comes from outside the app (row 105).
     body: notificationText(removalNoticeText(decision, t)),
     android: {
+      smallIcon: SMALL_ICON,
       channelId: REMOVAL_CHANNEL_ID,
       importance: AndroidImportance.HIGH,
       pressAction: { id: 'default' },

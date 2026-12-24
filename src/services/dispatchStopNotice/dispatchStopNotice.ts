@@ -14,6 +14,7 @@ import {
 } from '@app/utilities/dispatchStopSentence';
 import { renderServerText, whenText } from '@app/localization/serverText';
 import { toAppLanguage } from '@app/localization/appLanguage';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Row 207 (spec 0014's follow up): the server tells every Online rider when dispatch stops for heat or a storm, and
 // again when it restarts, over the live connection and by push. The phone reads the stop again (so Home's banner
@@ -206,6 +207,7 @@ export const showDispatchStopNotice = async (
       title: text.title,
       body: text.body ? notificationText(text.body) : undefined,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: DISPATCH_STOP_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },

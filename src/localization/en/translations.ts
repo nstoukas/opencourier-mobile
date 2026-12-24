@@ -236,7 +236,7 @@ export default {
   online_service_channel: 'Online status',
   online_sign_hidden_title: 'Notifications are off',
   online_sign_hidden_body:
-    'While you are working, dispatch can see where you are, only to give out jobs, and no history is kept, except for an SOS. Android will not show the "OpenCourier is online" sign while notifications are off for this app.',
+    'Android will not show that you are online. Dispatch can see where you are while you work, only to give out jobs. No history is kept, except for an SOS.',
   online_sign_hidden_turn_on: 'Turn on notifications',
   online_service_title_waiting: 'OpenCourier is online',
   online_service_body_waiting:
@@ -389,7 +389,7 @@ export default {
   going_online: 'Going Online?',
   going_offline: 'Going Offline?',
   going_last_call: 'Setting to Last Call?',
-  start_recieving_orders: 'Start receiving new orders and earning money.',
+  start_recieving_orders: "You'll get new offers.",
   // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
   offline_no_new_offers: "You won't get new offers.",
   // Row 237: says what Last call does (it used to say only to finish pending orders).
@@ -711,8 +711,7 @@ export default {
   cancelled_back: 'Back',
   cancelled_ok: 'OK',
   cancelled_later: 'Later',
-  cancelled_reminder_food:
-    'Bring the food back to {{restaurant}}, then tap here.',
+  cancelled_reminder_food: 'Return the food, then tap here.',
   cancelled_reminder: 'Tap here to see it.',
   cancelled_send_failed: 'Could not send. Check your signal and try again.',
   earnings_cancelled_job: 'Cancelled job',
@@ -739,6 +738,7 @@ export default {
     'Your location is not precise enough here. Step outside and try again.',
   pin_no_fix: 'Could not read your location. Try again.',
   pin_moved: 'Pin moved {{distance}}. Thank you.',
+  metres_short: '{{metres}} m',
   pin_no_connection: 'No connection. Try again when you have signal.',
   pin_move_failed: 'Could not move the pin. Try again.',
   // Spec 0020: the free hand back on the job card, and the auto accept notice.
@@ -940,10 +940,8 @@ export default {
   removal_notice_title_approved: 'Dispatch took you off an order',
   removal_notice_title_declined: 'Dispatch said no to your request',
   removal_notice_approved: 'You are off this order.',
-  removal_notice_approved_paid:
-    'You are off this order. {{amount}} goes to your earnings.',
-  removal_notice_approved_not_paid:
-    'You are off this order. This reason is not paid.',
+  removal_notice_approved_paid: '{{amount}} goes to your earnings.',
+  removal_notice_approved_not_paid: 'This reason is not paid.',
   removal_notice_declined: 'Keep working this order, or ask again.',
   removal_notice_declined_with_note: '{{note}}',
   // Spec 0035, AC-17: the two new lines in the rider's earnings.

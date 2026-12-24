@@ -793,6 +793,7 @@ export const HomeScreen = ({ navigation }: Props) => {
           inFront={isFocused}
           roomHeight={roomHeight}
           panelHeight={cardHeight}
+          barBottom={barBottom}
           open={noticesOpen}
           onOpenChange={setNoticesOpen}
         />

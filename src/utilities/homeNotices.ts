@@ -44,14 +44,22 @@ export type HomeNotice = {
 
 const SHORT_WINDOW = 700;
 const LARGE_LETTERS = 1.3;
+// Two notices (about 72 each), the "+N" button (48) and the gaps between them.
+const TWO_NOTICES_ROOM = 224;
 
-// AC-13: how many show before "+N".
+// AC-13: how many show before "+N". `freeRoom` is the height between the bar and the panel: a tall
+// panel leaves room for one only, or the "+N" button ends up half under it (row 403).
 export const noticeLimit = (
   offerShown: boolean,
   windowHeight: number,
   fontScale: number,
+  // `= Infinity`: left out, there is room enough.
+  freeRoom: number = Infinity,
 ): number =>
-  offerShown || windowHeight < SHORT_WINDOW || fontScale > LARGE_LETTERS
+  offerShown ||
+  windowHeight < SHORT_WINDOW ||
+  fontScale > LARGE_LETTERS ||
+  freeRoom < TWO_NOTICES_ROOM
     ? 1
     : 2;
 

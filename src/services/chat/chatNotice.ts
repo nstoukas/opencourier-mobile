@@ -8,6 +8,7 @@ import { User, UserStatus } from '@app/types/types';
 import { navigationRef } from '@app/navigation/navigationRef';
 import { MainScreens } from '@app/navigation/main/types';
 import { RootScreen } from '@app/navigation/types';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0034 (chat), AC-11: dispatch wrote while the app was not in front. The push carries no message
 // text (nothing anyone wrote passes through Google), so the phone draws a fixed line itself. Its own
@@ -36,6 +37,7 @@ export async function showChatNotice(): Promise<void> {
     title: notificationText(i18next.t('translations:chat_notice_title')),
     data: { type: 'CHAT_MESSAGE' },
     android: {
+      smallIcon: SMALL_ICON,
       channelId: MESSAGES_CHANNEL_ID,
       pressAction: { id: 'default' },
     },

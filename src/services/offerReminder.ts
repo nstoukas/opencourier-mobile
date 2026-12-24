@@ -12,6 +12,7 @@ import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Platform, Vibration } from 'react-native';
 import i18next from 'i18next';
 import { OFFER_REMINDER_LONGER_AFTER_MS } from '@app/utilities/constants';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Its own Android channel, so these reminders keep a sound even if the rider
 // changes the settings of the push channel. Android fixes a channel's sound
@@ -71,6 +72,7 @@ export const remindRiderOfOffer = async (
       title: i18next.t('translations:offer_reminder_title'),
       body: waitingText(waitedMs),
       android: {
+        smallIcon: SMALL_ICON,
         channelId: REMINDER_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         timeoutAfter: REMINDER_SHOWN_FOR_MS,

@@ -441,7 +441,11 @@ export const Earnings = ({ navigation }: Props) => {
           </View>
         ) : null}
         {body()}
-        {mode === 'week' && loaded.length > 0 && coop.data ? (
+        {/* The co-op's figures are always this week's, so an older week does not show them. */}
+        {mode === 'week' &&
+        weekStartOf(date) === weekStartOf(today) &&
+        loaded.length > 0 &&
+        coop.data ? (
           <CoopWeek totals={coop.data} currencyCode={merged.currencyCode} />
         ) : null}
         {notes.length > 0 ? (

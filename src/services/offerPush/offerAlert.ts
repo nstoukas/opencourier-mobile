@@ -25,6 +25,7 @@ import {
   StoredOfferAlert,
   toNotificationData,
 } from './offerMessage';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Android fixes a channel's sound and vibration when the channel is first
 // made, so the two kinds of ring need two channels. Both use the co-op's
@@ -224,6 +225,7 @@ export const showOfferAlert = async (
     body: Platform.OS === 'android' ? escapeHtml(summary) : summary,
     data: toNotificationData(offer, deadlineAt),
     android: {
+      smallIcon: SMALL_ICON,
       channelId: calm
         ? OFFERS_CALM_CHANNEL_ID
         : offer.insistent
@@ -362,6 +364,7 @@ export const showOfferNotice = async (
       id: `offer-notice-${offer.deliveryId}`,
       title: text,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: NOTICES_CHANNEL_ID,
         visibility: AndroidVisibility.PUBLIC,
         timeoutAfter: 15000,

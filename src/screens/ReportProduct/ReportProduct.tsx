@@ -126,7 +126,10 @@ export const ReportProduct = ({ navigation, route }: Props) => {
                   {`${t(KIND_KEYS[kind])} · ${itemTitle(item)}`}
                 </Text>
               ) : null}
+              {/* `key` makes React draw a fresh box when the note becomes needed, so `autoFocus` opens the
+                  keyboard. The text is kept in state. */}
               <TextField
+                key={needsNote ? 'needed' : 'optional'}
                 ref={noteRef}
                 label={t(
                   needsNote
@@ -143,6 +146,7 @@ export const ReportProduct = ({ navigation, route }: Props) => {
                 onBlur={onBlur}
                 editable={!sending}
                 multiline
+                autoFocus={needsNote}
                 autoCapitalize="sentences"
                 maxLength={NOTE_MAX_LENGTH}
                 testID="report-note"

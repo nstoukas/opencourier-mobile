@@ -12,6 +12,7 @@ import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import i18next from 'i18next';
 import { TrackingMode } from '@app/utilities/locationTracking';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 export const ONLINE_CHANNEL_ID = 'online';
 // One notification, updated in place: a second id would never show while the
@@ -83,6 +84,7 @@ export const showOnlineService = async (
         : SIGN_TEXT[mode].body,
     ),
     android: {
+      smallIcon: SMALL_ICON,
       channelId: ONLINE_CHANNEL_ID,
       asForegroundService: true,
       ongoing: true,

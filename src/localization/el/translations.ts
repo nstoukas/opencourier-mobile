@@ -248,7 +248,7 @@ const translations: typeof en = {
   online_service_channel: 'Κατάσταση σύνδεσης',
   online_sign_hidden_title: 'Οι ειδοποιήσεις είναι απενεργοποιημένες',
   online_sign_hidden_body:
-    'Όσο εργάζεστε, ο συντονισμός βλέπει πού βρίσκεστε, μόνο για να μοιράζει παραγγελίες, και δεν κρατιέται ιστορικό, εκτός από SOS. Το Android δεν θα δείχνει την ένδειξη «Το OpenCourier είναι σε σύνδεση» όσο οι ειδοποιήσεις είναι απενεργοποιημένες για αυτή την εφαρμογή.',
+    'Το Android δεν θα δείχνει ότι είστε σε σύνδεση. Ο συντονισμός βλέπει πού βρίσκεστε όσο εργάζεστε, μόνο για να μοιράζει παραγγελίες. Δεν κρατιέται ιστορικό, εκτός από SOS.',
   online_sign_hidden_turn_on: 'Ενεργοποίηση ειδοποιήσεων',
   online_service_title_waiting: 'Το OpenCourier είναι σε σύνδεση',
   online_service_body_waiting:
@@ -283,13 +283,13 @@ const translations: typeof en = {
   sos_confirm_yes: 'Ναι, τερματισμός SOS',
   sos_ended_by_coop: 'Ο συνεταιρισμός έκλεισε το SOS σας',
   ready_ready: 'Έτοιμο',
-  ready_preparing: 'Σε προετοιμασία, ~{{minutes}} λεπτά',
+  ready_preparing: 'Σε προετοιμασία, ~{{minutes}} λ.',
   ready_due_now: 'Σε προετοιμασία, αναμένεται τώρα',
   ready_channel: 'Ώρες ετοιμότητας',
   ready_notice_title: 'Ώρα ετοιμότητας φαγητού',
   ready_notice_food_ready: '{{restaurant}}: το φαγητό είναι έτοιμο',
   ready_notice_delay:
-    '{{restaurant}}: +{{delay}} λεπτά, έτοιμο σε ~{{minutes}} λεπτά',
+    '{{restaurant}}: +{{delay}} λ., έτοιμο σε ~{{minutes}} λ.',
   ready_notice_changed: '{{restaurant}}: η ώρα ετοιμότητας άλλαξε',
   job_edited_title: 'Αλλαγή στην παραγγελία',
   // Spec 0055: ο συντονισμός σημείωσε μια παραγγελία ως παραδομένη για τον διανομέα.
@@ -406,8 +406,7 @@ const translations: typeof en = {
   going_online: 'Θέλετε να περάσετε σε σύνδεση;',
   going_offline: 'Θέλετε να περάσετε εκτός σύνδεσης;',
   going_last_call: 'Θέλετε να ορίσετε «Τελευταία παραγγελία»;',
-  start_recieving_orders:
-    'Αρχίστε να λαμβάνετε νέες παραγγελίες και να κερδίζετε.',
+  start_recieving_orders: 'Θα λαμβάνετε νέες προτάσεις.',
   // Row 224: says only what going Offline does, never asks the rider to stay (value 4).
   offline_no_new_offers: 'Δεν θα λαμβάνετε νέες προτάσεις.',
   // Row 237: says what Last call does.
@@ -736,8 +735,7 @@ const translations: typeof en = {
   cancelled_back: 'Πίσω',
   cancelled_ok: 'Εντάξει',
   cancelled_later: 'Αργότερα',
-  cancelled_reminder_food:
-    'Επιστρέψτε το φαγητό στο κατάστημα {{restaurant}} και μετά πατήστε εδώ.',
+  cancelled_reminder_food: 'Επιστρέψτε το φαγητό. Πατήστε εδώ.',
   cancelled_reminder: 'Πατήστε εδώ για να το δείτε.',
   cancelled_send_failed:
     'Η αποστολή απέτυχε. Ελέγξτε το σήμα σας και δοκιμάστε ξανά.',
@@ -764,7 +762,8 @@ const translations: typeof en = {
   pin_not_precise:
     'Η τοποθεσία σας εδώ δεν είναι αρκετά ακριβής. Βγείτε σε ανοιχτό χώρο και δοκιμάστε ξανά.',
   pin_no_fix: 'Δεν βρέθηκε η τοποθεσία σας. Δοκιμάστε ξανά.',
-  pin_moved: 'Το σημείο μετακινήθηκε {{distance}}. Ευχαριστούμε.',
+  pin_moved: 'Το σημείο μετακινήθηκε ({{distance}}). Ευχαριστούμε.',
+  metres_short: '{{metres}} μ.',
   pin_no_connection: 'Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά όταν έχετε σήμα.',
   pin_move_failed: 'Η μετακίνηση του σημείου απέτυχε. Δοκιμάστε ξανά.',
   // Spec 0020: the free hand back on the job card, and the auto accept notice.
@@ -834,7 +833,7 @@ const translations: typeof en = {
   notes_from_restaurant: 'Κατάστημα',
   notes_from_riders: 'Διανομείς του συνεταιρισμού',
   // Spec 0053: courier notes about a place (AC-2, AC-4, AC-5, AC-7, AC-8).
-  address_note_add: 'Προσθήκη σημείωσης για αυτό το μέρος',
+  address_note_add: 'Προσθήκη σημείωσης',
   address_note_how: 'Πώς λειτουργούν οι σημειώσεις',
   address_note_upvote: 'Θετική ψήφος σε αυτή τη σημείωση ({{count}})',
   address_note_upvoted:
@@ -977,10 +976,8 @@ const translations: typeof en = {
     'Ο συντονισμός σας αποδέσμευσε από μια παραγγελία',
   removal_notice_title_declined: 'Ο συντονισμός απέρριψε το αίτημά σας',
   removal_notice_approved: 'Αποδεσμευτήκατε από αυτή την παραγγελία.',
-  removal_notice_approved_paid:
-    'Αποδεσμευτήκατε από αυτή την παραγγελία. Ποσό {{amount}} προστίθεται στις αποδοχές σας.',
-  removal_notice_approved_not_paid:
-    'Αποδεσμευτήκατε από αυτή την παραγγελία. Αυτός ο λόγος δεν αμείβεται.',
+  removal_notice_approved_paid: 'Πληρώνεστε {{amount}}.',
+  removal_notice_approved_not_paid: 'Αυτός ο λόγος δεν αμείβεται.',
   removal_notice_declined: 'Συνεχίστε με αυτή την παραγγελία ή ζητήστε ξανά.',
   removal_notice_declined_with_note: '{{note}}',
   // Spec 0035, AC-17: the two new lines in the rider's earnings.
@@ -1006,7 +1003,7 @@ const translations: typeof en = {
     'Κανένας κανόνας δεν έχει αλλάξει από τότε που ξεκίνησε αυτή η λίστα.',
   how_changes_failed:
     'Οι αλλαγές δεν ήταν δυνατό να φορτωθούν. Σύρετε προς τα κάτω για νέα προσπάθεια.',
-  how_change_line: 'Από {{from}} σε {{to}}',
+  how_change_line: 'Πριν: {{from}} · Τώρα: {{to}}',
   how_change_by: 'Άλλαξε από εκπρόσωπο, {{when}}',
   show_older: 'Εμφάνιση παλαιότερων',
   review_ask: 'Αίτημα επανεξέτασης',

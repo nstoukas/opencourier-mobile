@@ -24,7 +24,8 @@ export const ComplaintRow = ({ complaint, onPress }: Props) => {
   const who = t(complaintWhoKey(complaint));
   const job = t('translations:complaint_job_line', {
     restaurant: complaint.delivery.pickupName,
-    day: complaintDay(complaint.delivery.createdAt),
+    // The day it was filed, which is the order of the list.
+    day: complaintDay(complaint.createdAt),
   });
   const stateWords = t(COMPLAINT_STATE_KEYS[state]);
   return (

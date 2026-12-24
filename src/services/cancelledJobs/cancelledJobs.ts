@@ -12,6 +12,7 @@ import i18next from 'i18next';
 import { client } from '@app/services/Client';
 import { RoutePoint } from '@app/types/route';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 export type CancelledBy = 'RESTAURANT' | 'CUSTOMER' | 'COOP';
 export type FoodOutcome = 'RETURNED' | 'NOT_RETURNED';
@@ -221,6 +222,7 @@ export const alertNewCancelledJobs = async (
       title: cancelledTitle(job),
       body: alertBody(job),
       android: {
+        smallIcon: SMALL_ICON,
         channelId: CANCELLED_JOBS_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         vibrationPattern: CANCELLED_VIBRATION,

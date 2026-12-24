@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import i18next from 'i18next';
 import { escapeHtml } from '@app/utilities/escapeHtml';
 import { orderCodeOf } from '@app/utilities/jobCard';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0055 (AC-10): dispatch marked a job this rider held delivered for them (their phone had died). The server
 // sends it over the live connection and by push; the phone shows one quiet notice per delivery. The refetch of the
@@ -88,6 +89,7 @@ export const receiveJobFinished = async (raw: unknown): Promise<void> => {
           ? escapeHtml(text.body)
           : text.body,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: JOB_FINISHED_CHANNEL_ID,
         pressAction: { id: 'default' },
       },

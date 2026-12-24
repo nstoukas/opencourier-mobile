@@ -14,6 +14,7 @@ import {
   ensureCancelledChannel,
   readIds,
 } from '@app/services/cancelledJobs/cancelledJobs';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 export type TakenAwayKind = 'REASSIGNED' | 'DISPATCH_STOP';
 
@@ -97,6 +98,7 @@ export const alertNewTakenAway = async (
       // The restaurant's name is outside text: escaped on Android (row 105).
       body: notificationText(job.restaurantName),
       android: {
+        smallIcon: SMALL_ICON,
         channelId: CANCELLED_JOBS_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         vibrationPattern: CANCELLED_VIBRATION,

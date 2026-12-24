@@ -113,9 +113,7 @@ export const CancelledJobCard = ({
           id: job.id,
           title: cancelledTitle(job),
           line: job.pickedUp
-            ? t('translations:cancelled_reminder_food', {
-                restaurant: job.pickupBusinessName || job.pickupName,
-              })
+            ? t('translations:cancelled_reminder_food')
             : t('translations:cancelled_reminder'),
           open: () =>
             setLater(previous => {
@@ -229,6 +227,7 @@ export const CancelledJobCard = ({
           <TextInput
             style={styles.noteInput}
             multiline
+            autoFocus
             maxLength={NOTE_MAX}
             value={note}
             onChangeText={setNote}

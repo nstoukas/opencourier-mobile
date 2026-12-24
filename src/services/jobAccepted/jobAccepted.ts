@@ -10,6 +10,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { notificationText } from '@app/utilities/notificationText';
 import { orderCodeOf } from '@app/utilities/jobCard';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Row 368: dispatch accepted an open offer for this rider. The offer turned into a job with no tap, and the free hand
 // back is already running, so the phone says so with a sound. The server sends it over the live connection and by push.
@@ -116,6 +117,7 @@ export const receiveJobAccepted = async (
       title: notificationText(text.title),
       body: text.body,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: JOB_ACCEPTED_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },

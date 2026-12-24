@@ -7,6 +7,7 @@ import i18next from 'i18next';
 import { JobReadyUpdate, readyNoticeText } from '@app/utilities/readySignals';
 import { JobEdited, jobEditedNoticeText } from '@app/utilities/jobEdits';
 import { escapeHtml } from '@app/utilities/escapeHtml';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0023 (AC-6): one notice per job when its restaurant moves the ready time or marks the food
 // ready. Its id is the job's, so a second change replaces the first instead of stacking.
@@ -54,6 +55,7 @@ export const showReadyNotice = async (
       title: i18next.t('translations:ready_notice_title'),
       body: Platform.OS === 'android' ? escapeHtml(text) : text,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: READY_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
@@ -108,6 +110,7 @@ export const showJobEditedNotice = async (update: JobEdited): Promise<void> => {
       title: i18next.t('translations:job_edited_title'),
       body: Platform.OS === 'android' ? escapeHtml(text) : text,
       android: {
+        smallIcon: SMALL_ICON,
         channelId: READY_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },

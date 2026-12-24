@@ -3,14 +3,16 @@ import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from '@app/localization/i18n';
-import { serverMessage } from '@app/hooks/useMoveDropoffPin';
+import { gotNoAnswer, serverMessage } from '@app/hooks/useMoveDropoffPin';
 
-// A failed change, in the rider's language: the server's refusal when it sent one, else a plain
-// sentence (spec 0054; it showed "Ooops" and the developer's error text).
+// A failed change, in the rider's language. No answer at all means no signal, and says so (row 403).
+// Otherwise the server's refusal when it sent one, else a plain sentence (spec 0054; it showed "Ooops" and the developer's error text).
 const alertFailure = (error: unknown) =>
   showDialog({
     title: i18n.t('translations:change_failed_title'),
-    body: serverMessage(error) ?? i18n.t('translations:auth_error_other'),
+    body: gotNoAnswer(error)
+      ? i18n.t('translations:pin_no_connection')
+      : serverMessage(error) ?? i18n.t('translations:auth_error_other'),
   });
 
 const useUser = (enabled: boolean = true) => {

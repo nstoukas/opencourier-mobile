@@ -12,6 +12,7 @@ import notifee, {
 } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import i18next from 'i18next';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Android fixes a channel's sound when the channel is first made, so the new
 // sound needs a channel of its own (decision 71.7). The sound is
@@ -64,6 +65,7 @@ export const announceAutoAccept = async (
         }),
       ),
       android: {
+        smallIcon: SMALL_ICON,
         channelId: AUTO_ACCEPTED_CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         // It has done its job once heard: it leaves the tray by itself after

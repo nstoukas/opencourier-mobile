@@ -16,6 +16,7 @@ export const PIN_MAX_ACCURACY_METRES = 50;
 // How long the phone may look for a fresh location before giving up.
 export const PIN_FIX_TIMEOUT_MS = 15_000;
 
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 type Fix = { latitude: number; longitude: number; accuracy: number };
 
 // One fresh, high accuracy location, or null when the phone cannot get one in
@@ -41,8 +42,10 @@ const readFreshFix = (): Promise<Fix | null> =>
 
 // A pin move's distance for the thank you line: whole metres under 1 km ("141 m"),
 // km with one decimal above (a move of 30 m must not read "0 km").
-export const formatPinDistance = (metres: number): string =>
-  metres < 1000 ? `${Math.round(metres)} m` : `${kmNumber(metres / 1000)} km`;
+export const formatPinDistance = (metres: number, t: Translate): string =>
+  metres < 1000
+    ? t('translations:metres_short', { metres: Math.round(metres) })
+    : `${kmNumber(metres / 1000)} km`;
 
 // A fix the phone says is within 50 m. Android reports 0 when it has no
 // figure, iOS a negative number for an invalid fix: neither counts as precise.
@@ -130,7 +133,7 @@ export const useMoveDropoffPin = () => {
           showDialog({
             title: t('translations:pin_move_title'),
             body: t('translations:pin_moved', {
-              distance: formatPinDistance(answer.distanceMetres),
+              distance: formatPinDistance(answer.distanceMetres, t),
             }),
           });
         } catch (error) {

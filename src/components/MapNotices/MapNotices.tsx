@@ -34,6 +34,8 @@ type Props = {
   roomHeight: number;
   // How tall the panel at the bottom is, so the opened list stays above it.
   panelHeight: number;
+  // Where the bar above the notices ends, from the top of the screen.
+  barBottom: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -45,6 +47,7 @@ export const MapNotices = ({
   inFront,
   roomHeight,
   panelHeight,
+  barBottom,
   open,
   onOpenChange,
 }: Props) => {
@@ -53,7 +56,12 @@ export const MapNotices = ({
   const { height, fontScale } = useWindowDimensions();
   const { shown, hidden } = splitNotices(
     notices,
-    noticeLimit(offerId !== null, height, fontScale),
+    noticeLimit(
+      offerId !== null,
+      height,
+      fontScale,
+      roomHeight - panelHeight - barBottom,
+    ),
   );
 
   // Where the opened list starts, from the top of the screen. It gets the room down to the panel, less

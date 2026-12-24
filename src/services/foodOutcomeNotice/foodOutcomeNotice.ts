@@ -15,6 +15,7 @@ import {
   ensureJobFinishedChannel,
   JOB_FINISHED_CHANNEL_ID,
 } from '@app/services/jobFinished/jobFinished';
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 
 // Spec 0081 (AC-13): dispatch recorded for this rider what happened to food cancelled after pickup. The server sends
 // it over the live connection and by push. The phone reads the cancelled jobs and Earnings again, and shows one quiet
@@ -96,6 +97,7 @@ const showNotice = async (recorded: FoodOutcomeRecorded): Promise<void> => {
       foodOutcomeNoticeTitle(recorded, i18next.t.bind(i18next)),
     ),
     android: {
+      smallIcon: SMALL_ICON,
       channelId: JOB_FINISHED_CHANNEL_ID,
       pressAction: { id: 'default' },
     },
