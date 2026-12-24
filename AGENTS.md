@@ -204,8 +204,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   says it cannot be shown yet, never "No reason was recorded" (that is for a null reason only). Never show a score, a rank or
   a count of riders compared.
 
-- Shift Offline records (spec 0049) come worded by the server in the schedule's optional `offlineRecords`; the Shifts screen
-  shows them as sent and words nothing itself, and shows nothing when the field is missing (an older server).
+- Shift Offline records (spec 0049) come in the schedule's optional `offlineRecords`, in the server's English and, since row 387, as a code
+  with its values. The Shifts screen words the code from the `server` texts and falls back to the English (an older server, or a code or cause it
+  has no words for); it shows nothing when the field is missing.
 
 - A session the co-op ended (specs 0051, 0093) is said by `tellSessionEnded` (`services/session.ts`) in the dialog, driven by the error code
   (`ACCOUNT_DEACTIVATED`, `CREDENTIALS_CHANGED`) from a refused renewal or a refused socket, never by message text. A session's end clears the dialog

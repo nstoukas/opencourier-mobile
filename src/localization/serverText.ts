@@ -9,7 +9,8 @@
 // (another key). This renders them the same way, line for line, rather than through i18next's own
 // interpolation (decision 47.31).
 // No courier answer carries a delivery record line (the rider's timeline words events by type, spec
-// 0042), so only refusals use this today (decision 47.35).
+// 0042, decision 47.35): refusals use this, and the few notices the server sends as a code (such as row 387's
+// Offline records on Shifts).
 import i18n from 'i18next';
 import moment from 'moment';
 import { formatCurrencyFromCents } from '@app/utilities/currency';

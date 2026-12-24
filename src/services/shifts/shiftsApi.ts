@@ -31,12 +31,16 @@ export type MyShiftBooking = {
   slotRemoved: boolean;
 };
 
-// Spec 0049 (row 79): one of the rider's own Offline records, worded by the server.
+// Spec 0049 (row 79): one of the rider's own Offline records, worded by the server. Row 387: the same words as
+// codes and values too, so the app says them in the rider's language. A `?` field is one an older server leaves out.
 export type ShiftOfflineRecord = {
   id: string;
   offlineAt: string;
   sentence: string;
   noEffect: string;
+  messageCode?: string;
+  messageParams?: Record<string, unknown>;
+  noEffectCode?: string;
 };
 
 export type ShiftSchedule = {

@@ -23,12 +23,14 @@ import { StatusBox } from '@app/components/StatusBox/StatusBox';
 import { gotNoAnswer, serverMessage } from '@app/hooks/useMoveDropoffPin';
 import { usePageBottom } from '@app/hooks/usePageBottom';
 import { useShifts } from '@app/hooks/useShifts';
+import { hasServerText, renderServerText } from '@app/localization/serverText';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { showDialog } from '@app/services/dialog';
 import {
   BookingAction,
   MyShiftBooking,
   ShiftOccurrence,
+  ShiftOfflineRecord,
   ShiftSchedule,
   actOnBooking,
   bookShift,
@@ -51,6 +53,28 @@ const Heading = ({ text }: { text: string }) => (
     {withRoomForAccent(text)}
   </Text>
 );
+
+// Row 387: the server's words in the rider's language by code, else its English (an older server sends no code).
+const noticeWords = (
+  english: string,
+  code?: string,
+  params?: Record<string, unknown>,
+) =>
+  code && hasServerText(`server.notice.${code}`)
+    ? renderServerText(`server.notice.${code}`, params)
+    : english;
+
+// What the record says happened. A cause this app has no words for yet (a newer server) keeps the server's English.
+const offlineWords = ({
+  sentence,
+  messageCode,
+  messageParams,
+}: ShiftOfflineRecord) => {
+  const cause = messageParams?.cause;
+  return cause && !hasServerText(`server.enum.riderOfflineCause.${cause}`)
+    ? sentence
+    : noticeWords(sentence, messageCode, messageParams);
+};
 
 // The day the rider looks at. Settled when the schedule is first there, and once more when it has been read anew,
 // because a saved one can be a day old. Not later: booking the only free shift of a day must not carry the rider to
@@ -187,16 +211,18 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     </>
   );
 
-  // Spec 0049 (AC-5): going Offline during a booked shift, as the server recorded it. Shown only when there
-  // is one; it changes nothing about offers or pay.
+  // Spec 0049 (AC-5): going Offline during a booked shift, as the server recorded it, in the rider's language
+  // (row 387). Shown only when there is one; it changes nothing about offers or pay.
   const records = ({ offlineRecords = [] }: ShiftSchedule) =>
     offlineRecords.length > 0 ? (
       <>
         <Heading text={t('translations:shift_offline_records')} />
         {offlineRecords.map(record => (
           <View key={record.id} testID={`shift-offline-${record.id}`}>
-            <Text style={pageStyles.body}>{record.sentence}</Text>
-            <Text style={pageStyles.small}>{record.noEffect}</Text>
+            <Text style={pageStyles.body}>{offlineWords(record)}</Text>
+            <Text style={pageStyles.small}>
+              {noticeWords(record.noEffect, record.noEffectCode)}
+            </Text>
           </View>
         ))}
       </>
