@@ -128,12 +128,7 @@ describe('useChangeStatus and canChangeStatus', () => {
         to: UserStatus.Online,
         icon: MopedIcon,
         type: ButtonType.green,
-        en: [
-          'Going Online?',
-          'Start receiving new orders and earning money.',
-          'Go Online',
-          'Cancel',
-        ],
+        en: ['Going Online?', "You'll get new offers.", 'Go Online', 'Cancel'],
       },
       {
         from: UserStatus.Online,

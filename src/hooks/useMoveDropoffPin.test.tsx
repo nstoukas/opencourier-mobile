@@ -16,7 +16,7 @@ import {
   PIN_MAX_ACCURACY_METRES,
   PIN_FIX_TIMEOUT_MS,
 } from './useMoveDropoffPin';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
 
 describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
   let queryClient: QueryClient;
@@ -68,14 +68,29 @@ describe('useMoveDropoffPin (spec 0016, AC-8)', () => {
 
   describe('formatPinDistance', () => {
     it('formats distances strictly: metres under 1 km, km with one decimal at 1000 and above', () => {
-      expect(formatPinDistance(30)).toBe('30 m');
-      expect(formatPinDistance(141)).toBe('141 m');
-      expect(formatPinDistance(999)).toBe('999 m');
-      expect(formatPinDistance(999.4)).toBe('999 m');
-      expect(formatPinDistance(1000)).toBe('1.0 km');
-      expect(formatPinDistance(1200)).toBe('1.2 km');
-      expect(formatPinDistance(1540)).toBe('1.5 km');
-      expect(formatPinDistance(0)).toBe('0 m');
+      expect(formatPinDistance(30, i18n.t)).toBe('30 m');
+      expect(formatPinDistance(141, i18n.t)).toBe('141 m');
+      expect(formatPinDistance(999, i18n.t)).toBe('999 m');
+      expect(formatPinDistance(999.4, i18n.t)).toBe('999 m');
+      expect(formatPinDistance(1000, i18n.t)).toBe('1.0 km');
+      expect(formatPinDistance(1200, i18n.t)).toBe('1.2 km');
+      expect(formatPinDistance(1540, i18n.t)).toBe('1.5 km');
+      expect(formatPinDistance(0, i18n.t)).toBe('0 m');
+    });
+
+    it('writes the metres in the language of the t it is given (row 403)', () => {
+      const el = i18n.getFixedT('el');
+      expect(formatPinDistance(30, el)).toBe('30 μ.');
+      expect(formatPinDistance(1200, el)).toBe('1.2 km');
+    });
+
+    it('the Greek thank you line has no double full stop after the metres', () => {
+      const el = i18n.getFixedT('el');
+      const line = el('translations:pin_moved', {
+        distance: formatPinDistance(30, el),
+      });
+      expect(line).toBe('Το σημείο μετακινήθηκε (30 μ.). Ευχαριστούμε.');
+      expect(line).not.toContain('..');
     });
   });
 

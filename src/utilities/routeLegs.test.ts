@@ -6,7 +6,11 @@ import {
   legLines,
   metresBetween,
   NEW_RIDER_DAYS,
+  OFF_ROUTE_REFETCH_MS,
   restaurantLayerOn,
+  riderLegFromHere,
+  ROUTE_REFETCH_MS,
+  routeRefetchMs,
   STALE_RIDER_LEG_METRES,
   visibleLegs,
 } from './routeLegs';
@@ -52,7 +56,9 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
     };
 
     it('keeps PICKUP_TO_DROPOFF always, even when ownPosition is null', () => {
-      expect(visibleLegs([pickupToDropoffLeg], null)).toEqual([pickupToDropoffLeg]);
+      expect(visibleLegs([pickupToDropoffLeg], null)).toEqual([
+        pickupToDropoffLeg,
+      ]);
     });
 
     it('drops a rider leg when own position is null', () => {
@@ -62,7 +68,9 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
         durationSeconds: 120,
         points: [origin, { latitude: 39.365, longitude: 22.945 }],
       };
-      expect(visibleLegs([riderLeg, pickupToDropoffLeg], null)).toEqual([pickupToDropoffLeg]);
+      expect(visibleLegs([riderLeg, pickupToDropoffLeg], null)).toEqual([
+        pickupToDropoffLeg,
+      ]);
     });
 
     it('drops a rider leg when the leg has no points', () => {
@@ -72,7 +80,9 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
         durationSeconds: 120,
         points: [],
       };
-      expect(visibleLegs([emptyRiderLeg, pickupToDropoffLeg], origin)).toEqual([pickupToDropoffLeg]);
+      expect(visibleLegs([emptyRiderLeg, pickupToDropoffLeg], origin)).toEqual([
+        pickupToDropoffLeg,
+      ]);
     });
 
     it('keeps a rider leg when within 200 m (testing 199 m) and drops at 201 m', () => {
@@ -119,7 +129,9 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
         points: [point250m, { latitude: 39.38, longitude: 22.96 }],
       };
 
-      expect(visibleLegs([closeRiderToDropoff], origin)).toEqual([closeRiderToDropoff]);
+      expect(visibleLegs([closeRiderToDropoff], origin)).toEqual([
+        closeRiderToDropoff,
+      ]);
       expect(visibleLegs([staleRiderToDropoff], origin)).toEqual([]);
     });
   });
@@ -193,17 +205,25 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
 
     it('respects saved on/off over rider account age', () => {
       // Saved 'on' wins even if account is 100 days old
-      const oldAccount = new Date(fixedNow - 100 * 24 * 60 * 60 * 1000).toISOString();
+      const oldAccount = new Date(
+        fixedNow - 100 * 24 * 60 * 60 * 1000,
+      ).toISOString();
       expect(restaurantLayerOn('on', oldAccount, fixedNow)).toBe(true);
 
       // Saved 'off' wins even if account is 2 days old
-      const freshAccount = new Date(fixedNow - 2 * 24 * 60 * 60 * 1000).toISOString();
+      const freshAccount = new Date(
+        fixedNow - 2 * 24 * 60 * 60 * 1000,
+      ).toISOString();
       expect(restaurantLayerOn('off', freshAccount, fixedNow)).toBe(false);
     });
 
     it('defaults to on at 29 days and off at 31 days when no choice is saved', () => {
-      const day29Account = new Date(fixedNow - 29 * 24 * 60 * 60 * 1000).toISOString();
-      const day31Account = new Date(fixedNow - 31 * 24 * 60 * 60 * 1000).toISOString();
+      const day29Account = new Date(
+        fixedNow - 29 * 24 * 60 * 60 * 1000,
+      ).toISOString();
+      const day31Account = new Date(
+        fixedNow - 31 * 24 * 60 * 60 * 1000,
+      ).toISOString();
 
       expect(restaurantLayerOn(null, day29Account, fixedNow)).toBe(true);
       expect(restaurantLayerOn(null, day31Account, fixedNow)).toBe(false);
@@ -219,13 +239,160 @@ describe('routeLegs (spec 0018, AC-6, AC-7, AC-11)', () => {
     it('returns true for ACCEPTED, DISPATCHED, and COURIER_ARRIVED_AT_PICKUP_LOCATION only', () => {
       expect(isBeforePickup(OrderStatus.accepted)).toBe(true);
       expect(isBeforePickup(OrderStatus.dispatched)).toBe(true);
-      expect(isBeforePickup(OrderStatus.courier_arrived_at_pickup_location)).toBe(true);
+      expect(
+        isBeforePickup(OrderStatus.courier_arrived_at_pickup_location),
+      ).toBe(true);
 
       expect(isBeforePickup(OrderStatus.picked_up)).toBe(false);
       expect(isBeforePickup(OrderStatus.on_the_way)).toBe(false);
-      expect(isBeforePickup(OrderStatus.courier_arrived_at_dropoff_location)).toBe(false);
+      expect(
+        isBeforePickup(OrderStatus.courier_arrived_at_dropoff_location),
+      ).toBe(false);
       expect(isBeforePickup(OrderStatus.dropped_off)).toBe(false);
       expect(isBeforePickup(OrderStatus.canceled)).toBe(false);
     });
+  });
+});
+
+// Row 373: a moving rider keeps the line, km and minutes. The rider is measured against the whole drawn
+// road, and only the part still ahead is kept.
+describe('the rider leg during a ride (row 373)', () => {
+  const origin: RoutePoint = { latitude: 39.3622, longitude: 22.9425 };
+  const METRES_PER_DEGREE = (6371000 * Math.PI) / 180;
+  // The point so many metres north and east of the origin.
+  const at = (north: number, east: number = 0): RoutePoint => ({
+    latitude: origin.latitude + north / METRES_PER_DEGREE,
+    longitude:
+      origin.longitude +
+      east / (METRES_PER_DEGREE * Math.cos((origin.latitude * Math.PI) / 180)),
+  });
+  const riderLeg = (
+    points: RoutePoint[],
+    kind: RouteLegKind = RouteLegKind.RiderToPickup,
+  ): RouteLeg => ({
+    kind,
+    distanceMetres: 2000,
+    durationSeconds: 400,
+    points,
+  });
+  const expectNear = (point: RoutePoint, expected: RoutePoint) =>
+    expect(metresBetween(point, expected)).toBeLessThan(2);
+
+  it.each([RouteLegKind.RiderToPickup, RouteLegKind.RiderToDropoff])(
+    '%s: 400 m along keeps the leg, drops the points behind and shrinks km and minutes alike',
+    kind => {
+      const leg = riderLeg([at(0), at(150), at(300), at(600), at(1000)], kind);
+      const [ahead] = visibleLegs([leg], at(400));
+
+      expect(ahead.kind).toBe(kind);
+      expect(ahead.points).toHaveLength(3);
+      expectNear(ahead.points[0], at(400));
+      expect(ahead.points.slice(1)).toEqual([at(600), at(1000)]);
+      // 600 of 1000 drawn metres are left: the server's own figures are cut in that proportion.
+      expect(ahead.distanceMetres).toBeCloseTo(1200, 0);
+      expect(ahead.durationSeconds).toBeCloseTo(240, 0);
+    },
+  );
+
+  it('measures between two points that are far apart, not only to the points', () => {
+    const leg = riderLeg([at(0), at(1000)]);
+    const [ahead] = visibleLegs([leg], at(500));
+
+    expectNear(ahead.points[0], at(500));
+    expect(ahead.points[1]).toEqual(at(1000));
+    expect(ahead.distanceMetres).toBeCloseTo(1000, 0);
+    expect(ahead.durationSeconds).toBeCloseTo(200, 0);
+  });
+
+  it('does the same on a road running east, where a degree is shorter', () => {
+    const leg = riderLeg([at(0, 0), at(0, 1000)]);
+    const [ahead] = visibleLegs([leg], at(0, 750));
+
+    expectNear(ahead.points[0], at(0, 750));
+    expect(ahead.distanceMetres).toBeCloseTo(500, 0);
+  });
+
+  it('keeps the leg 199 m to the side of the middle of a piece, and hides it at 201 m', () => {
+    const leg = riderLeg([at(0), at(1000)]);
+
+    expect(visibleLegs([leg], at(500, 199))).toHaveLength(1);
+    expect(visibleLegs([leg], at(500, -199))).toHaveLength(1);
+    expect(visibleLegs([leg], at(500, 201))).toEqual([]);
+    expect(visibleLegs([leg], at(1250))).toEqual([]);
+  });
+
+  it('hands back the very same leg to a rider at or behind the start', () => {
+    const leg = riderLeg([at(0), at(1000)]);
+
+    expect(riderLegFromHere(leg, at(0))).toBe(leg);
+    expect(riderLegFromHere(leg, at(-150))).toBe(leg);
+    expect(riderLegFromHere(leg, at(-50, 80))).toBe(leg);
+  });
+
+  it('on a road ridden out and back keeps the earlier pass, so no less than what is left is shown', () => {
+    const leg = riderLeg([at(0), at(1000), at(0)]);
+    const [ahead] = visibleLegs([leg], at(500));
+
+    expect(ahead.distanceMetres).toBeCloseTo(1500, 0);
+  });
+
+  it('does not change the leg it was given', () => {
+    const points = [at(0), at(500), at(1000)];
+    const leg = riderLeg(points);
+    visibleLegs([leg], at(700));
+
+    expect(leg).toEqual(riderLeg([at(0), at(500), at(1000)]));
+  });
+
+  it.each([RouteLegKind.PickupToDropoff, RouteLegKind.BetweenStops])(
+    '%s is never trimmed or hidden',
+    kind => {
+      const leg = riderLeg([at(0), at(1000)], kind);
+
+      expect(visibleLegs([leg], at(500))[0]).toBe(leg);
+      expect(visibleLegs([leg], at(500, 5000))[0]).toBe(leg);
+      expect(visibleLegs([leg], null)[0]).toBe(leg);
+    },
+  );
+
+  it('handles an empty, a one point and a zero length line without NaN', () => {
+    expect(riderLegFromHere(riderLeg([]), at(0))).toBeNull();
+
+    const one = riderLeg([at(0)]);
+    expect(riderLegFromHere(one, at(199))).toBe(one);
+    expect(riderLegFromHere(one, at(201))).toBeNull();
+
+    const nowhere = riderLeg([at(0), at(0)]);
+    const kept = riderLegFromHere(nowhere, at(100))!;
+    expect(kept.distanceMetres).toBe(2000);
+    expect(kept.durationSeconds).toBe(400);
+    expect(riderLegFromHere(nowhere, at(500))).toBeNull();
+
+    // A doubled point in the middle of a road.
+    const doubled = riderLeg([at(0), at(500), at(500), at(1000)]);
+    const ahead = riderLegFromHere(doubled, at(750))!;
+    expect(ahead.distanceMetres).toBeCloseTo(500, 0);
+    for (const point of ahead.points) {
+      expect(Number.isFinite(point.latitude)).toBe(true);
+      expect(Number.isFinite(point.longitude)).toBe(true);
+    }
+  });
+
+  it('asks every 60 s on the road, and every 15 s only while a rider leg is off it', () => {
+    const legs = [riderLeg([at(0), at(1000)])];
+
+    expect(ROUTE_REFETCH_MS).toBe(60000);
+    expect(OFF_ROUTE_REFETCH_MS).toBe(15000);
+    expect(routeRefetchMs(legs, at(500))).toBe(60000);
+    expect(routeRefetchMs(legs, at(500, 500))).toBe(15000);
+    expect(routeRefetchMs(legs, null)).toBe(60000);
+    expect(routeRefetchMs(undefined, at(500, 500))).toBe(60000);
+    expect(routeRefetchMs([], at(500, 500))).toBe(60000);
+    expect(
+      routeRefetchMs(
+        [riderLeg([at(0), at(1000)], RouteLegKind.BetweenStops)],
+        at(500, 500),
+      ),
+    ).toBe(60000);
   });
 });

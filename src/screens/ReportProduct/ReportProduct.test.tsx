@@ -101,6 +101,30 @@ describe('ReportProduct screen', () => {
     await i18n.changeLanguage('en');
   });
 
+  // Row 403: a required box opens the keyboard. `autoFocus` only counts when a box is first drawn, so
+  // the box must be a new one once the note becomes required.
+  describe('the keyboard and the required note', () => {
+    // The native box itself: the same object for as long as it stays drawn.
+    const box = () => (note() as any)._fiber.stateNode;
+
+    it('does not take focus when the note is optional, and draws a new box that does when it is required', async () => {
+      open();
+      await pick(wrong());
+      await pick('Greek Salad');
+      expect(note().props.autoFocus).toBe(false);
+      const optional = box();
+
+      await type('cold');
+      expect(box()).toBe(optional);
+
+      await pick(somethingElse());
+
+      expect(note().props.autoFocus).toBe(true);
+      expect(box()).not.toBe(optional);
+      expect(note().props.value).toBe('cold');
+    });
+  });
+
   describe('one question at a time', () => {
     it('opens on "What went wrong?" alone, nothing chosen, Send off', () => {
       open();

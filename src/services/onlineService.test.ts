@@ -53,6 +53,7 @@ describe('onlineService (spec 0008, AC-3, AC-4)', () => {
         body: 'Dispatch can see where you are while you work, only to give out jobs. No history is kept, except for an SOS. Go offline to stop.',
         android: {
           channelId: ONLINE_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           asForegroundService: true,
           ongoing: true,
           pressAction: { id: 'default' },
@@ -77,6 +78,7 @@ describe('onlineService (spec 0008, AC-3, AC-4)', () => {
         body: 'Your location is shared until this delivery ends.',
         android: {
           channelId: ONLINE_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           asForegroundService: true,
           ongoing: true,
           pressAction: { id: 'default' },
@@ -99,6 +101,7 @@ describe('onlineService (spec 0008, AC-3, AC-4)', () => {
         body: 'Your position is shared with the co-op.',
         android: {
           channelId: ONLINE_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           asForegroundService: true,
           ongoing: true,
           pressAction: { id: 'default' },

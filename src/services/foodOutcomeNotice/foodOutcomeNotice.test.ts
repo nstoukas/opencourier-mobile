@@ -230,6 +230,7 @@ describe('receiveFoodOutcome (spec 0081, AC-13 & decision 324.8)', () => {
       title: 'Dispatch recorded food returned, #1a2b3c4d',
       android: {
         channelId: 'job-finished',
+        smallIcon: 'ic_notification',
         pressAction: { id: 'default' },
       },
     });
@@ -261,6 +262,7 @@ describe('receiveFoodOutcome (spec 0081, AC-13 & decision 324.8)', () => {
       title: 'Η διανομή κατέγραψε μη επιστροφή φαγητού, #1a2b3c4d',
       android: {
         channelId: 'job-finished',
+        smallIcon: 'ic_notification',
         pressAction: { id: 'default' },
       },
     });
@@ -271,6 +273,7 @@ describe('receiveFoodOutcome (spec 0081, AC-13 & decision 324.8)', () => {
       title: 'Η διανομή κατέγραψε επιστροφή φαγητού, #1a2b3c4d',
       android: {
         channelId: 'job-finished',
+        smallIcon: 'ic_notification',
         pressAction: { id: 'default' },
       },
     });

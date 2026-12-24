@@ -78,6 +78,15 @@ describe('homeNotices utilities (spec 0084, AC-13)', () => {
       expect(noticeLimit(false, 699, 1)).toBe(1);
       expect(noticeLimit(false, 844, 1.31)).toBe(1);
     });
+
+    // Row 403: a tall job panel would leave the "+N" button half under it.
+    it('drops to 1 notice when the room between the bar and the panel is under 224', () => {
+      expect(noticeLimit(false, 844, 1, 223)).toBe(1);
+      expect(noticeLimit(false, 844, 1, -10)).toBe(1);
+      expect(noticeLimit(false, 844, 1, 224)).toBe(2);
+      expect(noticeLimit(false, 844, 1, 600)).toBe(2);
+      expect(noticeLimit(true, 844, 1, 600)).toBe(1);
+    });
   });
 
   describe('splitNotices', () => {

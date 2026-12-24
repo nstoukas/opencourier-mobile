@@ -33,14 +33,16 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
 
   beforeEach(() => {
     appStateListeners = [];
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((type, listener) => {
-      appStateListeners.push(listener as any);
-      return {
-        remove: () => {
-          appStateListeners = appStateListeners.filter(l => l !== listener);
-        },
-      } as any;
-    });
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((type, listener) => {
+        appStateListeners.push(listener as any);
+        return {
+          remove: () => {
+            appStateListeners = appStateListeners.filter(l => l !== listener);
+          },
+        } as any;
+      });
 
     queryClient = new QueryClient({
       defaultOptions: {
@@ -76,6 +78,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -103,6 +106,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -118,6 +122,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: true,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -133,6 +138,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -148,6 +154,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -165,6 +172,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: false,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -177,6 +185,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: false,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -190,6 +199,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -227,6 +237,7 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       {
         wrapper,
@@ -273,5 +284,144 @@ describe('useDeliveryRoute (spec 0018, AC-6)', () => {
       resolveDeliv2(legs1);
     });
     await waitFor(() => expect(result.current.data).toEqual(legs1));
+  });
+
+  // Row 373: how often a job's route is asked for while the rider moves.
+  describe('the timed read on and off the drawn road (row 373)', () => {
+    const ON = { latitude: 39.36, longitude: 22.94 };
+    // About 860 m to the side.
+    const OFF = { latitude: 39.362, longitude: 22.95 };
+    const riderLegFrom = (start: { latitude: number; longitude: number }) => ({
+      kind: RouteLegKind.RiderToPickup,
+      distanceMetres: 1100,
+      durationSeconds: 240,
+      points: [start, { latitude: 39.37, longitude: start.longitude }],
+    });
+    const answer = (start: { latitude: number; longitude: number }) => [
+      riderLegFrom(start),
+    ];
+
+    type Props = {
+      own: { latitude: number; longitude: number } | null;
+      isJob?: boolean;
+      inFront?: boolean;
+      waitingToSend?: boolean;
+    };
+
+    const pass = async (ms: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+    };
+
+    const mount = async (initialProps: Props) => {
+      const view = renderHook(
+        ({ own, isJob = true, inFront = true, waitingToSend = false }: Props) =>
+          useDeliveryRoute({
+            deliveryId: 'deliv-1',
+            serverStatus: OrderStatus.accepted,
+            isJob,
+            waitingToSend,
+            inFront,
+            ownPosition: own,
+          }),
+        { wrapper, initialProps },
+      );
+      await pass(0);
+      return view;
+    };
+
+    const stateWas = AppState.currentState;
+
+    beforeEach(() => {
+      // The hook reads only while the app is in use; Jest's AppState does not say so by itself.
+      (AppState as { currentState: unknown }).currentState = 'active';
+      jest.useFakeTimers();
+      mockGetDeliveryRoute.mockResolvedValue(answer(ON));
+    });
+
+    afterEach(() => {
+      queryClient.clear();
+      jest.useRealTimers();
+      (AppState as { currentState: unknown }).currentState = stateWas;
+    });
+
+    it('on the road: not again at 15 s, again at 60 s', async () => {
+      await mount({ own: ON });
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+
+      await pass(59000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('moving along the road asks for nothing extra, and does not restart the minute', async () => {
+      const view = await mount({ own: ON });
+      for (let step = 1; step <= 5; step++) {
+        await pass(10000);
+        view.rerender({
+          own: { latitude: 39.36 + step * 0.001, longitude: 22.94 },
+        });
+      }
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+      await pass(10100);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('off the road: again after 15 s, and back to 60 s once the new answer starts near the rider', async () => {
+      const view = await mount({ own: ON });
+      mockGetDeliveryRoute.mockResolvedValue(answer(OFF));
+      view.rerender({ own: OFF });
+
+      await pass(14000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(2);
+
+      await pass(59000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(2);
+      await pass(1100);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(3);
+    });
+
+    it('with no position of its own the read stays at 60 s', async () => {
+      await mount({ own: null });
+      await pass(59000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['an offer', { isJob: false }],
+      ['Home not in front', { inFront: false }],
+    ] as const)(
+      '%s: no timed read, on or off the road',
+      async (_name, over) => {
+        const view = await mount({ own: ON, ...over });
+        await pass(5 * 60000);
+        view.rerender({ own: OFF, ...over });
+        await pass(5 * 60000);
+        expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('the app in the background: no timed read, off the road too', async () => {
+      const view = await mount({ own: ON });
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      view.rerender({ own: OFF });
+      await pass(5 * 60000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+    });
+
+    it('a step waiting to send: no timed read, off the road too', async () => {
+      const view = await mount({ own: ON });
+      view.rerender({ own: OFF, waitingToSend: true });
+      await pass(5 * 60000);
+      expect(mockGetDeliveryRoute).toHaveBeenCalledTimes(1);
+    });
   });
 });

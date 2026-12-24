@@ -227,6 +227,7 @@ describe('receiveJobFinished (spec 0055, AC-10 & quiet channel ruling)', () => {
       body: "You're Offline.",
       android: {
         channelId: 'job-finished',
+        smallIcon: 'ic_notification',
         pressAction: { id: 'default' },
       },
     });
@@ -248,6 +249,7 @@ describe('receiveJobFinished (spec 0055, AC-10 & quiet channel ruling)', () => {
       body: undefined,
       android: {
         channelId: 'job-finished',
+        smallIcon: 'ic_notification',
         pressAction: { id: 'default' },
       },
     });

@@ -3,6 +3,7 @@
 // sent from the server (decision 78.3). Inexact on purpose: no exact alarm permission is asked, so in
 // Android's doze it can come a few minutes late.
 
+import { SMALL_ICON } from '@app/services/notifications/smallIcon';
 import notifee, { AndroidImportance, TriggerType } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import i18next from 'i18next';
@@ -67,6 +68,7 @@ export const syncShiftReminders = async (
         }),
         android: {
           channelId: SHIFT_REMINDER_CHANNEL_ID,
+          smallIcon: SMALL_ICON,
           pressAction: { id: 'default' },
         },
       },

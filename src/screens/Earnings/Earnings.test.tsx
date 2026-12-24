@@ -254,6 +254,33 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
     );
   });
 
+  // Row 403: the co-op's figures are of this week, so they do not stand under another one.
+  describe("the co-op's week", () => {
+    const week = {
+      tooFewRiders: false,
+      workSeconds: 3600,
+      unpaidShare: 0.5,
+      centsPerHour: 900,
+    };
+    beforeEach(() => {
+      (useCoopTotals as jest.Mock).mockReturnValue({
+        data: { thisWeek: week, lastWeek: week },
+        refetch: mockCoopRefetch,
+      });
+    });
+
+    it('stands under this week, and not under an older week or a day', () => {
+      render(<Earnings {...defaultProps} />);
+      expect(screen.queryByTestId('coop-week-card')).toBeNull();
+
+      fireEvent.press(screen.getByTestId('earnings-mode-week'));
+      expect(screen.getByTestId('coop-week-card')).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('earnings-previous'));
+      expect(screen.queryByTestId('coop-week-card')).toBeNull();
+    });
+  });
+
   describe('AC-1: Figures card', () => {
     it('shows the server figures: money, dropOffCount, work time, centsPerHour, activeCentsPerHour, centsPerPaidKm ("/km"), medianPickupWaitSeconds in minutes with count', () => {
       render(<Earnings {...defaultProps} />);

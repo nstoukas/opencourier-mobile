@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useStackRoute } from './useStackRoute';
 import { services } from '@app/services/service';
@@ -87,6 +87,7 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -114,6 +115,7 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -129,6 +131,7 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
           isJob: true,
           waitingToSend: false,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
@@ -144,10 +147,151 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
           isJob: true,
           waitingToSend: true,
           inFront: true,
+          ownPosition: null,
         }),
       { wrapper },
     );
     expect(waiting.current.fetchStatus).toBe('idle');
     expect(mockGetStackRoute).not.toHaveBeenCalled();
+  });
+
+  // Row 373: how often a job's route is asked for while the rider moves.
+  describe('the timed read on and off the drawn road (row 373)', () => {
+    const ON = { latitude: 39.36, longitude: 22.94 };
+    // About 860 m to the side.
+    const OFF = { latitude: 39.362, longitude: 22.95 };
+    const riderLegFrom = (start: { latitude: number; longitude: number }) => ({
+      kind: RouteLegKind.RiderToPickup,
+      distanceMetres: 1100,
+      durationSeconds: 240,
+      points: [start, { latitude: 39.37, longitude: start.longitude }],
+    });
+    const answer = (start: { latitude: number; longitude: number }) => ({
+      legs: [riderLegFrom(start)],
+      stops: [],
+    });
+
+    type Props = {
+      own: { latitude: number; longitude: number } | null;
+      isJob?: boolean;
+      inFront?: boolean;
+      waitingToSend?: boolean;
+    };
+
+    const pass = async (ms: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+    };
+
+    const mount = async (initialProps: Props) => {
+      const view = renderHook(
+        ({ own, isJob = true, inFront = true, waitingToSend = false }: Props) =>
+          useStackRoute({
+            deliveryId: 'deliv-1',
+            serverStatuses: 'DISPATCHED+DISPATCHED',
+            isJob,
+            waitingToSend,
+            inFront,
+            ownPosition: own,
+          }),
+        { wrapper, initialProps },
+      );
+      await pass(0);
+      return view;
+    };
+
+    const stateWas = AppState.currentState;
+
+    beforeEach(() => {
+      // The hook reads only while the app is in use; Jest's AppState does not say so by itself.
+      (AppState as { currentState: unknown }).currentState = 'active';
+      jest.useFakeTimers();
+      mockGetStackRoute.mockResolvedValue(answer(ON));
+    });
+
+    afterEach(() => {
+      queryClient.clear();
+      jest.useRealTimers();
+      (AppState as { currentState: unknown }).currentState = stateWas;
+    });
+
+    it('on the road: not again at 15 s, again at 60 s', async () => {
+      await mount({ own: ON });
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+
+      await pass(59000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('moving along the road asks for nothing extra, and does not restart the minute', async () => {
+      const view = await mount({ own: ON });
+      for (let step = 1; step <= 5; step++) {
+        await pass(10000);
+        view.rerender({
+          own: { latitude: 39.36 + step * 0.001, longitude: 22.94 },
+        });
+      }
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      await pass(10100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('off the road: again after 15 s, and back to 60 s once the new answer starts near the rider', async () => {
+      const view = await mount({ own: ON });
+      mockGetStackRoute.mockResolvedValue(answer(OFF));
+      view.rerender({ own: OFF });
+
+      await pass(14000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+
+      await pass(59000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+    });
+
+    it('with no position of its own the read stays at 60 s', async () => {
+      await mount({ own: null });
+      await pass(59000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['an offer', { isJob: false }],
+      ['Home not in front', { inFront: false }],
+    ] as const)(
+      '%s: no timed read, on or off the road',
+      async (_name, over) => {
+        const view = await mount({ own: ON, ...over });
+        await pass(5 * 60000);
+        view.rerender({ own: OFF, ...over });
+        await pass(5 * 60000);
+        expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('the app in the background: no timed read, off the road too', async () => {
+      const view = await mount({ own: ON });
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      view.rerender({ own: OFF });
+      await pass(5 * 60000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+    });
+
+    it('a step waiting to send: no timed read, off the road too', async () => {
+      const view = await mount({ own: ON });
+      view.rerender({ own: OFF, waitingToSend: true });
+      await pass(5 * 60000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+    });
   });
 });

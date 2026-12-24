@@ -612,9 +612,7 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       expect(entry).toBeDefined();
       expect(entry?.id).toBe('del-picked-up-1');
       expect(entry?.title).toBe(i18n.t('translations:cancelled_title'));
-      expect(entry?.line).toBe(
-        'Bring the food back to Ouzeri Volos, then tap here.',
-      );
+      expect(entry?.line).toBe('Return the food, then tap here.');
 
       // Later records nothing (no POST, no acknowledge)
       expect(sendFoodOutcome).not.toHaveBeenCalled();
@@ -722,6 +720,22 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
         expect(screen.getByText(i18n.t(key))).toBeTruthy();
         expect(inside.queryByText(i18n.t(key))).toBeNull();
       }
+    });
+
+    // Row 403: the note is required here, so the keyboard opens with the sheet.
+    it('the box of "could not return it" takes focus when it opens', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [samplePickedUpJob],
+      });
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+      fireEvent.press(
+        screen.getByText(i18n.t('translations:cancelled_food_not_returned')),
+      );
+
+      expect(screen.UNSAFE_getByType(TextInput).props.autoFocus).toBe(true);
     });
 
     it('keeps the field in the scrolling part and Send, Back and the error box fixed under it', async () => {

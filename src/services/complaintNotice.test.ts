@@ -57,6 +57,7 @@ describe('complaintNotice (spec 0052, AC-4)', () => {
         data: { type: COMPLAINT_NEEDS_REPLY_TYPE },
         android: {
           channelId: MESSAGES_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           pressAction: { id: 'default' },
         },
       });

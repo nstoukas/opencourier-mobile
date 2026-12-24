@@ -66,6 +66,7 @@ describe('offerReminder (spec 0002, AC-4)', () => {
         body: 'Waiting 1 min',
         android: {
           channelId: 'offer_reminders',
+          smallIcon: 'ic_notification',
           importance: AndroidImportance.HIGH,
           timeoutAfter: 25000,
           pressAction: { id: 'default' },

@@ -39,6 +39,9 @@ export const isRiderLeg = (leg: RouteLeg): boolean =>
   leg.kind === RouteLegKind.RiderToPickup ||
   leg.kind === RouteLegKind.RiderToDropoff;
 
+// About how wrong a phone's position is in a street.
+const POSITION_ERROR_METRES = 25;
+
 // A place in metres east (x) and north (y) of the rider, who is then at (0, 0).
 type FlatPoint = { x: number; y: number };
 
@@ -67,10 +70,16 @@ export const riderLegFromHere = (
     y: (point.latitude - own.latitude) * metresPerDegree,
   }));
 
-  // The nearest place on the line: which piece it is on, how far along that piece (0 to 1), and where.
-  let nearest = { metres: Infinity, piece: 0, along: 0, x: 0, y: 0 };
-  // The line's length up to that place, and in all.
-  let behind = 0;
+  // Per piece of the line, the place on it nearest the rider: how far along it (0 to 1), where, how many metres from
+  // the rider, and the line's length up to there.
+  const places: {
+    metres: number;
+    piece: number;
+    along: number;
+    x: number;
+    y: number;
+    behind: number;
+  }[] = [];
   let whole = 0;
   for (let piece = 0; piece < flat.length - 1; piece++) {
     const from = flat[piece];
@@ -87,23 +96,36 @@ export const riderLegFromHere = (
           );
     const x = from.x + along * dx;
     const y = from.y + along * dy;
-    const metres = Math.hypot(x, y);
-    // `<`, not `<=`: when two places are as near, the earlier one counts, so nothing ahead is dropped.
-    if (metres < nearest.metres) {
-      nearest = { metres, piece, along, x, y };
-      behind = whole + along * length;
-    }
+    places.push({
+      metres: Math.hypot(x, y),
+      piece,
+      along,
+      x,
+      y,
+      behind: whole + along * length,
+    });
     whole += length;
   }
 
-  if (nearest.metres > STALE_RIDER_LEG_METRES) {
+  const least = Math.min(...places.map(place => place.metres));
+  if (least > STALE_RIDER_LEG_METRES) {
     return null;
   }
+  // A road ridden out and back passes the rider twice, and the phone's position can't tell the two apart. The first
+  // pass counts, so the way still to ride is never cut off: the first place the line stops coming nearer, if it is
+  // about as near as the nearest of all.
+  const nearest =
+    places.find(
+      (place, index) =>
+        place.metres <= least + POSITION_ERROR_METRES &&
+        (index === places.length - 1 ||
+          places[index + 1].metres >= place.metres),
+    ) ?? places[0];
   // At the start or before it: all of it is still ahead.
   if (nearest.piece === 0 && nearest.along === 0) {
     return leg;
   }
-  const shareAhead = whole > 0 ? (whole - behind) / whole : 1;
+  const shareAhead = whole > 0 ? (whole - nearest.behind) / whole : 1;
   return {
     ...leg,
     points: [
@@ -145,17 +167,54 @@ export const ROUTE_REFETCH_MS = 60 * 1000;
 // server, or the answer would start from the old place.
 export const OFF_ROUTE_REFETCH_MS = 15 * 1000;
 
-export const routeRefetchMs = (
+export const isOffRoute = (
   legs: RouteLeg[] | undefined,
   ownPosition: RoutePoint | null,
-): number => {
+): boolean => {
   const riderLeg = legs?.find(isRiderLeg);
-  const offRoute =
+  return (
     ownPosition !== null &&
     riderLeg !== undefined &&
-    riderLegFromHere(riderLeg, ownPosition) === null;
-  return offRoute ? OFF_ROUTE_REFETCH_MS : ROUTE_REFETCH_MS;
+    riderLegFromHere(riderLeg, ownPosition) === null
+  );
 };
+
+// What the waiting time follows: which answer is drawn, whether the rider has been off it, and whether asking soon was
+// already tried and did not help.
+export type RouteAsk = {
+  answeredAt: number;
+  wasOff: boolean;
+  triedSoon: boolean;
+};
+
+export const FIRST_ROUTE_ASK: RouteAsk = {
+  answeredAt: 0,
+  wasOff: false,
+  triedSoon: false,
+};
+
+// `wasOff` stays until the next answer: TanStack Query starts its wait again whenever the time changes, so a rider going
+// back and forth over the 200 m edge would never get a new line.
+export const nextRouteAsk = (
+  before: RouteAsk,
+  answeredAt: number,
+  off: boolean,
+): RouteAsk => {
+  if (answeredAt !== before.answeredAt) {
+    return { answeredAt, wasOff: off, triedSoon: off && before.wasOff };
+  }
+  if (off) {
+    return { ...before, wasOff: true };
+  }
+  return before.triedSoon
+    ? { answeredAt, wasOff: false, triedSoon: false }
+    : before;
+};
+
+// Asking soon is tried once: a rider waiting far from any road gets an answer that is off again, and then once a minute
+// is enough.
+export const routeRefetchMs = (ask: RouteAsk): number =>
+  ask.wasOff && !ask.triedSoon ? OFF_ROUTE_REFETCH_MS : ROUTE_REFETCH_MS;
 
 // Before the food is collected the rider rides to the restaurant first.
 export const isBeforePickup = (status: string): boolean =>

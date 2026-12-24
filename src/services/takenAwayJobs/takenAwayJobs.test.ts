@@ -253,6 +253,7 @@ describe('takenAwayJobs service (spec 0070, AC-1, AC-2, AC-5, AC-6, AC-9)', () =
         body: 'Bakery Alpha',
         android: {
           channelId: CANCELLED_JOBS_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           importance: AndroidImportance.HIGH,
           vibrationPattern: CANCELLED_VIBRATION,
           pressAction: { id: 'default' },

@@ -24,6 +24,8 @@ import { AddOnOfferCell } from '@app/components/AddOnOfferCell/AddOnOfferCell';
 import { OfferAnswers } from '@app/components/OfferAnswers/OfferAnswers';
 import { StackStopList } from '@app/components/StackStopList/StackStopList';
 import { RouteMap } from '@app/components/RouteMap/RouteMap';
+import { HomeBar } from '@app/components/HomeBar/HomeBar';
+import { MapNotices } from '@app/components/MapNotices/MapNotices';
 import { HomeCard } from '@app/components/HomeCard/HomeCard';
 import { JobFooter } from '@app/components/JobFooter/JobFooter';
 import ButtonSwipe from '@app/components/ButtonSwipe/ButtonSwipe';
@@ -583,6 +585,54 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(homeCard.props.footer).toBeTruthy();
       const jobFooter = component.UNSAFE_getByType(JobFooter);
       expect(jobFooter.props.order.id).toBe(mockJob.id);
+    });
+
+    it('keeps the line, km and minutes of a rider who has moved 400 m along the route (row 373)', async () => {
+      const start = { latitude: 39.3622, longitude: 22.9425 };
+      // 2000 m due north, and 400 m along it.
+      const degreesPerMetre = 180 / (Math.PI * 6371000);
+      const north = (metres: number) => ({
+        latitude: start.latitude + metres * degreesPerMetre,
+        longitude: start.longitude,
+      });
+      getDeliveryRouteSpy.mockResolvedValue([
+        {
+          kind: RouteLegKind.RiderToPickup,
+          distanceMetres: 2000,
+          durationSeconds: 600,
+          points: [start, north(2000)],
+        },
+      ]);
+      mockHomeOrders.dataSourceNew = [];
+      mockHomeOrders.dataSourceInProgress = [mockJob];
+      mockHomeOrders.serverInProgress = [
+        { ...mockJob, status: OrderStatus.dispatched },
+      ];
+
+      const component = renderHome();
+      await waitFor(() => {
+        expect(
+          component.UNSAFE_getByType(InProgressCell).props.toRestaurant,
+        ).toEqual({ km: '2.0', minutes: 10 });
+      });
+
+      act(() => {
+        ownPositionModule.setOwnPosition(north(400));
+      });
+
+      expect(
+        component.UNSAFE_getByType(InProgressCell).props.toRestaurant,
+      ).toEqual({ km: '1.6', minutes: 8 });
+      expect(component.UNSAFE_getByType(RouteMap).props.legs).toHaveLength(1);
+    });
+
+    it('hands the notices where the bar ends, so they know the room above the panel (row 403)', () => {
+      const component = renderHome();
+      act(() => {
+        component.UNSAFE_getByType(HomeBar).props.onBarBottom(123);
+      });
+
+      expect(component.UNSAFE_getByType(MapNotices).props.barBottom).toBe(123);
     });
 
     it('shows "Route not available" as a notice (not in the job card) when route query fails with no data (AC-19)', async () => {

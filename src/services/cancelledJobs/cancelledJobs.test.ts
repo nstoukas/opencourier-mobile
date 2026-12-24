@@ -417,6 +417,7 @@ describe('cancelledJobs service (spec 0015, AC-7, AC-8, AC-12, decisions 32.9, 3
         body: 'Bakery Alpha: cancelled by the restaurant.',
         android: {
           channelId: CANCELLED_JOBS_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           importance: AndroidImportance.HIGH,
           vibrationPattern: CANCELLED_VIBRATION,
           pressAction: { id: 'default' },

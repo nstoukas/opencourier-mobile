@@ -44,8 +44,9 @@ describe('AC-14: Online position transparency (spec 0034, row 90)', () => {
     });
 
     it('preserves the notification explanation for Android', () => {
-      expect(text).toMatch(
-        /Android will not show the "OpenCourier is online" sign while notifications are off/i,
+      // Row 403: the Android part is shorter and comes first.
+      expect(text).toBe(
+        'Android will not show that you are online. Dispatch can see where you are while you work, only to give out jobs. No history is kept, except for an SOS.',
       );
     });
 

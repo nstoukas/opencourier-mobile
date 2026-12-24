@@ -5,7 +5,7 @@ import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { OrderStatus } from '@app/types/enums';
 import { RouteLeg, RoutePoint } from '@app/types/route';
-import { routeRefetchMs } from '@app/utilities/routeLegs';
+import { useRouteRefetchMs } from '@app/hooks/useRouteRefetchMs';
 
 type Options = {
   // The delivery shown in the card, or nothing.
@@ -46,6 +46,7 @@ export const useDeliveryRoute = ({
     );
     return () => subscription.remove();
   }, []);
+  const refetchMs = useRouteRefetchMs(ownPosition);
 
   return useQuery<RouteLeg[]>({
     queryKey: [QueryKeys.deliveryRoute, deliveryId, serverStatus],
@@ -61,7 +62,7 @@ export const useDeliveryRoute = ({
     // A function here is worked out again by TanStack Query on every render and every answer.
     refetchInterval:
       isJob && inFront && appActive
-        ? query => routeRefetchMs(query.state.data, ownPosition)
+        ? query => refetchMs(query.state.data, query.state.dataUpdatedAt)
         : false,
     // An offer's route does not change while it is shown.
     staleTime: isJob ? 0 : Infinity,

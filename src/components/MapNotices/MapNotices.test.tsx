@@ -332,6 +332,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
             offerId={null}
             inFront={true}
             panelHeight={160}
+            barBottom={0}
             open={open}
             onOpenChange={setOpen}
           />
@@ -391,6 +392,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId="offer-1"
           inFront={true}
           panelHeight={400}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -415,6 +417,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -430,6 +433,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -464,6 +468,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -487,6 +492,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={true}
           onOpenChange={onOpenChange}
         />,
@@ -501,6 +507,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId="offer-99"
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={true}
           onOpenChange={onOpenChange}
         />,
@@ -516,6 +523,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId="offer-99"
           inFront={false}
           panelHeight={160}
+          barBottom={0}
           open={true}
           onOpenChange={onOpenChange}
         />,
@@ -534,6 +542,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={150}
+          barBottom={0}
           open={true}
           onOpenChange={jest.fn()}
         />,
@@ -557,6 +566,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={460}
+          barBottom={0}
           open={true}
           onOpenChange={jest.fn()}
         />,
@@ -581,6 +591,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={700}
+          barBottom={0}
           open={true}
           onOpenChange={jest.fn()}
         />,
@@ -617,6 +628,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={false}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -631,6 +643,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -649,6 +662,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -668,6 +682,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -712,6 +727,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -746,6 +762,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
           offerId={null}
           inFront={true}
           panelHeight={160}
+          barBottom={0}
           open={false}
           onOpenChange={jest.fn()}
         />,
@@ -775,6 +792,7 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
         inFront={true}
         roomHeight={600}
         panelHeight={100}
+        barBottom={0}
         open={open}
         onOpenChange={jest.fn()}
       />
@@ -791,4 +809,40 @@ describe('MapNotice and MapNotices (spec 0084 AC-12, AC-13, AC-14, AC-20)', () =
     expect(view.getByTestId('notice-route')).toBeTruthy();
     expect(view.queryByTestId('notice-shift')).toBeNull();
   });
+
+  // Row 403: the room is what is left of Home after the panel and the bar.
+  it.each([
+    [276, 2],
+    [277, 1],
+  ])(
+    'with the bar ending at %i, %i notices show before "+N"',
+    (barBottom, count) => {
+      setWindow(390, 844, 1);
+      const notices = (['connection', 'route', 'shift'] as const).map(kind => ({
+        id: kind,
+        kind,
+        tone: 'blue' as const,
+        icon: WifiSlashIcon,
+        title: kind,
+      }));
+      // 800 of Home, 300 of panel: 500 - barBottom is free.
+      const view = render(
+        <MapNotices
+          notices={notices}
+          offerId={null}
+          inFront={true}
+          roomHeight={800}
+          barBottom={barBottom}
+          panelHeight={300}
+          open={false}
+          onOpenChange={jest.fn()}
+        />,
+      );
+
+      expect(
+        view.queryAllByTestId(/^notice-(connection|route|shift)$/),
+      ).toHaveLength(count);
+      expect(view.getByText(`+${3 - count}`)).toBeTruthy();
+    },
+  );
 });

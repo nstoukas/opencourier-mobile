@@ -1,8 +1,11 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useShifts } from '@app/hooks/useShifts';
+import i18n from '@app/localization/i18n';
+import { serverEl } from '@app/localization/server/el';
+import { setAppLocale } from '@app/utilities/locale';
 import type {
   MyShiftBooking,
   ShiftOfflineRecord,
@@ -25,8 +28,8 @@ jest.mock('@app/services/shifts/shiftsApi', () => ({
 }));
 
 // Spec 0049 (row 79, AC-5; decision 79.4): the rider's own "went Offline during a booked shift"
-// records on the Shifts screen, worded by the server, each with "This changes nothing about your
-// offers or pay." Written from the spec. The section is there only when there is a record.
+// records on the Shifts screen, each with "This changes nothing about your offers or pay." Written from
+// the spec. Since row 387 the app words a record from the server's code; the server's English is the fallback. The section is there only when there is a record.
 describe('ShiftsScreen: Recorded on your shifts (spec 0049, AC-5)', () => {
   const HEADING = 'Recorded on your shifts';
   const NO_EFFECT = 'This changes nothing about your offers or pay.';
@@ -106,7 +109,7 @@ describe('ShiftsScreen: Recorded on your shifts (spec 0049, AC-5)', () => {
     expect(row.getByText(NO_EFFECT)).toBeTruthy();
   });
 
-  it('shows the words the server sent, unchanged: the app words nothing itself', () => {
+  it('an older server, with no code: shows the words it sent, unchanged', () => {
     show({
       offlineRecords: [
         record({
@@ -199,5 +202,98 @@ describe('ShiftsScreen: Recorded on your shifts (spec 0049, AC-5)', () => {
       expect(within(node).queryAllByRole('button')).toHaveLength(0);
       expect(node.props.onPress).toBeUndefined();
     }
+  });
+
+  describe('in the rider\u2019s language by code (row 387)', () => {
+    const params = {
+      offlineAt: '2026-11-20T19:10:00.000Z',
+      shiftStartsAt: '2026-11-20T18:00:00.000Z',
+      startTime: '20:00',
+      endTime: '24:00',
+      cause: 'ADMIN',
+    };
+    const coded = (over: Partial<ShiftOfflineRecord> = {}) =>
+      record({
+        sentence: 'The server English sentence.',
+        noEffect: 'The server English no effect.',
+        messageCode: 'SHIFT_WENT_OFFLINE',
+        messageParams: params,
+        noEffectCode: 'SHIFT_OFFLINE_NO_EFFECT',
+        ...over,
+      });
+    const words = () => {
+      renderScreen();
+      return within(screen.getByTestId('shift-offline-event-1'))
+        .UNSAFE_getAllByType(Text)
+        .map(node => node.props.children)
+        .join(' | ')
+        .replace(/\u00a0/g, ' ');
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
+    });
+
+    afterEach(async () => {
+      jest.useRealTimers();
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('English: the app fills in the time, the shift and the cause', () => {
+      show({ offlineRecords: [coded()] });
+      const text = words();
+      expect(text).toMatch(
+        /^You went Offline at 21:10 during your shift on 20 November, 20:00 to 24:00: an admin set you Offline\./,
+      );
+      expect(text).toContain(NO_EFFECT);
+      expect(text).not.toContain('server English');
+    });
+
+    it('Greek: both lines read in Greek', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      show({ offlineRecords: [coded()] });
+      const text = words();
+      expect(text).toContain('21:10');
+      expect(text).toContain(serverEl.server.enum.riderOfflineCause.ADMIN);
+      expect(text).toContain(serverEl.server.notice.SHIFT_OFFLINE_NO_EFFECT);
+      expect(text).not.toMatch(/You went|server|changes nothing|\{\{|\$t/);
+    });
+
+    it('a record with no cause has its own sentence', () => {
+      const noCause = { ...params, cause: undefined };
+      show({
+        offlineRecords: [
+          coded({
+            messageCode: 'SHIFT_WENT_OFFLINE_NO_CAUSE',
+            messageParams: noCause,
+          }),
+        ],
+      });
+      expect(words()).toContain('20:00 to 24:00.');
+    });
+
+    it.each([
+      [
+        'a code this app has no words for',
+        { messageCode: 'SHIFT_SOMETHING_NEW' },
+      ],
+      [
+        'a cause this app has no words for',
+        { messageParams: { ...params, cause: 'METEOR' } },
+      ],
+    ])('%s: the server\u2019s English, never a raw key', (_name, over) => {
+      show({ offlineRecords: [coded(over)] });
+      const text = words();
+      expect(text).toContain('The server English sentence.');
+      expect(text).not.toContain('server.');
+    });
+
+    it('a no effect code this app has no words for keeps the server\u2019s English', () => {
+      show({ offlineRecords: [coded({ noEffectCode: 'SOMETHING_NEW' })] });
+      expect(words()).toContain('The server English no effect.');
+    });
   });
 });

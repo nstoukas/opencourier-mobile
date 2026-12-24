@@ -86,6 +86,7 @@ describe('chatNotice (spec 0034, AC-11, Minor 2, Minor 5)', () => {
         data: { type: 'CHAT_MESSAGE' },
         android: {
           channelId: MESSAGES_CHANNEL_ID,
+          smallIcon: 'ic_notification',
           pressAction: { id: 'default' },
         },
       });

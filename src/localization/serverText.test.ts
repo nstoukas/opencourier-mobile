@@ -288,3 +288,25 @@ describe('serverText (spec 0054, AC-4, AC-6, decisions 47.31, 47.35, 47.46)', ()
     });
   });
 });
+
+// Row 387: refusals a rider met in English now have words here.
+describe('refusals of row 387 read in the rider\u2019s language', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it.each([
+    'SOS_CLOSED',
+    'CANT_UPDATE_DELIVERY_STATUS',
+    'DELIVERY_CANT_BE_ACCEPTED',
+  ])('%s reads in Greek, not as the server\u2019s sentence', async code => {
+    await i18n.changeLanguage('el');
+    const said = refusalText({
+      code,
+      message: 'Delivery clx123abc cannot be updated',
+    });
+
+    expect(said).toMatch(/[\u0370-\u03ff]/);
+    expect(said).not.toContain('clx123abc');
+  });
+});

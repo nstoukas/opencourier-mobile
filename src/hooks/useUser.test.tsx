@@ -1,6 +1,7 @@
 import * as dialog from '@app/services/dialog';
 import i18n from '@app/localization/i18n';
 import React from 'react';
+import { AxiosError } from 'axios';
 import renderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import useUser from './useUser';
@@ -121,6 +122,56 @@ describe('useUser (M5)', () => {
     // without invalidating user queries or returning a mutation from useUser
     expect((hookResult as any)?.updateUserLocation).toBeUndefined();
     testRenderer.unmount();
+  });
+
+  // Row 403: no signal must not read as a failure of the server.
+  it.each([
+    [
+      'no answer at all: there is no connection',
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+      'translations:pin_no_connection',
+    ],
+    [
+      'an answer with no sentence: the general words',
+      new AxiosError('boom', 'ERR_BAD_RESPONSE', undefined, {}, {
+        status: 500,
+        data: {},
+      } as any),
+      'translations:auth_error_other',
+    ],
+    [
+      "the server's refusal keeps its own sentence",
+      new AxiosError('boom', 'ERR_BAD_REQUEST', undefined, {}, {
+        status: 409,
+        data: { result: [{ message: 'A sentence of the server.' }] },
+      } as any),
+      null,
+    ],
+  ])('%s', async (_name, error, key) => {
+    const shown = jest.spyOn(dialog, 'showDialog').mockImplementation(() => {});
+    mockSetUserStatus.mockRejectedValueOnce(error);
+    let hookResult: ReturnType<typeof useUser> | undefined;
+    const root = renderer.create(
+      <QueryClientProvider client={queryClient}>
+        <UserHookHost
+          onRender={h => {
+            hookResult = h;
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      hookResult?.updateStatus('OFFLINE');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(shown).toHaveBeenCalledWith({
+      title: i18n.t('translations:change_failed_title'),
+      body: key ? i18n.t(key) : 'A sentence of the server.',
+    });
+    shown.mockRestore();
+    root.unmount();
   });
 });
 

@@ -43,6 +43,7 @@ const RefusedNoticesProbe = ({ courierId }: { courierId: string }) => {
       inFront={true}
       roomHeight={800}
       panelHeight={0}
+      barBottom={0}
       open={false}
       onOpenChange={jest.fn()}
     />

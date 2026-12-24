@@ -69,6 +69,26 @@ describe('ComplaintRow', () => {
     expect(screen.queryByText('Courier arrived 40 minutes late.')).toBeNull();
   });
 
+  // Row 403: the list is newest filed first, so the row prints the day it was filed.
+  it('prints the day the complaint was filed, not the day of the order', () => {
+    render(
+      <ComplaintRow
+        complaint={complaint({
+          delivery: {
+            id: 'del-1',
+            pickupName: 'Pizza Bistro',
+            createdAt: '2026-11-02T10:00:00.000Z',
+          },
+          createdAt: '2026-11-20T11:00:00.000Z',
+        })}
+        onPress={onPress}
+      />,
+    );
+
+    expect(screen.getByText('Pizza Bistro, 20 Nov')).toBeTruthy();
+    expect(screen.queryByText(/2 Nov/)).toBeNull();
+  });
+
   it('opens on a tap', () => {
     render(<ComplaintRow complaint={complaint()} onPress={onPress} />);
 

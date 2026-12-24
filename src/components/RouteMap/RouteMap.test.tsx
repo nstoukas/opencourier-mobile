@@ -14,7 +14,7 @@ import '@app/localization/i18n';
 import { TRACK_FOR_MS } from '@app/hooks/useTrackOnce';
 import { color } from '@app/styles/theme';
 import { mapStyle } from '@app/styles/mapStyle';
-import { RouteMap } from './RouteMap';
+import { RouteMap, stopPins } from './RouteMap';
 import {
   PickupPoint,
   RouteLeg,
@@ -1884,5 +1884,67 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       expect(queryByTestId('map-layers-button')).toBeNull();
       expect(queryByTestId('map-recentre-button')).toBeNull();
     });
+  });
+});
+
+// Row 403: two orders from one place used to draw two pins on one spot, so one hid the other.
+describe('stops at one place share one pin (row 403)', () => {
+  const stop = (
+    number: number,
+    done: boolean,
+    latitude: number = 39.362,
+    longitude: number = 22.942,
+  ) => ({
+    number,
+    deliveryId: `deliv-${number}`,
+    stop: 'PICKUP' as const,
+    latitude,
+    longitude,
+    done,
+  });
+  const map = (stops: ReturnType<typeof stop>[]) => (
+    <RouteMap
+      inFront={true}
+      mapHeight={Dimensions.get('window').height}
+      legs={[]}
+      stops={stops}
+      ownPosition={null}
+      restaurantLayerOn={false}
+      pickupPoints={[]}
+      onToggleRestaurantLayer={jest.fn()}
+      fitKey="stack-1-ACCEPTED"
+      bottomInset={100}
+    />
+  );
+  const shown = (stops: ReturnType<typeof stop>[]) =>
+    stopPins(stops).map(pin => [pin.words, pin.done]);
+
+  it('both to do: "1, 2"; 1 done: "2"; both done: both numbers, grey', () => {
+    expect(shown([stop(1, false), stop(2, false)])).toEqual([['1, 2', false]]);
+    expect(shown([stop(1, true), stop(2, false)])).toEqual([['2', false]]);
+    expect(shown([stop(1, true), stop(2, true)])).toEqual([['1, 2', true]]);
+  });
+
+  it('places that differ keep a pin each; the same place to about a metre is one', () => {
+    expect(shown([stop(1, false), stop(2, false, 39.365)])).toEqual([
+      ['1', false],
+      ['2', false],
+    ]);
+    expect(shown([stop(1, false), stop(2, false, 39.362, 22.945)])).toEqual([
+      ['1', false],
+      ['2', false],
+    ]);
+    expect(shown([stop(1, false), stop(2, false, 39.3620001)])).toHaveLength(1);
+  });
+
+  it('draws one marker with both numbers, then the one still to do', () => {
+    const view = render(map([stop(1, false), stop(2, false)]));
+    expect(view.getAllByTestId(/^stack-stop-pin-/)).toHaveLength(1);
+    expect(view.getByText('1, 2')).toBeTruthy();
+
+    view.rerender(map([stop(1, true), stop(2, false)]));
+    expect(view.getAllByTestId(/^stack-stop-pin-/)).toHaveLength(1);
+    expect(view.getByText('2')).toBeTruthy();
+    expect(view.queryByText('1, 2')).toBeNull();
   });
 });

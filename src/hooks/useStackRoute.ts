@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { RoutePoint, StackRoute } from '@app/types/route';
-import { routeRefetchMs } from '@app/utilities/routeLegs';
+import { useRouteRefetchMs } from '@app/hooks/useRouteRefetchMs';
 
 type Options = {
   // The order of the stack the card shows, or nothing when the card shows no
@@ -46,6 +46,7 @@ export const useStackRoute = ({
     );
     return () => subscription.remove();
   }, []);
+  const refetchMs = useRouteRefetchMs(ownPosition);
 
   return useQuery<StackRoute>({
     queryKey: [QueryKeys.stackRoute, deliveryId, serverStatuses],
@@ -57,7 +58,7 @@ export const useStackRoute = ({
     // A function here is worked out again by TanStack Query on every render and every answer.
     refetchInterval:
       isJob && inFront && appActive
-        ? query => routeRefetchMs(query.state.data?.legs, ownPosition)
+        ? query => refetchMs(query.state.data?.legs, query.state.dataUpdatedAt)
         : false,
     staleTime: isJob ? 0 : Infinity,
     placeholderData: (previous, previousQuery) =>

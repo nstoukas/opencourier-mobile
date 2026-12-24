@@ -37,6 +37,7 @@ describe('announceAutoAccept (spec 0020, AC-12)', () => {
       title: 'Order accepted automatically: Souvlaki Bar',
       android: {
         channelId: AUTO_ACCEPTED_CHANNEL_ID,
+        smallIcon: 'ic_notification',
         importance: AndroidImportance.HIGH,
         timeoutAfter: 120_000,
         pressAction: { id: 'default' },
@@ -137,7 +138,9 @@ describe('announceAutoAccept (spec 0020, AC-12)', () => {
         title: 'Two orders accepted automatically',
       }),
     );
-    const lastCall = (notifee.displayNotification as jest.Mock).mock.calls.slice(-1)[0][0];
+    const lastCall = (
+      notifee.displayNotification as jest.Mock
+    ).mock.calls.slice(-1)[0][0];
     expect(lastCall.title).not.toContain('a new order');
   });
 });

@@ -46,6 +46,7 @@ describe('showJobEditedNotice (row 164, AC-3)', () => {
       body: 'R73 Kitchen: notes, times',
       android: {
         channelId: READY_CHANNEL_ID,
+        smallIcon: 'ic_notification',
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
       },

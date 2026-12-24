@@ -61,6 +61,7 @@ describe('showReadyNotice (spec 0023, AC-6)', () => {
       body: 'R73 Kitchen: +10 min, ready in ~12 min',
       android: {
         channelId: 'job-ready',
+        smallIcon: 'ic_notification',
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default' },
       },

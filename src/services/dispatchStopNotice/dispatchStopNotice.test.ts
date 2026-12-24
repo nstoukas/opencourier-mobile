@@ -631,6 +631,7 @@ describe('dispatchStopNotice (spec 0014, row 207)', () => {
         body: 'Until 17:00 (heat)',
         android: {
           channelId: 'dispatch-stop',
+          smallIcon: 'ic_notification',
           importance: AndroidImportance.HIGH,
           pressAction: { id: 'default' },
         },
