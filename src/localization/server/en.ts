@@ -363,6 +363,7 @@ export const serverEn = {
         'This restaurant is still active. Disable it first.',
       DATA_REQUEST_OUTCOME:
         'Choose how the request ended, and a reason only when it was refused.',
+      DATA_REQUEST_IDENTITY_WAS_CONFIRMED: 'Who is asking was already confirmed, so choose another reason.',
       DATA_REQUEST_STILL_WAITING:
         'Something still waits to be erased. Close the request as partly done.',
       WEBHOOK_ADDRESS_INVALID:
@@ -498,6 +499,7 @@ export const serverEn = {
       PERSONAL_DATA_WARNING:
         'Notes describe the place, never the person. This looks like it holds a name, phone or email.',
       INVALID_PHONE: 'This phone number does not look right',
+      CUSTOMER_PHONE: "Write the customer's whole phone number. A number from another country needs its country code.",
       CUSTOMER_NAME_LENGTH:
         'Write the customer name in 100 characters or fewer.',
       PICKUP_NAME_LENGTH:
