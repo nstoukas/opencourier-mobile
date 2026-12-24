@@ -2,14 +2,18 @@ import { OrderStatus } from '@app/types/enums';
 import { RouteLeg, RouteLegKind, RoutePoint } from '@app/types/route';
 import {
   FALLBACK_CENTRE,
+  FIRST_ROUTE_ASK,
   isBeforePickup,
+  isOffRoute,
   legLines,
   metresBetween,
   NEW_RIDER_DAYS,
+  nextRouteAsk,
   OFF_ROUTE_REFETCH_MS,
   restaurantLayerOn,
   riderLegFromHere,
   ROUTE_REFETCH_MS,
+  RouteAsk,
   routeRefetchMs,
   STALE_RIDER_LEG_METRES,
   visibleLegs,
@@ -378,21 +382,115 @@ describe('the rider leg during a ride (row 373)', () => {
     }
   });
 
-  it('asks every 60 s on the road, and every 15 s only while a rider leg is off it', () => {
+  // The km shown when the drawn line is measured as long as the server says it is.
+  const shownMetres = (points: RoutePoint[], metres: number, own: RoutePoint) =>
+    riderLegFromHere({ ...riderLeg(points), distanceMetres: metres }, own)!
+      .distanceMetres;
+  // A few metres of error, the same on every run.
+  const noise = (step: number) => ((step * 7) % 11) - 5;
+
+  it('on a plain line shows what is left at every place along it', () => {
+    for (let north = 0; north <= 1000; north += 37) {
+      for (const east of [-20, -3, 0, 3, 20]) {
+        const shown = shownMetres([at(0), at(1000)], 1000, at(north, east));
+        expect(Math.abs(shown - (1000 - north))).toBeLessThan(2);
+      }
+    }
+  });
+
+  it.each([0, 8, 40, 100, 199])(
+    'on a line of 10 m pieces finds the nearest place, %i m to the side',
+    side => {
+      const line = Array.from({ length: 101 }, (_, i) => at(i * 10));
+      for (let north = 3; north < 1000; north += 41) {
+        const shown = shownMetres(line, 1000, at(north, side));
+        expect(Math.abs(shown - (1000 - north))).toBeLessThan(2);
+      }
+    },
+  );
+
+  // 600 m out and 600 m back on the same road, the two passes drawn a few metres apart.
+  const outAndBack = (piece: number): RoutePoint[] => {
+    const steps = 600 / piece;
+    const out = Array.from({ length: steps + 1 }, (_, i) =>
+      at(i * piece, noise(i)),
+    );
+    const back = Array.from({ length: steps }, (_, i) =>
+      at(600 - (i + 1) * piece, noise(i + steps + 1)),
+    );
+    return [...out, ...back];
+  };
+
+  it.each([600, 100, 10])(
+    'out and back in %i m pieces with a few metres of noise never shows less than what is left on the way out',
+    piece => {
+      const line = outAndBack(piece);
+      const short: string[] = [];
+      for (let north = 5; north < 600; north += 13) {
+        for (const east of [-6, -3, 0, 3, 6]) {
+          const left = 1200 - north;
+          const shown = shownMetres(line, 1200, at(north, east));
+          if (shown < left - 30) {
+            short.push(
+              `${north} m north, ${east} m east: ${Math.round(
+                shown,
+              )} shown, ${left} left`,
+            );
+          }
+        }
+      }
+      expect(short).toEqual([]);
+    },
+  );
+
+  it('is off the route only with a position, a rider leg, and more than 200 m between them', () => {
     const legs = [riderLeg([at(0), at(1000)])];
 
-    expect(ROUTE_REFETCH_MS).toBe(60000);
-    expect(OFF_ROUTE_REFETCH_MS).toBe(15000);
-    expect(routeRefetchMs(legs, at(500))).toBe(60000);
-    expect(routeRefetchMs(legs, at(500, 500))).toBe(15000);
-    expect(routeRefetchMs(legs, null)).toBe(60000);
-    expect(routeRefetchMs(undefined, at(500, 500))).toBe(60000);
-    expect(routeRefetchMs([], at(500, 500))).toBe(60000);
+    expect(isOffRoute(legs, at(500))).toBe(false);
+    expect(isOffRoute(legs, at(500, 199))).toBe(false);
+    expect(isOffRoute(legs, at(500, 201))).toBe(true);
+    expect(isOffRoute(legs, null)).toBe(false);
+    expect(isOffRoute(undefined, at(500, 500))).toBe(false);
+    expect(isOffRoute([], at(500, 500))).toBe(false);
     expect(
-      routeRefetchMs(
+      isOffRoute(
         [riderLeg([at(0), at(1000)], RouteLegKind.BetweenStops)],
         at(500, 500),
       ),
-    ).toBe(60000);
+    ).toBe(false);
+  });
+
+  it('waits 15 s from off the route until the next answer, and tries that once', () => {
+    expect(ROUTE_REFETCH_MS).toBe(60000);
+    expect(OFF_ROUTE_REFETCH_MS).toBe(15000);
+    const next = (before: RouteAsk, answeredAt: number, off: boolean) => {
+      const ask = nextRouteAsk(before, answeredAt, off);
+      return { ask, ms: routeRefetchMs(ask) };
+    };
+
+    const onLine = next(FIRST_ROUTE_ASK, 1, false);
+    expect(onLine.ms).toBe(60000);
+    const off = next(onLine.ask, 1, true);
+    expect(off.ms).toBe(15000);
+    // Back and forth over the edge: the wait does not change.
+    const back = next(off.ask, 1, false);
+    expect(back.ms).toBe(15000);
+    expect(next(back.ask, 1, true).ms).toBe(15000);
+    // The new answer is off again: once a minute, however often it is worked out.
+    const stillOff = next(back.ask, 2, true);
+    expect(stillOff.ms).toBe(60000);
+    expect(next(stillOff.ask, 2, true).ms).toBe(60000);
+    // On the line, then off: soon again.
+    const again = next(stillOff.ask, 2, false);
+    expect(again.ms).toBe(60000);
+    expect(next(again.ask, 2, true).ms).toBe(15000);
+    // An answer the rider is on starts fresh, and so does a job with no answer yet.
+    expect(next(off.ask, 3, false).ms).toBe(60000);
+    expect(next(next(off.ask, 3, false).ask, 3, true).ms).toBe(15000);
+    expect(next(stillOff.ask, 0, false).ask).toEqual({
+      answeredAt: 0,
+      wasOff: false,
+      triedSoon: false,
+    });
   });
 });

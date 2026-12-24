@@ -147,6 +147,8 @@ describe('syncShiftReminders (spec 0027, AC-9)', () => {
     });
     const [notification, trigger] = created()[0];
     expect(notification.android.channelId).toBe('shift_reminders');
+    // Row 403: without one Android draws a plain square in the status bar.
+    expect(notification.android.smallIcon).toBe('ic_notification');
     // Inexact on purpose: no alarm manager, so no exact alarm permission.
     expect(trigger.alarmManager).toBeUndefined();
   });

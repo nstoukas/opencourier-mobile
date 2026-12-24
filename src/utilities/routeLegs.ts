@@ -113,12 +113,13 @@ export const riderLegFromHere = (
   }
   // A road ridden out and back passes the rider twice, and the phone's position can't tell the two apart. The first
   // pass counts, so the way still to ride is never cut off: the first place the line stops coming nearer, if it is
-  // about as near as the nearest of all.
+  // about as near as the nearest of all. Nearest before a piece's end (`along < 1`) means it already moves away again.
   const nearest =
     places.find(
       (place, index) =>
         place.metres <= least + POSITION_ERROR_METRES &&
-        (index === places.length - 1 ||
+        (place.along < 1 ||
+          index === places.length - 1 ||
           places[index + 1].metres >= place.metres),
     ) ?? places[0];
   // At the start or before it: all of it is still ahead.

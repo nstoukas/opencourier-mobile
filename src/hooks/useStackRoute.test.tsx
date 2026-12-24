@@ -176,6 +176,7 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
       isJob?: boolean;
       inFront?: boolean;
       waitingToSend?: boolean;
+      deliveryId?: string;
     };
 
     const pass = async (ms: number) => {
@@ -186,9 +187,15 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
 
     const mount = async (initialProps: Props) => {
       const view = renderHook(
-        ({ own, isJob = true, inFront = true, waitingToSend = false }: Props) =>
+        ({
+          own,
+          isJob = true,
+          inFront = true,
+          waitingToSend = false,
+          deliveryId = 'deliv-1',
+        }: Props) =>
           useStackRoute({
-            deliveryId: 'deliv-1',
+            deliveryId,
             serverStatuses: 'DISPATCHED+DISPATCHED',
             isJob,
             waitingToSend,
@@ -253,6 +260,55 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
       expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
       await pass(1100);
       expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+    });
+
+    it('flipping over the 200 m edge still gets a new line 15 s after first leaving it', async () => {
+      const view = await mount({ own: ON });
+      view.rerender({ own: OFF });
+      for (const own of [ON, OFF]) {
+        await pass(5000);
+        view.rerender({ own });
+      }
+      await pass(4000);
+      view.rerender({ own: ON });
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+    });
+
+    it('a new line that is off again waits 60 s, and after being on it may ask soon again', async () => {
+      const view = await mount({ own: ON });
+      view.rerender({ own: OFF });
+      await pass(15100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+
+      await pass(59000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+
+      view.rerender({ own: ON });
+      view.rerender({ own: OFF });
+      await pass(14000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(4);
+    });
+
+    it('a new job starts fresh: off its line it asks again after 15 s', async () => {
+      const view = await mount({ own: ON });
+      view.rerender({ own: OFF });
+      // Asked soon once, and the new line did not help.
+      await pass(15100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(2);
+
+      view.rerender({ own: OFF, deliveryId: 'deliv-2' });
+      await pass(0);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+      await pass(14000);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(3);
+      await pass(1100);
+      expect(mockGetStackRoute).toHaveBeenCalledTimes(4);
     });
 
     it('with no position of its own the read stays at 60 s', async () => {
