@@ -8,6 +8,7 @@ import { OrderLine, orderLineOf } from '@app/components/OrderLine/OrderLine';
 import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { useFormOutcome } from '@app/hooks/useFormOutcome';
+import { useJobContact } from '@app/hooks/useJobContact';
 import { useSendSplitRequest, useSplitBusy } from '@app/hooks/useSplitRequest';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
 import { pageStyles } from '@app/styles/page';
@@ -27,6 +28,16 @@ const COUNTS = Array.from(
   (_, index) => String(SPLIT_MIN_BOXES + index),
 );
 
+// What the screen says about the wait's pay: nothing when the phone does not know (row 363).
+const splitNoteKey = (waitPayOn: boolean | undefined) => {
+  if (waitPayOn === undefined) {
+    return 'translations:split_other_riders';
+  }
+  return waitPayOn
+    ? 'translations:split_paid_wait'
+    : 'translations:split_unpaid_wait';
+};
+
 // Spec 0047 (AC-1): the order does not fit one box. The rider says how many boxes it needs and a size for
 // each, and sends it to dispatch. Box 1 is the one the rider keeps; the rest go to other riders, each paid
 // in full.
@@ -36,6 +47,8 @@ export const RequestSplit = ({ navigation, route }: Props) => {
   const { failure, tellFailure, clearFailure } = useFormOutcome();
   const { send } = useSendSplitRequest(tellFailure);
   const sending = useSplitBusy(order.id);
+  // Row 363: the wait is paid only while the co-op pays for waiting.
+  const { data: contact } = useJobContact(false);
   const [sizes, setSizes] = useState<(SplitBoxSize | null)[]>([null, null]);
 
   const change = (next: (SplitBoxSize | null)[]) => {
@@ -99,7 +112,9 @@ export const RequestSplit = ({ navigation, route }: Props) => {
             disabled={sending}
           />
         ))}
-        <Text style={pageStyles.note}>{t('translations:split_paid_wait')}</Text>
+        <Text style={pageStyles.note}>
+          {t(splitNoteKey(contact?.waitPayOn))}
+        </Text>
       </FormPage>
     </ScreenSafeArea>
   );

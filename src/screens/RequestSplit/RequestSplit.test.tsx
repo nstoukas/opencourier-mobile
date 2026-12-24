@@ -13,8 +13,10 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import i18n from '@app/localization/i18n';
 import { useSendSplitRequest, useSplitBusy } from '@app/hooks/useSplitRequest';
 import * as dialog from '@app/services/dialog';
+import { client as api } from '@app/services/Client';
 import { services } from '@app/services/service';
 import { space } from '@app/styles/theme';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import { RequestSplit } from './RequestSplit';
 
 const actual = jest.requireActual('@app/hooks/useSplitRequest');
@@ -39,6 +41,7 @@ describe('RequestSplit screen', () => {
   };
   const mockSend = jest.fn();
   let client: QueryClient;
+  let contact: jest.SpyInstance;
 
   const element = () => (
     <QueryClientProvider client={client}>
@@ -77,6 +80,10 @@ describe('RequestSplit screen', () => {
     (useSplitBusy as jest.Mock).mockReturnValue(false);
     (useSendSplitRequest as jest.Mock).mockReturnValue({ send: mockSend });
     jest.spyOn(console, 'log').mockImplementation(() => {});
+    // The contact answer has not come yet, unless a test gives one.
+    contact = jest
+      .spyOn(api, 'get')
+      .mockImplementation(() => new Promise(() => {}));
   });
 
   afterEach(() => {
@@ -186,11 +193,87 @@ describe('RequestSplit screen', () => {
     expect(screen.queryByText('Box 3')).toBeNull();
   });
 
-  it('says quietly that each other box goes to another rider and that the wait is paid', () => {
-    open();
+  // Row 363: the screen says whether the wait is paid, and nothing about it when the phone does not know.
+  describe('the line about the other boxes and the wait', () => {
+    const LINES = {
+      en: {
+        paid: 'Each other box goes to another rider. You are paid while you wait for the answer.',
+        unpaid:
+          'Each other box goes to another rider. The wait is not paid now.',
+        unknown: 'Each other box goes to another rider.',
+      },
+      el: {
+        paid: 'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Πληρώνεστε όσο περιμένετε την απάντηση.',
+        unpaid:
+          'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα. Η αναμονή δεν πληρώνεται τώρα.',
+        unknown: 'Κάθε άλλο κουτί πηγαίνει σε άλλον διανομέα.',
+      },
+    };
+    const settled = () =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+      });
+    const answers = (more: object) =>
+      contact.mockResolvedValue({
+        data: { result: { dispatchPhoneNumber: null, ...more } },
+      });
 
-    expect(screen.getByText(tr('split_paid_wait'))).toBeTruthy();
-    expect(tr('split_paid_wait')).toContain('paid while you wait');
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    // Whole texts, so the short line never matches a longer one; the other two must be absent.
+    const expectLine = (
+      language: 'en' | 'el',
+      wanted: 'paid' | 'unpaid' | 'unknown',
+    ) => {
+      const shown = Object.entries(LINES[language])
+        .filter(([, line]) => screen.queryByText(line))
+        .map(([name]) => name);
+      expect(shown).toEqual([wanted]);
+    };
+
+    describe.each(['en', 'el'] as const)('in %s', language => {
+      beforeEach(async () => {
+        await i18n.changeLanguage(language);
+      });
+
+      it('says the wait is paid when the answer says so', async () => {
+        answers({ waitPayOn: true });
+        open();
+        await settled();
+
+        expect(contact).toHaveBeenCalledWith('config/contact');
+        expectLine(language, 'paid');
+      });
+
+      it.each([
+        ['says it is not paid', { waitPayOn: false }, 'unpaid'],
+        ['is an older one, without it', {}, 'unknown'],
+      ] as const)('when the answer %s', async (_, more, line) => {
+        answers(more);
+        open();
+        await settled();
+
+        // The answer did arrive: this is not the line of a screen still waiting for it.
+        expect(client.getQueryData([QueryKeys.jobContact])).toEqual({
+          dispatchPhoneNumber: null,
+          ...more,
+        });
+        expectLine(language, line);
+      });
+
+      it('says neither before an answer, or when none comes', async () => {
+        contact.mockRejectedValue(new AxiosError('Network'));
+        open();
+        expectLine(language, 'unknown');
+        await settled();
+        expect(client.getQueryState([QueryKeys.jobContact])?.status).toBe(
+          'error',
+        );
+        expectLine(language, 'unknown');
+      });
+    });
   });
 
   it('keeps Send above the Android navigation bar (row 11, OR.10)', () => {

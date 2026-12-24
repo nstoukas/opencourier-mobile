@@ -456,9 +456,6 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       expect(alertSpy.mock.calls[0][0]).toBe(
         i18n.t('translations:split_leave_title'),
       );
-      expect(alertSpy.mock.calls[0][1]).toBe(
-        i18n.t('translations:split_leave_body'),
-      );
       expect(lastAlertButtons().map(button => button.text)).toEqual([
         i18n.t('translations:split_leave_confirm'),
         i18n.t('translations:split_leave_keep'),
@@ -467,10 +464,49 @@ describe('useSplitRequest hooks (spec 0047, AC-1, AC-8)', () => {
       expect(leaveSpy).not.toHaveBeenCalled();
     });
 
-    it('tells the rider what leaving means: the order goes back, and they are paid for the trip and the wait', () => {
-      const body = i18n.t('translations:split_leave_body');
-      expect(body).toContain('goes back to the restaurant');
-      expect(body).toContain('paid for the trip and the wait');
+    // Row 363: the wait is promised only when the phone knows it is paid.
+    describe('what leaving means: the order goes back, and what is paid', () => {
+      const EN =
+        'Dispatch did not answer in time. The order goes back to the restaurant to send again with the right boxes.';
+      const EL =
+        'Ο συντονισμός δεν απάντησε εγκαίρως. Η παραγγελία επιστρέφει στο κατάστημα για να σταλεί ξανά με τα σωστά κουτιά.';
+
+      afterEach(async () => {
+        await i18n.changeLanguage('en');
+      });
+
+      it.each([
+        ['en', true, `${EN} You are paid for the trip and the wait.`],
+        ['en', false, `${EN} You are paid for the trip.`],
+        ['en', undefined, `${EN} You are paid for the trip.`],
+        ['el', true, `${EL} Πληρώνεστε για τη διαδρομή και την αναμονή.`],
+        ['el', false, `${EL} Πληρώνεστε για τη διαδρομή.`],
+        ['el', undefined, `${EL} Πληρώνεστε για τη διαδρομή.`],
+      ])('in %s with waitPayOn %s', async (language, waitPayOn, body) => {
+        await i18n.changeLanguage(language);
+        const { result } = renderHook(() => useLeaveSplit(waitPayOn), {
+          wrapper: createWrapper(),
+        });
+        act(() => {
+          result.current(job('del-A'));
+        });
+        expect(alertSpy.mock.calls[0][1]).toBe(body);
+      });
+
+      it('follows the setting when it arrives after the first draw', () => {
+        const { result, rerender } = renderHook(
+          ({ on }: { on?: boolean }) => useLeaveSplit(on),
+          {
+            wrapper: createWrapper(),
+            initialProps: {} as { on?: boolean },
+          },
+        );
+        rerender({ on: true });
+        act(() => {
+          result.current(job('del-A'));
+        });
+        expect(alertSpy.mock.calls[0][1]).toContain('the trip and the wait');
+      });
     });
 
     it('"Keep waiting" sends nothing', async () => {

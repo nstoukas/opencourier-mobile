@@ -133,15 +133,17 @@ export const useHandBack = (courierId: string | undefined) => {
     [alertFailure, courierId, queryClient],
   );
 
-  // Asks first; nothing is sent unless the rider confirms.
+  // Asks first; nothing is sent unless the rider confirms. `name` says which of two orders it is (row 362).
   const handBack = useCallback(
-    (order: Order) => {
+    (order: Order, name?: string) => {
       if (handingBackId) {
         return;
       }
       showDialog({
         title: t('translations:hand_back_confirm_title'),
-        body: t('translations:hand_back_confirm_body'),
+        body: [name, t('translations:hand_back_confirm_body')]
+          .filter(Boolean)
+          .join('\n'),
         buttons: [
           {
             text: t('translations:hand_back_confirm'),

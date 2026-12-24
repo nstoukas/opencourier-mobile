@@ -19,6 +19,9 @@ export type JobContact = {
   // Spec 0053 (AC-8): days an address note lives when no rider upvotes it, for the rules notice.
   // Missing from an answer saved by an older app version: the notice then leaves the number out.
   addressNoteRetentionDays?: number;
+  // Row 363: whether waiting at a restaurant is paid now. Missing from an older answer: the split screen then
+  // promises nothing.
+  waitPayOn?: boolean;
 };
 
 // The one request for it, shared by every reader of the same query.

@@ -144,8 +144,6 @@ export const HomeScreen = ({ navigation }: Props) => {
   const { leaveWait, leavingId } = useLeaveWait(user?.id);
   // Spec 0035: takes back an open removal request (asks first).
   const withdrawRemoval = useWithdrawRemoval();
-  // Spec 0047: leaving an order dispatch did not split in time.
-  const leaveSplit = useLeaveSplit();
   const navigateTo = useNavigateTo();
   const { locationPermission, requestLocationPermission } =
     useLocationPermission();
@@ -164,6 +162,8 @@ export const HomeScreen = ({ navigation }: Props) => {
   );
   const { data: jobContact } = useJobContact(isFocused);
   const dispatchPhoneNumber = jobContact?.dispatchPhoneNumber;
+  // Spec 0047: leaving an order dispatch did not split in time.
+  const leaveSplit = useLeaveSplit(jobContact?.waitPayOn);
   const userStatus = user?.status ?? UserStatus.Offline;
   // `?.` because Home can render for a moment with no user (logging out).
   const autoAcceptOrders = user?.deliverySetting === OrderSetting.auto_accept;
@@ -669,7 +669,16 @@ export const HomeScreen = ({ navigation }: Props) => {
       return null;
     }
     const order = shown.order;
-    return <JobFooter key={order.id} {...jobActionProps(order)} />;
+    return (
+      <JobFooter
+        key={order.id}
+        {...jobActionProps(order)}
+        partner={shown.partner}
+        partnerHandingBack={
+          !!shown.partner && handingBackId === shown.partner.id
+        }
+      />
+    );
   };
 
   // Spec 0085 (AC-1): an offer's time and pay, fixed above its details. An auto accept rider sees a card

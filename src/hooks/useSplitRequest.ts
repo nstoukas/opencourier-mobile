@@ -116,8 +116,9 @@ export const useSendSplitRequest = (
 };
 
 // AC-8: asks first. Leaving cancels the order as the restaurant's: the rider is
-// paid for the trip and the wait, and the restaurant sends it again.
-export const useLeaveSplit = () => {
+// paid for the trip, and for the wait while waiting pay is on (`waitPayOn`, row 363),
+// and the restaurant sends it again.
+export const useLeaveSplit = (waitPayOn?: boolean) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -159,7 +160,9 @@ export const useLeaveSplit = () => {
       }
       showDialog({
         title: t('translations:split_leave_title'),
-        body: t('translations:split_leave_body'),
+        body: waitPayOn
+          ? t('translations:split_leave_body')
+          : t('translations:split_leave_body_trip_only'),
         buttons: [
           {
             text: t('translations:split_leave_confirm'),
@@ -174,6 +177,6 @@ export const useLeaveSplit = () => {
         ],
       });
     },
-    [mutate, queryClient, t],
+    [mutate, queryClient, t, waitPayOn],
   );
 };

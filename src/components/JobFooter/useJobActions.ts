@@ -31,13 +31,21 @@ import { canLeaveWait, isWaitingAtPickup } from '@app/utilities/waitClock';
 import { isJobOver } from '@app/utilities/jobContact';
 import { hasReachedStep } from '@app/utilities/jobSteps';
 import { ARRIVAL_STEP } from '@app/utilities/arrival';
-import { canMoveDropoffPin, cardStageOf } from '@app/utilities/jobCard';
+import {
+  canMoveDropoffPin,
+  cardStageOf,
+  orderCodeOf,
+} from '@app/utilities/jobCard';
+import { streetLineOf } from '@app/utilities/dropoffPlace';
 import { getPickedUpAt } from '@app/services/pickupTimes';
 import { coopClock } from '@app/utilities/timeWorked';
 
 // What a job's actions need from Home: each handler, and whether a send is on its way.
 export type JobActionProps = {
   order: Order;
+  // Row 362: the other order of two carried together. Only its Hand back is offered here.
+  partner?: Order;
+  partnerHandingBack?: boolean;
   // Spec 0018 (AC-12): opens the rider's navigation app toward the next stop.
   onNavigate?: (order: Order) => void;
   onCallRestaurant?: (order: Order) => void;
@@ -50,7 +58,8 @@ export type JobActionProps = {
   // Left out when the co-op has set no dispatch number (row 72).
   onCallDispatch?: () => void;
   // Spec 0020: gives the order back inside the free window (asks first).
-  onHandBack?: (order: Order) => void;
+  // `name` says which of two orders it is.
+  onHandBack?: (order: Order, name?: string) => void;
   handingBack?: boolean;
   // Spec 0033: leaves a late order once the co-op's limit has passed (asks first).
   onLeaveWait?: (order: Order) => void;
@@ -85,10 +94,21 @@ export type JobAction = {
   dot?: boolean;
 };
 
+// Row 362: which of two orders a Hand back is about: the street it goes to, as the list of stops says it, or its
+// code when there is no street or both go to the same one. Never the customer's name (spec 0086, AC-7).
+const handBackName = (order: Order, other: Order): string => {
+  const street = streetLineOf(order.dropoffLocation);
+  return street && street !== streetLineOf(other.dropoffLocation)
+    ? street
+    : `#${orderCodeOf(order.id)}`;
+};
+
 // Spec 0086 (AC-10): the actions open only for a while. Each is a button of its own above the swipe, so a
-// rider never has to look for one. At most one is open at a time in practice.
+// rider never has to look for one. Two orders carried together can each have a Hand back (row 362).
 export const useTimedJobActions = ({
   order,
+  partner,
+  partnerHandingBack,
   onHandBack,
   handingBack,
   onLeaveWait,
@@ -99,18 +119,40 @@ export const useTimedJobActions = ({
   const { t } = useTranslation();
   // These redraw each second while a time runs, so a button comes and goes by itself.
   const handBackSeconds = useHandBackCountdown(order.handBackUntilOnPhone);
+  const partnerSeconds = useHandBackCountdown(partner?.handBackUntilOnPhone);
   useWaitClock(order.arrivedAtOnPhone, isWaitingAtPickup(order));
   useWaitClock(order.splitCreatedAtOnPhone, isSplitOpen(order));
 
   const now = Date.now();
   const actions: JobAction[] = [];
   if (onHandBack && canHandBack(order, now)) {
+    const name = partner && handBackName(order, partner);
     actions.push({
       key: 'hand-back',
       icon: ArrowUUpLeftIcon,
-      label: t('translations:hand_back_button', { seconds: handBackSeconds }),
-      onPress: () => onHandBack(order),
-      disabled: handingBack,
+      label: name
+        ? t('translations:hand_back_button_named', {
+            seconds: handBackSeconds,
+            name,
+          })
+        : t('translations:hand_back_button', { seconds: handBackSeconds }),
+      onPress: () => (name ? onHandBack(order, name) : onHandBack(order)),
+      disabled: handingBack || partnerHandingBack,
+    });
+  }
+  // Row 362: each order has its own window (spec 0048), so an order added to a job can be given back while the
+  // panel is still about the first one.
+  if (onHandBack && partner && canHandBack(partner, now)) {
+    const name = handBackName(partner, order);
+    actions.push({
+      key: 'hand-back-partner',
+      icon: ArrowUUpLeftIcon,
+      label: t('translations:hand_back_button_named', {
+        seconds: partnerSeconds,
+        name,
+      }),
+      onPress: () => onHandBack(partner, name),
+      disabled: handingBack || partnerHandingBack,
     });
   }
   if (onLeaveWait && canLeaveWait(order, now)) {
