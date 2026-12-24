@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 368 (the rider hears when dispatch accepts an offer for them) was built on the branch `feat/dispatch-second-round` on 24 December, after its backend half. A notice with a sound says which order, and until what time it can be handed back, also with the app in the background. The notices of row 376 fall back to the same 6 character code as the job panel.
+
 Scope row 362 (each of two orders can be handed back) was built on the branch `fix/second-round-majors` on 24 December. Two orders carried together each have a Hand back button while their own free time is open, named by the street and number the order goes to. Before, only the order on the panel had one.
 
 Scope row 363 (no promise of waiting pay while it is off) was built on the branch `fix/second-round-majors` on 24 December, after its backend half (`waitPayOn`). The split screen and the question when leaving a split say the wait is paid only when it is.
