@@ -237,6 +237,10 @@ describe('receiveFoodOutcome (spec 0081, AC-13 & decision 324.8)', () => {
     expect(posted.android.actions).toBeUndefined();
 
     // Refetches cancelled jobs (so an open card closes) and Earnings (month + delivery detail).
+    // Row 371: and the figure on the Map, since food returned pays the trip.
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: [QueryKeys.timeWorkedCurrent],
+    });
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: [QueryKeys.cancelledJobs],
     });

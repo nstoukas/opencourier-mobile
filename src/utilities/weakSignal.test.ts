@@ -40,6 +40,18 @@ describe('weakSignal (spec 0084, AC-15)', () => {
     expect(isSignalWeak(true, 12)).toBe(false);
   });
 
+  it('row 374: a fix asked for rough warns only past 150 m, and clears at 100 m', () => {
+    expect(isSignalWeak(false, 100, true)).toBe(false);
+    expect(isSignalWeak(false, 120, true)).toBe(false);
+    expect(isSignalWeak(false, 150, true)).toBe(false);
+    expect(isSignalWeak(false, 150.1, true)).toBe(true);
+    // Once shown it stays between the two, and goes at 100 m.
+    expect(isSignalWeak(true, 120, true)).toBe(true);
+    expect(isSignalWeak(true, 100.1, true)).toBe(true);
+    expect(isSignalWeak(true, 100, true)).toBe(false);
+    expect(isSignalWeak(true, null, true)).toBe(false);
+  });
+
   it('returns false when accuracy is null (no accuracy never warns, and clears prior weak state)', () => {
     expect(isSignalWeak(false, null)).toBe(false);
     expect(isSignalWeak(true, null)).toBe(false);

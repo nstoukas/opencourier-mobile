@@ -445,6 +445,119 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
     });
   });
 
+  // Row 371: food brought back pays the trip, so the money is read again with the job.
+  describe('After Returned, the money is read again (row 371)', () => {
+    const everything = [
+      QueryKeys.cancelledJobs,
+      QueryKeys.timeWorkedCurrent,
+      QueryKeys.earningsMonth,
+      QueryKeys.earningsDelivery,
+    ];
+
+    const pressReturned = async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [samplePickedUpJob],
+      });
+      const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+      await act(async () => {
+        fireEvent.press(
+          screen.getByText(i18n.t('translations:cancelled_food_returned')),
+        );
+      });
+      return invalidateSpy.mock.calls.map(call => call[0]?.queryKey?.[0]);
+    };
+
+    it('reads the job, the figure on the Map and Earnings once the server answered', async () => {
+      expect(await pressReturned()).toEqual(everything);
+    });
+
+    it('reads them on a 409 too: it was recorded already', async () => {
+      const error409: any = new Error('Already recorded');
+      error409.response = { status: 409 };
+      (sendFoodOutcome as jest.Mock).mockRejectedValueOnce(error409);
+
+      expect(await pressReturned()).toEqual(everything);
+    });
+  });
+
+  // Row 377: the server says the rider left it after a split nobody answered.
+  describe('A job the rider left themselves (row 377)', () => {
+    const leftJob: CancelledJob = {
+      ...samplePickedUpJob,
+      id: 'del-left-1',
+      pickedUp: false,
+      payAmount: 350,
+      leftSplit: true,
+      splitWaitPayAmount: 120,
+    };
+
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    const show = async (job: CancelledJob, language: 'en' | 'el' = 'en') => {
+      await act(async () => {
+        await i18n.changeLanguage(language);
+      });
+      (useCancelledJobs as jest.Mock).mockReturnValue({ data: [job] });
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+    };
+
+    it('says the rider left it, what is paid for trip and wait, and to leave the food', async () => {
+      await show(leftJob);
+
+      expect(screen.getByText('You left this order')).toBeTruthy();
+      expect(screen.getByText('Dispatch did not answer in time.')).toBeTruthy();
+      expect(
+        screen.getByText('You are paid €4.70 for the trip and the wait.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Leave the food at the restaurant.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/cancelled/i)).toBeNull();
+      expect(screen.queryByText(/collect/i)).toBeNull();
+    });
+
+    it('says the same in Greek', async () => {
+      await show(leftJob, 'el');
+
+      expect(screen.getByText('Αφήσατε την παραγγελία')).toBeTruthy();
+      expect(
+        screen.getByText('Ο συντονισμός δεν απάντησε εγκαίρως.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          /^Πληρώνεστε .*4\.70.* για τη διαδρομή και την αναμονή\.$/,
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText('Αφήστε το φαγητό στο κατάστημα.')).toBeTruthy();
+    });
+
+    it("shows an older server's answer with the old words", async () => {
+      const older = { ...samplePickedUpJob, pickedUp: false };
+      await show(older);
+
+      expect(
+        screen.getByText(i18n.t('translations:cancelled_title')),
+      ).toBeTruthy();
+      expect(screen.getByText('Cancelled by the restaurant')).toBeTruthy();
+      expect(screen.getByText('You are paid €3.50 for this job.')).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:cancelled_food_none')),
+      ).toBeTruthy();
+    });
+  });
+
   describe('Not picked up cancellation flow (AC-7, AC-12)', () => {
     it('shows do not collect text, and OK button acknowledges and hides the card', async () => {
       (useCancelledJobs as jest.Mock).mockReturnValue({

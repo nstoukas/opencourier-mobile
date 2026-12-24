@@ -478,6 +478,35 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       expect(result.current.find(n => n.kind === 'location-off')).toBeDefined();
     });
 
+    it('row 374: no warning for a rough fix, nor when a job follows it; a precise one still warns', () => {
+      const fix = (accuracyMetres: number, askedRough: boolean) =>
+        act(() => {
+          setLatestFix({
+            latitude: 39.36,
+            longitude: 22.94,
+            accuracyMetres,
+            at: Date.now(),
+            askedRough,
+          });
+        });
+      const { result, rerender } = renderHook(
+        ({ holdsJob }: { holdsJob: boolean }) =>
+          useHomeNotices({ ...baseInput, holdsJob }),
+        { initialProps: { holdsJob: false } },
+      );
+      const weak = () => result.current.find(n => n.kind === 'weak-signal');
+
+      fix(120, true);
+      expect(weak()).toBeUndefined();
+      // The job arrives while the last fix is still the rough one.
+      rerender({ holdsJob: true });
+      expect(weak()).toBeUndefined();
+
+      // The same 120 m, asked for precise, is weak.
+      fix(120, false);
+      expect(weak()?.line).toBe('You may be 120 m off');
+    });
+
     it('hides weak signal when Offline with no job, and shows it when Offline while holding a job', () => {
       setLatestFix({
         latitude: 39.36,

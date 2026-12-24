@@ -6,6 +6,7 @@ import notifee, {
 } from '@notifee/react-native';
 import { client } from '@app/services/Client';
 import '@app/localization/i18n';
+import i18next from 'i18next';
 import {
   ensureOfferChannels,
   OFFERS_INSISTENT_CHANNEL_ID,
@@ -239,6 +240,86 @@ describe('cancelledJobs service (spec 0015, AC-7, AC-8, AC-12, decisions 32.9, 3
         foodOutcome: null,
       };
       expect(cancelledPayText(job)).toBe('You are paid €4.50 for this job.');
+    });
+  });
+
+  describe('a job the rider left after an unanswered split (row 377)', () => {
+    const job = {
+      id: 'del-left',
+      pickupBusinessName: 'Ouzeri',
+      cancelledBy: 'RESTAURANT',
+      payAmount: 350,
+      currencyCode: 'EUR',
+      leftSplit: true,
+      splitWaitPayAmount: 120,
+    } as CancelledJob;
+
+    it.each([
+      [350, 120, 'You are paid €4.70 for the trip and the wait.'],
+      [350, 0, 'You are paid €3.50 for the trip.'],
+      [350, null, 'Your pay for this job is being recorded.'],
+      [null, 120, 'Your pay for this job is being recorded.'],
+    ])(
+      'pay line with trip %s and wait %s: %s',
+      (payAmount, splitWaitPayAmount, line) => {
+        expect(
+          cancelledPayText({ ...job, payAmount, splitWaitPayAmount }),
+        ).toBe(line);
+      },
+    );
+
+    it('an ordinary cancel is unchanged, also with the new fields', () => {
+      expect(
+        cancelledPayText({ ...job, leftSplit: false, splitWaitPayAmount: 0 }),
+      ).toBe('You are paid €3.50 for this job.');
+    });
+
+    const posted = async () => {
+      const call = (notifee.displayNotification as jest.Mock).mock.calls[0][0];
+      return [call.title, call.body];
+    };
+
+    it('the notice from the list says the rider left, what is paid, and no canceller', async () => {
+      await alertNewCancelledJobs([job]);
+
+      expect(await posted()).toEqual([
+        'You left this order',
+        'Ouzeri: You are paid €4.70 for the trip and the wait.',
+      ]);
+    });
+
+    it('the notice from a push, which knows only the id', async () => {
+      await alertNewCancelledJobs([
+        { id: 'del-left', pickupBusinessName: '', leftSplit: true },
+      ]);
+
+      expect(await posted()).toEqual([
+        'You left this order',
+        'Open the app to see your pay.',
+      ]);
+    });
+
+    it('both notices in Greek', async () => {
+      await i18next.changeLanguage('el');
+      try {
+        await alertNewCancelledJobs([job]);
+        const [title, body] = await posted();
+        expect(title).toBe('Αφήσατε την παραγγελία');
+        expect(body).toMatch(
+          /^Ouzeri: Πληρώνεστε .*4\.70.* για τη διαδρομή και την αναμονή\.$/,
+        );
+
+        (notifee.displayNotification as jest.Mock).mockClear();
+        await alertNewCancelledJobs([
+          { id: 'del-left-2', pickupBusinessName: '', leftSplit: true },
+        ]);
+        expect(await posted()).toEqual([
+          'Αφήσατε την παραγγελία',
+          'Ανοίξτε την εφαρμογή για να δείτε την αμοιβή σας.',
+        ]);
+      } finally {
+        await i18next.changeLanguage('en');
+      }
     });
   });
 

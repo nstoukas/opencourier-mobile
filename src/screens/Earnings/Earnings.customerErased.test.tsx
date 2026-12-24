@@ -12,6 +12,11 @@ import { useEarningsMonths } from '@app/hooks/useEarnings';
 import { MainScreens } from '@app/navigation/main/types';
 import { EarningsJob, EarningsMonth } from '@app/types/earnings';
 
+// The screen is drawn alone, with no navigator around it.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@app/hooks/useEarnings', () => ({
   ...jest.requireActual('@app/hooks/useEarnings'),
   useEarningsMonth: jest.fn(() => ({ data: undefined, isLoading: false })),

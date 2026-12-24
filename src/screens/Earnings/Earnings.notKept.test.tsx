@@ -5,6 +5,11 @@ import i18n from '@app/localization/i18n';
 import { Earnings } from './Earnings';
 import { useEarningsMonths } from '@app/hooks/useEarnings';
 
+// The screen is drawn alone, with no navigator around it.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@app/hooks/useEarnings', () => ({
   ...jest.requireActual('@app/hooks/useEarnings'),
   useEarningsMonth: jest.fn(() => ({ data: undefined, isLoading: false })),

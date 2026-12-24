@@ -205,16 +205,18 @@ describe('SocketProvider and useConnectionStatus', () => {
         latestSocket!.emit('connect');
       });
 
-      expect(invalidateQueriesSpy).toHaveBeenCalledTimes(3);
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: [QueryKeys.newOrders],
-      });
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: [QueryKeys.inProgressOrders],
-      });
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: [QueryKeys.chatMessages],
-      });
+      // Row 370: cancelled jobs, taken away jobs and Earnings too.
+      expect(invalidateQueriesSpy.mock.calls.map(call => call[0])).toEqual(
+        [
+          QueryKeys.newOrders,
+          QueryKeys.inProgressOrders,
+          QueryKeys.cancelledJobs,
+          QueryKeys.takenAwayJobs,
+          QueryKeys.chatMessages,
+          QueryKeys.earningsMonth,
+          QueryKeys.earningsDelivery,
+        ].map(key => ({ queryKey: [key] })),
+      );
 
       act(() => {
         tree.unmount();

@@ -17,6 +17,7 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 import { stopOnlineService } from '@app/services/onlineService';
 import * as sosStore from '@app/services/sosStore';
 import { getOwnPosition, setOwnPosition } from '@app/services/ownPosition';
+import { getLatestFix } from '@app/services/latestFix';
 import { useLocationTracking } from './useLocationTracking';
 
 const mockSetUserLocation = jest.fn().mockResolvedValue({});
@@ -235,6 +236,32 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
           showsBackgroundLocationIndicator: true,
         },
       );
+    });
+  });
+
+  describe('row 374: each fix says whether it was asked for rough', () => {
+    it.each([
+      ['waiting', [], false, true],
+      [
+        'on a job',
+        [{ id: 'order-1', status: OrderStatus.dispatched }],
+        false,
+        false,
+      ],
+      ['in an SOS', [], true, false],
+    ])('%s', (_, jobs, sosSharing, askedRough) => {
+      queryClient.setQueryData([QueryKeys.inProgressOrders], jobs);
+      renderHook(() => useLocationTracking(onlineUser, true, sosSharing), {
+        wrapper: createWrapper(),
+      });
+
+      act(() => {
+        watchCallback!({
+          coords: { latitude: 39.36, longitude: 22.94, accuracy: 120 },
+        });
+      });
+
+      expect(getLatestFix()?.askedRough).toBe(askedRough);
     });
   });
 

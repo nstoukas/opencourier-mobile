@@ -28,6 +28,11 @@ import {
 
 // Spec 0090: Earnings in the new design. The clock is Friday 20 Nov 2026, 14:00 in Athens.
 
+// The screen is drawn alone, with no navigator around it.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@app/hooks/useEarnings', () => ({
   ...jest.requireActual('@app/hooks/useEarnings'),
   useEarningsMonth: jest.fn(),

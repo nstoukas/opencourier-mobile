@@ -25,6 +25,11 @@ import {
 // and only that day's jobs. All days are the co-op's (Europe/Athens, UTC+2 in November). "Today" is Fri
 // 20 Nov, so the week is Mon 16 to Sun 22 Nov.
 
+// The screen is drawn alone, with no navigator around it.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@app/hooks/useEarnings', () => {
   const actual = jest.requireActual('@app/hooks/useEarnings');
   return {

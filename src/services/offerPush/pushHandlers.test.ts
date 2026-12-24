@@ -454,6 +454,23 @@ describe('pushHandlers (spec 0003, AC-6, AC-12)', () => {
   });
 
   describe('Spec 0015: JOB_CANCELLED push message', () => {
+    it('row 377: tells the alert the rider left it, when the push says so', async () => {
+      await onRemoteMessage(
+        {
+          data: {
+            type: 'JOB_CANCELLED',
+            deliveryId: 'del-left-1',
+            leftSplit: 'true',
+          },
+        } as any,
+        'background',
+      );
+
+      expect(alertNewCancelledJobs).toHaveBeenCalledWith([
+        { id: 'del-left-1', pickupBusinessName: '', leftSplit: true },
+      ]);
+    });
+
     it('raises alertNewCancelledJobs and invalidates cancelledJobs when token is stored', async () => {
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
@@ -468,7 +485,11 @@ describe('pushHandlers (spec 0003, AC-6, AC-12)', () => {
       );
 
       expect(alertNewCancelledJobs).toHaveBeenCalledWith([
-        { id: 'del-cancelled-123', pickupBusinessName: '' },
+        {
+          id: 'del-cancelled-123',
+          pickupBusinessName: '',
+          leftSplit: false,
+        },
       ]);
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [QueryKeys.cancelledJobs],

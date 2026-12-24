@@ -66,6 +66,14 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
     return <View testID="test-host" />;
   };
 
+  // Row 370: the send follows a look for arrivals the app noticed, so it lands a few ticks later.
+  const settle = () =>
+    act(async () => {
+      for (let i = 0; i < 20; i++) {
+        await Promise.resolve();
+      }
+    });
+
   const renderHookHost = (props: {
     courierId?: string;
     connection?: ConnectionStatus;
@@ -78,6 +86,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
 
   it('flushes when a waiting item is added (AC-3)', async () => {
     renderHookHost({ courierId: 'courier-1', connection: 'disconnected' });
+    await settle();
     expect(flushOutboxSpy).not.toHaveBeenCalled();
 
     // Rider adds a job step
@@ -93,6 +102,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       ]);
     });
 
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledWith(
       'courier-1',
       expect.any(Function),
@@ -108,6 +118,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       courierId: 'courier-1',
       connection: 'disconnected',
     });
+    await settle();
     expect(flushOutboxSpy).not.toHaveBeenCalled();
 
     // Connection turns connected
@@ -117,6 +128,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       </QueryClientProvider>,
     );
 
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledWith(
       'courier-1',
       expect.any(Function),
@@ -125,8 +137,9 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
     );
   });
 
-  it('flushes when AppState becomes "active"', () => {
+  it('flushes when AppState becomes "active"', async () => {
     renderHookHost({ courierId: 'courier-1', connection: 'disconnected' });
+    await settle();
     expect(flushOutboxSpy).not.toHaveBeenCalled();
 
     expect(appStateListener).toBeDefined();
@@ -135,6 +148,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       appStateListener!('active');
     });
 
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledWith(
       'courier-1',
       expect.any(Function),
@@ -161,6 +175,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
     renderHookHost({ courierId: 'courier-1', connection: 'disconnected' });
 
     // Initial flush on mount because waiting is true
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledTimes(1);
 
     // Fast forward 30 seconds
@@ -168,6 +183,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       jest.advanceTimersByTime(OUTBOX_RETRY_MS);
     });
 
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledTimes(2);
 
     // Fast forward another 30 seconds
@@ -175,6 +191,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
       jest.advanceTimersByTime(OUTBOX_RETRY_MS);
     });
 
+    await settle();
     expect(flushOutboxSpy).toHaveBeenCalledTimes(3);
   });
 
@@ -198,6 +215,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
     });
 
     renderHookHost({ courierId: 'courier-1', connection: 'connected' });
+    await settle();
     expect(capturedOnSettled).toBeDefined();
 
     const deliveredItem: jobStepOutbox.OutboxItem = {
@@ -251,6 +269,7 @@ describe('useJobStepOutbox hook (spec 0009, AC-3)', () => {
     });
 
     renderHookHost({ courierId: 'courier-1', connection: 'connected' });
+    await settle();
 
     const pickupItem: jobStepOutbox.OutboxItem = {
       id: 'item-2',

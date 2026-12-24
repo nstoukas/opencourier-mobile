@@ -496,6 +496,7 @@ describe('useLocationTracking still-phone refresh & gate (spec 0066, row 209, AC
       longitude: baseLon,
       accuracyMetres: 8,
       at: currentTime,
+      askedRough: true,
     });
 
     // Fix 2: 10 s later and only 10 m away -> throttled for server & user cache,
@@ -514,6 +515,7 @@ describe('useLocationTracking still-phone refresh & gate (spec 0066, row 209, AC
       longitude: baseLon,
       accuracyMetres: 6,
       at: currentTime,
+      askedRough: true,
     });
     // Throttled fix does not overwrite the user query cache
     expect(

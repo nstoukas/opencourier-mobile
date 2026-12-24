@@ -20,6 +20,7 @@ import {
 import { endHandBack, startHandBack } from '@app/services/handBackInFlight';
 import * as jobContactModule from './useJobContact';
 import * as jobStepOutboxHook from './useJobStepOutbox';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import { useArrivalDetection } from './useArrivalDetection';
 
 const mockDetectedArrival = jest.fn();
@@ -271,6 +272,45 @@ describe('useArrivalDetection (spec 0021, AC-1, AC-2, AC-12, AC-13)', () => {
     });
 
     expect(mockDetectedArrival).not.toHaveBeenCalled();
+  });
+
+  it('row 370: a job that leaves and comes back to this rider is detected again', async () => {
+    renderHook(() => useArrivalDetection('courier-1'), { wrapper });
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 10; i++) {
+          await Promise.resolve();
+        }
+        jest.advanceTimersByTime(1);
+      });
+    const atRestaurant = () =>
+      act(() => {
+        setLatestFix({
+          latitude: 39.362,
+          longitude: 22.945,
+          accuracyMetres: 10,
+          at: Date.now(),
+        });
+      });
+    const jobsAre = async (jobs: Order[]) => {
+      act(() => {
+        queryClient.setQueryData([QueryKeys.inProgressOrders], jobs);
+      });
+      await settle();
+    };
+
+    await settle();
+    atRestaurant();
+    await settle();
+    expect(mockDetectedArrival).toHaveBeenCalledTimes(1);
+
+    await jobsAre([]);
+    jest.advanceTimersByTime(5_000);
+    await jobsAre([sampleJob]);
+    atRestaurant();
+    await settle();
+
+    expect(mockDetectedArrival).toHaveBeenCalledTimes(2);
   });
 
   it('does not trigger arrival when job has a refused outbox item (AC-1)', async () => {

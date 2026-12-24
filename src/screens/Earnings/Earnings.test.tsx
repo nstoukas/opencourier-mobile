@@ -27,6 +27,12 @@ import {
   EarningsWeek,
 } from '@app/types/earnings';
 
+// The screen is drawn alone, with no navigator around it. A test sets this to look at it from behind.
+let mockInFront = true;
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => mockInFront,
+}));
 jest.mock('@app/hooks/useEarnings', () => {
   const actual = jest.requireActual('@app/hooks/useEarnings');
   return {
@@ -1016,7 +1022,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
 
       render(<Earnings {...defaultProps} />);
 
-      expect(useEarningsMonths).toHaveBeenCalledWith(['2026-11']);
+      expect(useEarningsMonths).toHaveBeenCalledWith(['2026-11'], true);
     });
 
     it('Week view on a week crossing into next month asks only this month, never next month', () => {
@@ -1030,7 +1036,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       // Switch to Week mode
       fireEvent.press(screen.getByTestId('earnings-mode-week'));
 
-      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-11']);
+      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-11'], true);
     });
 
     it('Week view on a week crossing a month end inside the reach asks both months', () => {
@@ -1044,10 +1050,10 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       // Switch to Week mode
       fireEvent.press(screen.getByTestId('earnings-mode-week'));
 
-      expect(useEarningsMonths).toHaveBeenLastCalledWith([
-        '2026-11',
-        '2026-12',
-      ]);
+      expect(useEarningsMonths).toHaveBeenLastCalledWith(
+        ['2026-11', '2026-12'],
+        true,
+      );
     });
 
     it('a week crossing back past the reach month never asks the month wholly before reachFrom', () => {
@@ -1068,7 +1074,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       fireEvent.press(screen.getByTestId('earnings-mode-week'));
 
       // 2026-09 is wholly before reachFrom's month (2026-10), so it is not asked
-      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-10']);
+      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-10'], true);
     });
 
     it('uses the newest reachFrom among saved months so a week crossing into a stale reach month never asks for it (decision 75.43)', () => {
@@ -1096,7 +1102,7 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
       fireEvent.press(screen.getByTestId('earnings-mode-week'));
 
       // The newest reach '2026-10-01' makes monthOf(knownReach) '2026-10', so '2026-09' is never asked for.
-      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-10']);
+      expect(useEarningsMonths).toHaveBeenLastCalledWith(['2026-10'], true);
       expect(useEarningsMonths).not.toHaveBeenCalledWith(
         expect.arrayContaining(['2026-09']),
       );
@@ -1410,5 +1416,18 @@ describe('Earnings screen (spec 0042 AC-1, AC-2, AC-6, AC-8, AC-9, AC-13)', () =
     expect(screen.queryByTestId('earnings-previous')).toBeTruthy();
     expect(screen.queryByTestId('screen-back')).toBeNull();
     expect(screen.getByRole('header', { name: 'Earnings' })).toBeTruthy();
+  });
+
+  it('row 370: tells the month reads whether Earnings is in front', () => {
+    mockInFront = false;
+    try {
+      render(<Earnings {...defaultProps} />);
+      expect(useEarningsMonths).toHaveBeenLastCalledWith(
+        expect.any(Array),
+        false,
+      );
+    } finally {
+      mockInFront = true;
+    }
   });
 });

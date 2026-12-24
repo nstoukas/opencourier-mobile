@@ -13,7 +13,11 @@ import {
   setLocationOff,
 } from '@app/services/locationOff';
 import { getLatestFix, setLatestFix } from '@app/services/latestFix';
-import { stopOnlineService } from '@app/services/onlineService';
+import {
+  ONLINE_NOTIFICATION_ID,
+  onOnlineSignDismissed,
+  stopOnlineService,
+} from '@app/services/onlineService';
 import { useLocationTracking } from './useLocationTracking';
 
 const mockSetUserLocation = jest.fn().mockResolvedValue({});
@@ -418,6 +422,111 @@ describe('useLocationTracking locationOff warning & retry (Row 156, Clauses 1, 2
       expect((Geolocation.watchPosition as jest.Mock).mock.calls.length).toBe(
         callsBefore,
       );
+    });
+  });
+
+  // Row 375: the ongoing sign never says the position is shared while location is off.
+  describe('The SOS sign with location off (row 375)', () => {
+    const OFF = 'Location is off. The co-op cannot see where you are.';
+    const SHARED = 'Your position is shared with the co-op.';
+
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 20; i++) {
+          await Promise.resolve();
+        }
+      });
+    const bodies = () =>
+      (notifee.displayNotification as jest.Mock).mock.calls.map(
+        call => call[0].body,
+      );
+    const locationGoesOff = () =>
+      act(() => {
+        watchErrorCb!({ code: 2, message: 'Location disabled' });
+      });
+    const aFixArrives = () =>
+      act(() => {
+        watchSuccessCb!({
+          coords: { latitude: 39.362, longitude: 22.945, accuracy: 10 },
+        });
+      });
+    const startSos = async () => {
+      renderHook(() => useLocationTracking(onlineUser, true, true), {
+        wrapper: createWrapper(),
+      });
+      await settle();
+    };
+
+    it('says location is off, and changes back with the first position', async () => {
+      await startSos();
+      expect(bodies().at(-1)).toBe(SHARED);
+
+      locationGoesOff();
+      await settle();
+      expect(bodies().at(-1)).toBe(OFF);
+
+      aFixArrives();
+      await settle();
+      expect(bodies().at(-1)).toBe(SHARED);
+    });
+
+    it('says so when location went off before the service could start', async () => {
+      AppState.currentState = 'background';
+      await startSos();
+      locationGoesOff();
+      expect(bodies()).toEqual([]);
+
+      triggerAppState('active');
+      await settle();
+
+      expect(bodies().length).toBeGreaterThan(0);
+      expect(bodies().every(body => body === OFF)).toBe(true);
+    });
+
+    it('says so when location went off while the service was still starting', async () => {
+      let shown!: () => void;
+      (notifee.displayNotification as jest.Mock).mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            shown = resolve;
+          }),
+      );
+      await startSos();
+      locationGoesOff();
+      await act(async () => shown());
+      await settle();
+
+      expect(bodies().at(-1)).toBe(OFF);
+    });
+
+    it('a swiped sign comes back with the same words', async () => {
+      await startSos();
+      locationGoesOff();
+      await settle();
+      (notifee.displayNotification as jest.Mock).mockClear();
+
+      await act(() => onOnlineSignDismissed(ONLINE_NOTIFICATION_ID));
+
+      expect(bodies()).toEqual([OFF]);
+    });
+
+    it.each([
+      ['waiting', []],
+      ['on a job', [{ id: 'order-1', status: 'DISPATCHED' }]],
+    ])('%s the words stay as they were', async (_, jobs) => {
+      queryClient.setQueryData(['inProgressOrders'], jobs);
+      renderHook(() => useLocationTracking(onlineUser, true), {
+        wrapper: createWrapper(),
+      });
+      await settle();
+      const before = bodies().at(-1);
+      expect(before).toBeTruthy();
+
+      locationGoesOff();
+      await settle();
+
+      expect(bodies().at(-1)).toBe(before);
+      expect(bodies()).not.toContain(OFF);
     });
   });
 });
