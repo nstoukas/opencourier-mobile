@@ -463,6 +463,8 @@ export const serverEl: ServerTranslations = {
       // Row 252: οι υπόλοιπες αρνήσεις της αποθήκευσης ρυθμίσεων.
       SETTING_NOT_BOOLEAN:
         'Η ρύθμιση {{setting}} πρέπει να είναι true ή false.',
+      SETTINGS_CHANGED:
+        'Οι ρυθμίσεις άλλαξαν στο μεταξύ και δεν αποθηκεύτηκε τίποτα. Δείτε τις νέες τιμές και αποθηκεύστε ξανά.',
       SETTING_NOT_A_CHOICE:
         'Η ρύθμιση {{setting}} πρέπει να είναι ένα από: {{choices}}.',
       SETTING_FEE_ABOVE_CEILING:
