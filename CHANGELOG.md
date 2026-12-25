@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+The four server sentences of scope row 404 were copied on the branch `feat/pay-owed-after-outage` on 25 December.
+
 The two new server sentences of scope rows 384 and 400 were copied on the branch `feat/second-round-server` on 24 December.
 
 Scope rows 373, 387 and 403 were built on the branch `feat/second-round-greek-and-more` on 24 December. The route line stays during a ride: it is measured against the whole road and only the part ahead is drawn, on the phone alone. A shift's Offline records and more refusals read in Greek. Small fixes: one notice when the map has little room, a white moped as notification icon (needs a new build), one pin for stops at the same place, shorter texts. Not seen on a phone yet.
