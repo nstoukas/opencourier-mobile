@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import {
   act,
   fireEvent,
@@ -348,6 +348,129 @@ describe('MyShift', () => {
       const tagStyle = StyleSheet.flatten(tag.props.style);
       expect(tagStyle.backgroundColor).toBe(color['success-soft']);
       expect(titles()).toEqual([`Drop, ${NAME}`, `Offer swap, ${NAME}`]);
+    });
+  });
+
+  // Spec 0111 (AC-11): a note on an open date also shows on the rider's own shift card.
+  describe('notes on open shifts (spec 0111, AC-11)', () => {
+    // Collects every rendered Text node on this card so tests can verify no blank line is added.
+    const cardTexts = () =>
+      within(screen.getByTestId('my-shift-mine-1'))
+        .UNSAFE_getAllByType(Text)
+        .map(node =>
+          Array.isArray(node.props.children)
+            ? node.props.children.join('')
+            : String(node.props.children ?? ''),
+        );
+
+    afterEach(async () => {
+      setAppLocale('en');
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it.each([
+      ['en', 'Booked'],
+      ['el', 'Κρατημένη'],
+    ])(
+      'in %s: shows the note verbatim on an open booked shift, keeping the drop deadline',
+      async (language, bookedWord) => {
+        await act(async () => {
+          await i18n.changeLanguage(language);
+        });
+        setAppLocale(language as 'en' | 'el');
+
+        show(
+          {},
+          { dateClosed: false, dateNote: 'Busy evening — rain forecast' },
+        );
+
+        expect(screen.getByText(bookedWord)).toBeTruthy();
+        // The note is shown as typed, never translated.
+        expect(screen.getByText('Busy evening — rain forecast')).toBeTruthy();
+        expect(
+          screen.getByText(
+            language === 'en'
+              ? /You can drop it until .*07:00/
+              : /Μπορείτε να αποδεσμευτείτε από αυτήν έως .*07:00/,
+          ),
+        ).toBeTruthy();
+      },
+    );
+
+    it('shows the note on an open shift offered as a swap, without showing the drop deadline', () => {
+      show(
+        {},
+        {
+          ...OFFERED,
+          dateClosed: false,
+          dateNote: 'Extra cover needed',
+        },
+      );
+
+      expect(
+        screen.getByText('Offered as a swap. Another rider can take it.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Extra cover needed')).toBeTruthy();
+      expect(screen.queryByText('Booked')).toBeNull();
+      expect(screen.queryByText(/You can drop it until/)).toBeNull();
+      expect(titles()).toEqual([`Drop, ${NAME}`, `Withdraw swap, ${NAME}`]);
+    });
+
+    it('shows the note on an open booked shift when dateClosed is omitted by an older field shape', () => {
+      show({}, { dateNote: 'Use the side entrance' });
+
+      expect(screen.getByText('Booked')).toBeTruthy();
+      expect(screen.getByText('Use the side entrance')).toBeTruthy();
+      expect(screen.getByText(/You can drop it until .*07:00/)).toBeTruthy();
+    });
+
+    it.each([
+      ['booked with null note', { dateClosed: false, dateNote: null }, 5],
+      ['booked with empty note', { dateClosed: false, dateNote: '' }, 5],
+      ['booked from an older server without dateNote', {}, 5],
+      [
+        'offered as a swap with null note',
+        { ...OFFERED, dateClosed: false, dateNote: null },
+        4,
+      ],
+      [
+        'offered as a swap from an older server without dateNote',
+        { ...OFFERED },
+        4,
+      ],
+      [
+        'closed with null note',
+        {
+          dateClosed: true,
+          dateNote: null,
+          dropUntil: '2026-11-06T17:00:00.000Z',
+        },
+        4,
+      ],
+    ])('renders no empty line when %s', (_label, over, expectedTextCount) => {
+      show({}, over);
+
+      const texts = cardTexts();
+      expect(texts).toHaveLength(expectedTextCount);
+      for (const text of texts) {
+        expect(text.trim().length).toBeGreaterThan(0);
+      }
+    });
+
+    it('still shows the note after the drop deadline, without the drop deadline line', () => {
+      show(
+        { now: Date.parse('2026-11-06T05:00:01.000Z') },
+        { dateClosed: false, dateNote: 'Busy evening' },
+      );
+
+      expect(screen.getByText('Booked')).toBeTruthy();
+      expect(screen.getByText('Busy evening')).toBeTruthy();
+      expect(screen.queryByText(/You can drop it until/)).toBeNull();
+      expect(titles()).toEqual([`Offer swap, ${NAME}`]);
     });
   });
 });

@@ -1066,10 +1066,48 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       expect(dayRow.getByText('Christmas')).toBeTruthy();
       expect(dayRow.queryByRole('button')).toBeNull();
     });
+    it('shows a date note in Your shifts on an open booked shift and on an open swap offer', () => {
+      show(
+        [
+          mine({
+            id: 'mine-booked',
+            dateClosed: false,
+            dateNote: 'Festival traffic near the port',
+          }),
+          mine({
+            id: 'mine-swap',
+            date: '2026-11-07',
+            startsAt: '2026-11-07T17:00:00.000Z',
+            endsAt: '2026-11-07T21:00:00.000Z',
+            dropUntil: '2026-11-07T05:00:00.000Z',
+            swapOfferedAt: '2026-11-02T00:00:00.000Z',
+            dateClosed: false,
+            dateNote: 'Rain gear advised',
+          }),
+        ],
+        [],
+      );
+      renderScreen();
+
+      const bookedRow = row('my-shift-mine-booked');
+      expect(bookedRow.getByText('Booked')).toBeTruthy();
+      expect(
+        bookedRow.getByText('Festival traffic near the port'),
+      ).toBeTruthy();
+      expect(bookedRow.getByText(/You can drop it until/)).toBeTruthy();
+
+      const swapRow = row('my-shift-mine-swap');
+      expect(
+        swapRow.getByText('Offered as a swap. Another rider can take it.'),
+      ).toBeTruthy();
+      expect(swapRow.getByText('Rain gear advised')).toBeTruthy();
+      expect(swapRow.queryByText(/You can drop it until/)).toBeNull();
+    });
   });
 
-  // Spec 0111 (AC-20, AC-21): dropping a closed shift or a removed slot must not claim its place goes back on the schedule.
-  describe('drop confirmation wording (spec 0111, AC-20, AC-21)', () => {
+  // Spec 0111 (AC-16, AC-20, AC-21): dropping a closed shift, a removed slot, or an over-limit shift must not claim
+  // its place goes back on the schedule.
+  describe('drop confirmation wording (spec 0111, AC-16, AC-20, AC-21)', () => {
     const useLanguage = async (language: 'en' | 'el') => {
       // Switch both i18next and moment so day/month names match the language on screen.
       setAppLocale(language);
@@ -1180,8 +1218,103 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
           expect(asked().body).toBe(shiftLabel);
           expect(asked().body).not.toContain(backOnSchedule);
         });
+
+        it.each([4, 3])(
+          'an over-limit shift (%i booked, limit 2) names the shift alone and still drops',
+          async placesTaken => {
+            show(
+              [mine({ dateClosed: false, slotRemoved: false })],
+              [
+                occurrence('slot-fri', '2026-11-06', {
+                  myBookingId: 'mine-1',
+                  riderCap: 2,
+                  placesTaken,
+                }),
+              ],
+            );
+            renderScreen();
+
+            await pressDropAndConfirm();
+            expect(asked().body).toBe(shiftLabel);
+            expect(asked().body).not.toContain(backOnSchedule);
+          },
+        );
+
+        it.each([
+          ['exactly full (2 booked, limit 2)', 2],
+          ['under the limit (1 booked, limit 2)', 1],
+        ])(
+          'a shift %s says its place goes back on the schedule',
+          async (_label, placesTaken) => {
+            show(
+              [mine({ dateClosed: false, slotRemoved: false })],
+              [
+                occurrence('slot-fri', '2026-11-06', {
+                  myBookingId: 'mine-1',
+                  riderCap: 2,
+                  placesTaken,
+                }),
+              ],
+            );
+            renderScreen();
+
+            await pressDropAndConfirm();
+            expect(asked().body).toBe(`${shiftLabel}. ${backOnSchedule}`);
+          },
+        );
+
+        it('another shift over its limit does not remove the sentence for this one', async () => {
+          show(
+            [mine({ dateClosed: false, slotRemoved: false })],
+            [
+              occurrence('slot-other', '2026-11-07', {
+                myBookingId: 'other-booking',
+                riderCap: 2,
+                placesTaken: 4,
+              }),
+              occurrence('slot-fri', '2026-11-06', {
+                myBookingId: 'mine-1',
+                riderCap: 2,
+                placesTaken: 2,
+              }),
+            ],
+          );
+          renderScreen();
+
+          await pressDropAndConfirm();
+          expect(asked().body).toBe(`${shiftLabel}. ${backOnSchedule}`);
+        });
       },
     );
+
+    it('a refused drop on an over-limit shift shows the server refusal', async () => {
+      (actOnBooking as jest.Mock).mockRejectedValue(
+        refusal(409, 'This shift can no longer be dropped.'),
+      );
+      show(
+        [mine({ dateClosed: false, slotRemoved: false })],
+        [
+          occurrence('slot-fri', '2026-11-06', {
+            myBookingId: 'mine-1',
+            riderCap: 2,
+            placesTaken: 4,
+          }),
+        ],
+      );
+      renderScreen();
+
+      fireEvent.press(row('my-shift-mine-1').getByText('Drop'));
+      expect(asked().body).toBe(`Friday 6 Nov, 19:00${nbsp}–${nbsp}23:00`);
+      const confirm = asked().buttons!.find(
+        button => button.tone === 'destructive',
+      )!;
+      act(() => confirm.onPress?.());
+
+      expect(await screen.findByTestId('shift-message')).toBeTruthy();
+      expect(
+        row('shift-message').getByText('This shift can no longer be dropped.'),
+      ).toBeTruthy();
+    });
 
     it('a refused drop on a closed shift shows the server refusal', async () => {
       (actOnBooking as jest.Mock).mockRejectedValue(
@@ -1305,7 +1438,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
 
       update(freshSameDay, { isFetchedAfterMount: true });
       expect(selected('2026-11-06')).toBe(true);
-      expect(stripScroll()).toBe(firstStrip);
+      expect(stripScroll() === firstStrip).toBe(true);
 
       laidOut(scrollTo, '2026-11-06', 260);
       expect(scrollTo).toHaveBeenCalledTimes(1);
@@ -1325,7 +1458,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
 
       laidOut(scrollTo, '2026-11-10', 520);
       expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(stripScroll()).toBe(firstStrip);
+      expect(stripScroll() === firstStrip).toBe(true);
     });
 
     it('keeps a tapped day chosen without scrolling or redrawing when the fresh schedule arrives', () => {
@@ -1348,7 +1481,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       laidOut(scrollTo, '2026-11-09', 440);
       laidOut(scrollTo, '2026-11-10', 520);
       expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(stripScroll()).toBe(firstStrip);
+      expect(stripScroll() === firstStrip).toBe(true);
     });
 
     it('does not re-scroll on a failed refresh, and scrolls when the first good read settles on a new day', () => {
@@ -1362,7 +1495,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       // A failed refresh keeps the saved schedule without settling again.
       update(freshOtherDay, { isFetchedAfterMount: true, isError: true });
       expect(selected('2026-11-06')).toBe(true);
-      expect(stripScroll()).toBe(firstStrip);
+      expect(stripScroll() === firstStrip).toBe(true);
       laidOut(scrollTo, '2026-11-06', 260);
       expect(scrollTo).toHaveBeenCalledTimes(1);
 
@@ -1392,7 +1525,7 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
         isFetchedAfterMount: true,
       });
       expect(selected('2026-11-10')).toBe(true);
-      expect(stripScroll()).toBe(afterFresh);
+      expect(stripScroll() === afterFresh).toBe(true);
       laidOut(scrollTo, '2026-11-10', 520);
       expect(scrollTo).toHaveBeenCalledTimes(2);
     });
@@ -1417,6 +1550,164 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       expect(scrollTo).toHaveBeenCalledTimes(2);
       expect(scrollTo).toHaveBeenLastCalledWith({
         x: 180 - space['4'],
+        animated: false,
+      });
+    });
+
+    it('redraws and scrolls back to the still-present first day when a tapped today leaves at midnight, then stays put on taps and refreshes', () => {
+      // 21:55 UTC is 23:55 Athens (2026-11-02); 22:05 UTC is 00:05 Athens (2026-11-03).
+      const beforeMidnight = Date.parse('2026-11-02T21:55:00.000Z');
+      const afterMidnight = Date.parse('2026-11-02T22:05:00.000Z');
+      const laterSameNight = Date.parse('2026-11-02T22:15:00.000Z');
+      // App's own first day is 8 days ahead (2026-11-10), which stays on the strip after midnight.
+      const eightDaysAhead = [occurrence('slot-b', '2026-11-10')];
+
+      const scrollTo = jest.fn();
+      answer({
+        data: {
+          serverNow: '',
+          myBookings: [],
+          occurrences: eightDaysAhead,
+          clockOffsetMs: beforeMidnight - Date.now(),
+        },
+        isFetchedAfterMount: true,
+      });
+      const view = renderScreen();
+      const updateAt = (
+        next: ShiftOccurrence[],
+        serverTimeMs: number,
+        isError = false,
+      ) => {
+        answer({
+          data: {
+            serverNow: '',
+            myBookings: [],
+            occurrences: next,
+            clockOffsetMs: serverTimeMs - Date.now(),
+          },
+          isFetchedAfterMount: true,
+          isError,
+        });
+        view.rerender(screenTree());
+      };
+
+      expect(selected('2026-11-10')).toBe(true);
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 520 - space['4'],
+        animated: false,
+      });
+      const initialStrip = stripScroll();
+
+      // Rider taps today (2026-11-02): must not redraw or scroll.
+      pick('2026-11-02');
+      expect(selected('2026-11-02')).toBe(true);
+      expect(stripScroll() === initialStrip).toBe(true);
+      laidOut(scrollTo, '2026-11-02', 16);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+
+      // Still before midnight on the server's clock (23:59 Athens): today is still on the strip.
+      updateAt(eightDaysAhead, Date.parse('2026-11-02T21:59:00.000Z'));
+      expect(selected('2026-11-02')).toBe(true);
+      expect(stripScroll() === initialStrip).toBe(true);
+
+      // Past midnight on the server's clock: 2026-11-02 leaves the strip, while 2026-11-10 stays on it.
+      updateAt(eightDaysAhead, afterMidnight);
+      expect(screen.queryByTestId('shift-day-2026-11-02')).toBeNull();
+      expect(selected('2026-11-10')).toBe(true);
+      const redrawnStrip = stripScroll();
+      expect(redrawnStrip).not.toBe(initialStrip);
+
+      // The redrawn strip scrolls to the app's day when it lays out.
+      laidOut(scrollTo, '2026-11-10', 460);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 460 - space['4'],
+        animated: false,
+      });
+
+      // A later refresh while back on the app's day neither redraws nor scrolls again.
+      updateAt(eightDaysAhead, laterSameNight);
+      expect(selected('2026-11-10')).toBe(true);
+      expect(stripScroll() === redrawnStrip).toBe(true);
+      laidOut(scrollTo, '2026-11-10', 460);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      // After that, tapping another day neither scrolls nor redraws the strip.
+      pick('2026-11-05');
+      expect(selected('2026-11-05')).toBe(true);
+      expect(stripScroll() === redrawnStrip).toBe(true);
+      laidOut(scrollTo, '2026-11-05', 160);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      // A later refresh (even with a new shift or an error) keeps the tapped day and neither scrolls nor redraws.
+      updateAt(
+        [occurrence('slot-c', '2026-11-04'), ...eightDaysAhead],
+        Date.parse('2026-11-02T22:25:00.000Z'),
+      );
+      expect(selected('2026-11-05')).toBe(true);
+      expect(stripScroll() === redrawnStrip).toBe(true);
+      laidOut(scrollTo, '2026-11-05', 160);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      updateAt(eightDaysAhead, Date.parse('2026-11-02T22:30:00.000Z'), true);
+      expect(selected('2026-11-05')).toBe(true);
+      expect(stripScroll() === redrawnStrip).toBe(true);
+      laidOut(scrollTo, '2026-11-05', 160);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('redraws and scrolls back to the same first day again if a second midnight drops the next tapped today', () => {
+      const day1BeforeMidnight = Date.parse('2026-11-02T21:55:00.000Z');
+      const day2AfterMidnight = Date.parse('2026-11-02T22:05:00.000Z');
+      const day3AfterMidnight = Date.parse('2026-11-03T22:05:00.000Z');
+      const eightDaysAhead = [occurrence('slot-b', '2026-11-10')];
+
+      const scrollTo = jest.fn();
+      answer({
+        data: {
+          serverNow: '',
+          myBookings: [],
+          occurrences: eightDaysAhead,
+          clockOffsetMs: day1BeforeMidnight - Date.now(),
+        },
+        isFetchedAfterMount: true,
+      });
+      const view = renderScreen();
+      const advanceTo = (serverTimeMs: number) => {
+        answer({
+          data: {
+            serverNow: '',
+            myBookings: [],
+            occurrences: eightDaysAhead,
+            clockOffsetMs: serverTimeMs - Date.now(),
+          },
+          isFetchedAfterMount: true,
+        });
+        view.rerender(screenTree());
+      };
+
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+
+      // First midnight: 2026-11-02 leaves the strip.
+      pick('2026-11-02');
+      advanceTo(day2AfterMidnight);
+      const afterFirstMidnight = stripScroll();
+      laidOut(scrollTo, '2026-11-10', 460);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      // Rider taps the new today (2026-11-03); second midnight drops it too.
+      pick('2026-11-03');
+      advanceTo(day3AfterMidnight);
+      expect(screen.queryByTestId('shift-day-2026-11-03')).toBeNull();
+      expect(selected('2026-11-10')).toBe(true);
+      expect(stripScroll() === afterFirstMidnight).toBe(false);
+      laidOut(scrollTo, '2026-11-10', 400);
+      expect(scrollTo).toHaveBeenCalledTimes(3);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 400 - space['4'],
         animated: false,
       });
     });

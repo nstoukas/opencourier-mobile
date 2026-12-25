@@ -5,6 +5,7 @@ import type {
 } from '@app/services/shifts/shiftsApi';
 import {
   firstDay,
+  givesPlaceBack,
   placesLeft,
   shiftHours,
   shiftsOfDay,
@@ -321,5 +322,93 @@ describe('the words of a shift', () => {
 
   it('places left can go below nothing when the cap was lowered', () => {
     expect(placesLeft(occurrence({ riderCap: 2, placesTaken: 3 }))).toBe(-1);
+  });
+});
+
+// Spec 0111 (AC-16, AC-21): whether dropping a booking puts a bookable place back on the schedule.
+describe('givesPlaceBack (spec 0111, AC-16, AC-21)', () => {
+  it.each([
+    ['fewer booked than the limit (1 of 2)', { riderCap: 2, placesTaken: 1 }],
+    ['exactly full (2 booked, limit 2)', { riderCap: 2, placesTaken: 2 }],
+  ])('is true when %s', (_label, counts) => {
+    expect(
+      givesPlaceBack(booking(), [
+        occurrence({ myBookingId: 'mine-1', ...counts }),
+      ]),
+    ).toBe(true);
+  });
+
+  // With 4 or 3 booked for a limit of 2, dropping leaves 3 or 2 riders — still full, so no place opens.
+  it.each([
+    ['4 booked, limit 2', { riderCap: 2, placesTaken: 4 }],
+    ['3 booked, limit 2', { riderCap: 2, placesTaken: 3 }],
+  ])(
+    'is false when more riders are booked than the date takes (%s)',
+    (_label, counts) => {
+      expect(
+        givesPlaceBack(booking(), [
+          occurrence({ myBookingId: 'mine-1', ...counts }),
+        ]),
+      ).toBe(false);
+    },
+  );
+
+  it('is false when the date is closed, even if the occurrence is under its limit', () => {
+    expect(
+      givesPlaceBack(booking({ dateClosed: true }), [
+        occurrence({ myBookingId: 'mine-1', riderCap: 3, placesTaken: 1 }),
+      ]),
+    ).toBe(false);
+    expect(givesPlaceBack(booking({ dateClosed: true }), [])).toBe(false);
+  });
+
+  it('is false when the weekly slot was removed, even if the occurrence is under its limit', () => {
+    expect(
+      givesPlaceBack(booking({ slotRemoved: true }), [
+        occurrence({ myBookingId: 'mine-1', riderCap: 3, placesTaken: 1 }),
+      ]),
+    ).toBe(false);
+    expect(givesPlaceBack(booking({ slotRemoved: true }), [])).toBe(false);
+  });
+
+  it('ignores another shift that is over its limit', () => {
+    const otherOverLimit = occurrence({
+      shiftSlotId: 'slot-other',
+      myBookingId: 'other-booking',
+      riderCap: 2,
+      placesTaken: 4,
+    });
+    const unownedOverLimit = occurrence({
+      shiftSlotId: 'slot-other-2',
+      myBookingId: null,
+      riderCap: 2,
+      placesTaken: 4,
+    });
+    const mineAtLimit = occurrence({
+      myBookingId: 'mine-1',
+      riderCap: 2,
+      placesTaken: 2,
+    });
+
+    expect(
+      givesPlaceBack(booking(), [
+        otherOverLimit,
+        unownedOverLimit,
+        mineAtLimit,
+      ]),
+    ).toBe(true);
+    // Even if this booking is missing from a saved schedule, another over-limit shift does not affect it.
+    expect(givesPlaceBack(booking(), [otherOverLimit, unownedOverLimit])).toBe(
+      true,
+    );
+  });
+
+  it('is true when a saved schedule does not list this shift among its occurrences', () => {
+    expect(givesPlaceBack(booking(), [])).toBe(true);
+    expect(
+      givesPlaceBack(booking(), [
+        occurrence({ shiftSlotId: 'slot-other', myBookingId: null }),
+      ]),
+    ).toBe(true);
   });
 });
