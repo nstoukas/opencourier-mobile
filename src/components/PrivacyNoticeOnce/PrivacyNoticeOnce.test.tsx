@@ -455,6 +455,92 @@ describe('PrivacyNoticeOnce (spec 0078, AC-24)', () => {
   });
 
   // Review of slice 4: a rider who keeps the app open for days still gets a newly approved notice.
+  // Row 408: a job list kept from yesterday can say "no job" while the server knows of one.
+  describe('waits while the job list is being fetched', () => {
+    // Starts a reload of the job list, as Home does; it ends when the test calls `finish`.
+    const reloadJobs = () => {
+      let finish!: (jobs: unknown[]) => void;
+      const fetching = queryClient.fetchQuery({
+        queryKey: [QueryKeys.inProgressOrders],
+        queryFn: () =>
+          new Promise<unknown[]>(resolve => {
+            finish = resolve;
+          }),
+        staleTime: 0,
+      });
+      return async (jobs: unknown[]) => {
+        await act(async () => {
+          finish(jobs);
+          await fetching;
+        });
+      };
+    };
+    // Long enough for the notice, the phone's memory and the alert check to have answered.
+    const settle = () =>
+      act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+
+    it('stays closed over an old empty list, and opens when the reload ends with no job', async () => {
+      setLists([], []);
+      const finish = reloadJobs();
+      mount();
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await settle();
+      expect(shown()).toBeNull();
+
+      await finish([]);
+      expect(await screen.findByTestId('privacy-notice-once')).toBeTruthy();
+    });
+
+    it('stays closed when the reload ends with a job', async () => {
+      setLists([], []);
+      const finish = reloadJobs();
+      mount();
+      await settle();
+      expect(shown()).toBeNull();
+
+      await finish([{ id: 'job' }]);
+      await settle();
+      expect(shown()).toBeNull();
+      expect(await AsyncStorage.getItem('oc_privacy_seen')).toBeNull();
+    });
+
+    it('a reload that starts while the rider reads it does not close it', async () => {
+      setLists([], []);
+      mount();
+      await screen.findByTestId('privacy-notice-once');
+
+      let finish!: (jobs: unknown[]) => Promise<void>;
+      act(() => {
+        finish = reloadJobs();
+      });
+      await settle();
+      expect(
+        queryClient.isFetching({ queryKey: [QueryKeys.inProgressOrders] }),
+      ).toBe(1);
+      expect(shown()).toBeTruthy();
+
+      await finish([]);
+      await settle();
+      expect(shown()).toBeTruthy();
+    });
+
+    it('a reload that brings a job closes it, without marking it seen', async () => {
+      setLists([], []);
+      mount();
+      await screen.findByTestId('privacy-notice-once');
+
+      let finish!: (jobs: unknown[]) => Promise<void>;
+      act(() => {
+        finish = reloadJobs();
+      });
+      await finish([{ id: 'job' }]);
+      await waitFor(() => expect(shown()).toBeNull());
+      expect(await AsyncStorage.getItem('oc_privacy_seen')).toBeNull();
+    });
+  });
+
   describe('reads the notice again when the app returns to the front', () => {
     const captureAppStateListener = () => {
       const remove = jest.fn();
