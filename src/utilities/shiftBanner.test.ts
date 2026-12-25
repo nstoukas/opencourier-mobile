@@ -7,6 +7,7 @@ describe('shiftBanner (spec 0027, AC-8)', () => {
     id: string,
     startsAt: string,
     endsAt: string,
+    extra: Partial<MyShiftBooking> = {},
   ): MyShiftBooking => ({
     id,
     shiftSlotId: 'slot-1',
@@ -19,6 +20,7 @@ describe('shiftBanner (spec 0027, AC-8)', () => {
     dropUntil: '2026-11-06T05:00:00.000Z',
     dropUntilText: '07:00 today',
     slotRemoved: false,
+    ...extra,
   });
 
   // 19:00 to 23:00 Athens on Friday 6 Nov 2026.
@@ -87,6 +89,84 @@ describe('shiftBanner (spec 0027, AC-8)', () => {
       const broken = booking('broken', 'not a date', 'nor this');
       expect(nextBannerChange([broken, evening], start - 1)).toBe(start);
       expect(nextBannerChange([broken], start)).toBeNull();
+    });
+  });
+
+  // Spec 0111: a closed shift does not run, so the home banner ignores it while keeping open shifts
+  // and bookings from older servers that omit dateClosed.
+  describe('closed dates (spec 0111)', () => {
+    const closedEvening = booking(
+      'closed-evening',
+      evening.startsAt,
+      evening.endsAt,
+      { dateClosed: true },
+    );
+    const openEvening = booking(
+      'open-evening',
+      evening.startsAt,
+      evening.endsAt,
+      { dateClosed: false },
+    );
+    // Overlaps closedEvening (17:00-21:00 UTC) and ends an hour later (22:00 UTC).
+    const openOverlap = booking(
+      'open-overlap',
+      '2026-11-06T18:00:00.000Z',
+      '2026-11-06T22:00:00.000Z',
+      { dateClosed: false, startTime: '20:00', endTime: '24:00' },
+    );
+    const openNight = booking('open-night', night.startsAt, night.endsAt, {
+      dateClosed: false,
+      startTime: '23:00',
+      endTime: '02:00',
+    });
+    const overlapMoment = Date.parse('2026-11-06T18:30:00.000Z');
+
+    it('treats a closed booking covering now as not in progress', () => {
+      expect(bookingInProgress([closedEvening], start)).toBeNull();
+      expect(bookingInProgress([closedEvening], overlapMoment)).toBeNull();
+      expect(bookingInProgress([closedEvening], end - 1)).toBeNull();
+    });
+
+    it('returns the open booking when a closed and an open booking overlap, in either order', () => {
+      expect(
+        bookingInProgress([closedEvening, openOverlap], overlapMoment),
+      ).toBe(openOverlap);
+      expect(
+        bookingInProgress([openOverlap, closedEvening], overlapMoment),
+      ).toBe(openOverlap);
+    });
+
+    it('treats dateClosed: false and missing dateClosed (older server) as open in bookingInProgress', () => {
+      expect(bookingInProgress([openEvening], start)).toBe(openEvening);
+      // `evening` omits dateClosed, matching a saved schedule or an older server.
+      expect(bookingInProgress([evening], start)).toBe(evening);
+    });
+
+    it('never returns the start or end of a closed booking as nextBannerChange', () => {
+      // Before closed shift starts: its start and end are both ignored.
+      expect(nextBannerChange([closedEvening], start - 1000)).toBeNull();
+      // While closed shift covers now: its end is ignored too.
+      expect(nextBannerChange([closedEvening], start)).toBeNull();
+      expect(nextBannerChange([closedEvening], end - 1)).toBeNull();
+    });
+
+    it('skips a closed booking and still returns the open booking start or end', () => {
+      // Before closedEvening starts, nextBannerChange skips it and picks openNight's start.
+      expect(nextBannerChange([closedEvening, openNight], start - 1000)).toBe(
+        Date.parse(openNight.startsAt),
+      );
+      // During both shifts, closedEvening ends at 21:00 UTC, but openOverlap ends at 22:00 UTC.
+      expect(
+        nextBannerChange([closedEvening, openOverlap], overlapMoment),
+      ).toBe(Date.parse(openOverlap.endsAt));
+    });
+
+    it('keeps start and end for dateClosed: false and missing dateClosed (older server)', () => {
+      expect(nextBannerChange([openEvening], start - 1000)).toBe(start);
+      expect(nextBannerChange([openEvening], start)).toBe(end);
+      // `evening` omits dateClosed.
+      expect(nextBannerChange([evening], start - 1000)).toBe(start);
+      expect(nextBannerChange([evening], start)).toBe(end);
     });
   });
 });

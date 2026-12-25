@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react-native';
 import { useShifts } from '@app/hooks/useShifts';
+import type { MyShiftBooking } from '@app/services/shifts/shiftsApi';
 import { useShiftNow } from './useShiftNow';
 
 jest.mock('@app/hooks/useShifts', () => ({
@@ -13,7 +14,12 @@ describe('useShiftNow (spec 0027 AC-8, spec 0084 AC-17)', () => {
   // Friday 6 Nov 2026, 16:59 UTC.
   const phoneNow = Date.parse('2026-11-06T16:59:00.000Z');
 
-  const booking = (startsAt: number, endsAt: number, endTime = '23:00') => ({
+  const booking = (
+    startsAt: number,
+    endsAt: number,
+    endTime = '23:00',
+    extra: Partial<MyShiftBooking> = {},
+  ): MyShiftBooking => ({
     id: 'b1',
     shiftSlotId: 'slot-1',
     date: '2026-11-06',
@@ -25,10 +31,11 @@ describe('useShiftNow (spec 0027 AC-8, spec 0084 AC-17)', () => {
     dropUntil: '2026-11-06T05:00:00.000Z',
     dropUntilText: '07:00 today',
     slotRemoved: false,
+    ...extra,
   });
 
   const mockShifts = (
-    myBookings: ReturnType<typeof booking>[],
+    myBookings: MyShiftBooking[],
     { shiftsOn = true, clockOffsetMs = 0 } = {},
   ) =>
     (useShifts as jest.Mock).mockReturnValue({
@@ -139,5 +146,89 @@ describe('useShiftNow (spec 0027 AC-8, spec 0084 AC-17)', () => {
     mockShifts([]);
     renderHook(() => useShiftNow(false));
     expect(useShifts).toHaveBeenCalledWith(false);
+  });
+
+  // Spec 0111: during a closed shift the home screen reads Free even for a rider who kept the
+  // booking; reopening the date or having another open shift at the same moment shows its endTime.
+  describe('closed dates (spec 0111)', () => {
+    it('returns endTime: null during a closed booking covering now', () => {
+      const endsAt = phoneNow + 240 * MIN;
+      mockShifts([
+        booking(phoneNow - MIN, endsAt, '23:00', { dateClosed: true }),
+      ]);
+      const { result } = renderHook(() => useShiftNow(true));
+      expect(result.current).toEqual({ key: 'free-none', endTime: null });
+    });
+
+    it('returns the endTime when the schedule is read again with the date reopened', () => {
+      const startsAt = phoneNow - MIN;
+      const endsAt = phoneNow + 240 * MIN;
+      mockShifts([booking(startsAt, endsAt, '23:00', { dateClosed: true })]);
+      const { result, rerender } = renderHook(
+        ({ inFront }) => useShiftNow(inFront),
+        { initialProps: { inFront: true } },
+      );
+
+      expect(result.current).toEqual({ key: 'free-none', endTime: null });
+
+      // Schedule refetches and the co-op has reopened the date.
+      mockShifts([booking(startsAt, endsAt, '23:00', { dateClosed: false })]);
+      rerender({ inFront: true });
+
+      expect(result.current).toEqual({
+        key: `on-${new Date(endsAt).toISOString()}`,
+        endTime: '23:00',
+      });
+    });
+
+    it('returns the open shift endTime when a closed and an open booking overlap', () => {
+      const closedEnd = phoneNow + 180 * MIN;
+      const openEnd = phoneNow + 240 * MIN;
+      mockShifts([
+        booking(phoneNow - MIN, closedEnd, '22:00', {
+          id: 'closed',
+          dateClosed: true,
+        }),
+        booking(phoneNow - MIN, openEnd, '23:00', {
+          id: 'open',
+          dateClosed: false,
+        }),
+      ]);
+      const { result } = renderHook(() => useShiftNow(true));
+      expect(result.current).toEqual({
+        key: `on-${new Date(openEnd).toISOString()}`,
+        endTime: '23:00',
+      });
+    });
+
+    it('stays free without switching when a closed booking starts and ends on the timer', () => {
+      const start = phoneNow + MIN;
+      const end = phoneNow + 61 * MIN;
+      mockShifts([booking(start, end, '23:00', { dateClosed: true })]);
+      const { result } = renderHook(() => useShiftNow(true));
+
+      expect(result.current).toEqual({ key: 'free-none', endTime: null });
+
+      act(() => {
+        jest.advanceTimersByTime(MIN + 100);
+      });
+      expect(result.current).toEqual({ key: 'free-none', endTime: null });
+
+      act(() => {
+        jest.advanceTimersByTime(60 * MIN);
+      });
+      expect(result.current).toEqual({ key: 'free-none', endTime: null });
+    });
+
+    it('treats a booking without dateClosed (older server) as open', () => {
+      const endsAt = phoneNow + 240 * MIN;
+      // No dateClosed field at all, as sent by a server predating spec 0111.
+      mockShifts([booking(phoneNow - MIN, endsAt, '23:00')]);
+      const { result } = renderHook(() => useShiftNow(true));
+      expect(result.current).toEqual({
+        key: `on-${new Date(endsAt).toISOString()}`,
+        endTime: '23:00',
+      });
+    });
   });
 });
