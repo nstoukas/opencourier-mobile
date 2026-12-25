@@ -405,6 +405,8 @@ export const serverEl: ServerTranslations = {
         'Η διεύθυνση webhook πρέπει να είναι πλήρης διεύθυνση ιστού (http:// ή https://), έως 255 χαρακτήρες, χωρίς όνομα χρήστη ή κωδικό.',
       WEBHOOK_ADDRESS_NOT_HTTPS:
         'Σε αυτό το σύστημα μια διεύθυνση webhook πρέπει να ξεκινά με https://.',
+      WEBHOOK_ADDRESS_NOT_PUBLIC:
+        'Αυτή η διεύθυνση webhook δεν είναι δημόσια στο διαδίκτυο και δεν μπορεί να χρησιμοποιηθεί.',
       WEBHOOK_ADDRESS_MISSING:
         'Δώστε πρώτα στο κατάστημα μια διεύθυνση webhook.',
       WEBHOOK_SIGNING_UNAVAILABLE:
@@ -753,6 +755,7 @@ export const serverEl: ServerTranslations = {
       WEBHOOK_NO_ANSWER: 'καμία απάντηση σε {{seconds}} δευτ.',
       WEBHOOK_CONNECTION_REFUSED: 'η σύνδεση απορρίφθηκε',
       WEBHOOK_ADDRESS_NOT_FOUND: 'η διεύθυνση δεν βρέθηκε',
+      WEBHOOK_NOT_PUBLIC: 'η διεύθυνση δεν είναι δημόσια',
       WEBHOOK_CONNECTION_ERROR: 'σφάλμα σύνδεσης',
       WEBHOOK_REDIRECT: 'ανακατεύθυνση {{status}}',
     },
