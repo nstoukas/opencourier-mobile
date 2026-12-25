@@ -68,27 +68,25 @@ export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
           {t('translations:shift_swap_offered')}
         </Text>
       ) : (
-        <>
-          <Tag
-            tone={isClosed ? 'quiet' : 'green'}
-            text={t(
-              isClosed
-                ? 'translations:shift_closed'
-                : 'translations:shift_booked',
-            )}
-          />
-          {isClosed && booking.dateNote ? (
-            <Text style={pageStyles.body}>{booking.dateNote}</Text>
-          ) : null}
-          {canDrop ? (
-            <Text style={pageStyles.body}>
-              {t('translations:shift_drop_until', {
-                until: dropUntilWords(booking, i18n.language),
-              })}
-            </Text>
-          ) : null}
-        </>
+        <Tag
+          tone={isClosed ? 'quiet' : 'green'}
+          text={t(
+            isClosed
+              ? 'translations:shift_closed'
+              : 'translations:shift_booked',
+          )}
+        />
       )}
+      {booking.dateNote ? (
+        <Text style={pageStyles.body}>{booking.dateNote}</Text>
+      ) : null}
+      {canDrop && !isOffered ? (
+        <Text style={pageStyles.body}>
+          {t('translations:shift_drop_until', {
+            until: dropUntilWords(booking, i18n.language),
+          })}
+        </Text>
+      ) : null}
       <View style={fontScale > 1.3 ? styles.column : styles.row}>
         {canDrop ? button('drop', t('translations:shift_drop')) : null}
         {isOffered

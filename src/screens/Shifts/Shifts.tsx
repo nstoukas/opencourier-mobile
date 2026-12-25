@@ -39,7 +39,12 @@ import { pageStyles } from '@app/styles/page';
 import { color, space, typeScale } from '@app/styles/theme';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 import { QueryKeys } from '@app/utilities/queryKeys';
-import { firstDay, shiftsOfDay, stripDays } from '@app/utilities/shiftStrip';
+import {
+  firstDay,
+  givesPlaceBack,
+  shiftsOfDay,
+  stripDays,
+} from '@app/utilities/shiftStrip';
 
 type Props = MainScreenProp<MainScreens.Shifts>;
 
@@ -86,9 +91,15 @@ const useChosenDay = (
   const [chosen, setChosen] = useState<string | null>(null);
   const first = useRef<string | null>(null);
   const settledFresh = useRef(false);
+  // The last tapped day that has left the strip, as today does at midnight.
+  const gone = useRef<string | null>(null);
   const days = schedule ? stripDays(schedule, Date.now()) : [];
   // The day the rider tapped, while it is still on the strip. It stands: the app settles nothing meanwhile.
   const tapped = chosen && days.includes(chosen) ? chosen : null;
+  // Refs written while drawing are safe here: the same schedule and time always write the same values.
+  if (schedule && chosen && !tapped) {
+    gone.current = chosen;
+  }
   if (
     schedule &&
     !tapped &&
@@ -102,7 +113,8 @@ const useChosenDay = (
   return {
     days,
     day: tapped ?? first.current,
-    settled: first.current,
+    // Changes whenever the app, not the rider, moves the page to another day.
+    stripKey: `${first.current} ${gone.current}`,
     setChosen,
   };
 };
@@ -117,7 +129,7 @@ export const ShiftsScreen = ({ navigation }: Props) => {
   const isFocused = useIsFocused();
   const { data, isError, isFetchedAfterMount, shiftsOff, refetch } =
     useShifts(isFocused);
-  const { days, day, settled, setChosen } = useChosenDay(
+  const { days, day, stripKey, setChosen } = useChosenDay(
     data,
     isFetchedAfterMount && !isError,
   );
@@ -171,13 +183,11 @@ export const ShiftsScreen = ({ navigation }: Props) => {
     }
     showDialog({
       title: t('translations:shift_drop_confirm_title'),
-      // A closed shift, or one whose weekly slot was removed, gives no place back to the schedule.
-      body:
-        booking.dateClosed || booking.slotRemoved
-          ? shiftName(booking)
-          : t('translations:shift_drop_confirm_body', {
-              shift: shiftName(booking),
-            }),
+      body: givesPlaceBack(booking, data?.occurrences ?? [])
+        ? t('translations:shift_drop_confirm_body', {
+            shift: shiftName(booking),
+          })
+        : shiftName(booking),
       buttons: [
         {
           text: t('translations:shift_drop'),
@@ -252,8 +262,8 @@ export const ShiftsScreen = ({ navigation }: Props) => {
       <>
         <ShiftDays
           // A new key draws the strip anew. It brings its chosen day into view only when first drawn, so when the app
-          // settles on another day it must start again. A tap leaves the key as it is, so the strip stays put.
-          key={settled}
+          // moves to another day it must start again. A tap leaves the key as it is, so the strip stays put.
+          key={stripKey}
           days={days}
           countOf={date => onDay(date).length}
           chosen={day}

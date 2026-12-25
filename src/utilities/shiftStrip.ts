@@ -1,4 +1,8 @@
-import { ShiftOccurrence, ShiftSchedule } from '@app/services/shifts/shiftsApi';
+import {
+  MyShiftBooking,
+  ShiftOccurrence,
+  ShiftSchedule,
+} from '@app/services/shifts/shiftsApi';
 import { addDays, coopDate } from '@app/utilities/timeWorked';
 
 const DAYS = 14;
@@ -11,6 +15,19 @@ export const shiftHours = (shift: {
 
 export const placesLeft = (occurrence: ShiftOccurrence): number =>
   occurrence.riderCap - occurrence.placesTaken;
+
+// Whether dropping this booking puts a place back on the schedule. Not when the co-op closed the date, when the weekly
+// slot was removed, or while more riders are booked than the date now takes.
+export const givesPlaceBack = (
+  booking: MyShiftBooking,
+  occurrences: ShiftOccurrence[],
+): boolean =>
+  !booking.dateClosed &&
+  !booking.slotRemoved &&
+  !occurrences.some(
+    occurrence =>
+      occurrence.myBookingId === booking.id && placesLeft(occurrence) < 0,
+  );
 
 // Something this rider can press a button for.
 const canTake = (occurrence: ShiftOccurrence): boolean =>
