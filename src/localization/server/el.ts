@@ -582,7 +582,7 @@ export const serverEl: ServerTranslations = {
       CORRECTION_TOO_LATE:
         'Πέρασαν οι 30 ημέρες για να χρεωθεί το κατάστημα για αυτή την ακύρωση.',
       CHARGE_ON_BILL:
-        'Η χρέωση είναι σε λογαριασμό. Ακυρώστε πρώτα τον λογαριασμό.',
+        'Η χρέωση είναι σε τιμολόγηση. Αναιρέστε πρώτα την τιμολόγηση.',
       CHARGE_ALREADY_WAIVED: 'Η χρέωση έχει ήδη αναιρεθεί.',
       CHARGE_NOT_WAIVED: 'Η χρέωση δεν έχει αναιρεθεί.',
       CHARGE_PUT_BACK_TOO_LATE:
