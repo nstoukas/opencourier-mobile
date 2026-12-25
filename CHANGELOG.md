@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
+
 Scope row 408 was built on the branch `fix/notice-waits-for-jobs` on 25 December: the one time privacy notice waits for the job list to load before it opens.
 
 The four server sentences of scope row 404 were copied on the branch `feat/pay-owed-after-outage` on 25 December.
