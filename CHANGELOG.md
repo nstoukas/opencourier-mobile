@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 415 (a shift the co-op closed on one date, spec 0111) was built on the branch `feat/coming-shifts` on 25 and 26 December. A closed shift says Closed with the co-op's note and can't be booked or swapped; a rider booked on it can drop it until it starts, gets no reminder, and Home says "Free, no shift". A note also shows on the rider's own open shift. The question before a drop says the place goes back only when it does. Also fixed: the strip of days follows when the app moves to another day. With an older server everything reads as before. Tests by agy; reviewed by Fable.
+
 The server sentences of scope row 414 (correcting who cancelled, and waiving a restaurant's charge, spec 0110) were copied on the branch `feat/correct-cancel-waive-charge` on 25 December. The cancelled job card needed no new code: it shows a corrected canceller the next time it reads, with the same pay and no second alert. New tests hold that.
 
 The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
