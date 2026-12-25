@@ -34,7 +34,12 @@ const RECHECK_MS = 15_000;
 // button; operator's call, review of slice 4), a job held, an offer showing or on its way, an SOS shared, the SOS
 // screen in front, or a cancelled or taken away job's full screen card. Lists not loaded yet count as busy: an offer
 // may be about to show.
-const useRiderBusy = (courierId: string, offline: boolean): boolean => {
+// `jobsLoading` is told apart: a job list kept from yesterday may say "no job" until its reload lands, so the notice
+// waits for it before it opens (row 408), but a reload later does not close a notice the rider is reading.
+const useRiderBusy = (
+  courierId: string,
+  offline: boolean,
+): { busy: boolean; jobsLoading: boolean } => {
   // The orders Home already reads: `enabled: false` reads them from the cache and never asks the server itself (Home
   // does). The same queryFn as Home's, so a refresh of the key elsewhere finds one.
   const jobs = useQuery({
@@ -49,8 +54,9 @@ const useRiderBusy = (courierId: string, offline: boolean): boolean => {
   });
   const sosSharing = isSharing(useSosRecord(courierId));
   const cardShowing = useFullScreenCardShowing();
+  const jobsLoading = jobs.isFetching;
   if (!offline || cardShowing) {
-    return true;
+    return { busy: true, jobsLoading };
   }
   // Fetching: an offer the live connection just announced may be on its way to the screen.
   if (
@@ -58,14 +64,14 @@ const useRiderBusy = (courierId: string, offline: boolean): boolean => {
     offers.data === undefined ||
     offers.isFetching
   ) {
-    return true;
+    return { busy: true, jobsLoading };
   }
   const sosInFront =
     navigationRef.isReady() &&
     navigationRef.getCurrentRoute()?.name === RootScreen.Sos;
-  return (
-    jobs.data.length > 0 || offers.data.length > 0 || sosSharing || sosInFront
-  );
+  const busy =
+    jobs.data.length > 0 || offers.data.length > 0 || sosSharing || sosInFront;
+  return { busy, jobsLoading };
 };
 
 // Spec 0078 (AC-24): after the co-op approves the riders' notice for the first time, or approves a version with "Show
@@ -84,7 +90,7 @@ export const PrivacyNoticeOnce = ({
     queryKey: [QueryKeys.riderPrivacyNotice],
     queryFn: fetchRiderNotice,
   });
-  const busy = useRiderBusy(courierId, offline);
+  const { busy, jobsLoading } = useRiderBusy(courierId, offline);
   // undefined until the phone has been read.
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -116,15 +122,15 @@ export const PrivacyNoticeOnce = ({
   // While one is owed and not shown, look again now and then.
   // Only while nothing else holds it back: busy changes redraw on their own, the alert screen does not.
   useEffect(() => {
-    if (!owed || open || busy) {
+    if (!owed || open || busy || jobsLoading) {
       return;
     }
     const timer = setInterval(() => setTick(value => value + 1), RECHECK_MS);
     return () => clearInterval(timer);
-  }, [owed, open, busy]);
+  }, [owed, open, busy, jobsLoading]);
 
   useEffect(() => {
-    if (!owed || open || busy) {
+    if (!owed || open || busy || jobsLoading) {
       return;
     }
     let current = true;
@@ -136,7 +142,7 @@ export const PrivacyNoticeOnce = ({
     return () => {
       current = false;
     };
-  }, [owed, open, busy, tick]);
+  }, [owed, open, busy, jobsLoading, tick]);
 
   // An offer or an SOS arriving while it is open: it steps aside, and comes back at the next calm moment.
   useEffect(() => {
