@@ -327,6 +327,15 @@ describe('spec 0110 (row 414): rendering correction and partner charge server te
     expect(text).not.toContain('server.');
   };
 
+  // Match the formatted 420-cent amount in each language, as PARTNER_CHARGED_FOR_SPLIT does.
+  const expectAmount420 = (text: string, lang: 'en' | 'el') => {
+    if (lang === 'el') {
+      expect(text).toMatch(/4,20[\s\u00A0]€/);
+    } else {
+      expect(text).toContain('420 EUR');
+    }
+  };
+
   const correctionCodes = [
     'CANCELLATION_CORRECTED',
     'CANCELLATION_CORRECTED_CHARGE_ADDED',
@@ -374,6 +383,7 @@ describe('spec 0110 (row 414): rendering correction and partner charge server te
         expect(rendered).not.toContain('CUSTOMER');
         if (code !== 'CANCELLATION_CORRECTED') {
           expect(rendered).toContain('chg-42');
+          expectAmount420(rendered, lang);
         }
 
         const withUnknown = renderServerText(`server.event.${code}`, {
@@ -387,6 +397,9 @@ describe('spec 0110 (row 414): rendering correction and partner charge server te
         expect(withUnknown).toContain(enums.RESTAURANT);
         expect(withUnknown).not.toContain('UNKNOWN');
         expect(withUnknown).not.toContain('RESTAURANT');
+        if (code !== 'CANCELLATION_CORRECTED') {
+          expectAmount420(withUnknown, lang);
+        }
         if (lang === 'el') {
           expect(withUnknown).toContain('άγνωστο');
         } else {
@@ -418,6 +431,7 @@ describe('spec 0110 (row 414): rendering correction and partner charge server te
           expectCleanRender(rendered);
           expect(reasons[chargeReason]?.trim().length).toBeGreaterThan(0);
           expect(rendered).toContain(reasons[chargeReason]);
+          expectAmount420(rendered, lang);
           expect(rendered).toContain('chg-99');
           expect(rendered).toContain('Agreed with restaurant');
           expect(rendered).not.toContain(chargeReason);

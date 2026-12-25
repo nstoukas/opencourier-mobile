@@ -21,6 +21,7 @@ import { useSetAsideJobs } from '@app/services/setAsideJobs';
 import { clearDoneNotice } from '@app/services/doneNotice';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { setAppLocale } from '@app/utilities/locale';
+import { QueryKeys } from '@app/utilities/queryKeys';
 import i18n from '@app/localization/i18n';
 
 // Fake only the HTTP client so CancelledJobCard runs with the real useCancelledJobs hook,
@@ -86,7 +87,7 @@ describe('CancelledJobCard after a cancellation correction (spec 0110, AC-17, AC
     await flush();
   };
 
-  const createWrapper = () => {
+  const createWrapper = (seed?: (qc: QueryClient) => void) => {
     // gcTime: Infinity stops React Query's garbage-collection timer from keeping Jest open.
     queryClient = new QueryClient({
       defaultOptions: {
@@ -96,6 +97,7 @@ describe('CancelledJobCard after a cancellation correction (spec 0110, AC-17, AC
         },
       },
     });
+    seed?.(queryClient);
     return ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
@@ -312,6 +314,85 @@ describe('CancelledJobCard after a cancellation correction (spec 0110, AC-17, AC
       expect(screen.getByText('You are paid €8.00 for this job.')).toBeTruthy();
     });
 
+    it('keeps the sentence that pay is being recorded when payAmount is null through a correction', async () => {
+      (client.get as jest.Mock)
+        .mockResolvedValueOnce(
+          apiResponse([makeJob({ cancelledBy: 'COOP', payAmount: null })]),
+        )
+        .mockResolvedValueOnce(
+          apiResponse([
+            makeJob({ cancelledBy: 'RESTAURANT', payAmount: null }),
+          ]),
+        );
+
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+      await flush();
+
+      expect(screen.getByText('Cancelled by the co-op')).toBeTruthy();
+      expect(
+        screen.getByText('Your pay for this job is being recorded.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/You are paid/)).toBeNull();
+
+      await advanceOneMinutePoll();
+
+      expect(client.get).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Cancelled by the restaurant')).toBeTruthy();
+      expect(screen.queryByText('Cancelled by the co-op')).toBeNull();
+      expect(
+        screen.getByText('Your pay for this job is being recorded.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/You are paid/)).toBeNull();
+    });
+
+    it('on cold restart shows the restored cached canceller first, reads at once on mount, then shows the corrected one with the same pay and no second alert', async () => {
+      const fiveMinutesAgo = Date.now() - 5 * ONE_MINUTE;
+      // The job was already alerted before the app closed.
+      await AsyncStorage.setItem(
+        'cancelledJobsAlerted',
+        JSON.stringify({ 'del-corr-1': fiveMinutesAgo }),
+      );
+
+      // Hold the mount fetch open so we can observe the persisted cache render first.
+      let resolveMountFetch!: (value: ReturnType<typeof apiResponse>) => void;
+      (client.get as jest.Mock).mockReturnValueOnce(
+        new Promise<ReturnType<typeof apiResponse>>(resolve => {
+          resolveMountFetch = resolve;
+        }),
+      );
+
+      const wrapper = createWrapper(qc => {
+        // Seed the cache with an older timestamp as queryPersistence.ts restores it on cold start.
+        qc.setQueryData(
+          [QueryKeys.cancelledJobs],
+          [makeJob({ cancelledBy: 'COOP', payAmount: 800 })],
+          { updatedAt: fiveMinutesAgo },
+        );
+      });
+
+      render(<CancelledJobCard />, { wrapper });
+      await flush();
+
+      // Shows the persisted old canceller immediately and has already started reading on mount.
+      expect(client.get).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      expect(screen.getByText('Cancelled by the co-op')).toBeTruthy();
+      expect(screen.getByText('You are paid €8.00 for this job.')).toBeTruthy();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+
+      // Mount read returns the corrected canceller with the same pay.
+      resolveMountFetch(
+        apiResponse([makeJob({ cancelledBy: 'CUSTOMER', payAmount: 800 })]),
+      );
+      await flush();
+
+      expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      expect(screen.getByText('Cancelled by the customer')).toBeTruthy();
+      expect(screen.queryByText('Cancelled by the co-op')).toBeNull();
+      expect(screen.getByText('You are paid €8.00 for this job.')).toBeTruthy();
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+    });
+
     it('does not poll on the one-minute timer while Home is not in front', async () => {
       (client.get as jest.Mock)
         .mockResolvedValueOnce(
@@ -385,11 +466,12 @@ describe('CancelledJobCard after a cancellation correction (spec 0110, AC-17, AC
         'Restaurant was already closed',
       );
 
-      // Submitting still sends the rider's note.
+      // Submitting still sends the rider's note, then the refetched NOT_RETURNED job closes the sheet.
       await act(async () => {
         fireEvent.press(screen.getByText('Send'));
         await jest.advanceTimersByTimeAsync(0);
       });
+      await flush();
 
       expect(client.post).toHaveBeenCalledWith(
         'deliveries/del-corr-1/food-outcome',
@@ -398,7 +480,58 @@ describe('CancelledJobCard after a cancellation correction (spec 0110, AC-17, AC
           note: 'Restaurant was already closed',
         },
       );
+      expect(client.get).toHaveBeenCalledTimes(3);
+      expect(screen.queryByTestId('cancelled-job-note')).toBeNull();
+      expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
     });
+
+    it.each(['RETURNED', 'NOT_RETURNED'] as const)(
+      'stays hidden and raises no alert when a post-pickup job already has foodOutcome %s and a later poll brings a corrected canceller',
+      async foodOutcome => {
+        // The rider was already alerted when the job was first cancelled.
+        await AsyncStorage.setItem(
+          'cancelledJobsAlerted',
+          JSON.stringify({ 'del-corr-1': Date.now() }),
+        );
+        (client.get as jest.Mock)
+          .mockResolvedValueOnce(
+            apiResponse([
+              makeJob({
+                pickedUp: true,
+                cancelledBy: 'COOP',
+                payAmount: 500,
+                foodOutcome,
+              }),
+            ]),
+          )
+          .mockResolvedValueOnce(
+            apiResponse([
+              makeJob({
+                pickedUp: true,
+                cancelledBy: 'CUSTOMER',
+                payAmount: 500,
+                foodOutcome,
+              }),
+            ]),
+          );
+
+        render(<CancelledJobCard />, { wrapper: createWrapper() });
+        await flush();
+
+        expect(client.get).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
+        expect(screen.queryByTestId('cancelled-job-note')).toBeNull();
+        expect(notifee.displayNotification).not.toHaveBeenCalled();
+
+        // Corrected canceller arrives on the next poll: card stays hidden and no alert fires.
+        await advanceOneMinutePoll();
+
+        expect(client.get).toHaveBeenCalledTimes(2);
+        expect(screen.queryByTestId('cancelled-job-card')).toBeNull();
+        expect(screen.queryByTestId('cancelled-job-note')).toBeNull();
+        expect(notifee.displayNotification).not.toHaveBeenCalled();
+      },
+    );
 
     it('shows the corrected canceller when the rider taps Back from the food note after a correction arrived', async () => {
       (client.get as jest.Mock)
