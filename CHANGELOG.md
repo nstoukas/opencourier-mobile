@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+The server sentences of scope row 414 (correcting who cancelled, and waiving a restaurant's charge, spec 0110) were copied on the branch `feat/correct-cancel-waive-charge` on 25 December. The cancelled job card needed no new code: it shows a corrected canceller the next time it reads, with the same pay and no second alert. New tests hold that.
+
 The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
 
 Scope row 408 was built on the branch `fix/notice-waits-for-jobs` on 25 December: the one time privacy notice waits for the job list to load before it opens.
