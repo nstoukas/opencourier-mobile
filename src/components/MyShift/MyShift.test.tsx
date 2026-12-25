@@ -1,6 +1,7 @@
 import React from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,6 +10,7 @@ import {
 import i18n from '@app/localization/i18n';
 import { setAppLocale } from '@app/utilities/locale';
 import type { MyShiftBooking } from '@app/services/shifts/shiftsApi';
+import { color } from '@app/styles/theme';
 import { MyShift, shiftName } from './MyShift';
 
 // Spec 0092 (AC-1): one of the rider's own shifts.
@@ -184,6 +186,168 @@ describe('MyShift', () => {
 
       expect(screen.getByText(words)).toBeTruthy();
       setAppLocale('en');
+    });
+  });
+
+  // Spec 0111 (AC-11, AC-21): a rider's own booking on a date the co-op closed.
+  describe('closed dates (spec 0111)', () => {
+    // 5 minutes before the 17:00 UTC (19:00 Athens) start, well past the usual 05:00 UTC drop notice.
+    const JUST_BEFORE_START = '2026-11-06T16:55:00.000Z';
+    const AT_START = '2026-11-06T17:00:00.000Z';
+    const AFTER_START = '2026-11-06T17:30:00.000Z';
+
+    const closedBooking = (
+      over: Partial<MyShiftBooking> = {},
+    ): Partial<MyShiftBooking> => ({
+      dateClosed: true,
+      dateNote: 'Christmas — co-op closed',
+      // The server sets dropUntil equal to startsAt on a closed date.
+      dropUntil: '2026-11-06T17:00:00.000Z',
+      dropUntilText: '19:00 today',
+      ...over,
+    });
+
+    afterEach(async () => {
+      jest.useRealTimers();
+      setAppLocale('en');
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it.each([
+      ['en', 'Closed', /You can drop it until 19:00 today\./],
+      [
+        'el',
+        'Κλειστή',
+        /Μπορείτε να αποδεσμευτείτε από αυτήν έως τις 19:00 σήμερα\./,
+      ],
+    ])(
+      'in %s: shows "%s", the note as typed, quiet tag, and Drop until start even past usual notice',
+      async (language, closedWord, dropLine) => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(JUST_BEFORE_START));
+        await act(async () => {
+          await i18n.changeLanguage(language);
+        });
+        setAppLocale(language as 'en' | 'el');
+
+        show({ now: Date.parse(JUST_BEFORE_START) }, closedBooking());
+
+        const tag = screen.getByText(closedWord);
+        expect(tag).toBeTruthy();
+        expect(screen.queryByText('Booked')).toBeNull();
+        expect(screen.queryByText('Κρατημένη')).toBeNull();
+        // Note is rendered verbatim, never translated (AC-11).
+        expect(screen.getByText('Christmas — co-op closed')).toBeTruthy();
+        expect(screen.getByText(dropLine)).toBeTruthy();
+
+        const tagStyle = StyleSheet.flatten(tag.props.style);
+        expect(tagStyle.backgroundColor).toBe(color.secondary);
+        expect(tagStyle.borderColor).toBe(color.secondary);
+        expect(tagStyle.backgroundColor).not.toBe(color['success-soft']);
+
+        // Drop is the only button: no Offer swap and no Withdraw swap.
+        const buttons = screen.getAllByRole('button');
+        expect(buttons).toHaveLength(1);
+        fireEvent.press(buttons[0]);
+        expect(onAsk).toHaveBeenCalledWith('drop');
+      },
+    );
+
+    it('hides swap offer words and withdraw button when a swap was offered before the close, and restores them on reopen', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(JUST_BEFORE_START));
+
+      const offeredClosed = booking(closedBooking(OFFERED));
+      const { rerender } = render(
+        <MyShift
+          booking={offeredClosed}
+          now={Date.parse(JUST_BEFORE_START)}
+          busy={false}
+          asked={null}
+          onAsk={onAsk}
+        />,
+      );
+
+      expect(screen.getByText('Closed')).toBeTruthy();
+      expect(screen.getByText('Christmas — co-op closed')).toBeTruthy();
+      expect(
+        screen.queryByText('Offered as a swap. Another rider can take it.'),
+      ).toBeNull();
+      expect(screen.queryByText('Booked')).toBeNull();
+      expect(titles()).toEqual([`Drop, ${NAME}`]);
+
+      // Date reopens (before drop notice in this reopen check): the stored swap offer shows again.
+      rerender(
+        <MyShift
+          booking={booking({
+            ...OFFERED,
+            dateClosed: false,
+            dateNote: null,
+          })}
+          now={BEFORE}
+          busy={false}
+          asked={null}
+          onAsk={onAsk}
+        />,
+      );
+
+      expect(
+        screen.getByText('Offered as a swap. Another rider can take it.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Closed')).toBeNull();
+      expect(screen.queryByText('Christmas — co-op closed')).toBeNull();
+      expect(titles()).toEqual([`Drop, ${NAME}`, `Withdraw swap, ${NAME}`]);
+    });
+
+    it.each([
+      ['at the start', AT_START, {}],
+      ['after the start', AFTER_START, {}],
+      ['after the start with an earlier swap offer', AFTER_START, OFFERED],
+    ])(
+      '%s on a closed date: shows Closed and the note, with no Drop and no buttons',
+      (_label, atIso, extra) => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(atIso));
+
+        show({ now: Date.parse(atIso) }, closedBooking(extra));
+
+        expect(screen.getByText('Closed')).toBeTruthy();
+        expect(screen.getByText('Christmas — co-op closed')).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.queryByText(/You can drop it until/)).toBeNull();
+        expect(screen.queryByText(/Offered as a swap/)).toBeNull();
+      },
+    );
+
+    it('closed date with no note still shows Closed and Drop without extra text', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(JUST_BEFORE_START));
+
+      show(
+        { now: Date.parse(JUST_BEFORE_START) },
+        closedBooking({ dateNote: null }),
+      );
+
+      expect(screen.getByText('Closed')).toBeTruthy();
+      expect(titles()).toEqual([`Drop, ${NAME}`]);
+    });
+
+    it('old data with dateClosed and dateNote omitted reads as open Booked with green tag', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(BEFORE));
+
+      show({ now: BEFORE });
+
+      const tag = screen.getByText('Booked');
+      expect(tag).toBeTruthy();
+      expect(screen.queryByText('Closed')).toBeNull();
+      const tagStyle = StyleSheet.flatten(tag.props.style);
+      expect(tagStyle.backgroundColor).toBe(color['success-soft']);
+      expect(titles()).toEqual([`Drop, ${NAME}`, `Offer swap, ${NAME}`]);
     });
   });
 });

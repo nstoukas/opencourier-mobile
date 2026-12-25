@@ -68,6 +68,69 @@ describe('shiftsApi (spec 0027)', () => {
       });
       expect((await fetchShifts()).clockOffsetMs).toBe(0);
     });
+
+    it('keeps optional closed and note fields when sent, and accepts old schedules without them (spec 0111)', async () => {
+      const withClosed = {
+        serverNow: '2026-11-06T10:00:05.000Z',
+        occurrences: [
+          {
+            shiftSlotId: 'slot-1',
+            date: '2026-12-25',
+            startsAt: '2026-12-25T17:00:00.000Z',
+            endsAt: '2026-12-25T21:00:00.000Z',
+            startTime: '19:00',
+            endTime: '23:00',
+            riderCap: 0,
+            placesTaken: 0,
+            myBookingId: null,
+            openSwap: null,
+            closed: true,
+            note: 'Christmas',
+          },
+          {
+            // Older server: no closed or note field at all.
+            shiftSlotId: 'slot-2',
+            date: '2026-12-26',
+            startsAt: '2026-12-26T17:00:00.000Z',
+            endsAt: '2026-12-26T21:00:00.000Z',
+            startTime: '19:00',
+            endTime: '23:00',
+            riderCap: 3,
+            placesTaken: 1,
+            myBookingId: null,
+            openSwap: null,
+          },
+        ],
+        myBookings: [
+          {
+            id: 'b-1',
+            shiftSlotId: 'slot-1',
+            date: '2026-12-25',
+            startsAt: '2026-12-25T17:00:00.000Z',
+            endsAt: '2026-12-25T21:00:00.000Z',
+            startTime: '19:00',
+            endTime: '23:00',
+            swapOfferedAt: null,
+            dropUntil: '2026-12-25T17:00:00.000Z',
+            dropUntilText: '19:00 today',
+            slotRemoved: false,
+            dateClosed: true,
+            dateNote: 'Christmas',
+          },
+        ],
+      };
+      (client.get as jest.Mock).mockResolvedValue({
+        data: { error: null, result: withClosed },
+      });
+
+      const result = await fetchShifts();
+      expect(result.occurrences[0].closed).toBe(true);
+      expect(result.occurrences[0].note).toBe('Christmas');
+      expect(result.occurrences[1].closed).toBeUndefined();
+      expect(result.occurrences[1].note).toBeUndefined();
+      expect(result.myBookings[0].dateClosed).toBe(true);
+      expect(result.myBookings[0].dateNote).toBe('Christmas');
+    });
   });
 
   describe('changes', () => {

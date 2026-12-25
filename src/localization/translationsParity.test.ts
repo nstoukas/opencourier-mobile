@@ -485,6 +485,68 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
         }
       });
     });
+
+    // Spec 0111 (row 415): coming shifts and date changes — the rider Closed tag and all 8 server error sentences.
+    describe('spec 0111 (row 415): coming shifts and date changes', () => {
+      const enMap = en as Record<string, string>;
+      const elMap = el as Record<string, string>;
+
+      it('defines shift_closed as Closed in English and Κλειστή in Greek', () => {
+        expect(enMap.shift_closed).toBe('Closed');
+        expect(elMap.shift_closed).toBe('Κλειστή');
+      });
+
+      const spec0111Errors: Array<{ code: string; en: string; el: string }> = [
+        {
+          code: 'SHIFT_CLOSED',
+          en: 'This shift is closed on that date.',
+          el: 'Η βάρδια είναι κλειστή εκείνη την ημέρα.',
+        },
+        {
+          code: 'SHIFT_DATE_CHANGED',
+          en: 'This date just changed. Look again.',
+          el: 'Η ημερομηνία μόλις άλλαξε. Δείτε ξανά.',
+        },
+        {
+          code: 'SHIFT_DATE_REOPEN_TOO_LATE',
+          en: 'A rider is still booked and was told they can drop until the start, so this date stays closed.',
+          el: 'Ένας διανομέας έχει ακόμη κράτηση και ξέρει ότι μπορεί να την αφήσει ως την έναρξη, οπότε η ημέρα μένει κλειστή.',
+        },
+        {
+          code: 'SHIFT_DATE_OUT_OF_RANGE',
+          en: 'Pick a date from today to a year ahead.',
+          el: 'Διαλέξτε ημερομηνία από σήμερα έως έναν χρόνο μετά.',
+        },
+        {
+          code: 'SHIFT_DATE_CLOSED_WITH_LIMIT',
+          en: 'A closed shift takes no rider limit.',
+          el: 'Μια κλειστή βάρδια δεν παίρνει όριο διανομέων.',
+        },
+        {
+          code: 'SHIFT_DATE_NOTHING_CHANGED',
+          en: 'Close the shift, change its riders or add a note.',
+          el: 'Κλείστε τη βάρδια, αλλάξτε τους διανομείς ή γράψτε σημείωση.',
+        },
+        {
+          code: 'SHIFT_DATE_NOTE_TOO_LONG',
+          en: 'The note can have up to 100 characters.',
+          el: 'Η σημείωση έχει έως 100 χαρακτήρες.',
+        },
+        {
+          code: 'SHIFT_MINIMUM_ABOVE_LIMIT',
+          en: "The minimum can't be above the rider limit.",
+          el: 'Το ελάχιστο δεν μπορεί να ξεπερνά το όριο διανομέων.',
+        },
+      ];
+
+      it.each(spec0111Errors)(
+        'copies $code word for word in both English and Greek',
+        ({ code, en: expectedEn, el: expectedEl }) => {
+          expect(serverEnErrors[code]).toBe(expectedEn);
+          expect(serverElErrors[code]).toBe(expectedEl);
+        },
+      );
+    });
   });
 
   describe('row 146 ADD_ON_JOINED event and backend parity', () => {

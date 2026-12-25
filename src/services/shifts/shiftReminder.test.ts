@@ -20,6 +20,7 @@ describe('syncShiftReminders (spec 0027, AC-9)', () => {
     id: string,
     startsAt: string,
     startTime = '19:00',
+    over: Partial<MyShiftBooking> = {},
   ): MyShiftBooking => ({
     id,
     shiftSlotId: 'slot-1',
@@ -32,6 +33,7 @@ describe('syncShiftReminders (spec 0027, AC-9)', () => {
     dropUntil: '2026-11-06T05:00:00.000Z',
     dropUntilText: '07:00 today',
     slotRemoved: false,
+    ...over,
   });
   const at = (ms: number) => new Date(ms).toISOString();
 
@@ -196,5 +198,81 @@ describe('syncShiftReminders (spec 0027, AC-9)', () => {
       'shift-reminder-b2',
       'shift-reminder-b3',
     ]);
+  });
+
+  // Spec 0111 (AC-22): a booking on a closed date gets no reminder and loses one already set.
+  describe('closed dates (spec 0111, AC-22)', () => {
+    it('schedules no reminder for a closed date', async () => {
+      await syncShiftReminders(
+        [
+          booking('closed-1', at(phoneNow + 2 * 60 * MIN), '19:00', {
+            dateClosed: true,
+            dateNote: 'Christmas',
+          }),
+        ],
+        0,
+      );
+      expect(notifee.createTriggerNotification).not.toHaveBeenCalled();
+      expect(notifee.createChannel).not.toHaveBeenCalled();
+    });
+
+    it('cancels an already set reminder when the date closes, while other bookings keep theirs', async () => {
+      scheduled(['shift-reminder-closed-1', 'shift-reminder-open-kept']);
+      await syncShiftReminders(
+        [
+          booking('closed-1', at(phoneNow + 2 * 60 * MIN), '19:00', {
+            dateClosed: true,
+          }),
+          booking('open-kept', at(phoneNow + 3 * 60 * MIN), '20:00', {
+            dateClosed: false,
+          }),
+          booking('open-new', at(phoneNow + 4 * 60 * MIN), '21:00', {
+            dateClosed: false,
+          }),
+        ],
+        0,
+      );
+
+      expect(notifee.cancelTriggerNotifications).toHaveBeenCalledTimes(1);
+      expect(notifee.cancelTriggerNotifications).toHaveBeenCalledWith([
+        'shift-reminder-closed-1',
+      ]);
+      expect(created().map(([notification]) => notification.id)).toEqual([
+        'shift-reminder-open-new',
+      ]);
+    });
+
+    it('schedules the reminder again when a closed date reopens', async () => {
+      const startsAt = phoneNow + 3 * 60 * MIN;
+      // First sync: date is closed, so the previously set reminder is cancelled.
+      scheduled(['shift-reminder-b1']);
+      await syncShiftReminders(
+        [booking('b1', at(startsAt), '19:00', { dateClosed: true })],
+        0,
+      );
+      expect(notifee.cancelTriggerNotifications).toHaveBeenCalledWith([
+        'shift-reminder-b1',
+      ]);
+      expect(notifee.createTriggerNotification).not.toHaveBeenCalled();
+
+      // Second sync: date reopened, reminder is no longer in the tray -> scheduled again.
+      jest.clearAllMocks();
+      scheduled([]);
+      await syncShiftReminders(
+        [booking('b1', at(startsAt), '19:00', { dateClosed: false })],
+        0,
+      );
+      expect(notifee.cancelTriggerNotifications).not.toHaveBeenCalled();
+      expect(created()).toHaveLength(1);
+      expect(created()[0][0].id).toBe('shift-reminder-b1');
+      expect(created()[0][1].timestamp).toBe(startsAt - 30 * MIN);
+    });
+
+    it('treats old data with dateClosed omitted as open and schedules its reminder', async () => {
+      const startsAt = phoneNow + 2 * 60 * MIN;
+      await syncShiftReminders([booking('old-1', at(startsAt))], 0);
+      expect(created()).toHaveLength(1);
+      expect(created()[0][0].id).toBe('shift-reminder-old-1');
+    });
   });
 });

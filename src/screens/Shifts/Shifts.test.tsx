@@ -128,14 +128,17 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
 
   const row = (testID: string) => within(screen.getByTestId(testID));
 
-  const refusal = (status: number, message?: string) => {
+  const refusal = (status: number, message?: string, code?: string) => {
     const error = new AxiosError('refused');
     error.response = {
       status,
       statusText: '',
       headers: {},
       config: {} as any,
-      data: message ? { result: [{ message, statusCode: status }] } : {},
+      data:
+        message || code
+          ? { result: [{ code, message, statusCode: status }] }
+          : {},
     };
     return error;
   };
@@ -961,6 +964,105 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       show([], list, { isError: true });
       rerender(screenTree());
       expect(screen.getByTestId('shifts-old')).toBeTruthy();
+    });
+  });
+
+  // Spec 0111 (AC-11, AC-20, AC-21): closed dates on the Shifts screen and the SHIFT_CLOSED refusal.
+  describe('closed dates (spec 0111)', () => {
+    afterEach(async () => {
+      if (i18n.language !== 'en') {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
+    });
+
+    it.each([
+      ['en', 'This shift is closed on that date.'],
+      ['el', 'Η βάρδια είναι κλειστή εκείνη την ημέρα.'],
+    ])(
+      'a refused booking with SHIFT_CLOSED shows the sentence in %s',
+      async (language, expectedSentence) => {
+        await act(async () => {
+          await i18n.changeLanguage(language);
+        });
+        (bookShift as jest.Mock).mockRejectedValue(
+          refusal(409, 'This shift is closed on that date.', 'SHIFT_CLOSED'),
+        );
+        show([], [occurrence('slot-fri', '2026-11-06')]);
+        renderScreen();
+
+        fireEvent.press(
+          row('occurrence-slot-fri-2026-11-06').getByRole('button'),
+        );
+        expect(await screen.findByTestId('shift-message')).toBeTruthy();
+        expect(row('shift-message').getByText(expectedSentence)).toBeTruthy();
+      },
+    );
+
+    it('a refused swap action with SHIFT_CLOSED shows the sentence in the app language', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('el');
+      });
+      (actOnBooking as jest.Mock).mockRejectedValue(
+        refusal(409, 'This shift is closed on that date.', 'SHIFT_CLOSED'),
+      );
+      show(
+        [],
+        [
+          occurrence('slot-fri', '2026-11-06', {
+            openSwap: { bookingId: 'swap-9' },
+          }),
+        ],
+      );
+      renderScreen();
+
+      fireEvent.press(
+        row('occurrence-slot-fri-2026-11-06').getByRole('button'),
+      );
+      expect(
+        await screen.findByText('Η βάρδια είναι κλειστή εκείνη την ημέρα.'),
+      ).toBeTruthy();
+    });
+
+    it('skips a day whose only shift is closed, and puts back a closed booking with Closed and its note', () => {
+      const closedBooking = mine({
+        id: 'mine-closed',
+        shiftSlotId: 'slot-fri',
+        date: '2026-11-06',
+        slotRemoved: true,
+        dropUntil: '2026-11-06T17:00:00.000Z',
+        dateClosed: true,
+        dateNote: 'Christmas',
+      });
+      show(
+        [closedBooking],
+        [
+          occurrence('slot-thu', '2026-11-05', {
+            closed: true,
+            note: 'Holiday',
+          }),
+          occurrence('slot-sat', '2026-11-07'),
+        ],
+      );
+      renderScreen();
+
+      // Skips 2026-11-05 (closed) and opens on 2026-11-07 (open with free places).
+      expect(selected('2026-11-07')).toBe(true);
+
+      // In Your shifts: Closed, note, Drop only (no Offer swap).
+      const myRow = row('my-shift-mine-closed');
+      expect(myRow.getByText('Closed')).toBeTruthy();
+      expect(myRow.getByText('Christmas')).toBeTruthy();
+      expect(myRow.getByText('Drop')).toBeTruthy();
+      expect(myRow.queryByText('Offer swap')).toBeNull();
+
+      // Pick the removed booking's day: shiftsOfDay put it back with closed and note.
+      pick('2026-11-06');
+      const dayRow = row('occurrence-slot-fri-2026-11-06');
+      expect(dayRow.getByText('Closed')).toBeTruthy();
+      expect(dayRow.getByText('Christmas')).toBeTruthy();
+      expect(dayRow.queryByRole('button')).toBeNull();
     });
   });
 });

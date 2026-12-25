@@ -171,6 +171,38 @@ describe('shiftsOfDay (AC-4)', () => {
       ),
     ).toEqual([]);
   });
+
+  // Spec 0111: a booking put back on a day carries its closed state and note.
+  it('carries closed and note from dateClosed and dateNote onto a put-back booking', () => {
+    const closedList = shiftsOfDay(
+      schedule([], [booking({ dateClosed: true, dateNote: 'Public holiday' })]),
+      '2026-11-06',
+      NOW,
+    );
+    expect(closedList).toHaveLength(1);
+    expect(closedList[0]).toMatchObject({
+      myBookingId: 'mine-1',
+      closed: true,
+      note: 'Public holiday',
+    });
+
+    const openWithNote = shiftsOfDay(
+      schedule([], [booking({ dateClosed: false, dateNote: 'Extra cover' })]),
+      '2026-11-06',
+      NOW,
+    );
+    expect(openWithNote[0]).toMatchObject({
+      closed: false,
+      note: 'Extra cover',
+    });
+  });
+
+  it('leaves closed and note undefined on a put-back booking from old data', () => {
+    const list = shiftsOfDay(schedule([], [booking()]), '2026-11-06', NOW);
+    expect(list).toHaveLength(1);
+    expect(list[0].closed).toBeUndefined();
+    expect(list[0].note).toBeUndefined();
+  });
 });
 
 describe('firstDay (AC-3)', () => {
@@ -208,6 +240,75 @@ describe('firstDay (AC-3)', () => {
       '2026-11-02',
     );
     expect(first(schedule())).toBe('2026-11-02');
+  });
+
+  // Spec 0111: a closed shift cannot be booked or taken, even if its cap or swap says otherwise.
+  describe('closed dates (spec 0111)', () => {
+    it.each([
+      ['closed with 0 cap', { riderCap: 0, placesTaken: 0, closed: true }],
+      [
+        'closed with free places',
+        { riderCap: 3, placesTaken: 0, closed: true },
+      ],
+      [
+        'closed with an open swap',
+        {
+          riderCap: 3,
+          placesTaken: 3,
+          openSwap: { bookingId: 'swap-9' },
+          closed: true,
+        },
+      ],
+    ])('skips a day whose only shift is %s', (_label, closedOver) => {
+      expect(
+        first(
+          schedule([
+            occurrence({ date: '2026-11-04', ...closedOver }),
+            occurrence({ date: '2026-11-06' }),
+          ]),
+        ),
+      ).toBe('2026-11-06');
+    });
+
+    it('falls back to today when every shift is closed', () => {
+      expect(
+        first(
+          schedule([
+            occurrence({
+              date: '2026-11-04',
+              riderCap: 3,
+              placesTaken: 0,
+              closed: true,
+            }),
+            occurrence({
+              date: '2026-11-06',
+              openSwap: { bookingId: 'swap-9' },
+              closed: true,
+            }),
+          ]),
+        ),
+      ).toBe('2026-11-02');
+    });
+
+    it('still chooses a day that has one closed shift and one free open shift', () => {
+      expect(
+        first(
+          schedule([
+            occurrence({
+              shiftSlotId: 'slot-closed',
+              date: '2026-11-04',
+              closed: true,
+            }),
+            occurrence({
+              shiftSlotId: 'slot-open',
+              date: '2026-11-04',
+              closed: false,
+            }),
+            occurrence({ shiftSlotId: 'slot-later', date: '2026-11-06' }),
+          ]),
+        ),
+      ).toBe('2026-11-04');
+    });
   });
 });
 
