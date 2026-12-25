@@ -307,7 +307,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_MESSAGE_CODE has a non-empty template in both server/en and server/el', () => {
       const codeNames = Object.keys(EVENT_MESSAGE_CODES);
-      expect(codeNames.length).toBe(100); // 100 since row 369 (NO_COURIER_AVAILABLE_WITHDRAWN)
+      expect(codeNames.length).toBe(106); // 106 since row 414 (spec 0110: cancellation correction & partner charge codes)
 
       for (const code of codeNames) {
         expect(serverEnEvents[code]).toBeDefined();
@@ -355,6 +355,135 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
         expect(serverEnErrors[code].trim().length).toBeGreaterThan(0);
         expect(serverElErrors[code].trim().length).toBeGreaterThan(0);
       }
+    });
+
+    // Row 414 (spec 0110): six event codes with their exact parameter lists, every template placeholder
+    // matching its code's list, every enum word needed by the templates, and all ten refusal codes.
+    describe('spec 0110 (row 414): cancellation correction and partner charge codes', () => {
+      const expectedCodes: Record<string, readonly string[]> = {
+        CANCELLATION_CORRECTED: ['from', 'to', 'note'],
+        CANCELLATION_CORRECTED_CHARGE_ADDED: [
+          'from',
+          'to',
+          'amount',
+          'currency',
+          'chargeId',
+          'note',
+        ],
+        CANCELLATION_CORRECTED_CHARGE_WAIVED: [
+          'from',
+          'to',
+          'amount',
+          'currency',
+          'chargeId',
+          'note',
+        ],
+        CANCELLATION_CORRECTED_CHARGE_PUT_BACK: [
+          'from',
+          'to',
+          'amount',
+          'currency',
+          'chargeId',
+          'note',
+        ],
+        PARTNER_CHARGE_WAIVED: [
+          'chargeReason',
+          'amount',
+          'currency',
+          'chargeId',
+          'note',
+        ],
+        PARTNER_CHARGE_PUT_BACK: [
+          'chargeReason',
+          'amount',
+          'currency',
+          'chargeId',
+          'note',
+        ],
+      };
+
+      const refusalCodes = [
+        'CORRECTION_NOT_CANCELLED',
+        'CORRECTION_OF_REMOVAL',
+        'CORRECTION_CHANGED',
+        'CORRECTION_TOO_LATE',
+        'CHARGE_ON_BILL',
+        'CHARGE_ALREADY_WAIVED',
+        'CHARGE_NOT_WAIVED',
+        'CHARGE_PUT_BACK_TOO_LATE',
+        'CHARGE_FOLLOWS_CANCELLATION',
+        'CHARGES_WAIVED',
+      ] as const;
+
+      it('pins the six new event message codes and their exact parameter lists from spec 0110', () => {
+        for (const [code, expectedParams] of Object.entries(expectedCodes)) {
+          expect(
+            (EVENT_MESSAGE_CODES as Record<string, readonly string[]>)[code],
+          ).toEqual(expectedParams);
+        }
+      });
+
+      it('every placeholder named in the English and Greek templates exists in that code parameter list', () => {
+        for (const code of Object.keys(expectedCodes)) {
+          const params = (
+            EVENT_MESSAGE_CODES as Record<string, readonly string[]>
+          )[code];
+          const enTemplate = serverEnEvents[code];
+          const elTemplate = serverElEvents[code];
+          expect(params).toBeDefined();
+          expect(enTemplate).toBeDefined();
+          expect(elTemplate).toBeDefined();
+
+          for (const placeholder of extractPlaceholders(enTemplate)) {
+            expect(params).toContain(placeholder);
+          }
+          for (const placeholder of extractPlaceholders(elTemplate)) {
+            expect(params).toContain(placeholder);
+          }
+        }
+      });
+
+      it('defines cancelledBy.UNKNOWN and all four partnerChargeReason enum words in both languages', () => {
+        const enCancelledBy = serverEn.server.enum.cancelledBy as Record<
+          string,
+          string
+        >;
+        const elCancelledBy = serverEl.server.enum.cancelledBy as Record<
+          string,
+          string
+        >;
+        for (const who of ['RESTAURANT', 'CUSTOMER', 'COOP', 'UNKNOWN']) {
+          expect(enCancelledBy[who]?.trim().length).toBeGreaterThan(0);
+          expect(elCancelledBy[who]?.trim().length).toBeGreaterThan(0);
+        }
+
+        const enReasons = serverEn.server.enum.partnerChargeReason as Record<
+          string,
+          string
+        >;
+        const elReasons = serverEl.server.enum.partnerChargeReason as Record<
+          string,
+          string
+        >;
+        for (const reason of [
+          'CANCELLATION',
+          'WAITING',
+          'REMOVAL',
+          'SPLIT_LEG',
+        ]) {
+          expect(enReasons[reason]?.trim().length).toBeGreaterThan(0);
+          expect(elReasons[reason]?.trim().length).toBeGreaterThan(0);
+        }
+      });
+
+      it('defines a non-empty English and Greek sentence for every spec 0110 refusal code', () => {
+        for (const code of refusalCodes) {
+          expect(serverEnErrors[code]).toBeDefined();
+          expect(serverEnErrors[code].trim().length).toBeGreaterThan(0);
+          expect(serverElErrors[code]).toBeDefined();
+          expect(serverElErrors[code].trim().length).toBeGreaterThan(0);
+        }
+      });
     });
   });
 

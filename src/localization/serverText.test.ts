@@ -310,3 +310,147 @@ describe('refusals of row 387 read in the rider\u2019s language', () => {
     expect(said).not.toContain('clx123abc');
   });
 });
+
+// Row 414 (spec 0110): render each of the six new event codes through the app's own i18n
+// in both languages, including from: UNKNOWN and every partnerChargeReason enum value.
+describe('spec 0110 (row 414): rendering correction and partner charge server texts', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+    setAppLocale('en');
+  });
+
+  const expectCleanRender = (text: string) => {
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(text).not.toContain('{{');
+    expect(text).not.toContain('}}');
+    expect(text).not.toContain('$t(');
+    expect(text).not.toContain('server.');
+  };
+
+  const correctionCodes = [
+    'CANCELLATION_CORRECTED',
+    'CANCELLATION_CORRECTED_CHARGE_ADDED',
+    'CANCELLATION_CORRECTED_CHARGE_WAIVED',
+    'CANCELLATION_CORRECTED_CHARGE_PUT_BACK',
+  ] as const;
+
+  const chargeCodes = [
+    'PARTNER_CHARGE_WAIVED',
+    'PARTNER_CHARGE_PUT_BACK',
+  ] as const;
+
+  const chargeReasons = [
+    'CANCELLATION',
+    'WAITING',
+    'REMOVAL',
+    'SPLIT_LEG',
+  ] as const;
+
+  it.each(['en', 'el'] as const)(
+    'renders all four CANCELLATION_CORRECTED* codes cleanly in %s (with known from and with UNKNOWN)',
+    async lang => {
+      await i18n.changeLanguage(lang);
+      setAppLocale(lang);
+      const enums =
+        lang === 'en'
+          ? serverEn.server.enum.cancelledBy
+          : serverEl.server.enum.cancelledBy;
+
+      for (const code of correctionCodes) {
+        const params = {
+          from: 'COOP',
+          to: 'CUSTOMER',
+          amount: 420,
+          currency: 'EUR',
+          chargeId: 'chg-42',
+          note: 'Wrong party chosen',
+        };
+        const rendered = renderServerText(`server.event.${code}`, params);
+        expectCleanRender(rendered);
+        expect(rendered).toContain(enums.COOP);
+        expect(rendered).toContain(enums.CUSTOMER);
+        expect(rendered).toContain('Wrong party chosen');
+        expect(rendered).not.toContain('COOP');
+        expect(rendered).not.toContain('CUSTOMER');
+        if (code !== 'CANCELLATION_CORRECTED') {
+          expect(rendered).toContain('chg-42');
+        }
+
+        const withUnknown = renderServerText(`server.event.${code}`, {
+          ...params,
+          from: 'UNKNOWN',
+          to: 'RESTAURANT',
+        });
+        expectCleanRender(withUnknown);
+        expect(enums.UNKNOWN?.trim().length).toBeGreaterThan(0);
+        expect(withUnknown).toContain(enums.UNKNOWN);
+        expect(withUnknown).toContain(enums.RESTAURANT);
+        expect(withUnknown).not.toContain('UNKNOWN');
+        expect(withUnknown).not.toContain('RESTAURANT');
+        if (lang === 'el') {
+          expect(withUnknown).toContain('άγνωστο');
+        } else {
+          expect(withUnknown).toContain('not recorded');
+        }
+      }
+    },
+  );
+
+  it.each(['en', 'el'] as const)(
+    'renders PARTNER_CHARGE_WAIVED and PARTNER_CHARGE_PUT_BACK cleanly in %s for all four chargeReason values',
+    async lang => {
+      await i18n.changeLanguage(lang);
+      setAppLocale(lang);
+      const reasons =
+        lang === 'en'
+          ? serverEn.server.enum.partnerChargeReason
+          : serverEl.server.enum.partnerChargeReason;
+
+      for (const code of chargeCodes) {
+        for (const chargeReason of chargeReasons) {
+          const rendered = renderServerText(`server.event.${code}`, {
+            chargeReason,
+            amount: 420,
+            currency: 'EUR',
+            chargeId: 'chg-99',
+            note: 'Agreed with restaurant',
+          });
+          expectCleanRender(rendered);
+          expect(reasons[chargeReason]?.trim().length).toBeGreaterThan(0);
+          expect(rendered).toContain(reasons[chargeReason]);
+          expect(rendered).toContain('chg-99');
+          expect(rendered).toContain('Agreed with restaurant');
+          expect(rendered).not.toContain(chargeReason);
+        }
+      }
+    },
+  );
+
+  it.each([
+    'CORRECTION_NOT_CANCELLED',
+    'CORRECTION_OF_REMOVAL',
+    'CORRECTION_CHANGED',
+    'CORRECTION_TOO_LATE',
+    'CHARGE_ON_BILL',
+    'CHARGE_ALREADY_WAIVED',
+    'CHARGE_NOT_WAIVED',
+    'CHARGE_PUT_BACK_TOO_LATE',
+    'CHARGE_FOLLOWS_CANCELLATION',
+    'CHARGES_WAIVED',
+  ] as const)(
+    'renders refusal %s through refusalText in English and Greek',
+    async code => {
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+      const enSentence = refusalText({ code, message: 'RAW_FALLBACK' });
+      expect(enSentence).toBe(serverEn.server.error[code]);
+      expect(enSentence).not.toBe('RAW_FALLBACK');
+
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      const elSentence = refusalText({ code, message: 'RAW_FALLBACK' });
+      expect(elSentence).toBe(serverEl.server.error[code]);
+      expect(elSentence).toMatch(/[\u0370-\u03ff]/);
+    },
+  );
+});

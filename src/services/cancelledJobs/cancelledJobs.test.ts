@@ -511,6 +511,38 @@ describe('cancelledJobs service (spec 0015, AC-7, AC-8, AC-12, decisions 32.9, 3
       expect(notifee.displayNotification).not.toHaveBeenCalled();
     });
 
+    it('raises no second alert when the same job id returns with a corrected cancelledBy (spec 0110, AC-10)', async () => {
+      const firstCall = await alertNewCancelledJobs([
+        {
+          id: 'del-corrected-1',
+          pickupBusinessName: 'Ouzeri Volos',
+          cancelledBy: 'COOP' as const,
+        },
+      ]);
+      expect(firstCall).toEqual(['del-corrected-1']);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      const secondCall = await alertNewCancelledJobs([
+        {
+          id: 'del-corrected-1',
+          pickupBusinessName: 'Ouzeri Volos',
+          cancelledBy: 'CUSTOMER' as const,
+        },
+      ]);
+      expect(secondCall).toEqual([]);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+
+      const thirdCall = await alertNewCancelledJobs([
+        {
+          id: 'del-corrected-1',
+          pickupBusinessName: 'Ouzeri Volos',
+          cancelledBy: 'RESTAURANT' as const,
+        },
+      ]);
+      expect(thirdCall).toEqual([]);
+      expect(notifee.displayNotification).toHaveBeenCalledTimes(1);
+    });
+
     it('prunes alerted ids older than 24 hours so stored ids do not grow', async () => {
       const now = 1700000000000;
       const twentyFiveHoursAgo = now - 25 * 60 * 60 * 1000;
