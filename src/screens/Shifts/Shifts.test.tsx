@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, RefreshControl } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
 import {
   act,
   fireEvent,
@@ -18,6 +18,8 @@ import type {
   MyShiftBooking,
   ShiftOccurrence,
 } from '@app/services/shifts/shiftsApi';
+import { space } from '@app/styles/theme';
+import { setAppLocale } from '@app/utilities/locale';
 import { ShiftsScreen } from './Shifts';
 
 // The screen asks whether it is in front (the drawer keeps it mounted), as Home does.
@@ -1063,6 +1065,360 @@ describe('ShiftsScreen (spec 0027, AC-10)', () => {
       expect(dayRow.getByText('Closed')).toBeTruthy();
       expect(dayRow.getByText('Christmas')).toBeTruthy();
       expect(dayRow.queryByRole('button')).toBeNull();
+    });
+  });
+
+  // Spec 0111 (AC-20, AC-21): dropping a closed shift or a removed slot must not claim its place goes back on the schedule.
+  describe('drop confirmation wording (spec 0111, AC-20, AC-21)', () => {
+    const useLanguage = async (language: 'en' | 'el') => {
+      // Switch both i18next and moment so day/month names match the language on screen.
+      setAppLocale(language);
+      await act(async () => {
+        await i18n.changeLanguage(language);
+      });
+    };
+
+    afterEach(async () => {
+      await useLanguage('en');
+    });
+
+    describe.each([
+      {
+        language: 'en' as const,
+        title: 'Drop this shift?',
+        dropLabel: 'Drop',
+        shiftLabel: `Friday 6 Nov, 19:00${nbsp}–${nbsp}23:00`,
+        backOnSchedule: 'Its place goes back on the schedule.',
+      },
+      {
+        language: 'el' as const,
+        title: 'Αποδέσμευση από αυτή τη βάρδια;',
+        dropLabel: 'Αποδέσμευση',
+        shiftLabel: `Παρασκευή 6 Νοε, 19:00${nbsp}–${nbsp}23:00`,
+        backOnSchedule: 'Η θέση της επιστρέφει στο πρόγραμμα.',
+      },
+    ])(
+      'in $language',
+      ({ language, title, dropLabel, shiftLabel, backOnSchedule }) => {
+        beforeEach(async () => {
+          await useLanguage(language);
+        });
+
+        const pressDropAndConfirm = async () => {
+          fireEvent.press(row('my-shift-mine-1').getByText(dropLabel));
+          expect(dialogSpy).toHaveBeenCalledTimes(1);
+          expect(asked().title).toBe(title);
+          expect(actOnBooking).not.toHaveBeenCalled();
+
+          const buttons = asked().buttons!;
+          const cancel = buttons.find(button => button.tone === 'cancel')!;
+          const confirm = buttons.find(
+            button => button.tone === 'destructive',
+          )!;
+          expect(confirm.text).toBe(dropLabel);
+
+          // Cancelling must not drop the shift.
+          act(() => cancel.onPress?.());
+          expect(actOnBooking).not.toHaveBeenCalled();
+
+          // Confirming drops it.
+          act(() => confirm.onPress?.());
+          await waitFor(() =>
+            expect(actOnBooking).toHaveBeenCalledWith('mine-1', 'drop'),
+          );
+        };
+
+        it('an ordinary booking says its place goes back on the schedule, and confirming drops it', async () => {
+          show([mine({ dateClosed: false, slotRemoved: false })], []);
+          renderScreen();
+
+          await pressDropAndConfirm();
+          expect(asked().body).toBe(`${shiftLabel}. ${backOnSchedule}`);
+        });
+
+        it('a closed date names the shift without saying its place goes back, and confirming still drops it', async () => {
+          show(
+            [
+              mine({
+                dateClosed: true,
+                slotRemoved: false,
+                dropUntil: '2026-11-06T17:00:00.000Z',
+              }),
+            ],
+            [],
+          );
+          renderScreen();
+
+          await pressDropAndConfirm();
+          expect(asked().body).toBe(shiftLabel);
+          expect(asked().body).not.toContain(backOnSchedule);
+        });
+
+        it('a removed weekly slot names the shift without saying its place goes back, and confirming still drops it', async () => {
+          show([mine({ dateClosed: false, slotRemoved: true })], []);
+          renderScreen();
+
+          await pressDropAndConfirm();
+          expect(asked().body).toBe(shiftLabel);
+          expect(asked().body).not.toContain(backOnSchedule);
+        });
+
+        it('a booking that is both closed and from a removed slot names the shift alone and still drops', async () => {
+          show(
+            [
+              mine({
+                dateClosed: true,
+                slotRemoved: true,
+                dropUntil: '2026-11-06T17:00:00.000Z',
+              }),
+            ],
+            [],
+          );
+          renderScreen();
+
+          await pressDropAndConfirm();
+          expect(asked().body).toBe(shiftLabel);
+          expect(asked().body).not.toContain(backOnSchedule);
+        });
+      },
+    );
+
+    it('a refused drop on a closed shift shows the server refusal', async () => {
+      (actOnBooking as jest.Mock).mockRejectedValue(
+        refusal(409, 'This shift has already started.'),
+      );
+      show(
+        [
+          mine({
+            dateClosed: true,
+            slotRemoved: false,
+            dropUntil: '2026-11-06T17:00:00.000Z',
+          }),
+        ],
+        [],
+      );
+      renderScreen();
+
+      fireEvent.press(row('my-shift-mine-1').getByText('Drop'));
+      const confirm = asked().buttons!.find(
+        button => button.tone === 'destructive',
+      )!;
+      act(() => confirm.onPress?.());
+
+      expect(await screen.findByTestId('shift-message')).toBeTruthy();
+      expect(
+        row('shift-message').getByText('This shift has already started.'),
+      ).toBeTruthy();
+    });
+  });
+
+  // Spec 0092 (AC-3): the day strip brings the settled day into view on saved and fresh reads, never on a tap.
+  describe('scrolling the day strip when the first day settles (spec 0092, AC-3)', () => {
+    const saved = [occurrence('slot-a', '2026-11-06')];
+    const freshOtherDay = [
+      occurrence('slot-a', '2026-11-06', { closed: true }),
+      occurrence('slot-b', '2026-11-10'),
+    ];
+    const freshSameDay = [
+      occurrence('slot-a', '2026-11-06'),
+      occurrence('slot-b', '2026-11-10'),
+    ];
+
+    // The horizontal ScrollView inside ShiftDays (distinct from the screen's own vertical ScrollView).
+    const stripScroll = () =>
+      screen
+        .UNSAFE_getAllByType(ScrollView)
+        .find(node => node.props.testID === 'shift-days')!.instance;
+
+    // Layout does not fire automatically in Jest, and a remounted ShiftDays creates a new ScrollView instance;
+    // attaching the same spy to whichever instance is mounted catches scrollTo calls on both old and new strips.
+    const laidOut = (scrollTo: jest.Mock, date: string, x: number) => {
+      const current = stripScroll();
+      if (current.scrollTo !== scrollTo) {
+        current.scrollTo = scrollTo;
+      }
+      fireEvent(screen.getByTestId(`shift-day-${date}`), 'layout', {
+        nativeEvent: { layout: { x } },
+      });
+    };
+
+    const openWith = (
+      list: ShiftOccurrence[],
+      state: { isFetchedAfterMount: boolean; isError?: boolean },
+    ) => {
+      show([], list, state);
+      const view = renderScreen();
+      return (
+        next: ShiftOccurrence[],
+        nextState: { isFetchedAfterMount: boolean; isError?: boolean },
+        clockOffsetMs = SERVER_NOW - Date.now(),
+      ) => {
+        answer({
+          data: {
+            serverNow: '',
+            myBookings: [],
+            occurrences: next,
+            clockOffsetMs,
+          },
+          ...nextState,
+        });
+        view.rerender(screenTree());
+      };
+    };
+
+    it('scrolls to the new day when the fresh schedule settles on another day', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(saved, { isFetchedAfterMount: false });
+
+      expect(selected('2026-11-06')).toBe(true);
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 260 - space['4'],
+        animated: false,
+      });
+
+      // Fresh schedule closes 2026-11-06, so the screen settles on 2026-11-10 instead.
+      update(freshOtherDay, { isFetchedAfterMount: true });
+      expect(selected('2026-11-10')).toBe(true);
+      expect(selected('2026-11-06')).toBe(false);
+
+      // Layout of a non-chosen day does not scroll; layout of the new settled day scrolls it into view.
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 520 - space['4'],
+        animated: false,
+      });
+    });
+
+    it('does not scroll again or redraw the strip when the fresh schedule gives the same day', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(saved, { isFetchedAfterMount: false });
+
+      expect(selected('2026-11-06')).toBe(true);
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      const firstStrip = stripScroll();
+
+      update(freshSameDay, { isFetchedAfterMount: true });
+      expect(selected('2026-11-06')).toBe(true);
+      expect(stripScroll()).toBe(firstStrip);
+
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('never scrolls or redraws the strip when the rider taps another day', () => {
+      const scrollTo = jest.fn();
+      openWith(freshSameDay, { isFetchedAfterMount: true });
+
+      expect(selected('2026-11-06')).toBe(true);
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      const firstStrip = stripScroll();
+
+      pick('2026-11-10');
+      expect(selected('2026-11-10')).toBe(true);
+
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(stripScroll()).toBe(firstStrip);
+    });
+
+    it('keeps a tapped day chosen without scrolling or redrawing when the fresh schedule arrives', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(saved, { isFetchedAfterMount: false });
+
+      expect(selected('2026-11-06')).toBe(true);
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      const firstStrip = stripScroll();
+
+      // Rider taps another day before the fresh schedule arrives.
+      pick('2026-11-09');
+      expect(selected('2026-11-09')).toBe(true);
+
+      // Fresh schedule would have settled on 2026-11-10, but the rider's tap must hold.
+      update(freshOtherDay, { isFetchedAfterMount: true });
+      expect(selected('2026-11-09')).toBe(true);
+
+      laidOut(scrollTo, '2026-11-09', 440);
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(stripScroll()).toBe(firstStrip);
+    });
+
+    it('does not re-scroll on a failed refresh, and scrolls when the first good read settles on a new day', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(saved, { isFetchedAfterMount: false });
+
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      const firstStrip = stripScroll();
+
+      // A failed refresh keeps the saved schedule without settling again.
+      update(freshOtherDay, { isFetchedAfterMount: true, isError: true });
+      expect(selected('2026-11-06')).toBe(true);
+      expect(stripScroll()).toBe(firstStrip);
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+
+      // The next successful refresh settles on the new day and brings it into view.
+      update(freshOtherDay, { isFetchedAfterMount: true, isError: false });
+      expect(selected('2026-11-10')).toBe(true);
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 520 - space['4'],
+        animated: false,
+      });
+    });
+
+    it('does not scroll again on later refreshes after the fresh schedule already settled', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(saved, { isFetchedAfterMount: false });
+      laidOut(scrollTo, '2026-11-06', 260);
+
+      update(freshOtherDay, { isFetchedAfterMount: true });
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      const afterFresh = stripScroll();
+
+      // Another refresh adds an earlier bookable day, which must not move or re-scroll the strip.
+      update([occurrence('slot-c', '2026-11-03'), ...freshOtherDay], {
+        isFetchedAfterMount: true,
+      });
+      expect(selected('2026-11-10')).toBe(true);
+      expect(stripScroll()).toBe(afterFresh);
+      laidOut(scrollTo, '2026-11-10', 520);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('scrolls to the fallback day when a tapped day leaves the 14-day strip', () => {
+      const scrollTo = jest.fn();
+      const update = openWith(freshSameDay, { isFetchedAfterMount: true });
+      laidOut(scrollTo, '2026-11-06', 260);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+
+      pick('2026-11-03');
+      expect(selected('2026-11-03')).toBe(true);
+
+      // Server clock advances 5 days so 2026-11-03 and 2026-11-06 have passed; 2026-11-10 is now first.
+      update(
+        freshSameDay,
+        { isFetchedAfterMount: true },
+        SERVER_NOW + 5 * 86_400_000 - Date.now(),
+      );
+      expect(selected('2026-11-10')).toBe(true);
+      laidOut(scrollTo, '2026-11-10', 180);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        x: 180 - space['4'],
+        animated: false,
+      });
     });
   });
 });
