@@ -113,6 +113,7 @@ const translations: typeof en = {
   shift_book: 'Κράτηση',
   shift_booked: 'Κρατημένη',
   shift_full: 'Πλήρης',
+  shift_closed: 'Κλειστή',
   // i18next v4 plurals (spec 0054): the key with _one, then with _other (Greek has the same two forms).
   shift_places_left_one: 'Απομένει {{count}} θέση',
   shift_places_left_other: 'Απομένουν {{count}} θέσεις',

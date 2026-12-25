@@ -102,6 +102,7 @@ export default {
   shift_book: 'Book',
   shift_booked: 'Booked',
   shift_full: 'Full',
+  shift_closed: 'Closed',
   // i18next v4 plurals (spec 0054): the key with _one, then with _other (Greek has the same two forms).
   shift_places_left_one: '{{count}} place left',
   shift_places_left_other: '{{count}} places left',

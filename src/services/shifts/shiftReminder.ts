@@ -30,7 +30,8 @@ const ensureChannel = async () => {
 };
 
 // Makes the scheduled reminders match `bookings`: cancels those for bookings no longer held, and
-// schedules the missing ones for shifts starting more than 30 minutes ahead. `clockOffsetMs` moves the
+// schedules the missing ones for shifts starting more than 30 minutes ahead. A shift the co-op closed on its date gets
+// none, and loses one already set (spec 0111). `clockOffsetMs` moves the
 // server's instants onto the phone's clock. An empty list (or Shifts off) cancels them all.
 export const syncShiftReminders = async (
   bookings: MyShiftBooking[],
@@ -43,7 +44,11 @@ export const syncShiftReminders = async (
   for (const booking of bookings) {
     const remindAtPhone =
       Date.parse(booking.startsAt) - SHIFT_REMINDER_LEAD_MS - clockOffsetMs;
-    if (!Number.isNaN(remindAtPhone) && remindAtPhone > Date.now()) {
+    if (
+      !booking.dateClosed &&
+      !Number.isNaN(remindAtPhone) &&
+      remindAtPhone > Date.now()
+    ) {
       wanted.set(shiftReminderId(booking.id), booking);
     }
   }

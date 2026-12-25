@@ -37,7 +37,8 @@ type Props = {
   onAsk: (action: BookingAction) => void;
 };
 
-// Spec 0092 (AC-1): one of the rider's own shifts and what they can do with it.
+// Spec 0092 (AC-1): one of the rider's own shifts and what they can do with it. Spec 0111: on a date the co-op closed,
+// only dropping it is left; the server gives such a booking until its start.
 export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
   const { t, i18n } = useTranslation();
   const { fontScale } = useWindowDimensions();
@@ -45,7 +46,9 @@ export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
   // that cannot be read counts as not passed; the server decides then.
   const hasStarted = Date.parse(booking.startsAt) <= now;
   const canDrop = !hasStarted && !(Date.parse(booking.dropUntil) < now);
-  const isOffered = !!booking.swapOfferedAt && !hasStarted;
+  const isClosed = booking.dateClosed === true;
+  // An offer made before the close stays stored, and shows again if the date reopens.
+  const isOffered = !!booking.swapOfferedAt && !hasStarted && !isClosed;
   const button = (action: BookingAction, title: string) => (
     <Button
       type={ButtonType.white}
@@ -66,7 +69,17 @@ export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
         </Text>
       ) : (
         <>
-          <Tag tone="green" text={t('translations:shift_booked')} />
+          <Tag
+            tone={isClosed ? 'quiet' : 'green'}
+            text={t(
+              isClosed
+                ? 'translations:shift_closed'
+                : 'translations:shift_booked',
+            )}
+          />
+          {isClosed && booking.dateNote ? (
+            <Text style={pageStyles.body}>{booking.dateNote}</Text>
+          ) : null}
           {canDrop ? (
             <Text style={pageStyles.body}>
               {t('translations:shift_drop_until', {
@@ -80,7 +93,7 @@ export const MyShift = ({ booking, now, busy, asked, onAsk }: Props) => {
         {canDrop ? button('drop', t('translations:shift_drop')) : null}
         {isOffered
           ? button('swap/withdraw', t('translations:shift_swap_withdraw'))
-          : booking.slotRemoved || hasStarted
+          : booking.slotRemoved || hasStarted || isClosed
           ? null
           : button('swap', t('translations:shift_swap_offer'))}
       </View>

@@ -15,6 +15,10 @@ export type ShiftOccurrence = {
   myBookingId: string | null;
   // Another rider's open swap: its booking id only, never who offered it (value 5).
   openSwap: { bookingId: string } | null;
+  // Spec 0111: the co-op closed the shift on this date, and what it says about the date. Optional: a saved schedule or
+  // an older server has neither.
+  closed?: boolean;
+  note?: string | null;
 };
 
 export type MyShiftBooking = {
@@ -29,6 +33,9 @@ export type MyShiftBooking = {
   dropUntil: string;
   dropUntilText: string;
   slotRemoved: boolean;
+  // Spec 0111: the same two, for the date of this booking.
+  dateClosed?: boolean;
+  dateNote?: string | null;
 };
 
 // Spec 0049 (row 79): one of the rider's own Offline records, worded by the server. Row 387: the same words as

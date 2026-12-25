@@ -15,6 +15,7 @@ export const placesLeft = (occurrence: ShiftOccurrence): number =>
 // Something this rider can press a button for.
 const canTake = (occurrence: ShiftOccurrence): boolean =>
   !occurrence.myBookingId &&
+  !occurrence.closed &&
   (!!occurrence.openSwap || placesLeft(occurrence) > 0);
 
 type Read = Pick<ShiftSchedule, 'occurrences' | 'myBookings' | 'clockOffsetMs'>;
@@ -60,6 +61,8 @@ export const shiftsOfDay = (
       placesTaken: 0,
       myBookingId: booking.id,
       openSwap: null,
+      closed: booking.dateClosed,
+      note: booking.dateNote,
     }));
   return [...listed, ...missing].sort(
     (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
