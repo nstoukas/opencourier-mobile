@@ -181,9 +181,14 @@ export const offerAlertLineList = (offer: AlertLineSource): string[] => {
 // The notification's one line body: the alert's lines joined, e.g. "1.2 km
 // to the restaurant · 2.9 km to the customer · About 9 min · Pizza Roma to
 // Iasonos". A collapsed notification cuts it short, so the expanded alert
-// shows the same lines one per row (`BIGTEXT` in showOfferAlert).
-export const offerSummary = (offer: AlertLineSource): string =>
-  offerAlertLineList(offer).join(' · ');
+// shows the same lines one per row (`BIGTEXT` in showOfferAlert). The harsh
+// weather part goes last here: the pay in the title already includes it, and
+// in front it would push the second distance off the cut line (row 416 review).
+export const offerSummary = (offer: AlertLineSource): string => {
+  const weather = alertWeatherLine(offer);
+  const others = offerAlertLineList(offer).filter(line => line !== weather);
+  return [...others, weather].filter(line => line !== '').join(' · ');
+};
 
 // On Android notifee reads the body and a BIGTEXT style's text as HTML: a
 // line break must be <br> (a '\n' shows as a space), and a restaurant's name

@@ -14,19 +14,22 @@ export const useWeatherSupplement = (
 ): WeatherSupplementView | null => {
   const on = dispatch?.weatherSupplement ?? null;
   const endsAt = on?.endsAt ? Date.parse(on.endsAt) : null;
+  // The server's clock, so a phone with a wrong one shows it right.
+  const clockOffsetMs = dispatch?.clockOffsetMs ?? 0;
 
   // Draws once more at the end time; the comparison below then says it is over.
   const [, redraw] = useState(0);
   useEffect(() => {
-    if (endsAt === null || endsAt <= Date.now()) {
+    const wait = endsAt === null ? 0 : endsAt - (Date.now() + clockOffsetMs);
+    if (wait <= 0) {
       return;
     }
     const timer = setTimeout(
       () => redraw(count => count + 1),
-      Math.min(endsAt - Date.now(), LONGEST_TIMER_MS),
+      Math.min(wait, LONGEST_TIMER_MS),
     );
     return () => clearTimeout(timer);
-  }, [endsAt]);
+  }, [endsAt, clockOffsetMs]);
 
-  return endsAt !== null && endsAt <= Date.now() ? null : on;
+  return endsAt !== null && endsAt <= Date.now() + clockOffsetMs ? null : on;
 };

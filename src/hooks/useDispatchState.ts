@@ -35,6 +35,9 @@ export type DispatchState = {
   next: DispatchStopView | null;
   // Optional: a server before spec 0112 leaves it out.
   weatherSupplement?: WeatherSupplementView | null;
+  // The server's clock minus the phone's, from the answer's own `Date` header, so an end time is judged on
+  // the server's clock (like the shifts). Left out when the header is missing.
+  clockOffsetMs?: number;
 };
 
 const EVERY_MINUTE = 60_000;
@@ -42,9 +45,18 @@ const EVERY_MINUTE = 60_000;
 // The one way to ask the server for the stop. Shared by the banner's query and the reader below, so the
 // cached query always carries a fetch function (row 270: a useQuery with none logs an error in dev builds).
 const fetchDispatchState = async (): Promise<DispatchState> => {
-  const { data } = await client.get('dispatch-state');
+  const sentAt = Date.now();
+  const { data, headers } = await client.get('dispatch-state');
+  const receivedAt = Date.now();
+  // The header drops the part of a second, so half a second is added back.
+  const serverNow = Date.parse(headers?.date ?? '') + 500;
   // Every response is wrapped by the backend as { error, result }.
-  return data.result;
+  return Number.isNaN(serverNow)
+    ? data.result
+    : {
+        ...data.result,
+        clockOffsetMs: serverNow - (sentAt + receivedAt) / 2,
+      };
 };
 
 // Read when Home opens, every 60 s while Home is in front and the app is in the foreground, and when
