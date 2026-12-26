@@ -523,4 +523,59 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       unmount();
     });
   });
+
+  describe('harsh weather supplement in dispatch-state (spec 0112, AC-8, AC-17)', () => {
+    it('returns weatherSupplement when on, null when off, and handles an older server omitting it without tripping useIsDispatchStopped', async () => {
+      const withWeather: DispatchState = {
+        current: null,
+        next: null,
+        weatherSupplement: {
+          weather: 'RAIN',
+          percent: 20,
+          startsAt: '2026-12-26T13:00:00.000Z',
+          endsAt: '2026-12-26T15:00:00.000Z',
+          message: 'Harsh weather: +20% on new orders, until 17:00',
+          messageCode: 'WEATHER_SUPPLEMENT_RIDER',
+          messageParams: {
+            weather: 'RAIN',
+            percent: 20,
+            endsAt: '2026-12-26T15:00:00.000Z',
+          },
+        },
+      };
+
+      (client.get as jest.Mock).mockResolvedValueOnce({
+        data: { error: null, result: withWeather },
+      });
+
+      const { result, unmount } = renderHook(
+        () => ({
+          state: useDispatchState(),
+          stopped: useIsDispatchStopped(),
+        }),
+        { wrapper: createWrapper() },
+      );
+
+      await waitFor(() => expect(result.current.state.isSuccess).toBe(true));
+
+      expect(result.current.state.data?.weatherSupplement).toEqual(
+        withWeather.weatherSupplement,
+      );
+      // AC-8: a harsh weather supplement never counts as a dispatch stop.
+      expect(result.current.stopped).toBe(false);
+      unmount();
+
+      // Older server response with no weatherSupplement field still parses cleanly.
+      const olderServer = { current: null, next: null };
+      (client.get as jest.Mock).mockResolvedValueOnce({
+        data: { error: null, result: olderServer },
+      });
+      const older = renderHook(() => useDispatchState(), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(older.result.current.isSuccess).toBe(true));
+      expect(older.result.current.data?.weatherSupplement).toBeUndefined();
+      older.unmount();
+    });
+  });
 });

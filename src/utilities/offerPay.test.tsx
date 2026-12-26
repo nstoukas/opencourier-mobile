@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import { OfferPay } from '@app/components/OfferPanel/OfferPay';
 import { typeScale } from '@app/styles/theme';
 import { Order, StackStop } from '@app/types/types';
@@ -11,6 +12,7 @@ import { offerPayOf } from './offerPay';
 describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en');
+    setAppLocale('en');
   });
 
   const t = (key: string, options?: Record<string, unknown>): string =>
@@ -137,5 +139,113 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
     expect(
       StyleSheet.flatten(amount.parent!.parent!.props.style),
     ).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+  });
+
+  describe('harsh weather supplement line (spec 0112, AC-15, AC-21)', () => {
+    it('single offer: shows the supplement under the pay without changing the big pay', () => {
+      const offer = order('a', {
+        totalCompensation: 560,
+        weatherFee: 60,
+        offerTrip: { toPickupMetres: 1200, toDropoffMetres: 2900, minutes: 9 },
+      });
+
+      const words = offerPayOf(offer, undefined, [], t);
+      expect(words).toEqual({
+        pay: '€5.60',
+        beside: 'About 9 min',
+        weather: 'Harsh weather +€0.60',
+      });
+
+      const screen = render(<OfferPay {...words} />);
+      expect(screen.getByTestId('offer-pay-amount').props.children).toBe(
+        '€5.60',
+      );
+      expect(screen.getByTestId('offer-pay-weather').props.children).toBe(
+        'Harsh weather +€0.60',
+      );
+    });
+
+    it('pair offer: shows the SUM of both weatherFees without changing the big pay', () => {
+      const leg1 = order('a', { totalCompensation: 360, weatherFee: 60 });
+      const leg2 = order('b', { totalCompensation: 420, weatherFee: 70 });
+
+      const words = offerPayOf(leg2, leg1, stops, t);
+      expect(words.pay).toBe('€7.80');
+      expect(words.weather).toBe('Harsh weather +€1.30');
+
+      // One order priced while on, the other before it was switched on (weatherFee 0 or missing).
+      const mixed = offerPayOf(
+        order('b', { totalCompensation: 375 }),
+        order('a', { totalCompensation: 360, weatherFee: 60 }),
+        stops,
+        t,
+      );
+      expect(mixed.pay).toBe('€7.35');
+      expect(mixed.weather).toBe('Harsh weather +€0.60');
+    });
+
+    it('add-on offer: shows ONLY its own weatherFee, never the current job weatherFee', () => {
+      const currentJob = order('a', { totalCompensation: 600, weatherFee: 100 });
+      const addOnWithWeather = order('b', {
+        addOn: true,
+        totalCompensation: 360,
+        weatherFee: 60,
+        extraKm: 1.5,
+        extraMinutes: 5,
+      });
+
+      const words = offerPayOf(addOnWithWeather, currentJob, stops, t);
+      expect(words.pay).toBe('+€3.60');
+      expect(words.weather).toBe('Harsh weather +€0.60');
+
+      // Add-on itself has no supplement even though current job has one: no weather line.
+      const addOnWithoutWeather = order('b', {
+        addOn: true,
+        totalCompensation: 300,
+        weatherFee: 0,
+      });
+      expect(offerPayOf(addOnWithoutWeather, currentJob, stops, t).weather).toBe(
+        '',
+      );
+    });
+
+    it('shows no weather line for 0 or missing weatherFee (older server)', () => {
+      const zero = offerPayOf(
+        order('a', { totalCompensation: 500, weatherFee: 0 }),
+        undefined,
+        [],
+        t,
+      );
+      const missing = offerPayOf(
+        order('a', { totalCompensation: 500 }),
+        undefined,
+        [],
+        t,
+      );
+
+      expect(zero.weather).toBe('');
+      expect(missing.weather).toBe('');
+
+      const screen = render(<OfferPay {...missing} />);
+      expect(screen.queryByTestId('offer-pay-weather')).toBeNull();
+    });
+
+    it('formats the offer pay and harsh weather line in Greek money format', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+
+      const offer = order('a', {
+        totalCompensation: 560,
+        weatherFee: 60,
+      });
+      const words = offerPayOf(offer, undefined, [], t);
+      expect(words.pay).toMatch(/^5,60\s€$/);
+      expect(words.weather).toMatch(/^Κακοκαιρία \+0,60\s€$/);
+
+      const screen = render(<OfferPay {...words} />);
+      expect(screen.getByTestId('offer-pay-weather').props.children).toMatch(
+        /^Κακοκαιρία \+0,60\s€$/,
+      );
+    });
   });
 });

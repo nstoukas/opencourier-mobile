@@ -1124,4 +1124,281 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       expect(errorSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('Harsh weather supplement notice (spec 0112, AC-3, AC-8, AC-17, AC-21)', () => {
+    const weatherOf = (notices: ReturnType<typeof useHomeNotices>) =>
+      notices.find(n => n.kind === 'harsh-weather');
+
+    // Sat 26 Dec 2026 14:00Z = 16:00 Athens (UTC+2).
+    const NOW = '2026-12-26T14:00:00.000Z';
+    const STARTS_AT = '2026-12-26T13:00:00.000Z'; // 15:00 Athens
+    const ENDS_TODAY = '2026-12-26T15:00:00.000Z'; // 17:00 Athens (same day)
+
+    const withEnd = (endsAt: string, startsAt = STARTS_AT) => ({
+      weather: 'RAIN',
+      percent: 20,
+      startsAt,
+      endsAt,
+      message: 'Harsh weather: +20% on new orders, until 17:00',
+      messageCode: 'WEATHER_SUPPLEMENT_RIDER',
+      messageParams: { weather: 'RAIN', percent: 20, endsAt },
+    });
+
+    const openPeriod = (startsAt = STARTS_AT) => ({
+      weather: 'RAIN',
+      percent: 20,
+      startsAt,
+      endsAt: null,
+      message: 'Harsh weather: +20% on new orders',
+      messageCode: 'WEATHER_SUPPLEMENT_RIDER_OPEN',
+      messageParams: { weather: 'RAIN', percent: 20 },
+    });
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(Date.parse(NOW));
+      setAppLocale('en');
+    });
+
+    afterEach(async () => {
+      cleanup();
+      jest.useRealTimers();
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('renders word for word in English and Greek, with and without end time, as a blue dismissible notice with no sound or notification', async () => {
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+      });
+
+      const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
+      const enTimed = weatherOf(result.current);
+
+      expect(enTimed).toMatchObject({
+        id: `harsh-weather-${STARTS_AT}`,
+        kind: 'harsh-weather',
+        tone: 'blue',
+        title: 'Harsh weather: +20% on new orders, until 17:00',
+      });
+      expect(enTimed?.isAlert).toBeFalsy();
+      expect(typeof enTimed?.onDismiss).toBe('function');
+      // AC-17: never raises a notification or sound.
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+
+      // Without an end time in English.
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: openPeriod() },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Harsh weather: +20% on new orders',
+      );
+
+      // Greek with an end time.
+      await act(async () => {
+        await i18n.changeLanguage('el');
+        setAppLocale('el');
+      });
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Κακοκαιρία: +20% στις νέες παραγγελίες, έως 17:00',
+      );
+
+      // Greek without an end time.
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: openPeriod() },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Κακοκαιρία: +20% στις νέες παραγγελίες',
+      );
+      expect(notifee.displayNotification).not.toHaveBeenCalled();
+    });
+
+    it('shows the date when endsAt is on another Athens day (tomorrow across UTC boundary and a later date) in both languages', async () => {
+      // Now is 20:00Z (22:00 Athens on 26 Dec); endsAt is 22:30Z (00:30 Athens on 27 Dec — next Athens day even though same UTC day).
+      jest.setSystemTime(Date.parse('2026-12-26T20:00:00.000Z'));
+      const tomorrowAthens = '2026-12-26T22:30:00.000Z';
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(tomorrowAthens),
+        },
+      });
+
+      const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
+      expect(weatherOf(result.current)?.title).toBe(
+        'Harsh weather: +20% on new orders, until 00:30 tomorrow',
+      );
+
+      // Two Athens days ahead (28 Dec 02:00 Athens = 28 Dec 00:00Z).
+      const laterDay = '2026-12-28T00:00:00.000Z';
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: withEnd(laterDay) },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Harsh weather: +20% on new orders, until 02:00 on 28 December',
+      );
+
+      // Greek for tomorrow and a later date.
+      await act(async () => {
+        await i18n.changeLanguage('el');
+        setAppLocale('el');
+      });
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(tomorrowAthens),
+        },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Κακοκαιρία: +20% στις νέες παραγγελίες, έως 00:30 αύριο',
+      );
+
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: withEnd(laterDay) },
+      });
+      rerender({});
+      expect(weatherOf(result.current)?.title).toBe(
+        'Κακοκαιρία: +20% στις νέες παραγγελίες, έως 02:00 στις 28 Δεκεμβρίου',
+      );
+    });
+
+    it('closing hides this period only; a new period with another startsAt shows again', () => {
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(ENDS_TODAY, '2026-12-26T13:00:00.000Z'),
+        },
+      });
+      const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
+
+      expect(weatherOf(result.current)).toBeDefined();
+
+      act(() => {
+        weatherOf(result.current)!.onDismiss!();
+      });
+      expect(weatherOf(result.current)).toBeUndefined();
+
+      // Same period again (same startsAt): stays hidden.
+      rerender({});
+      expect(weatherOf(result.current)).toBeUndefined();
+
+      // New period (different startsAt): shows again.
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(
+            '2026-12-26T18:00:00.000Z',
+            '2026-12-26T14:30:00.000Z',
+          ),
+        },
+      });
+      rerender({});
+      expect(weatherOf(result.current)).toMatchObject({
+        id: 'harsh-weather-2026-12-26T14:30:00.000Z',
+        tone: 'blue',
+      });
+    });
+
+    it('shows none when weatherSupplement is null or missing from an older server', () => {
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: null },
+      });
+      const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
+      expect(weatherOf(result.current)).toBeUndefined();
+
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null },
+      });
+      rerender({});
+      expect(weatherOf(result.current)).toBeUndefined();
+    });
+
+    it('disappears at endsAt by itself with no new answer (there 1 s before, gone at the end) and never shows if already passed', () => {
+      // 10 seconds before 17:00 Athens (15:00:00Z).
+      jest.setSystemTime(Date.parse('2026-12-26T14:59:50.000Z'));
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+      });
+
+      const { result } = renderHook(() => useHomeNotices(baseInput));
+      expect(weatherOf(result.current)).toBeDefined();
+
+      // 1 second before end: still shown.
+      act(() => {
+        jest.advanceTimersByTime(9000);
+      });
+      expect(weatherOf(result.current)).toBeDefined();
+
+      // At end time exactly: gone without any new server answer.
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(weatherOf(result.current)).toBeUndefined();
+
+      // Already passed on mount: never shown.
+      jest.setSystemTime(Date.parse('2026-12-26T15:00:05.000Z'));
+      const past = renderHook(() => useHomeNotices(baseInput));
+      expect(weatherOf(past.result.current)).toBeUndefined();
+    });
+
+    it('places harsh-weather after every actionable notice and before shift, and shows alongside a dispatch stop (AC-8)', () => {
+      setLatestFix({
+        latitude: 39.36,
+        longitude: 22.94,
+        accuracyMetres: 75,
+        at: Date.now(),
+      });
+      (useConnectionTrouble as jest.Mock).mockReturnValue('lost');
+      (useDispatchState as jest.Mock).mockReturnValue({
+        data: {
+          current: {
+            reason: 'STORM',
+            startsAt: '2026-12-26T13:30:00.000Z',
+            endsAt: null,
+            message: 'Dispatch is stopped.',
+          },
+          next: null,
+          weatherSupplement: withEnd(ENDS_TODAY),
+        },
+      });
+      (useShiftNow as jest.Mock).mockReturnValue({
+        key: 'on-2026-12-26T21:00:00Z',
+        endTime: '23:00',
+      });
+      act(() => {
+        setEndedOffer({ id: 'del-ended', title: 'This offer has ended' });
+      });
+
+      const { result } = renderHook(() =>
+        useHomeNotices({ ...baseInput, routeMissingFor: 'job' }),
+      );
+
+      expect(result.current.map(n => n.kind)).toEqual([
+        'connection',
+        'dispatch-stopped',
+        'weak-signal',
+        'route',
+        'offer-ended',
+        'harsh-weather',
+        'shift',
+      ]);
+      // Both dispatch stop and harsh weather are shown together.
+      expect(
+        result.current.find(n => n.kind === 'dispatch-stopped'),
+      ).toBeDefined();
+      expect(weatherOf(result.current)).toBeDefined();
+    });
+  });
 });

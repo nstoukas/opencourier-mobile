@@ -6,9 +6,11 @@ import {
   fireEvent,
   act,
   within,
+  cleanup,
 } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import { HowItWorks } from './HowItWorks';
 import {
   useHowItWorks,
@@ -927,6 +929,165 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       expect(
         screen.getByText(i18n.t('translations:review_list_failed')),
       ).toBeTruthy();
+    });
+  });
+
+  describe('Harsh weather periods (spec 0112, AC-7, AC-18, AC-21)', () => {
+    afterEach(async () => {
+      cleanup();
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('renders the folded list with from, to, weather, percentage, "on now", "other" without weather word, and midnight-spanning dates', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: {
+          ...sampleHowItWorks,
+          pay: [
+            ...sampleHowItWorks.pay,
+            'In harsh weather a representative may switch on a supplement: 20% more on every order priced while it is on.',
+          ],
+          weatherPeriods: [
+            {
+              from: '2026-12-26T13:00:00.000Z',
+              to: null,
+              weather: 'RAIN',
+              percent: 20,
+            },
+            {
+              from: '2026-12-25T20:00:00.000Z', // 22:00 Athens on Fri 25 Dec
+              to: '2026-12-25T23:30:00.000Z', // 01:30 Athens on Sat 26 Dec
+              weather: 'WIND',
+              percent: 15,
+            },
+            {
+              from: '2026-12-20T10:00:00.000Z', // 12:00 Athens on Sun 20 Dec
+              to: '2026-12-20T12:00:00.000Z', // 14:00 Athens on Sun 20 Dec
+              weather: 'OTHER',
+              percent: 25,
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: mockRefetchHow,
+      });
+
+      render(<HowItWorks {...defaultProps} />);
+
+      const part = screen.getByTestId('how_weather_periods');
+      expect(screen.getByText('Harsh weather periods')).toBeTruthy();
+      expect(screen.getByText('Last 2 months')).toBeTruthy();
+
+      fireEvent.press(part);
+
+      expect(
+        screen.getByText('Sat 26 Dec 15:00, on now · rain · +20%'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Fri 25 Dec 22:00 to Sat 26 Dec 01:30 · wind · +15%'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Sun 20 Dec 12:00 to 14:00 · +25%'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/other/i)).toBeNull();
+    });
+
+    it('renders the periods heading, note and entries in Greek', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: {
+          ...sampleHowItWorks,
+          weatherPeriods: [
+            {
+              from: '2026-12-26T13:00:00.000Z',
+              to: null,
+              weather: 'RAIN',
+              percent: 20,
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: mockRefetchHow,
+      });
+
+      render(<HowItWorks {...defaultProps} />);
+
+      expect(screen.getByText('Περίοδοι κακοκαιρίας')).toBeTruthy();
+      expect(screen.getByText('Τελευταίοι 2 μήνες')).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('how_weather_periods'));
+      expect(screen.getByText(/15:00, ισχύει τώρα · βροχή · \+20%/)).toBeTruthy();
+    });
+
+    it('renders no Harsh weather periods part at all when the list is empty or missing (older server)', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: { ...sampleHowItWorks, weatherPeriods: [] },
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: mockRefetchHow,
+      });
+      const { rerender } = render(<HowItWorks {...defaultProps} />);
+      expect(screen.queryByTestId('how_weather_periods')).toBeNull();
+      expect(screen.queryByText('Harsh weather periods')).toBeNull();
+
+      // Missing field (older server / saved answer).
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: sampleHowItWorks,
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: mockRefetchHow,
+      });
+      rerender(<HowItWorks {...defaultProps} />);
+      expect(screen.queryByTestId('how_weather_periods')).toBeNull();
+    });
+
+    it('never renders any admin name or id even if the answer held them (AC-7, AC-18)', () => {
+      (useHowItWorks as jest.Mock).mockReturnValue({
+        data: {
+          ...sampleHowItWorks,
+          weatherPeriods: [
+            {
+              from: '2026-12-26T13:00:00.000Z',
+              to: '2026-12-26T15:00:00.000Z',
+              weather: 'RAIN',
+              percent: 20,
+              // Extra fields that must never appear on a rider screen even if sent.
+              startedBy: 'Eleni Papadopoulou',
+              startedByUserId: 'admin-secret-1',
+              endedBy: 'Nikos Georgiou',
+              endedByUserId: 'admin-secret-2',
+            } as any,
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        isRefetching: false,
+        refetch: mockRefetchHow,
+      });
+
+      render(<HowItWorks {...defaultProps} />);
+      fireEvent.press(screen.getByTestId('how_weather_periods'));
+
+      expect(
+        screen.getByText('Sat 26 Dec 15:00 to 17:00 · rain · +20%'),
+      ).toBeTruthy();
+
+      for (const forbidden of [
+        'Eleni Papadopoulou',
+        'admin-secret-1',
+        'Nikos Georgiou',
+        'admin-secret-2',
+      ]) {
+        expect(screen.queryByText(new RegExp(forbidden))).toBeNull();
+      }
     });
   });
 });

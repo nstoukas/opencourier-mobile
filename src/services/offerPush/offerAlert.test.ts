@@ -4,7 +4,8 @@ import notifee, {
   AndroidVisibility,
 } from '@notifee/react-native';
 import { Platform } from 'react-native';
-import '@app/localization/i18n';
+import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import {
   ALERT_GRACE_AFTER_DEADLINE_MS,
   cancelAllOfferAlerts,
@@ -913,6 +914,133 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       expect(call.android.fullScreenAction?.launchActivity).toBe(
         'com.opendeli.OfferAlertActivity',
       );
+    });
+  });
+
+  describe('harsh weather supplement in offer alerts (spec 0112, AC-15, AC-21)', () => {
+    const DISTANCES = '1.8 km to the restaurant · 1.0 km to the customer';
+    const MINUTES = 'About 6 min';
+    const PLACE = 'Pizza Roma to Iasonos';
+
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('single offer with payWeather: puts the harsh weather line in lines, body and BIGTEXT without changing the title pay', async () => {
+      const offer: OfferAlertData = { ...baseOffer, payWeather: 60 };
+
+      expect(offerAlertLines(offer).weather).toBe('Harsh weather +€0.60');
+      expect(offerAlertLineList(offer)).toEqual([
+        'Harsh weather +€0.60',
+        DISTANCES,
+        MINUTES,
+        PLACE,
+      ]);
+
+      await showOfferAlert(offer, Date.now(), 'full-screen');
+      const call = (notifee.displayNotification as jest.Mock).mock.calls[0][0];
+
+      expect(call.title).toBe('New offer: €5.50');
+      expect(call.body).toBe(
+        `Harsh weather +€0.60 · ${DISTANCES} · ${MINUTES} · ${PLACE}`,
+      );
+      expect(call.android.style.text).toBe(
+        `Harsh weather +€0.60<br>${DISTANCES}<br>${MINUTES}<br>${PLACE}`,
+      );
+      expect(call.data.payWeather).toBe('60');
+    });
+
+    it('add-on offer with payWeather (regular and calm): includes the harsh weather line in body and BIGTEXT', async () => {
+      for (const calm of [false, true]) {
+        (notifee.displayNotification as jest.Mock).mockClear();
+        const addOn: OfferAlertData = {
+          ...baseOffer,
+          addOn: true,
+          calm,
+          payWeather: 60,
+        };
+
+        await showOfferAlert(addOn, Date.now(), 'full-screen');
+        const call = (notifee.displayNotification as jest.Mock).mock
+          .calls[0][0];
+
+        expect(call.title).toBe('One more order on the way: €5.50');
+        expect(call.body).toBe(
+          'Open the app when you are stopped to see what it adds · Harsh weather +€0.60',
+        );
+        expect(call.android.style.text).toBe(
+          'Open the app when you are stopped to see what it adds<br>Harsh weather +€0.60',
+        );
+      }
+    });
+
+    it('pair (stacked) offer: shows NO harsh weather line even when payWeather is positive', async () => {
+      const stackOffer: OfferAlertData = {
+        ...baseOffer,
+        partnerDeliveryId: 'del-partner-999',
+        payWeather: 60,
+      };
+
+      await showOfferAlert(stackOffer, Date.now(), 'full-screen');
+      const call = (notifee.displayNotification as jest.Mock).mock.calls[0][0];
+
+      expect(call.title).toBe('Two orders together');
+      expect(call.body).toBe('Open the app to see both orders and their stops');
+      expect(call.android.style.text).toBe(
+        'Open the app to see both orders and their stops',
+      );
+      expect(call.body).not.toContain('Harsh weather');
+    });
+
+    it.each([0, undefined, Number.NaN])(
+      'keeps single and add-on alerts unchanged when payWeather is %p',
+      async payWeather => {
+        const single: OfferAlertData = { ...baseOffer, payWeather };
+        expect(offerAlertLines(single).weather).toBe('');
+        await showOfferAlert(single, Date.now(), 'full-screen');
+        const singleCall = (notifee.displayNotification as jest.Mock).mock
+          .calls[0][0];
+        expect(singleCall.body).toBe(`${DISTANCES} · ${MINUTES} · ${PLACE}`);
+
+        (notifee.displayNotification as jest.Mock).mockClear();
+        const addOn: OfferAlertData = {
+          ...baseOffer,
+          addOn: true,
+          calm: true,
+          payWeather,
+        };
+        await showOfferAlert(addOn, Date.now(), 'full-screen');
+        const addOnCall = (notifee.displayNotification as jest.Mock).mock
+          .calls[0][0];
+        expect(addOnCall.body).toBe(
+          'Open the app when you are stopped to see what it adds',
+        );
+      },
+    );
+
+    it('formats harsh weather in Greek money format in single and add-on alerts', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+
+      await showOfferAlert(
+        { ...baseOffer, payWeather: 60 },
+        Date.now(),
+        'full-screen',
+      );
+      const singleCall = (notifee.displayNotification as jest.Mock).mock
+        .calls[0][0];
+      expect(singleCall.body).toMatch(/^Κακοκαιρία \+0,60\s€ · /);
+
+      (notifee.displayNotification as jest.Mock).mockClear();
+      await showOfferAlert(
+        { ...baseOffer, addOn: true, calm: false, payWeather: 60 },
+        Date.now(),
+        'full-screen',
+      );
+      const addOnCall = (notifee.displayNotification as jest.Mock).mock
+        .calls[0][0];
+      expect(addOnCall.body).toMatch(/ · Κακοκαιρία \+0,60\s€$/);
     });
   });
 });

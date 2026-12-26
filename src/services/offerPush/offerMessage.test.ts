@@ -759,4 +759,46 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
       expect(JSON.stringify(restored)).not.toContain('Κωνσταντά');
     });
   });
+
+  describe('spec 0112 (AC-15): payWeather in offer push and stored notification data', () => {
+    it('reads payWeather from the push and preserves it through toNotificationData / fromNotificationData', () => {
+      const offer = offerOf({ ...validData, payWeather: '60' });
+      expect(offer.payWeather).toBe(60);
+
+      const stored = toNotificationData(offer, 1700000000000);
+      expect(stored.payWeather).toBe('60');
+
+      const restored = fromNotificationData(stored);
+      expect(restored?.payWeather).toBe(60);
+    });
+
+    it('still parses a push from an older server without payWeather as payWeather 0', () => {
+      const withoutWeather = { ...validData };
+      delete (withoutWeather as Record<string, unknown>).payWeather;
+
+      const offer = offerOf(withoutWeather);
+      expect(offer.payWeather).toBe(0);
+      expect(offer.payTotal).toBe(650);
+    });
+
+    it.each(['', 'abc', 'NaN', 'Infinity'])(
+      'treats non-numeric or empty payWeather (%p) as 0 when parsing push and notification data',
+      bad => {
+        const offer = offerOf({ ...validData, payWeather: bad });
+        expect(offer.payWeather).toBe(0);
+
+        const stored = toNotificationData(offer, 1700000000000);
+        const restored = fromNotificationData({ ...stored, payWeather: bad });
+        expect(restored?.payWeather).toBe(0);
+      },
+    );
+
+    it('restores payWeather as 0 when stored notification data predates payWeather', () => {
+      const stored = toNotificationData(offerOf(validData), 1700000000000);
+      const { payWeather: _omit, ...olderStored } = stored;
+
+      const restored = fromNotificationData(olderStored);
+      expect(restored?.payWeather).toBe(0);
+    });
+  });
 });

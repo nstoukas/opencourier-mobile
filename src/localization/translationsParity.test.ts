@@ -547,6 +547,164 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
         },
       );
     });
+
+    // Spec 0112 (row 416): harsh weather supplement — rider keys, event codes, enums, refusals, and notices.
+    describe('spec 0112 (row 416): harsh weather supplement sentences (AC-21)', () => {
+      const enMap = en as Record<string, string>;
+      const elMap = el as Record<string, string>;
+      const serverEnNotices = serverEn.server.notice as Record<string, string>;
+      const serverElNotices = serverEl.server.notice as Record<string, string>;
+
+      it('pins the mobile harsh weather translation keys word for word in English and Greek', () => {
+        expect(enMap.offer_harsh_weather).toBe('Harsh weather +{{amount}}');
+        expect(elMap.offer_harsh_weather).toBe('Κακοκαιρία +{{amount}}');
+
+        expect(enMap.earnings_harsh_weather).toBe('Harsh weather');
+        expect(elMap.earnings_harsh_weather).toBe('Κακοκαιρία');
+
+        expect(enMap.earnings_includes_weather).toBe(
+          '{{what}} · includes harsh weather',
+        );
+        expect(elMap.earnings_includes_weather).toBe(
+          '{{what}} · περιλαμβάνει κακοκαιρία',
+        );
+
+        expect(enMap.how_weather_periods).toBe('Harsh weather periods');
+        expect(elMap.how_weather_periods).toBe('Περίοδοι κακοκαιρίας');
+
+        expect(enMap.how_weather_reach).toBe('Last 2 months');
+        expect(elMap.how_weather_reach).toBe('Τελευταίοι 2 μήνες');
+
+        expect(enMap.how_weather_on_now).toBe('{{start}}, on now');
+        expect(elMap.how_weather_on_now).toBe('{{start}}, ισχύει τώρα');
+      });
+
+      it('pins the two WEATHER_SUPPLEMENT_ADDED event codes, their params, and templates in both languages', () => {
+        expect(EVENT_MESSAGE_CODES.WEATHER_SUPPLEMENT_ADDED).toEqual([
+          'percent',
+          'amount',
+          'currency',
+          'weather',
+        ]);
+        expect(EVENT_MESSAGE_CODES.WEATHER_SUPPLEMENT_ADDED_OTHER).toEqual([
+          'percent',
+          'amount',
+          'currency',
+        ]);
+
+        expect(serverEnEvents.WEATHER_SUPPLEMENT_ADDED).toBe(
+          'Harsh weather supplement: {{percent}}%, {{amount, money}} ($t(server.enum.harshWeather.{{weather}}))',
+        );
+        expect(serverElEvents.WEATHER_SUPPLEMENT_ADDED).toBe(
+          'Προσαύξηση κακοκαιρίας: {{percent}}%, {{amount, money}} ($t(server.enum.harshWeather.{{weather}}))',
+        );
+        expect(serverEnEvents.WEATHER_SUPPLEMENT_ADDED_OTHER).toBe(
+          'Harsh weather supplement: {{percent}}%, {{amount, money}}',
+        );
+        expect(serverElEvents.WEATHER_SUPPLEMENT_ADDED_OTHER).toBe(
+          'Προσαύξηση κακοκαιρίας: {{percent}}%, {{amount, money}}',
+        );
+      });
+
+      it('pins all five harshWeather enum words in both languages', () => {
+        expect(serverEn.server.enum.harshWeather).toEqual({
+          RAIN: 'rain',
+          WIND: 'wind',
+          COLD_SNOW: 'cold or snow',
+          HEAT: 'heat',
+          OTHER: 'other',
+        });
+        expect(serverEl.server.enum.harshWeather).toEqual({
+          RAIN: 'βροχή',
+          WIND: 'άνεμος',
+          COLD_SNOW: 'κρύο ή χιόνι',
+          HEAT: 'ζέστη',
+          OTHER: 'άλλο',
+        });
+      });
+
+      const spec0112Errors: Array<{ code: string; en: string; el: string }> = [
+        {
+          code: 'WEATHER_SUPPLEMENT_PERCENT_NOT_SET',
+          en: 'Set the harsh weather percentage first.',
+          el: 'Ορίστε πρώτα το ποσοστό κακοκαιρίας.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_ALREADY_ON',
+          en: 'The harsh weather supplement is already on.',
+          el: 'Η προσαύξηση κακοκαιρίας ισχύει ήδη.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_ALREADY_OFF',
+          en: 'The harsh weather supplement is already off.',
+          el: 'Η προσαύξηση κακοκαιρίας έχει ήδη σταματήσει.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_END_PAST',
+          en: 'Pick an end time in the future.',
+          el: 'Διαλέξτε ώρα λήξης στο μέλλον.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_NO_SUCH_TIME',
+          en: "This time doesn't exist. Pick another.",
+          el: 'Αυτή η ώρα δεν υπάρχει. Διαλέξτε άλλη.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_NOT_FOUND',
+          en: 'This harsh weather period was not found.',
+          el: 'Αυτή η περίοδος κακοκαιρίας δεν βρέθηκε.',
+        },
+      ];
+
+      it.each(spec0112Errors)(
+        'copies refusal $code word for word in both English and Greek',
+        ({ code, en: expectedEn, el: expectedEl }) => {
+          expect(serverEnErrors[code]).toBe(expectedEn);
+          expect(serverElErrors[code]).toBe(expectedEl);
+        },
+      );
+
+      const spec0112Notices: Array<{ code: string; en: string; el: string }> = [
+        {
+          code: 'WEATHER_SUPPLEMENT_RIDER',
+          en: 'Harsh weather: +{{percent}}% on new orders, until {{endsAt, when}}',
+          el: 'Κακοκαιρία: +{{percent}}% στις νέες παραγγελίες, έως {{endsAt, when}}',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_RIDER_OPEN',
+          en: 'Harsh weather: +{{percent}}% on new orders',
+          el: 'Κακοκαιρία: +{{percent}}% στις νέες παραγγελίες',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_RESTAURANT',
+          en: 'Harsh weather supplement is on ($t(server.enum.harshWeather.{{weather}})), until {{endsAt, when}}.',
+          el: 'Ισχύει προσαύξηση κακοκαιρίας ($t(server.enum.harshWeather.{{weather}})), έως {{endsAt, when}}.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_RESTAURANT_OPEN',
+          en: 'Harsh weather supplement is on ($t(server.enum.harshWeather.{{weather}})).',
+          el: 'Ισχύει προσαύξηση κακοκαιρίας ($t(server.enum.harshWeather.{{weather}})).',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_RESTAURANT_OTHER',
+          en: 'Harsh weather supplement is on, until {{endsAt, when}}.',
+          el: 'Ισχύει προσαύξηση κακοκαιρίας, έως {{endsAt, when}}.',
+        },
+        {
+          code: 'WEATHER_SUPPLEMENT_RESTAURANT_OTHER_OPEN',
+          en: 'Harsh weather supplement is on.',
+          el: 'Ισχύει προσαύξηση κακοκαιρίας.',
+        },
+      ];
+
+      it.each(spec0112Notices)(
+        'copies notice $code word for word in both English and Greek',
+        ({ code, en: expectedEn, el: expectedEl }) => {
+          expect(serverEnNotices[code]).toBe(expectedEn);
+          expect(serverElNotices[code]).toBe(expectedEl);
+        },
+      );
+    });
   });
 
   describe('row 146 ADD_ON_JOINED event and backend parity', () => {

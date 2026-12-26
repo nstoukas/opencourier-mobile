@@ -21,7 +21,7 @@ const notice = (
 // Spec 0084 (AC-13): exact notice priority order, max shown count, and no duplicate kinds when closed.
 describe('homeNotices utilities (spec 0084, AC-13)', () => {
   describe('sortNotices', () => {
-    it('orders all 14 notice kinds in the exact table priority, most urgent first', () => {
+    it('orders all 15 notice kinds in the exact table priority, most urgent first (spec 0084, spec 0112)', () => {
       const expectedOrder: HomeNotice['kind'][] = [
         'sos',
         'step-refused',
@@ -36,6 +36,7 @@ describe('homeNotices utilities (spec 0084, AC-13)', () => {
         'route',
         'job-done',
         'offer-ended',
+        'harsh-weather',
         'shift',
       ];
 
@@ -46,6 +47,24 @@ describe('homeNotices utilities (spec 0084, AC-13)', () => {
       expect(sorted.map(n => n.kind)).toEqual(expectedOrder);
       // Must not mutate the caller's array.
       expect(reversed[0].kind).toBe('shift');
+    });
+
+    it('places harsh-weather after every actionable notice and before shift', () => {
+      const sorted = sortNotices([
+        notice('shift'),
+        notice('harsh-weather'),
+        notice('offer-ended'),
+        notice('weak-signal'),
+        notice('dispatch-stopped'),
+      ]);
+
+      expect(sorted.map(n => n.kind)).toEqual([
+        'dispatch-stopped',
+        'weak-signal',
+        'offer-ended',
+        'harsh-weather',
+        'shift',
+      ]);
     });
 
     it('keeps the original relative order between two notices of the same kind', () => {
