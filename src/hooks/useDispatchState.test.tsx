@@ -13,7 +13,9 @@ import {
   useDispatchState,
   useIsDispatchStopped,
   DispatchState,
+  WeatherSupplementView,
 } from './useDispatchState';
+import { useWeatherSupplement } from './useWeatherSupplement';
 
 jest.mock('@app/services/Client', () => ({
   client: {
@@ -577,5 +579,229 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       expect(older.result.current.data?.weatherSupplement).toBeUndefined();
       older.unmount();
     });
+  });
+
+  // Row 416 review: fetchDispatchState derives clockOffsetMs from the response Date header,
+  // and useWeatherSupplement uses it so the harsh weather notice ends on the server's clock.
+  describe('clockOffsetMs from the Date header (row 416 review)', () => {
+    const HOUR_MS = 60 * 60 * 1000;
+    const ENDS_AT = '2026-12-26T15:00:00.000Z';
+    const SERVER_DATE_HEADER = 'Sat, 26 Dec 2026 14:59:50 GMT'; // 10 s before ENDS_AT
+    const activeWeather: WeatherSupplementView = {
+      weather: 'RAIN',
+      percent: 20,
+      startsAt: '2026-12-26T13:00:00.000Z',
+      endsAt: ENDS_AT,
+      message: 'Harsh weather: +20% on new orders, until 17:00',
+      messageCode: 'WEATHER_SUPPLEMENT_RIDER',
+      messageParams: { weather: 'RAIN', percent: 20, endsAt: ENDS_AT },
+    };
+
+    let queryClient: QueryClient;
+
+    const flushMicrotasks = async () => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    };
+
+    const makeWrapper = () => {
+      // gcTime: Infinity stops React Query's cleanup timer from keeping Jest open under fake timers.
+      queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+      });
+      return ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      );
+    };
+
+    beforeEach(() => {
+      (client.get as jest.Mock).mockReset();
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      cleanup();
+      queryClient?.clear();
+      jest.useRealTimers();
+    });
+
+    it('computes clockOffsetMs from the Date header (+500 ms half-second adjustment) using the request midpoint', async () => {
+      // Request starts at 14:59:50.000Z and finishes 200 ms later -> midpoint 14:59:50.100Z.
+      const sentAt = Date.parse('2026-12-26T14:59:50.000Z');
+      jest.setSystemTime(sentAt);
+      (client.get as jest.Mock).mockImplementationOnce(async () => {
+        // Move the fake clock forward to simulate a 200 ms network round trip.
+        jest.setSystemTime(sentAt + 200);
+        return {
+          data: {
+            error: null,
+            result: {
+              current: null,
+              next: null,
+              weatherSupplement: activeWeather,
+            },
+          },
+          headers: { date: SERVER_DATE_HEADER },
+        };
+      });
+
+      const { result, unmount } = renderHook(
+        () => {
+          // Destructure data and isSuccess during render so React Query's tracked-props subscribes to them.
+          const { data, isSuccess } = useDispatchState(false);
+          return { data, isSuccess };
+        },
+        { wrapper: makeWrapper() },
+      );
+
+      await flushMicrotasks();
+
+      expect(result.current.isSuccess).toBe(true);
+      // serverNow = Date.parse(14:59:50 GMT) + 500 = 14:59:50.500Z; midpoint = 14:59:50.100Z -> offset = +400 ms.
+      expect(result.current.data?.clockOffsetMs).toBe(400);
+      unmount();
+    });
+
+    it('phone 2 hours fast: still shows the weather notice and drops it at the server end time', async () => {
+      // Phone clock is 2 hours ahead of the server (16:59:50Z vs 14:59:50 GMT).
+      jest.setSystemTime(Date.parse('2026-12-26T16:59:50.000Z'));
+      (client.get as jest.Mock).mockResolvedValueOnce({
+        data: {
+          error: null,
+          result: {
+            current: null,
+            next: null,
+            weatherSupplement: activeWeather,
+          },
+        },
+        headers: { date: SERVER_DATE_HEADER },
+      });
+
+      const { result, unmount } = renderHook(
+        () => {
+          const query = useDispatchState(false);
+          const weather = useWeatherSupplement(query.data);
+          return { query, weather };
+        },
+        { wrapper: makeWrapper() },
+      );
+
+      await flushMicrotasks();
+
+      expect(result.current.query.data?.clockOffsetMs).toBe(-2 * HOUR_MS + 500);
+      // Even though phone clock is ~2 hours past ENDS_AT, the notice is shown.
+      expect(result.current.weather).toEqual(activeWeather);
+
+      // 9 s later (server ~14:59:59.500Z): still shown.
+      act(() => {
+        jest.advanceTimersByTime(9000);
+      });
+      expect(result.current.weather).toEqual(activeWeather);
+
+      // At the server's end time (500 ms more -> 15:00:00.000Z server): notice goes off.
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(result.current.weather).toBeNull();
+      unmount();
+    });
+
+    it('phone 2 hours slow: drops the weather notice at the server end time, not 2 hours later', async () => {
+      // Phone clock is 2 hours behind the server (12:59:50Z vs 14:59:50 GMT).
+      jest.setSystemTime(Date.parse('2026-12-26T12:59:50.000Z'));
+      (client.get as jest.Mock).mockResolvedValueOnce({
+        data: {
+          error: null,
+          result: {
+            current: null,
+            next: null,
+            weatherSupplement: activeWeather,
+          },
+        },
+        headers: { date: SERVER_DATE_HEADER },
+      });
+
+      const { result, unmount } = renderHook(
+        () => {
+          const query = useDispatchState(false);
+          const weather = useWeatherSupplement(query.data);
+          return { query, weather };
+        },
+        { wrapper: makeWrapper() },
+      );
+
+      await flushMicrotasks();
+
+      expect(result.current.query.data?.clockOffsetMs).toBe(2 * HOUR_MS + 500);
+      expect(result.current.weather).toEqual(activeWeather);
+
+      // 9 s later (server ~14:59:59.500Z): still shown.
+      act(() => {
+        jest.advanceTimersByTime(9000);
+      });
+      expect(result.current.weather).toEqual(activeWeather);
+
+      // At the server's end time (500 ms more -> phone is only 12:59:59.500Z, 2 hours early): drops now.
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(result.current.weather).toBeNull();
+      unmount();
+    });
+
+    it.each([
+      ['no headers object', undefined],
+      ['missing date header', {}],
+      ['empty date header', { date: '' }],
+      ['non-date header value', { date: 'not-a-real-date' }],
+    ])(
+      'adds no clockOffsetMs and falls back to the phone clock when response has %s',
+      async (_label, headers) => {
+        // Phone clock is 10 s before ENDS_AT.
+        jest.setSystemTime(Date.parse('2026-12-26T14:59:50.000Z'));
+        (client.get as jest.Mock).mockResolvedValueOnce({
+          data: {
+            error: null,
+            result: {
+              current: null,
+              next: null,
+              weatherSupplement: activeWeather,
+            },
+          },
+          ...(headers !== undefined ? { headers } : {}),
+        });
+
+        const { result, unmount } = renderHook(
+          () => {
+            const { data, isSuccess } = useDispatchState(false);
+            const weather = useWeatherSupplement(data);
+            return { data, isSuccess, weather };
+          },
+          { wrapper: makeWrapper() },
+        );
+
+        await flushMicrotasks();
+
+        expect(result.current.isSuccess).toBe(true);
+        expect(result.current.data?.clockOffsetMs).toBeUndefined();
+        expect('clockOffsetMs' in (result.current.data ?? {})).toBe(false);
+        expect(result.current.weather).toEqual(activeWeather);
+
+        // Falls back to the phone's clock: still on at 9 s, off at 10 s.
+        act(() => {
+          jest.advanceTimersByTime(9000);
+        });
+        expect(result.current.weather).toEqual(activeWeather);
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(result.current.weather).toBeNull();
+        unmount();
+      },
+    );
   });
 });

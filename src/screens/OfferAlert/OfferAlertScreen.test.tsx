@@ -830,6 +830,22 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       expect(texts[2 + lines.length]).toBe('Waiting for your answer');
     });
 
+    it('keeps the harsh weather supplement FIRST right under the pay on the full-screen alert', async () => {
+      const texts = await screenTexts(
+        toNotificationData({ ...offer, payWeather: 60 }, null),
+      );
+
+      expect(texts.slice(0, 6)).toEqual([
+        'New offer',
+        '€6.50',
+        'Harsh weather +€0.60',
+        DISTANCES,
+        MINUTES,
+        PLACE,
+      ]);
+      expect(texts[6]).toBe('Waiting for your answer');
+    });
+
     it('with routing down shows the total and the place only, like the card', async () => {
       const texts = await screenTexts(
         toNotificationData(

@@ -943,12 +943,74 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
 
       expect(call.title).toBe('New offer: €5.50');
       expect(call.body).toBe(
-        `Harsh weather +€0.60 · ${DISTANCES} · ${MINUTES} · ${PLACE}`,
+        `${DISTANCES} · ${MINUTES} · ${PLACE} · Harsh weather +€0.60`,
       );
       expect(call.android.style.text).toBe(
         `Harsh weather +€0.60<br>${DISTANCES}<br>${MINUTES}<br>${PLACE}`,
       );
       expect(call.data.payWeather).toBe('60');
+    });
+
+    it('puts the supplement LAST in the one-line body (offerSummary), keeps it FIRST in offerAlertLineList and BIGTEXT, and leaves a body without a supplement unchanged', async () => {
+      const withWeather: OfferAlertData = {
+        ...baseOffer,
+        payWeather: 60,
+        legNumber: 1,
+        legCount: 2,
+      };
+
+      // Expanded text, full-screen alert and offerAlertLineList keep harsh weather FIRST.
+      expect(offerAlertLineList(withWeather)).toEqual([
+        'Harsh weather +€0.60',
+        DISTANCES,
+        MINUTES,
+        'Leg 1 of 2',
+        PLACE,
+      ]);
+      // Collapsed one-line body puts harsh weather LAST so both distances stay before Android's cut line.
+      expect(offerSummary(withWeather)).toBe(
+        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Harsh weather +€0.60`,
+      );
+
+      await showOfferAlert(withWeather, Date.now(), 'full-screen');
+      const withWeatherCall = (notifee.displayNotification as jest.Mock).mock
+        .calls[0][0];
+      expect(withWeatherCall.body).toBe(
+        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Harsh weather +€0.60`,
+      );
+      expect(withWeatherCall.android.style.text).toBe(
+        `Harsh weather +€0.60<br>${DISTANCES}<br>${MINUTES}<br>Leg 1 of 2<br>${PLACE}`,
+      );
+
+      // Routing down (no trip): place still comes before harsh weather in summary, after it in BIGTEXT/list.
+      const routingDown: OfferAlertData = {
+        ...baseOffer,
+        payWeather: 60,
+        trip: { toPickupMetres: null, toDropoffMetres: null, minutes: null },
+      };
+      expect(offerAlertLineList(routingDown)).toEqual([
+        'Harsh weather +€0.60',
+        PLACE,
+      ]);
+      expect(offerSummary(routingDown)).toBe(`${PLACE} · Harsh weather +€0.60`);
+
+      // Without a supplement (0 or omitted), the one-line body is unchanged and matches the line list joined.
+      for (const payWeather of [0, undefined] as const) {
+        (notifee.displayNotification as jest.Mock).mockClear();
+        const plain: OfferAlertData = { ...baseOffer, payWeather };
+        const expectedBody = `${DISTANCES} · ${MINUTES} · ${PLACE}`;
+
+        expect(offerAlertLineList(plain)).toEqual([DISTANCES, MINUTES, PLACE]);
+        expect(offerSummary(plain)).toBe(expectedBody);
+
+        await showOfferAlert(plain, Date.now(), 'full-screen');
+        const plainCall = (notifee.displayNotification as jest.Mock).mock
+          .calls[0][0];
+        expect(plainCall.body).toBe(expectedBody);
+        expect(plainCall.android.style.text).toBe(
+          `${DISTANCES}<br>${MINUTES}<br>${PLACE}`,
+        );
+      }
     });
 
     it('add-on offer with payWeather (regular and calm): includes the harsh weather line in body and BIGTEXT', async () => {
@@ -1030,7 +1092,10 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       );
       const singleCall = (notifee.displayNotification as jest.Mock).mock
         .calls[0][0];
-      expect(singleCall.body).toMatch(/^Κακοκαιρία \+0,60\s€ · /);
+      expect(singleCall.body).toMatch(/ · Κακοκαιρία \+0,60\s€$/);
+      expect(singleCall.android.style.text).toMatch(
+        /^Κακοκαιρία \+0,60\s€<br>/,
+      );
 
       (notifee.displayNotification as jest.Mock).mockClear();
       await showOfferAlert(
