@@ -917,7 +917,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
     });
   });
 
-  describe('harsh weather supplement in offer alerts (spec 0112, AC-15, AC-21)', () => {
+  describe('harsh weather supplement in offer alerts (spec 0112, AC-15, AC-21, row 419)', () => {
     const DISTANCES = '1.8 km to the restaurant · 1.0 km to the customer';
     const MINUTES = 'About 6 min';
     const PLACE = 'Pizza Roma to Iasonos';
@@ -927,12 +927,15 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       setAppLocale('en');
     });
 
-    it('single offer with payWeather: puts the harsh weather line in lines, body and BIGTEXT without changing the title pay', async () => {
+    it('single offer with payWeather: puts "Includes harsh weather" (no plus sign) in lines, body and BIGTEXT without changing the title pay', async () => {
       const offer: OfferAlertData = { ...baseOffer, payWeather: 60 };
 
-      expect(offerAlertLines(offer).weather).toBe('Harsh weather +€0.60');
+      expect(offerAlertLines(offer).weather).toBe(
+        'Includes harsh weather €0.60',
+      );
+      expect(offerAlertLines(offer).weather).not.toContain('+');
       expect(offerAlertLineList(offer)).toEqual([
-        'Harsh weather +€0.60',
+        'Includes harsh weather €0.60',
         DISTANCES,
         MINUTES,
         PLACE,
@@ -943,10 +946,10 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
 
       expect(call.title).toBe('New offer: €5.50');
       expect(call.body).toBe(
-        `${DISTANCES} · ${MINUTES} · ${PLACE} · Harsh weather +€0.60`,
+        `${DISTANCES} · ${MINUTES} · ${PLACE} · Includes harsh weather €0.60`,
       );
       expect(call.android.style.text).toBe(
-        `Harsh weather +€0.60<br>${DISTANCES}<br>${MINUTES}<br>${PLACE}`,
+        `Includes harsh weather €0.60<br>${DISTANCES}<br>${MINUTES}<br>${PLACE}`,
       );
       expect(call.data.payWeather).toBe('60');
     });
@@ -961,7 +964,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
 
       // Expanded text, full-screen alert and offerAlertLineList keep harsh weather FIRST.
       expect(offerAlertLineList(withWeather)).toEqual([
-        'Harsh weather +€0.60',
+        'Includes harsh weather €0.60',
         DISTANCES,
         MINUTES,
         'Leg 1 of 2',
@@ -969,17 +972,17 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       ]);
       // Collapsed one-line body puts harsh weather LAST so both distances stay before Android's cut line.
       expect(offerSummary(withWeather)).toBe(
-        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Harsh weather +€0.60`,
+        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Includes harsh weather €0.60`,
       );
 
       await showOfferAlert(withWeather, Date.now(), 'full-screen');
       const withWeatherCall = (notifee.displayNotification as jest.Mock).mock
         .calls[0][0];
       expect(withWeatherCall.body).toBe(
-        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Harsh weather +€0.60`,
+        `${DISTANCES} · ${MINUTES} · Leg 1 of 2 · ${PLACE} · Includes harsh weather €0.60`,
       );
       expect(withWeatherCall.android.style.text).toBe(
-        `Harsh weather +€0.60<br>${DISTANCES}<br>${MINUTES}<br>Leg 1 of 2<br>${PLACE}`,
+        `Includes harsh weather €0.60<br>${DISTANCES}<br>${MINUTES}<br>Leg 1 of 2<br>${PLACE}`,
       );
 
       // Routing down (no trip): place still comes before harsh weather in summary, after it in BIGTEXT/list.
@@ -989,10 +992,12 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
         trip: { toPickupMetres: null, toDropoffMetres: null, minutes: null },
       };
       expect(offerAlertLineList(routingDown)).toEqual([
-        'Harsh weather +€0.60',
+        'Includes harsh weather €0.60',
         PLACE,
       ]);
-      expect(offerSummary(routingDown)).toBe(`${PLACE} · Harsh weather +€0.60`);
+      expect(offerSummary(routingDown)).toBe(
+        `${PLACE} · Includes harsh weather €0.60`,
+      );
 
       // Without a supplement (0 or omitted), the one-line body is unchanged and matches the line list joined.
       for (const payWeather of [0, undefined] as const) {
@@ -1013,7 +1018,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       }
     });
 
-    it('add-on offer with payWeather (regular and calm): includes the harsh weather line in body and BIGTEXT', async () => {
+    it('add-on offer with payWeather (regular and calm): includes "Includes harsh weather" (no plus sign) in body and BIGTEXT', async () => {
       for (const calm of [false, true]) {
         (notifee.displayNotification as jest.Mock).mockClear();
         const addOn: OfferAlertData = {
@@ -1029,10 +1034,11 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
 
         expect(call.title).toBe('One more order on the way: €5.50');
         expect(call.body).toBe(
-          'Open the app when you are stopped to see what it adds · Harsh weather +€0.60',
+          'Open the app when you are stopped to see what it adds · Includes harsh weather €0.60',
         );
+        expect(call.body).not.toContain('+');
         expect(call.android.style.text).toBe(
-          'Open the app when you are stopped to see what it adds<br>Harsh weather +€0.60',
+          'Open the app when you are stopped to see what it adds<br>Includes harsh weather €0.60',
         );
       }
     });
@@ -1052,7 +1058,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       expect(call.android.style.text).toBe(
         'Open the app to see both orders and their stops',
       );
-      expect(call.body).not.toContain('Harsh weather');
+      expect(call.body).not.toMatch(/harsh weather/i);
     });
 
     it.each([0, undefined, Number.NaN])(
@@ -1081,7 +1087,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       },
     );
 
-    it('formats harsh weather in Greek money format in single and add-on alerts', async () => {
+    it('formats harsh weather in Greek money format with no plus sign in single and add-on alerts', async () => {
       await i18n.changeLanguage('el');
       setAppLocale('el');
 
@@ -1092,9 +1098,10 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       );
       const singleCall = (notifee.displayNotification as jest.Mock).mock
         .calls[0][0];
-      expect(singleCall.body).toMatch(/ · Κακοκαιρία \+0,60\s€$/);
+      expect(singleCall.body).toMatch(/ · Περιλαμβάνει κακοκαιρία 0,60\s€$/);
+      expect(singleCall.body).not.toContain('+');
       expect(singleCall.android.style.text).toMatch(
-        /^Κακοκαιρία \+0,60\s€<br>/,
+        /^Περιλαμβάνει κακοκαιρία 0,60\s€<br>/,
       );
 
       (notifee.displayNotification as jest.Mock).mockClear();
@@ -1105,7 +1112,11 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
       );
       const addOnCall = (notifee.displayNotification as jest.Mock).mock
         .calls[0][0];
-      expect(addOnCall.body).toMatch(/ · Κακοκαιρία \+0,60\s€$/);
+      expect(addOnCall.body).toMatch(/ · Περιλαμβάνει κακοκαιρία 0,60\s€$/);
+      expect(addOnCall.body).not.toContain('+');
+      expect(addOnCall.android.style.text).toMatch(
+        /<br>Περιλαμβάνει κακοκαιρία 0,60\s€$/,
+      );
     });
   });
 });

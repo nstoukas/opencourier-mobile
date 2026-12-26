@@ -225,4 +225,164 @@ describe('PayLines harsh weather supplement (spec 0112, AC-16, AC-21)', () => {
     expect(screen.getByText('€1.00')).toBeTruthy();
     expect(screen.getByText('€6.00')).toBeTruthy();
   });
+
+  describe('cancellation pay without harsh weather (row 419, spec 0112 AC-16, AC-21)', () => {
+    it('shows "Cancelled job · without harsh weather" and keeps the amount and total unchanged', () => {
+      render(
+        <PayLines
+          detail={makeDetail({
+            baseFeeCents: null,
+            distanceFeeCents: null,
+            weatherFeeCents: null,
+            deliveryPayCents: 0,
+            compensations: [
+              cancellation({
+                amountCents: 500,
+                weatherCents: 0,
+                withoutWeather: true,
+              }),
+            ],
+            totalCents: 500,
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByText('Cancelled job · without harsh weather'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/includes harsh weather/i)).toBeNull();
+      // Stays one line: no separate Harsh weather line.
+      expect(screen.queryByText('Harsh weather')).toBeNull();
+      // Amount on the cancellation line and Total both match the API €5.00.
+      expect(screen.getAllByText('€5.00')).toHaveLength(2);
+    });
+
+    it('shows Greek "Ακυρωμένη παραγγελία · χωρίς κακοκαιρία" with Greek money format', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+
+      render(
+        <PayLines
+          detail={makeDetail({
+            baseFeeCents: null,
+            distanceFeeCents: null,
+            weatherFeeCents: null,
+            deliveryPayCents: 0,
+            compensations: [
+              cancellation({
+                amountCents: 500,
+                withoutWeather: true,
+              }),
+            ],
+            totalCents: 500,
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByText('Ακυρωμένη παραγγελία · χωρίς κακοκαιρία'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/περιλαμβάνει κακοκαιρία/i)).toBeNull();
+      expect(screen.getAllByText(/^5,00\s€$/)).toHaveLength(2);
+    });
+
+    it('shows "includes harsh weather" and NEVER both when weatherCents > 0 and withoutWeather is true', () => {
+      render(
+        <PayLines
+          detail={makeDetail({
+            baseFeeCents: null,
+            distanceFeeCents: null,
+            weatherFeeCents: null,
+            deliveryPayCents: 0,
+            compensations: [
+              cancellation({
+                amountCents: 600,
+                weatherCents: 100,
+                withoutWeather: true,
+              }),
+            ],
+            totalCents: 600,
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByText('Cancelled job · includes harsh weather'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/without harsh weather/i)).toBeNull();
+      expect(screen.getAllByText('€6.00')).toHaveLength(2);
+    });
+
+    it.each([
+      ['withoutWeather is missing (older server)', { amountCents: 500 }],
+      [
+        'withoutWeather is false',
+        { amountCents: 500, weatherCents: 0, withoutWeather: false },
+      ],
+      [
+        'nothing was paid (amountCents 0, withoutWeather false)',
+        { amountCents: 0, weatherCents: 0, withoutWeather: false },
+      ],
+    ])(
+      'reads as before without harsh weather words when %s',
+      (_label, compOver) => {
+        render(
+          <PayLines
+            detail={makeDetail({
+              baseFeeCents: null,
+              distanceFeeCents: null,
+              weatherFeeCents: null,
+              deliveryPayCents: 0,
+              compensations: [cancellation(compOver)],
+              totalCents: compOver.amountCents,
+            })}
+          />,
+        );
+
+        expect(screen.getByText('Cancelled job')).toBeTruthy();
+        expect(screen.queryByText(/without harsh weather/i)).toBeNull();
+        expect(screen.queryByText(/includes harsh weather/i)).toBeNull();
+      },
+    );
+
+    it('keeps "without harsh weather" together with "added later" in English and Greek without changing amounts', async () => {
+      const addedLaterDetail = makeDetail({
+        baseFeeCents: null,
+        distanceFeeCents: null,
+        weatherFeeCents: null,
+        deliveryPayCents: 0,
+        compensations: [
+          cancellation({
+            amountCents: 500,
+            weatherCents: 0,
+            withoutWeather: true,
+            addedLater: true,
+            // Fixed timestamp so the test never depends on today's date.
+            createdAt: '2026-12-26T13:15:00.000Z',
+          }),
+        ],
+        totalCents: 500,
+      });
+
+      render(<PayLines detail={addedLaterDetail} />);
+      expect(
+        screen.getByText(
+          'Cancelled job · without harsh weather, added later on 26 Dec',
+        ),
+      ).toBeTruthy();
+      expect(screen.getAllByText('€5.00')).toHaveLength(2);
+
+      cleanup();
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+
+      render(<PayLines detail={addedLaterDetail} />);
+      expect(
+        screen.getByText(
+          'Ακυρωμένη παραγγελία · χωρίς κακοκαιρία, προστέθηκε αργότερα (26 Δεκ)',
+        ),
+      ).toBeTruthy();
+      expect(screen.getAllByText(/^5,00\s€$/)).toHaveLength(2);
+    });
+  });
 });

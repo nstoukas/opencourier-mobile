@@ -726,7 +726,7 @@ const translations: typeof en = {
   cancelled_pay: 'Πληρώνεστε {{amount}} για αυτή την παραγγελία.',
   cancelled_pay_recording: 'Η αμοιβή σας για αυτή την παραγγελία καταγράφεται.',
   // Row 419.
-  cancelled_pay_without_weather: '{{pay}} Χωρίς κακοκαιρία.',
+  cancelled_pay_without_weather: '{{pay}} Χωρίς προσαύξηση κακοκαιρίας.',
   cancelled_food_title: 'Το φαγητό',
   cancelled_food_return: 'Επιστρέψτε το στο κατάστημα {{restaurant}}.',
   cancelled_food_none: 'Μην πάτε να πάρετε το φαγητό.',

@@ -1445,4 +1445,144 @@ describe('CancelledJobCard (spec 0015, AC-7, AC-8, AC-11, AC-12, decisions 32.9,
       }
     });
   });
+
+  describe('Harsh weather left out of cancellation pay (row 419, spec 0112 AC-16, AC-21)', () => {
+    afterEach(async () => {
+      // Unmount before switching language so react-i18next does not update an unmounted tree outside act.
+      cleanup();
+      await i18n.changeLanguage('en');
+      setAppLocale('en');
+    });
+
+    it('renders "Without harsh weather." on the card in English when payWithoutWeather is true', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [
+          {
+            ...samplePickedUpJob,
+            cancelledBy: 'CUSTOMER',
+            payAmount: 500,
+            payWithoutWeather: true,
+          },
+        ],
+      });
+
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      // Exact pay figure from API (€5.00), unchanged, followed by the reason.
+      expect(
+        screen.getByText(
+          'You are paid €5.00 for this job. Without harsh weather.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('renders "Χωρίς προσαύξηση κακοκαιρίας." on the card in Greek when payWithoutWeather is true', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [
+          {
+            ...samplePickedUpJob,
+            cancelledBy: 'CUSTOMER',
+            payAmount: 500,
+            payWithoutWeather: true,
+          },
+        ],
+      });
+
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      expect(
+        screen.getByText(
+          /^Πληρώνεστε 5,00\s€ για αυτή την παραγγελία\. Χωρίς προσαύξηση κακοκαιρίας\.$/,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('renders "Without harsh weather." after a split-left pay sentence on the card', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [
+          {
+            ...samplePickedUpJob,
+            leftSplit: true,
+            payAmount: 350,
+            splitWaitPayAmount: 120,
+            payWithoutWeather: true,
+          },
+        ],
+      });
+
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      expect(
+        screen.getByText(
+          'You are paid €4.70 for the trip and the wait. Without harsh weather.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it.each([
+      ['false', { payWithoutWeather: false }],
+      ['missing (older server)', {}],
+    ])(
+      'omits "Without harsh weather." on the card when payWithoutWeather is %s',
+      async (_label, extra) => {
+        (useCancelledJobs as jest.Mock).mockReturnValue({
+          data: [
+            {
+              ...samplePickedUpJob,
+              payAmount: 500,
+              ...extra,
+            },
+          ],
+        });
+
+        render(<CancelledJobCard />, { wrapper: createWrapper() });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+        });
+
+        expect(
+          screen.getByText('You are paid €5.00 for this job.'),
+        ).toBeTruthy();
+        expect(screen.queryByText(/without harsh weather/i)).toBeNull();
+      },
+    );
+
+    it('renders only the recording sentence when payAmount is null, even if payWithoutWeather is true', async () => {
+      (useCancelledJobs as jest.Mock).mockReturnValue({
+        data: [
+          {
+            ...sampleNotPickedUpJob,
+            payAmount: null,
+            payWithoutWeather: true,
+          },
+        ],
+      });
+
+      render(<CancelledJobCard />, { wrapper: createWrapper() });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cancelled-job-card')).toBeTruthy();
+      });
+
+      expect(
+        screen.getByText('Your pay for this job is being recorded.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/without harsh weather/i)).toBeNull();
+    });
+  });
 });

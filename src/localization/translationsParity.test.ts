@@ -556,8 +556,15 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
       const serverElNotices = serverEl.server.notice as Record<string, string>;
 
       it('pins the mobile harsh weather translation keys word for word in English and Greek', () => {
-        expect(enMap.offer_harsh_weather).toBe('Harsh weather +{{amount}}');
-        expect(elMap.offer_harsh_weather).toBe('Κακοκαιρία +{{amount}}');
+        // Row 419: "Includes" without a plus sign so nobody adds it on top of the offer pay.
+        expect(enMap.offer_harsh_weather).toBe(
+          'Includes harsh weather {{amount}}',
+        );
+        expect(elMap.offer_harsh_weather).toBe(
+          'Περιλαμβάνει κακοκαιρία {{amount}}',
+        );
+        expect(enMap.offer_harsh_weather).not.toContain('+');
+        expect(elMap.offer_harsh_weather).not.toContain('+');
 
         expect(enMap.earnings_harsh_weather).toBe('Harsh weather');
         expect(elMap.earnings_harsh_weather).toBe('Κακοκαιρία');
@@ -567,6 +574,21 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
         );
         expect(elMap.earnings_includes_weather).toBe(
           '{{what}} · περιλαμβάνει κακοκαιρία',
+        );
+
+        // Row 419: cancelled job paid without the offer's harsh weather supplement.
+        expect(enMap.earnings_without_weather).toBe(
+          '{{what}} · without harsh weather',
+        );
+        expect(elMap.earnings_without_weather).toBe(
+          '{{what}} · χωρίς κακοκαιρία',
+        );
+
+        expect(enMap.cancelled_pay_without_weather).toBe(
+          '{{pay}} Without harsh weather.',
+        );
+        expect(elMap.cancelled_pay_without_weather).toBe(
+          '{{pay}} Χωρίς προσαύξηση κακοκαιρίας.',
         );
 
         expect(enMap.how_weather_periods).toBe('Harsh weather periods');

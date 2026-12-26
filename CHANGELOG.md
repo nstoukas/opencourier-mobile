@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 419 (harsh weather pay reads clearly) was built on the branch `fix/weather-pay-words` on 26 December, after its backend half. An offer says "Includes harsh weather €1.00" instead of "Harsh weather +€1.00", so nobody adds it on top. A cancelled job paid without the supplement of its offer says so, on its card and in Earnings. The app's copy of the server's split charge sentence follows scope row 417. Tests by agy; reviewed by Fable.
+
 Scope row 416 (more pay per order in harsh weather, spec 0112, GA) was built on the branch `feat/harsh-weather-supplement` on 26 December, after its backend half. An offer says below its pay how much of it is for harsh weather, on the card and on the alert. Home shows a notice while it is on, with no sound, and it goes at the end time by the server's clock. Earnings lists the amount on its own line, and a cancelled job says so when its pay includes it. The "How it works" page lists when it was on in the last 2 months.
 
 Scope row 415 (a shift the co-op closed on one date, spec 0111) was built on the branch `feat/coming-shifts` on 25 and 26 December. A closed shift says Closed with the co-op's note and can't be booked or swapped; a rider booked on it can drop it until it starts, gets no reminder, and Home says "Free, no shift". A note also shows on the rider's own open shift. The question before a drop says the place goes back only when it does. Also fixed: the strip of days follows when the app moves to another day. With an older server everything reads as before. Tests by agy; reviewed by Fable.

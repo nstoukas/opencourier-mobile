@@ -7,6 +7,7 @@ import notifee, {
 import { client } from '@app/services/Client';
 import '@app/localization/i18n';
 import i18next from 'i18next';
+import { setAppLocale } from '@app/utilities/locale';
 import {
   ensureOfferChannels,
   OFFERS_INSISTENT_CHANNEL_ID,
@@ -240,6 +241,142 @@ describe('cancelledJobs service (spec 0015, AC-7, AC-8, AC-12, decisions 32.9, 3
         foodOutcome: null,
       };
       expect(cancelledPayText(job)).toBe('You are paid €4.50 for this job.');
+    });
+
+    describe('harsh weather left out (row 419, spec 0112 AC-16, AC-21)', () => {
+      const baseJob: CancelledJob = {
+        id: 'del-weather-cancel',
+        orderReference: null,
+        pickupName: 'Shop',
+        pickupBusinessName: 'Shop',
+        pickupAddress: 'Address',
+        pickupPhoneNumber: '123',
+        cancelledBy: 'CUSTOMER',
+        cancelledAt: '2026-12-26T12:00:00Z',
+        pickedUp: false,
+        payAmount: 500,
+        currencyCode: 'EUR',
+        foodOutcome: null,
+      };
+
+      afterEach(async () => {
+        await i18next.changeLanguage('en');
+        setAppLocale('en');
+      });
+
+      it('appends "Without harsh weather." in English when payWithoutWeather is true', () => {
+        expect(cancelledPayText({ ...baseJob, payWithoutWeather: true })).toBe(
+          'You are paid €5.00 for this job. Without harsh weather.',
+        );
+      });
+
+      it('appends "Χωρίς προσαύξηση κακοκαιρίας." in Greek when payWithoutWeather is true', async () => {
+        await i18next.changeLanguage('el');
+        setAppLocale('el');
+
+        // Greek Intl currency uses a comma and trailing euro sign separated by a space/NBSP.
+        expect(
+          cancelledPayText({ ...baseJob, payWithoutWeather: true }),
+        ).toMatch(
+          /^Πληρώνεστε 5,00\s€ για αυτή την παραγγελία\. Χωρίς προσαύξηση κακοκαιρίας\.$/,
+        );
+      });
+
+      it.each([
+        [
+          350,
+          120,
+          'You are paid €4.70 for the trip and the wait. Without harsh weather.',
+        ],
+        [350, 0, 'You are paid €3.50 for the trip. Without harsh weather.'],
+        [0, 120, 'You are paid €1.20 for the wait. Without harsh weather.'],
+      ])(
+        'appends "Without harsh weather." after split-left sentences (trip %s, wait %s)',
+        (payAmount, splitWaitPayAmount, expected) => {
+          expect(
+            cancelledPayText({
+              ...baseJob,
+              leftSplit: true,
+              payAmount,
+              splitWaitPayAmount,
+              payWithoutWeather: true,
+            }),
+          ).toBe(expected);
+        },
+      );
+
+      it('appends Greek "Χωρίς προσαύξηση κακοκαιρίας." after a split-left pay sentence', async () => {
+        await i18next.changeLanguage('el');
+        setAppLocale('el');
+
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            leftSplit: true,
+            payAmount: 350,
+            splitWaitPayAmount: 120,
+            payWithoutWeather: true,
+          }),
+        ).toMatch(
+          /^Πληρώνεστε 4,70\s€ για τη διαδρομή και την αναμονή\. Χωρίς προσαύξηση κακοκαιρίας\.$/,
+        );
+      });
+
+      it('reads exactly as before when payWithoutWeather is false or missing (older server)', () => {
+        expect(cancelledPayText({ ...baseJob, payWithoutWeather: false })).toBe(
+          'You are paid €5.00 for this job.',
+        );
+        expect(cancelledPayText(baseJob)).toBe(
+          'You are paid €5.00 for this job.',
+        );
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            leftSplit: true,
+            payAmount: 350,
+            splitWaitPayAmount: 120,
+            payWithoutWeather: false,
+          }),
+        ).toBe('You are paid €4.70 for the trip and the wait.');
+        // Paid nothing (server sends payWithoutWeather: false or omits it): does not say without harsh weather.
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            payAmount: 0,
+            payWithoutWeather: false,
+          }),
+        ).toBe('You are paid €0.00 for this job.');
+      });
+
+      it('says only that pay is being recorded when payAmount or splitWaitPayAmount is null, even if payWithoutWeather is true', async () => {
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            payAmount: null,
+            payWithoutWeather: true,
+          }),
+        ).toBe('Your pay for this job is being recorded.');
+
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            leftSplit: true,
+            payAmount: 350,
+            splitWaitPayAmount: null,
+            payWithoutWeather: true,
+          }),
+        ).toBe('Your pay for this job is being recorded.');
+
+        await i18next.changeLanguage('el');
+        setAppLocale('el');
+        expect(
+          cancelledPayText({
+            ...baseJob,
+            payAmount: null,
+            payWithoutWeather: true,
+          }),
+        ).toBe('Η αμοιβή σας για αυτή την παραγγελία καταγράφεται.');
+      });
     });
   });
 

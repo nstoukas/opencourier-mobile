@@ -4,6 +4,7 @@ import renderer, { act } from 'react-test-renderer';
 import notifee from '@notifee/react-native';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import i18n from '@app/localization/i18n';
+import { setAppLocale } from '@app/utilities/locale';
 import { OfferAlertScreen } from './OfferAlertScreen';
 import {
   displayedOfferAlerts,
@@ -830,7 +831,7 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       expect(texts[2 + lines.length]).toBe('Waiting for your answer');
     });
 
-    it('keeps the harsh weather supplement FIRST right under the pay on the full-screen alert', async () => {
+    it('keeps the harsh weather supplement FIRST right under the pay on the full-screen alert, with no plus sign', async () => {
       const texts = await screenTexts(
         toNotificationData({ ...offer, payWeather: 60 }, null),
       );
@@ -838,12 +839,37 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
       expect(texts.slice(0, 6)).toEqual([
         'New offer',
         '€6.50',
-        'Harsh weather +€0.60',
+        'Includes harsh weather €0.60',
         DISTANCES,
         MINUTES,
         PLACE,
       ]);
+      expect(texts[2]).not.toContain('+');
       expect(texts[6]).toBe('Waiting for your answer');
+    });
+
+    it('shows the harsh weather supplement in Greek with no plus sign on the full-screen alert, and omits it without a supplement', async () => {
+      await i18n.changeLanguage('el');
+      setAppLocale('el');
+      try {
+        const textsWithWeather = await screenTexts(
+          toNotificationData({ ...offer, payWeather: 60 }, null),
+        );
+        expect(textsWithWeather[2]).toMatch(
+          /^Περιλαμβάνει κακοκαιρία 0,60\s€$/,
+        );
+        expect(textsWithWeather[2]).not.toContain('+');
+
+        const textsWithoutWeather = await screenTexts(
+          toNotificationData({ ...offer, payWeather: 0 }, null),
+        );
+        expect(
+          textsWithoutWeather.some(line => line.includes('κακοκαιρία')),
+        ).toBe(false);
+      } finally {
+        await i18n.changeLanguage('en');
+        setAppLocale('en');
+      }
     });
 
     it('with routing down shows the total and the place only, like the card', async () => {

@@ -141,8 +141,8 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
     ).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
   });
 
-  describe('harsh weather supplement line (spec 0112, AC-15, AC-21)', () => {
-    it('single offer: shows the supplement under the pay without changing the big pay', () => {
+  describe('harsh weather supplement line (spec 0112, AC-15, AC-21, row 419)', () => {
+    it('single offer: shows the supplement under the pay with no plus sign and without changing the big pay', () => {
       const offer = order('a', {
         totalCompensation: 560,
         weatherFee: 60,
@@ -153,25 +153,27 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
       expect(words).toEqual({
         pay: '€5.60',
         beside: 'About 9 min',
-        weather: 'Harsh weather +€0.60',
+        weather: 'Includes harsh weather €0.60',
       });
+      expect(words.weather).not.toContain('+');
 
       const screen = render(<OfferPay {...words} />);
       expect(screen.getByTestId('offer-pay-amount').props.children).toBe(
         '€5.60',
       );
       expect(screen.getByTestId('offer-pay-weather').props.children).toBe(
-        'Harsh weather +€0.60',
+        'Includes harsh weather €0.60',
       );
     });
 
-    it('pair offer: shows the SUM of both weatherFees without changing the big pay', () => {
+    it('pair offer: shows the SUM of both weatherFees with no plus sign and without changing the big pay', () => {
       const leg1 = order('a', { totalCompensation: 360, weatherFee: 60 });
       const leg2 = order('b', { totalCompensation: 420, weatherFee: 70 });
 
       const words = offerPayOf(leg2, leg1, stops, t);
       expect(words.pay).toBe('€7.80');
-      expect(words.weather).toBe('Harsh weather +€1.30');
+      expect(words.weather).toBe('Includes harsh weather €1.30');
+      expect(words.weather).not.toContain('+');
 
       // One order priced while on, the other before it was switched on (weatherFee 0 or missing).
       const mixed = offerPayOf(
@@ -181,10 +183,10 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
         t,
       );
       expect(mixed.pay).toBe('€7.35');
-      expect(mixed.weather).toBe('Harsh weather +€0.60');
+      expect(mixed.weather).toBe('Includes harsh weather €0.60');
     });
 
-    it('add-on offer: shows ONLY its own weatherFee, never the current job weatherFee', () => {
+    it('add-on offer: shows ONLY its own weatherFee with no plus sign, never the current job weatherFee', () => {
       const currentJob = order('a', {
         totalCompensation: 600,
         weatherFee: 100,
@@ -199,7 +201,8 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
 
       const words = offerPayOf(addOnWithWeather, currentJob, stops, t);
       expect(words.pay).toBe('+€3.60');
-      expect(words.weather).toBe('Harsh weather +€0.60');
+      expect(words.weather).toBe('Includes harsh weather €0.60');
+      expect(words.weather).not.toContain('+');
 
       // Add-on itself has no supplement even though current job has one: no weather line.
       const addOnWithoutWeather = order('b', {
@@ -233,22 +236,56 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
       expect(screen.queryByTestId('offer-pay-weather')).toBeNull();
     });
 
-    it('formats the offer pay and harsh weather line in Greek money format', async () => {
+    it('formats single, pair (sum), and add-on harsh weather lines in Greek with no plus sign', async () => {
       await i18n.changeLanguage('el');
       setAppLocale('el');
 
-      const offer = order('a', {
+      // Single offer in Greek.
+      const single = order('a', {
         totalCompensation: 560,
         weatherFee: 60,
       });
-      const words = offerPayOf(offer, undefined, [], t);
-      expect(words.pay).toMatch(/^5,60\s€$/);
-      expect(words.weather).toMatch(/^Κακοκαιρία \+0,60\s€$/);
+      const singleWords = offerPayOf(single, undefined, [], t);
+      expect(singleWords.pay).toMatch(/^5,60\s€$/);
+      expect(singleWords.weather).toMatch(/^Περιλαμβάνει κακοκαιρία 0,60\s€$/);
+      expect(singleWords.weather).not.toContain('+');
 
-      const screen = render(<OfferPay {...words} />);
+      const screen = render(<OfferPay {...singleWords} />);
       expect(screen.getByTestId('offer-pay-weather').props.children).toMatch(
-        /^Κακοκαιρία \+0,60\s€$/,
+        /^Περιλαμβάνει κακοκαιρία 0,60\s€$/,
       );
+
+      // Pair offer in Greek: sum of both supplements.
+      const pairWords = offerPayOf(
+        order('b', { totalCompensation: 420, weatherFee: 70 }),
+        order('a', { totalCompensation: 360, weatherFee: 60 }),
+        stops,
+        t,
+      );
+      expect(pairWords.pay).toMatch(/^7,80\s€$/);
+      expect(pairWords.weather).toMatch(/^Περιλαμβάνει κακοκαιρία 1,30\s€$/);
+      expect(pairWords.weather).not.toContain('+');
+
+      // Add-on offer in Greek: only its own supplement.
+      const addOnWords = offerPayOf(
+        order('b', { addOn: true, totalCompensation: 360, weatherFee: 60 }),
+        order('a', { totalCompensation: 600, weatherFee: 100 }),
+        stops,
+        t,
+      );
+      expect(addOnWords.pay).toMatch(/^\+3,60\s€$/);
+      expect(addOnWords.weather).toMatch(/^Περιλαμβάνει κακοκαιρία 0,60\s€$/);
+      expect(addOnWords.weather).not.toContain('+');
+
+      // No supplement in Greek: empty string.
+      expect(
+        offerPayOf(
+          order('a', { totalCompensation: 500, weatherFee: 0 }),
+          undefined,
+          [],
+          t,
+        ).weather,
+      ).toBe('');
     });
   });
 });
