@@ -307,7 +307,7 @@ describe('Translation Parity and Completeness Guard (spec 0054, AC-8)', () => {
 
     it('every EVENT_MESSAGE_CODE has a non-empty template in both server/en and server/el', () => {
       const codeNames = Object.keys(EVENT_MESSAGE_CODES);
-      expect(codeNames.length).toBe(106); // 106 since row 414 (spec 0110: cancellation correction & partner charge codes)
+      expect(codeNames.length).toBe(108); // 108 since row 416 (spec 0112: the harsh weather supplement's two)
 
       for (const code of codeNames) {
         expect(serverEnEvents[code]).toBeDefined();

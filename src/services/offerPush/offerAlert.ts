@@ -17,6 +17,7 @@ import notifee, {
 import { Platform } from 'react-native';
 import i18next from 'i18next';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
+import { weatherPayLine } from '@app/utilities/weatherPay';
 import { offerTripLines } from '@app/utilities/offerTrip';
 import { escapeHtml } from '@app/utilities/escapeHtml';
 import { legLine } from '@app/utilities/legs';
@@ -106,8 +107,28 @@ export const payText = (offer: { payTotal: number; currencyCode: string }) =>
 // OfferAlertData, so they stay optional here.
 type AlertLineSource = Pick<
   OfferAlertData,
-  'restaurantName' | 'dropoffArea' | 'trip' | 'legNumber' | 'legCount'
+  | 'restaurantName'
+  | 'dropoffArea'
+  | 'trip'
+  | 'legNumber'
+  | 'legCount'
+  | 'payWeather'
+  | 'currencyCode'
 >;
+
+// Spec 0112 (AC-15): "Harsh weather +€0.60", what the pay in the title includes; '' when nothing.
+const alertWeatherLine = (
+  offer: Pick<OfferAlertData, 'payWeather' | 'currencyCode'>,
+): string =>
+  weatherPayLine(
+    offer.payWeather,
+    offer.currencyCode || undefined,
+    // `i18next.t` read through a looser type, the one weatherPayLine takes.
+    i18next.t.bind(i18next) as (
+      key: string,
+      options?: Record<string, unknown>,
+    ) => string,
+  );
 
 // The alert's lines, in the offer card's order and words (row 100, spec 0019's
 // AC-3): "1.2 km to the restaurant · 2.9 km to the customer", "About 9 min",
@@ -115,7 +136,13 @@ type AlertLineSource = Pick<
 // row 10), then "Pizza Roma to Iasonos". A line with nothing to say is ''.
 export const offerAlertLines = (
   offer: AlertLineSource,
-): { distances: string; minutes: string; leg: string; place: string } => {
+): {
+  weather: string;
+  distances: string;
+  minutes: string;
+  leg: string;
+  place: string;
+} => {
   // `i18next.t` read through a looser type, the one offerTripLines takes.
   const t = i18next.t.bind(i18next) as (
     key: string,
@@ -123,6 +150,7 @@ export const offerAlertLines = (
   ) => string;
   const trip = offerTripLines(offer.trip, t);
   return {
+    weather: alertWeatherLine(offer),
     distances: trip.distances,
     minutes: trip.minutes,
     leg: legLine(offer, t),
@@ -141,9 +169,13 @@ export const offerAlertLines = (
 // can never drift apart (row 100 review).
 export const offerAlertLineList = (offer: AlertLineSource): string[] => {
   const lines = offerAlertLines(offer);
-  return [lines.distances, lines.minutes, lines.leg, lines.place].filter(
-    line => line !== '',
-  );
+  return [
+    lines.weather,
+    lines.distances,
+    lines.minutes,
+    lines.leg,
+    lines.place,
+  ].filter(line => line !== '');
 };
 
 // The notification's one line body: the alert's lines joined, e.g. "1.2 km
@@ -206,7 +238,11 @@ export const showOfferAlert = async (
   const lines = isStack
     ? [i18next.t('translations:stack_offer_alert_body')]
     : isAddOn
-    ? [i18next.t('translations:add_on_offer_alert_body')]
+    ? // To answer once stopped comes first, then what the pay in the title includes.
+      [
+        i18next.t('translations:add_on_offer_alert_body'),
+        alertWeatherLine(offer),
+      ].filter(line => line !== '')
     : offerAlertLineList(offer);
   const summary = opensApp ? lines.join(' · ') : offerSummary(offer);
   const notification: Notification = {

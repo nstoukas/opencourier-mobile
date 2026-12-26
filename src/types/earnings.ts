@@ -105,6 +105,9 @@ export interface EarningsCompensationLine {
   waitMinutes: number | null;
   createdAt: string;
   addedLater: boolean;
+  // Spec 0112 (AC-16): the part of a cancellation's pay that is harsh weather supplement. Absent from an older
+  // server, and from an answer saved on the phone before this field existed.
+  weatherCents?: number;
 }
 
 // Spec 0045: why this job came to the rider, own raw figures only.
@@ -142,6 +145,8 @@ export interface EarningsDeliveryDetail {
     // Shown only when the two add up to the delivery pay; otherwise one "Delivery pay" line.
     baseFeeCents: number | null;
     distanceFeeCents: number | null;
+    // Spec 0112 (AC-16): null like the two above; absent as on the line above.
+    weatherFeeCents?: number | null;
     deliveryPayCents: number;
     tipsCents: number;
     compensations: EarningsCompensationLine[];

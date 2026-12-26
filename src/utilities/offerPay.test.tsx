@@ -34,6 +34,7 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
     });
 
     expect(offerPayOf(offer, undefined, [], t)).toEqual({
+      weather: '',
       pay: '€5.50',
       beside: 'About 9 min',
     });
@@ -71,6 +72,7 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
     });
 
     expect(offerPayOf(offer, first, stops, t)).toEqual({
+      weather: '',
       title: 'One more order on the way',
       pay: '+€3.25',
       beside: '+2.1 km, +7 min',

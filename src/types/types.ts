@@ -216,6 +216,9 @@ export type Order = {
   pay?: number | null;
   tips?: number;
   totalCompensation: number | null;
+  // Spec 0112 (AC-15): the part of totalCompensation that is harsh weather supplement, in cents. An older
+  // server and a step's answer leave it out.
+  weatherFee?: number;
   pickupTypes: string[];
   imageType?: any;
   imageName?: any;
@@ -640,6 +643,14 @@ export type HowItWorks = {
   timeWorked?: string[];
   // Spec 0042 (AC-14): how the Earnings figures are counted. Optional for the same reason.
   earningsFigures?: string[];
+  // Spec 0112 (AC-18): when the harsh weather supplement was on in the last 2 months, newest first; `to` is
+  // null while it is on. Optional: an older server, or an answer saved on the phone before, has none.
+  weatherPeriods?: {
+    from: string;
+    to: string | null;
+    weather: string;
+    percent: number;
+  }[];
   reviewAnswerDays: number;
 };
 

@@ -19,9 +19,22 @@ export type DispatchStopView = {
   messageCode?: string;
   messageParams?: Record<string, unknown>;
 };
+// Spec 0112 (AC-17): the harsh weather supplement on now, with its sentence by code, like a stop's.
+export type WeatherSupplementView = {
+  weather: string;
+  percent: number;
+  startsAt: string;
+  // Null: on until a representative switches it off.
+  endsAt: string | null;
+  message: string;
+  messageCode: string;
+  messageParams: Record<string, unknown>;
+};
 export type DispatchState = {
   current: DispatchStopView | null;
   next: DispatchStopView | null;
+  // Optional: a server before spec 0112 leaves it out.
+  weatherSupplement?: WeatherSupplementView | null;
 };
 
 const EVERY_MINUTE = 60_000;

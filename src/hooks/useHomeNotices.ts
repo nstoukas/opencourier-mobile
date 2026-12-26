@@ -7,6 +7,7 @@ import { ChatTextIcon } from 'phosphor-react-native/src/icons/ChatText';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
 import { CloudSlashIcon } from 'phosphor-react-native/src/icons/CloudSlash';
+import { CloudWarningIcon } from 'phosphor-react-native/src/icons/CloudWarning';
 import { GpsSlashIcon } from 'phosphor-react-native/src/icons/GpsSlash';
 import { PathIcon } from 'phosphor-react-native/src/icons/Path';
 import { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
@@ -14,7 +15,11 @@ import { SirenIcon } from 'phosphor-react-native/src/icons/Siren';
 import { UserMinusIcon } from 'phosphor-react-native/src/icons/UserMinus';
 import { WarningOctagonIcon } from 'phosphor-react-native/src/icons/WarningOctagon';
 import { XCircleIcon } from 'phosphor-react-native/src/icons/XCircle';
-import { useDispatchState } from '@app/hooks/useDispatchState';
+import {
+  useDispatchState,
+  WeatherSupplementView,
+} from '@app/hooks/useDispatchState';
+import { useWeatherSupplement } from '@app/hooks/useWeatherSupplement';
 import { useOutboxItems } from '@app/hooks/useJobStepOutbox';
 import { useConnectionTrouble } from '@app/hooks/useConnectionTrouble';
 import { useEndedOfferNotice } from '@app/hooks/useEndedOfferNotice';
@@ -90,6 +95,25 @@ const doneRow = (
   };
 };
 
+// Spec 0112 (AC-17): "Harsh weather: +20% on new orders, until 17:00", or nothing while it is off. No sound and
+// no notification.
+const weatherRows = (weather: WeatherSupplementView | null): HomeNotice[] => {
+  if (!weather) {
+    return [];
+  }
+  const id = `harsh-weather-${weather.startsAt}`;
+  return [
+    {
+      id,
+      kind: 'harsh-weather',
+      tone: 'blue',
+      icon: CloudWarningIcon,
+      title: dispatchStopSentence(weather),
+      onDismiss: () => dismissNotice(id),
+    },
+  ];
+};
+
 // The first refused step of each delivery: the later ones were refused with it (spec 0009, AC-6).
 const firstRefusedOf = (items: OutboxItem[]): OutboxItem[] =>
   items.filter(
@@ -119,6 +143,7 @@ export const useHomeNotices = ({
   const connection = useConnectionTrouble();
   const removals = useRemovalNotices();
   const { data: dispatch } = useDispatchState(inFront);
+  const weather = useWeatherSupplement(dispatch);
   const shift = useShiftNow(inFront);
   const dismissed = useDismissedNotices();
   const endedOffer = useEndedOfferNotice(orderKeys);
@@ -298,6 +323,8 @@ export const useHomeNotices = ({
       onDismiss: () => setEndedOffer(null),
     });
   }
+
+  notices.push(...weatherRows(weather));
 
   if (shift) {
     const id = `shift-${shift.key}`;

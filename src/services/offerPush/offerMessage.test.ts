@@ -42,6 +42,7 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
     expect(parsed?.kind).toBe('offer');
     if (parsed?.kind === 'offer') {
       expect(parsed.offer).toEqual({
+        payWeather: 0,
         deliveryId: 'del-msg-123',
         offeredAt: '2026-10-26T10:00:00.000Z',
         msLeftAtSend: 50000, // 10:01:00 - 10:00:10 = 50s = 50000ms
@@ -235,6 +236,7 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
 
     const restored = fromNotificationData(notificationData);
     expect(restored).toEqual({
+      payWeather: 0,
       deliveryId: 'del-roundtrip',
       offeredAt: '2026-10-26T10:00:00.000Z',
       deadlineAt,
@@ -694,6 +696,7 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
         'offerExpiresAt',
         'serverNow',
         'payTotal',
+        'payWeather',
         'currencyCode',
         'restaurantName',
         'dropoffArea',

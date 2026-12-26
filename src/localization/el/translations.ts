@@ -657,6 +657,8 @@ const translations: typeof en = {
     'Ανοίξτε την εφαρμογή για να δείτε και τις δύο παραγγελίες και τις στάσεις τους',
   // Spec 0048 (row 81): one more order offered while on a job (an add on).
   add_on_offer_title: 'Μία ακόμη παραγγελία στον δρόμο σας',
+  // Spec 0112 (AC-15): the part of an offer's pay that is harsh weather supplement.
+  offer_harsh_weather: 'Κακοκαιρία +{{amount}}',
   add_on_offer_adds: '+{{km}} km, +{{minutes}} λ.',
   add_on_offer_with_job:
     '{{total}} μαζί με την τρέχουσα παραγγελία · η καθεμία πληρώνεται ολόκληρη',
@@ -1224,6 +1226,10 @@ const translations: typeof en = {
     '{{hours}} εργασίας · {{share}} χωρίς αμοιβή · {{rate}}',
   how_time_worked: 'Πώς μετράται ο χρόνος εργασίας σας',
   // Spec 0042: the Earnings screen, the job detail and its timeline. English only until row 47.
+  // Spec 0112 (AC-18): when the harsh weather supplement was on.
+  how_weather_periods: 'Περίοδοι κακοκαιρίας',
+  how_weather_reach: 'Τελευταίοι 2 μήνες',
+  how_weather_on_now: '{{start}}, ισχύει τώρα',
   how_earnings_figures: 'Πώς υπολογίζονται τα στοιχεία των αποδοχών σας',
   loading: 'Φόρτωση',
   statements_none_line: 'Η πρώτη θα έρθει μετά τον πρώτο ολόκληρο μήνα σας.',
@@ -1289,6 +1295,9 @@ const translations: typeof en = {
   earnings_base_fee: 'Βασική αμοιβή',
   earnings_distance_fee: 'Αμοιβή απόστασης',
   earnings_delivery_pay: 'Αμοιβή διανομής',
+  // Spec 0112 (AC-16).
+  earnings_harsh_weather: 'Κακοκαιρία',
+  earnings_includes_weather: '{{what}} · περιλαμβάνει κακοκαιρία',
   earnings_reason_minutes: '{{reason}} ({{minutes}} λ.)',
   earnings_added_later: '{{what}}, προστέθηκε αργότερα ({{day}})',
   earnings_total: 'Σύνολο',

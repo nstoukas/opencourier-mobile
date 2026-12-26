@@ -635,6 +635,8 @@ export default {
   stack_offer_alert_body: 'Open the app to see both orders and their stops',
   // Spec 0048 (row 81): one more order offered while on a job (an add on).
   add_on_offer_title: 'One more order on the way',
+  // Spec 0112 (AC-15): the part of an offer's pay that is harsh weather supplement.
+  offer_harsh_weather: 'Harsh weather +{{amount}}',
   add_on_offer_adds: '+{{km}} km, +{{minutes}} min',
   add_on_offer_with_job: '{{total}} with your current job · each paid in full',
   add_on_offer_when_stopped: 'Answer only when you are stopped',
@@ -1172,6 +1174,10 @@ export default {
   time_worked_coop_line: '{{hours}} worked · {{share}} unpaid · {{rate}}',
   how_time_worked: 'How your time worked is counted',
   // Spec 0042: the Earnings screen, the job detail and its timeline. English only until row 47.
+  // Spec 0112 (AC-18): when the harsh weather supplement was on.
+  how_weather_periods: 'Harsh weather periods',
+  how_weather_reach: 'Last 2 months',
+  how_weather_on_now: '{{start}}, on now',
   how_earnings_figures: 'How your earnings figures are counted',
   loading: 'Loading',
   statements_none_line: 'The first comes after your first full month.',
@@ -1235,6 +1241,9 @@ export default {
   earnings_base_fee: 'Base fee',
   earnings_distance_fee: 'Distance fee',
   earnings_delivery_pay: 'Delivery pay',
+  // Spec 0112 (AC-16).
+  earnings_harsh_weather: 'Harsh weather',
+  earnings_includes_weather: '{{what}} · includes harsh weather',
   earnings_reason_minutes: '{{reason}} ({{minutes}} min)',
   earnings_added_later: '{{what}}, added later on {{day}}',
   earnings_total: 'Total',

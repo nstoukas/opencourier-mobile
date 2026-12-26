@@ -10,10 +10,18 @@ type Props = {
   beside?: string;
   // What a screen reader says for `beside`, when the short text is not enough.
   besideLabel?: string;
+  // Under the pay: "Harsh weather +€0.60", the part of it that is supplement.
+  weather?: string;
 };
 
 // Spec 0085: the pay, the largest text of an offer, fixed above the details.
-export const OfferPay = ({ title, pay, beside, besideLabel }: Props) => (
+export const OfferPay = ({
+  title,
+  pay,
+  beside,
+  besideLabel,
+  weather,
+}: Props) => (
   <View testID="offer-pay">
     {title ? <Text style={styles.title}>{title}</Text> : null}
     <View style={styles.row}>
@@ -33,6 +41,11 @@ export const OfferPay = ({ title, pay, beside, besideLabel }: Props) => (
         </Text>
       ) : null}
     </View>
+    {weather ? (
+      <Text style={styles.title} testID="offer-pay-weather">
+        {weather}
+      </Text>
+    ) : null}
   </View>
 );
 

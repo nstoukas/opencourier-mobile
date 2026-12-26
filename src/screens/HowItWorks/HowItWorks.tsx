@@ -31,11 +31,13 @@ import {
 } from '@app/hooks/useReviewRequests';
 import { markReviewsSeen, useReviewSeen } from '@app/services/reviewSeen';
 import { clearReviewNotice } from '@app/services/reviewNotice';
-import { ReviewRequest } from '@app/types/types';
+// `as` gives the type another name here, because this page's component is called HowItWorks too.
+import { HowItWorks as HowItWorksWords, ReviewRequest } from '@app/types/types';
 import { caseWords } from '@app/utilities/caseWords';
 import { formatCurrencyFromCents } from '@app/utilities/currency';
 import { formatShift, formatSpaced } from '@app/utilities/dates';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
+import { weatherPeriodLine } from '@app/utilities/weatherPeriods';
 
 type Props = MainScreenProp<MainScreens.HowItWorks>;
 
@@ -47,6 +49,27 @@ const TOPIC_LABEL = {
 
 const dayAndTime = (iso: string) =>
   `${moment(iso).format(formatSpaced)}, ${moment(iso).format(formatShift)}`;
+
+// Spec 0112 (AC-18): when the harsh weather supplement was on, newest first; nothing when it never was.
+const WeatherPeriods = ({
+  periods,
+}: {
+  periods: NonNullable<HowItWorksWords['weatherPeriods']>;
+}) => {
+  const { t } = useTranslation();
+  return periods.length > 0 ? (
+    <FoldedPart
+      title={t('translations:how_weather_periods')}
+      note={t('translations:how_weather_reach')}
+      testID="how_weather_periods">
+      {periods.map(period => (
+        <Text key={period.from} style={pageStyles.body}>
+          {weatherPeriodLine(period, t)}
+        </Text>
+      ))}
+    </FoldedPart>
+  ) : null;
+};
 
 // Spec 0038 (AC-11, AC-8, AC-13): how offers reach the rider and how pay is worked out, in plain
 // sentences the server builds from the settings in effect now; what a person decides; what the app
@@ -239,6 +262,7 @@ export const HowItWorks = ({ navigation }: Props) => {
             ) : null}
             {section('how_offers', words.offers)}
             {section('how_pay', words.pay)}
+            <WeatherPeriods periods={words.weatherPeriods ?? []} />
             {section('how_person_decides', words.personDecides)}
             {section('how_app_records', words.appRecords)}
             {/* Spec 0040 (AC-13): how time worked is counted, and that admins can see it. */}

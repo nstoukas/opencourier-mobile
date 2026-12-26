@@ -386,6 +386,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
 
     it('offerAlertLines: all figures known gives the card lines', () => {
       expect(offerAlertLines(baseOffer)).toEqual({
+        weather: '',
         distances: DISTANCES,
         minutes: MINUTES,
         leg: '',
@@ -402,6 +403,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
     it('routing down (all null): only the restaurant and the area', () => {
       const offer = { ...baseOffer, trip: noTrip };
       expect(offerAlertLines(offer)).toEqual({
+        weather: '',
         distances: '',
         minutes: '',
         leg: '',
@@ -416,6 +418,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
         trip: { toPickupMetres: 1834, toDropoffMetres: null, minutes: null },
       };
       expect(offerAlertLines(pickupOnly)).toEqual({
+        weather: '',
         distances: '1.8 km to the restaurant',
         minutes: '',
         leg: '',
@@ -430,6 +433,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
         trip: { toPickupMetres: null, toDropoffMetres: 1012, minutes: 6 },
       };
       expect(offerAlertLines(dropoffOnly)).toEqual({
+        weather: '',
         distances: '1.0 km to the customer',
         minutes: MINUTES,
         leg: '',
@@ -468,6 +472,7 @@ describe('offerAlert (spec 0003, AC-3, AC-6, AC-7, Decisions 58.13, 58.15)', () 
         legCount: 2,
       };
       expect(offerAlertLines(legOffer)).toEqual({
+        weather: '',
         distances: DISTANCES,
         minutes: MINUTES,
         leg: 'Leg 1 of 2',

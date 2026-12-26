@@ -18,6 +18,8 @@ export type OfferAlertData = {
   // for an offer with no deadline (Offer expiry off, or an admin's offer).
   msLeftAtSend: number | null;
   payTotal: number; // minor units (cents)
+  // Spec 0112 (AC-15): the part of payTotal that is harsh weather supplement; 0 or missing when none.
+  payWeather?: number;
   currencyCode: string;
   restaurantName: string;
   dropoffArea: string; // the area or the town, never a street (spec 0083, AC-9)
@@ -64,6 +66,7 @@ export const OFFER_PUSH_KEYS = [
   'offerExpiresAt',
   'serverNow',
   'payTotal',
+  'payWeather',
   'currencyCode',
   'restaurantName',
   'dropoffArea',
@@ -175,6 +178,7 @@ export const parseOfferMessage = (data: RawData): OfferMessage | null => {
       offeredAt: field('offeredAt'),
       msLeftAtSend,
       payTotal: Number.isFinite(pay) ? pay : 0,
+      payWeather: numberOf(field('payWeather')) ?? 0,
       currencyCode: field('currencyCode'),
       restaurantName: field('restaurantName'),
       dropoffArea: field('dropoffArea'),
@@ -207,6 +211,7 @@ export const toNotificationData = (
   offeredAt: offer.offeredAt,
   deadlineAt: deadlineAt === null ? '' : String(deadlineAt),
   payTotal: String(offer.payTotal),
+  payWeather: String(offer.payWeather ?? 0),
   currencyCode: offer.currencyCode,
   restaurantName: offer.restaurantName,
   dropoffArea: offer.dropoffArea,
@@ -241,6 +246,7 @@ export const fromNotificationData = (
         ? deadline
         : null,
     payTotal: Number.isFinite(pay) ? pay : 0,
+    payWeather: numberOf(text(data, 'payWeather')) ?? 0,
     currencyCode: text(data, 'currencyCode'),
     restaurantName: text(data, 'restaurantName'),
     dropoffArea: text(data, 'dropoffArea'),

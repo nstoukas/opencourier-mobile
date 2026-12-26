@@ -16,6 +16,8 @@ const NOTICE_ORDER = [
   'route',
   'job-done',
   'offer-ended',
+  // Spec 0112: news about pay, never urgent, so it stands below what the rider must act on.
+  'harsh-weather',
   'shift',
 ] as const;
 

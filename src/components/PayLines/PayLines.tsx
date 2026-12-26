@@ -32,6 +32,10 @@ const compensationLabel = (
   if (c.settledAmountCents !== undefined && c.settledAmountCents !== null) {
     words = t('translations:earnings_settled', { what: words });
   }
+  // Spec 0112 (AC-16): a cancellation's pay stays one line and says so. Not once it counts 0.
+  if ((c.weatherCents ?? 0) > 0 && c.amountCents > 0) {
+    words = t('translations:earnings_includes_weather', { what: words });
+  }
   return c.addedLater
     ? t('translations:earnings_added_later', {
         what: words,
@@ -60,6 +64,15 @@ export const PayLines = ({ detail }: { detail: EarningsDeliveryDetail }) => {
             label: withKm(t('translations:earnings_distance_fee')),
             cents: breakdown.distanceFeeCents,
           },
+          // Spec 0112 (AC-16).
+          ...((breakdown.weatherFeeCents ?? 0) > 0
+            ? [
+                {
+                  label: t('translations:earnings_harsh_weather'),
+                  cents: breakdown.weatherFeeCents ?? 0,
+                },
+              ]
+            : []),
         ]
       : [
           {
