@@ -185,7 +185,10 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
     });
 
     it('add-on offer: shows ONLY its own weatherFee, never the current job weatherFee', () => {
-      const currentJob = order('a', { totalCompensation: 600, weatherFee: 100 });
+      const currentJob = order('a', {
+        totalCompensation: 600,
+        weatherFee: 100,
+      });
       const addOnWithWeather = order('b', {
         addOn: true,
         totalCompensation: 360,
@@ -204,9 +207,9 @@ describe('offerPayOf and OfferPay (spec 0085, AC-4 to AC-6, AC-14)', () => {
         totalCompensation: 300,
         weatherFee: 0,
       });
-      expect(offerPayOf(addOnWithoutWeather, currentJob, stops, t).weather).toBe(
-        '',
-      );
+      expect(
+        offerPayOf(addOnWithoutWeather, currentJob, stops, t).weather,
+      ).toBe('');
     });
 
     it('shows no weather line for 0 or missing weatherFee (older server)', () => {

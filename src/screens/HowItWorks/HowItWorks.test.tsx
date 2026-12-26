@@ -44,9 +44,9 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actual,
     useFocusEffect: (cb: () => (() => void) | void) => {
-      const cleanup = cb();
-      if (typeof cleanup === 'function') {
-        focusEffectCleanup = cleanup;
+      const onBlur = cb();
+      if (typeof onBlur === 'function') {
+        focusEffectCleanup = onBlur;
       }
     },
   };
@@ -988,9 +988,7 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       expect(
         screen.getByText('Fri 25 Dec 22:00 to Sat 26 Dec 01:30 · wind · +15%'),
       ).toBeTruthy();
-      expect(
-        screen.getByText('Sun 20 Dec 12:00 to 14:00 · +25%'),
-      ).toBeTruthy();
+      expect(screen.getByText('Sun 20 Dec 12:00 to 14:00 · +25%')).toBeTruthy();
       expect(screen.queryByText(/other/i)).toBeNull();
     });
 
@@ -1022,7 +1020,9 @@ describe('HowItWorks screen (spec 0038, AC-7, AC-8, AC-9, AC-11, AC-13)', () => 
       expect(screen.getByText('Τελευταίοι 2 μήνες')).toBeTruthy();
 
       fireEvent.press(screen.getByTestId('how_weather_periods'));
-      expect(screen.getByText(/15:00, ισχύει τώρα · βροχή · \+20%/)).toBeTruthy();
+      expect(
+        screen.getByText(/15:00, ισχύει τώρα · βροχή · \+20%/),
+      ).toBeTruthy();
     });
 
     it('renders no Harsh weather periods part at all when the list is empty or missing (older server)', () => {

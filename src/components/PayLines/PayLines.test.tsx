@@ -93,14 +93,17 @@ describe('PayLines harsh weather supplement (spec 0112, AC-16, AC-21)', () => {
       'missing (older server)',
       { weatherFeeCents: undefined, deliveryPayCents: 500, totalCents: 500 },
     ],
-  ])('shows no Harsh weather line when weatherFeeCents is %s', (_label, over) => {
-    render(<PayLines detail={makeDetail(over)} />);
+  ])(
+    'shows no Harsh weather line when weatherFeeCents is %s',
+    (_label, over) => {
+      render(<PayLines detail={makeDetail(over)} />);
 
-    expect(screen.getByText('Base fee')).toBeTruthy();
-    expect(screen.getByText('Distance fee, 2.0 km')).toBeTruthy();
-    expect(screen.queryByText('Harsh weather')).toBeNull();
-    expect(screen.getByText('€5.00')).toBeTruthy();
-  });
+      expect(screen.getByText('Base fee')).toBeTruthy();
+      expect(screen.getByText('Distance fee, 2.0 km')).toBeTruthy();
+      expect(screen.queryByText('Harsh weather')).toBeNull();
+      expect(screen.getByText('€5.00')).toBeTruthy();
+    },
+  );
 
   it('falls back to a single Delivery pay line with the right total when fee parts are null', () => {
     render(
@@ -128,7 +131,9 @@ describe('PayLines harsh weather supplement (spec 0112, AC-16, AC-21)', () => {
           distanceFeeCents: null,
           weatherFeeCents: null,
           deliveryPayCents: 0,
-          compensations: [cancellation({ amountCents: 600, weatherCents: 100 })],
+          compensations: [
+            cancellation({ amountCents: 600, weatherCents: 100 }),
+          ],
           totalCents: 600,
         })}
       />,
@@ -154,7 +159,9 @@ describe('PayLines harsh weather supplement (spec 0112, AC-16, AC-21)', () => {
           distanceFeeCents: null,
           weatherFeeCents: null,
           deliveryPayCents: 0,
-          compensations: [cancellation({ amountCents: 600, weatherCents: 100 })],
+          compensations: [
+            cancellation({ amountCents: 600, weatherCents: 100 }),
+          ],
           totalCents: 600,
         })}
       />,

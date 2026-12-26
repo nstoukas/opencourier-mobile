@@ -795,9 +795,10 @@ describe('offerMessage (spec 0003, AC-4, AC-10)', () => {
 
     it('restores payWeather as 0 when stored notification data predates payWeather', () => {
       const stored = toNotificationData(offerOf(validData), 1700000000000);
-      const { payWeather: _omit, ...olderStored } = stored;
+      const olderStored: Record<string, unknown> = { ...stored };
+      delete olderStored.payWeather;
 
-      const restored = fromNotificationData(olderStored);
+      const restored = fromNotificationData(olderStored as typeof stored);
       expect(restored?.payWeather).toBe(0);
     });
   });

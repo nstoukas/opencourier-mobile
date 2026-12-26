@@ -1169,7 +1169,11 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
 
     it('renders word for word in English and Greek, with and without end time, as a blue dismissible notice with no sound or notification', async () => {
       (useDispatchState as jest.Mock).mockReturnValue({
-        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(ENDS_TODAY),
+        },
       });
 
       const { result, rerender } = renderHook(() => useHomeNotices(baseInput));
@@ -1201,7 +1205,11 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
         setAppLocale('el');
       });
       (useDispatchState as jest.Mock).mockReturnValue({
-        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(ENDS_TODAY),
+        },
       });
       rerender({});
       expect(weatherOf(result.current)?.title).toBe(
@@ -1239,7 +1247,11 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       // Two Athens days ahead (28 Dec 02:00 Athens = 28 Dec 00:00Z).
       const laterDay = '2026-12-28T00:00:00.000Z';
       (useDispatchState as jest.Mock).mockReturnValue({
-        data: { current: null, next: null, weatherSupplement: withEnd(laterDay) },
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(laterDay),
+        },
       });
       rerender({});
       expect(weatherOf(result.current)?.title).toBe(
@@ -1264,7 +1276,11 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       );
 
       (useDispatchState as jest.Mock).mockReturnValue({
-        data: { current: null, next: null, weatherSupplement: withEnd(laterDay) },
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(laterDay),
+        },
       });
       rerender({});
       expect(weatherOf(result.current)?.title).toBe(
@@ -1329,7 +1345,11 @@ describe('useHomeNotices (spec 0084 AC-13 to AC-20)', () => {
       // 10 seconds before 17:00 Athens (15:00:00Z).
       jest.setSystemTime(Date.parse('2026-12-26T14:59:50.000Z'));
       (useDispatchState as jest.Mock).mockReturnValue({
-        data: { current: null, next: null, weatherSupplement: withEnd(ENDS_TODAY) },
+        data: {
+          current: null,
+          next: null,
+          weatherSupplement: withEnd(ENDS_TODAY),
+        },
       });
 
       const { result } = renderHook(() => useHomeNotices(baseInput));

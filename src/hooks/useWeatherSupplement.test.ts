@@ -44,7 +44,9 @@ describe('useWeatherSupplement (spec 0112, AC-3, AC-17)', () => {
   it('returns null when dispatch is undefined, weatherSupplement is null, or an older server omits it', () => {
     jest.setSystemTime(Date.parse('2026-12-26T14:00:00.000Z'));
 
-    expect(renderHook(() => useWeatherSupplement(undefined)).result.current).toBeNull();
+    expect(
+      renderHook(() => useWeatherSupplement(undefined)).result.current,
+    ).toBeNull();
     expect(
       renderHook(() => useWeatherSupplement(dispatchWith(null))).result.current,
     ).toBeNull();
