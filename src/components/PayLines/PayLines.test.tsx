@@ -214,6 +214,15 @@ describe('PayLines harsh weather supplement (spec 0112, AC-16, AC-21)', () => {
       />,
     );
 
+    // The settled cancellation row and its €0.00 amount really render, without "includes harsh weather".
+    expect(
+      screen.getByText('Cancelled job · counted in the delivery'),
+    ).toBeTruthy();
+    expect(screen.getByText('€0.00')).toBeTruthy();
     expect(screen.queryByText(/includes harsh weather/i)).toBeNull();
+    // The delivered job's own Harsh weather line and total still match the API figures.
+    expect(screen.getByText('Harsh weather')).toBeTruthy();
+    expect(screen.getByText('€1.00')).toBeTruthy();
+    expect(screen.getByText('€6.00')).toBeTruthy();
   });
 });

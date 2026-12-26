@@ -147,6 +147,78 @@ describe('useWeatherSupplement (spec 0112, AC-3, AC-17)', () => {
     expect(result.current).toBeNull();
   });
 
+  it('clears the end timer and stays on past the old end when the admin removes endsAt (AC-4)', () => {
+    // 10 seconds before the original end time (15:00:00Z).
+    jest.setSystemTime(Date.parse('2026-12-26T14:59:50.000Z'));
+    const open = supplement({
+      endsAt: null,
+      message: 'Harsh weather: +20% on new orders',
+      messageCode: 'WEATHER_SUPPLEMENT_RIDER_OPEN',
+      messageParams: { weather: 'RAIN', percent: 20 },
+    });
+
+    const { result, rerender } = renderHook(
+      ({ state }: { state: DispatchState }) => useWeatherSupplement(state),
+      { initialProps: { state: dispatchWith(supplement()) } },
+    );
+
+    expect(result.current?.endsAt).toBe(ENDS_AT);
+    expect(jest.getTimerCount()).toBe(1);
+
+    // Admin removes the end time before it arrives -> old timer is cleared.
+    rerender({ state: dispatchWith(open) });
+    expect(result.current).toEqual(open);
+    expect(jest.getTimerCount()).toBe(0);
+
+    // Past the old end time and hours later: stays on.
+    act(() => {
+      jest.advanceTimersByTime(15_000);
+    });
+    expect(result.current).toEqual(open);
+
+    act(() => {
+      jest.advanceTimersByTime(6 * HOUR_MS);
+    });
+    expect(result.current).toEqual(open);
+  });
+
+  it('starts a timer and goes off at the new end when the admin sets endsAt on a period that had none (AC-4)', () => {
+    jest.setSystemTime(Date.parse('2026-12-26T14:59:50.000Z'));
+    const open = supplement({
+      endsAt: null,
+      message: 'Harsh weather: +20% on new orders',
+      messageCode: 'WEATHER_SUPPLEMENT_RIDER_OPEN',
+      messageParams: { weather: 'RAIN', percent: 20 },
+    });
+    const bounded = supplement({ endsAt: ENDS_AT });
+
+    const { result, rerender } = renderHook(
+      ({ state }: { state: DispatchState }) => useWeatherSupplement(state),
+      { initialProps: { state: dispatchWith(open) } },
+    );
+
+    expect(result.current).toEqual(open);
+
+    // 2 seconds later (14:59:52Z) the admin sets an end time at 15:00:00Z (8 s away).
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    rerender({ state: dispatchWith(bounded) });
+    expect(result.current).toEqual(bounded);
+
+    // 1 second before the newly set end time (14:59:59Z): still on.
+    act(() => {
+      jest.advanceTimersByTime(7000);
+    });
+    expect(result.current).toEqual(bounded);
+
+    // Exactly at the newly set end time (15:00:00Z): goes off without another server answer.
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(result.current).toBeNull();
+  });
+
   describe('server clock offset (clockOffsetMs, row 416 review)', () => {
     it('phone 2 hours fast: still shows the notice and drops it at the server end time', () => {
       // Server time is 14:59:50Z (10 s before ENDS_AT = 15:00:00Z); phone clock is 2 hours fast (16:59:50Z).

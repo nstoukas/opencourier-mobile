@@ -628,7 +628,7 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       jest.useRealTimers();
     });
 
-    it('computes clockOffsetMs from the Date header (+500 ms half-second adjustment) using the request midpoint', async () => {
+    it('computes clockOffsetMs from the Date header (+500 ms half-second adjustment) using the request midpoint, rounded to 5 s', async () => {
       // Request starts at 14:59:50.000Z and finishes 200 ms later -> midpoint 14:59:50.100Z.
       const sentAt = Date.parse('2026-12-26T14:59:50.000Z');
       jest.setSystemTime(sentAt);
@@ -660,8 +660,163 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
       await flushMicrotasks();
 
       expect(result.current.isSuccess).toBe(true);
-      // serverNow = Date.parse(14:59:50 GMT) + 500 = 14:59:50.500Z; midpoint = 14:59:50.100Z -> offset = +400 ms.
-      expect(result.current.data?.clockOffsetMs).toBe(400);
+      // serverNow = 14:59:50.500Z; midpoint = 14:59:50.100Z -> raw +400 ms -> rounds to 0 on the 5 s grid.
+      // Adding 0 treats JavaScript's -0 as 0 while keeping every other number unchanged.
+      expect((result.current.data?.clockOffsetMs ?? NaN) + 0).toBe(0);
+      unmount();
+
+      // Now check the +500 ms half-second adjustment and midpoint at a 5 s rounding boundary:
+      // sentAt 14:59:47.900Z + 200 ms RTT -> midpoint 14:59:48.000Z; serverNow 14:59:50.500Z -> raw +2500 ms -> rounds to 5000 ms.
+      const boundarySentAt = Date.parse('2026-12-26T14:59:47.900Z');
+      jest.setSystemTime(boundarySentAt);
+      (client.get as jest.Mock).mockImplementationOnce(async () => {
+        jest.setSystemTime(boundarySentAt + 200);
+        return {
+          data: {
+            error: null,
+            result: {
+              current: null,
+              next: null,
+              weatherSupplement: activeWeather,
+            },
+          },
+          headers: { date: SERVER_DATE_HEADER },
+        };
+      });
+
+      const boundary = renderHook(
+        () => {
+          const { data, isSuccess } = useDispatchState(false);
+          return { data, isSuccess };
+        },
+        { wrapper: makeWrapper() },
+      );
+
+      await flushMicrotasks();
+
+      expect(boundary.result.current.isSuccess).toBe(true);
+      expect(boundary.result.current.data?.clockOffsetMs).toBe(5000);
+      boundary.unmount();
+    });
+
+    it.each([
+      ['2 s slow', '2026-12-26T14:59:48.500Z', 0],
+      ['400 ms slow', '2026-12-26T14:59:50.100Z', 0],
+      ['exact', '2026-12-26T14:59:50.500Z', 0],
+      ['400 ms fast', '2026-12-26T14:59:50.900Z', 0],
+      ['2 s fast', '2026-12-26T14:59:52.500Z', 0],
+      ['3 s slow', '2026-12-26T14:59:47.500Z', 5000],
+      ['3 s fast', '2026-12-26T14:59:53.500Z', -5000],
+    ])(
+      'rounds clockOffsetMs to the nearest 5 s when phone is %s (right clock up to 2 s off reads 0)',
+      async (_label, phoneTimeIso, expectedOffsetMs) => {
+        jest.setSystemTime(Date.parse(phoneTimeIso));
+        (client.get as jest.Mock).mockResolvedValueOnce({
+          data: {
+            error: null,
+            result: {
+              current: null,
+              next: null,
+              weatherSupplement: activeWeather,
+            },
+          },
+          headers: { date: SERVER_DATE_HEADER },
+        });
+
+        const { result, unmount } = renderHook(
+          () => {
+            const { data, isSuccess } = useDispatchState(false);
+            return { data, isSuccess };
+          },
+          { wrapper: makeWrapper() },
+        );
+
+        await flushMicrotasks();
+
+        expect(result.current.isSuccess).toBe(true);
+        // Treat -0 (from Math.round(-x) * 5000 on a slightly fast clock) as 0.
+        expect((result.current.data?.clockOffsetMs ?? NaN) + 0).toBe(
+          expectedOffsetMs,
+        );
+        unmount();
+      },
+    );
+
+    it('returns the exact same data object across polls differing by a few hundred ms so nothing redraws', async () => {
+      const sameResult: DispatchState = {
+        current: null,
+        next: null,
+        weatherSupplement: activeWeather,
+      };
+      // Poll 1: phone 14:59:50.000Z, 100 ms RTT -> midpoint 14:59:50.050Z, server 14:59:50.500Z -> raw +450 ms -> 0.
+      const poll1SentAt = Date.parse('2026-12-26T14:59:50.000Z');
+      jest.setSystemTime(poll1SentAt);
+      (client.get as jest.Mock)
+        .mockImplementationOnce(async () => {
+          jest.setSystemTime(poll1SentAt + 100);
+          return {
+            data: { error: null, result: sameResult },
+            headers: { date: 'Sat, 26 Dec 2026 14:59:50 GMT' },
+          };
+        })
+        // Poll 2 (60 s later): slightly different RTT -> raw +100 ms -> still 0.
+        .mockImplementationOnce(async () => {
+          const sent = Date.now();
+          jest.setSystemTime(sent + 600);
+          return {
+            data: { error: null, result: sameResult },
+            headers: { date: 'Sat, 26 Dec 2026 15:00:50 GMT' },
+          };
+        })
+        // Poll 3 (another 60 s later): raw offset crosses below zero (-450 ms -> -0), still equal to 0 for React Query.
+        .mockImplementationOnce(async () => {
+          const sent = Date.now();
+          jest.setSystemTime(sent + 500);
+          return {
+            data: { error: null, result: sameResult },
+            headers: { date: 'Sat, 26 Dec 2026 15:01:50 GMT' },
+          };
+        });
+
+      let renders = 0;
+      const { result, unmount } = renderHook(
+        () => {
+          renders += 1;
+          // Read only `data` (the way Home / useHomeNotices do) so React Query only redraws when `data` changes.
+          const { data } = useDispatchState(true);
+          return { data };
+        },
+        { wrapper: makeWrapper() },
+      );
+
+      await flushMicrotasks();
+
+      expect(client.get).toHaveBeenCalledTimes(1);
+      const firstData = result.current.data;
+      expect(firstData).toBeDefined();
+      expect((firstData?.clockOffsetMs ?? NaN) + 0).toBe(0);
+      const rendersAfterFirstPoll = renders;
+
+      // Advance one 60 s poll interval -> raw offset shifts by ~350 ms, rounded offset stays 0.
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      await flushMicrotasks();
+
+      expect(client.get).toHaveBeenCalledTimes(2);
+      // Same object reference (React Query structural sharing) and no extra render.
+      expect(result.current.data).toBe(firstData);
+      expect(renders).toBe(rendersAfterFirstPoll);
+
+      // Advance another 60 s poll interval -> raw offset crosses below zero (-0), still same object and no redraw.
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      await flushMicrotasks();
+
+      expect(client.get).toHaveBeenCalledTimes(3);
+      expect(result.current.data).toBe(firstData);
+      expect(renders).toBe(rendersAfterFirstPoll);
       unmount();
     });
 
@@ -691,19 +846,20 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
 
       await flushMicrotasks();
 
-      expect(result.current.query.data?.clockOffsetMs).toBe(-2 * HOUR_MS + 500);
+      // Raw offset -2h + 500 ms rounds to -2h on the 5 s grid.
+      expect(result.current.query.data?.clockOffsetMs).toBe(-2 * HOUR_MS);
       // Even though phone clock is ~2 hours past ENDS_AT, the notice is shown.
       expect(result.current.weather).toEqual(activeWeather);
 
-      // 9 s later (server ~14:59:59.500Z): still shown.
+      // 9 s later (server ~14:59:59.000Z): still shown.
       act(() => {
         jest.advanceTimersByTime(9000);
       });
       expect(result.current.weather).toEqual(activeWeather);
 
-      // At the server's end time (500 ms more -> 15:00:00.000Z server): notice goes off.
+      // At the server's end time (1000 ms more -> 15:00:00.000Z server): notice goes off.
       act(() => {
-        jest.advanceTimersByTime(500);
+        jest.advanceTimersByTime(1000);
       });
       expect(result.current.weather).toBeNull();
       unmount();
@@ -735,18 +891,19 @@ describe('useDispatchState (spec 0014 AC-7, review fix af6d39c)', () => {
 
       await flushMicrotasks();
 
-      expect(result.current.query.data?.clockOffsetMs).toBe(2 * HOUR_MS + 500);
+      // Raw offset +2h + 500 ms rounds to +2h on the 5 s grid.
+      expect(result.current.query.data?.clockOffsetMs).toBe(2 * HOUR_MS);
       expect(result.current.weather).toEqual(activeWeather);
 
-      // 9 s later (server ~14:59:59.500Z): still shown.
+      // 9 s later (server ~14:59:59.000Z): still shown.
       act(() => {
         jest.advanceTimersByTime(9000);
       });
       expect(result.current.weather).toEqual(activeWeather);
 
-      // At the server's end time (500 ms more -> phone is only 12:59:59.500Z, 2 hours early): drops now.
+      // At the server's end time (1000 ms more -> phone is only 13:00:00.000Z, 2 hours early): drops now.
       act(() => {
-        jest.advanceTimersByTime(500);
+        jest.advanceTimersByTime(1000);
       });
       expect(result.current.weather).toBeNull();
       unmount();
