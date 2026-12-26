@@ -635,8 +635,8 @@ export default {
   stack_offer_alert_body: 'Open the app to see both orders and their stops',
   // Spec 0048 (row 81): one more order offered while on a job (an add on).
   add_on_offer_title: 'One more order on the way',
-  // Spec 0112 (AC-15): the part of an offer's pay that is harsh weather supplement.
-  offer_harsh_weather: 'Harsh weather +{{amount}}',
+  // Spec 0112 (AC-15): the part of an offer's pay that is harsh weather supplement. "Includes", so nobody adds it on top.
+  offer_harsh_weather: 'Includes harsh weather {{amount}}',
   add_on_offer_adds: '+{{km}} km, +{{minutes}} min',
   add_on_offer_with_job: '{{total}} with your current job · each paid in full',
   add_on_offer_when_stopped: 'Answer only when you are stopped',
@@ -701,6 +701,8 @@ export default {
   cancelled_by_coop: 'the co-op',
   cancelled_pay: 'You are paid {{amount}} for this job.',
   cancelled_pay_recording: 'Your pay for this job is being recorded.',
+  // Row 419: said after any of the pay sentences.
+  cancelled_pay_without_weather: '{{pay}} Without harsh weather.',
   cancelled_food_title: 'The food',
   cancelled_food_return: 'Bring it back to {{restaurant}}.',
   cancelled_food_none: 'Do not collect the food.',
@@ -1244,6 +1246,8 @@ export default {
   // Spec 0112 (AC-16).
   earnings_harsh_weather: 'Harsh weather',
   earnings_includes_weather: '{{what}} · includes harsh weather',
+  // Row 419: the offer had it, this pay does not.
+  earnings_without_weather: '{{what}} · without harsh weather',
   earnings_reason_minutes: '{{reason}} ({{minutes}} min)',
   earnings_added_later: '{{what}}, added later on {{day}}',
   earnings_total: 'Total',

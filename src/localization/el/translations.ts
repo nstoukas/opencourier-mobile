@@ -658,7 +658,7 @@ const translations: typeof en = {
   // Spec 0048 (row 81): one more order offered while on a job (an add on).
   add_on_offer_title: 'Μία ακόμη παραγγελία στον δρόμο σας',
   // Spec 0112 (AC-15): the part of an offer's pay that is harsh weather supplement.
-  offer_harsh_weather: 'Κακοκαιρία +{{amount}}',
+  offer_harsh_weather: 'Περιλαμβάνει κακοκαιρία {{amount}}',
   add_on_offer_adds: '+{{km}} km, +{{minutes}} λ.',
   add_on_offer_with_job:
     '{{total}} μαζί με την τρέχουσα παραγγελία · η καθεμία πληρώνεται ολόκληρη',
@@ -725,6 +725,8 @@ const translations: typeof en = {
   cancelled_by_coop: 'τον συνεταιρισμό',
   cancelled_pay: 'Πληρώνεστε {{amount}} για αυτή την παραγγελία.',
   cancelled_pay_recording: 'Η αμοιβή σας για αυτή την παραγγελία καταγράφεται.',
+  // Row 419.
+  cancelled_pay_without_weather: '{{pay}} Χωρίς κακοκαιρία.',
   cancelled_food_title: 'Το φαγητό',
   cancelled_food_return: 'Επιστρέψτε το στο κατάστημα {{restaurant}}.',
   cancelled_food_none: 'Μην πάτε να πάρετε το φαγητό.',
@@ -1298,6 +1300,8 @@ const translations: typeof en = {
   // Spec 0112 (AC-16).
   earnings_harsh_weather: 'Κακοκαιρία',
   earnings_includes_weather: '{{what}} · περιλαμβάνει κακοκαιρία',
+  // Row 419.
+  earnings_without_weather: '{{what}} · χωρίς κακοκαιρία',
   earnings_reason_minutes: '{{reason}} ({{minutes}} λ.)',
   earnings_added_later: '{{what}}, προστέθηκε αργότερα ({{day}})',
   earnings_total: 'Σύνολο',

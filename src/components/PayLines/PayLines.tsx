@@ -35,6 +35,9 @@ const compensationLabel = (
   // Spec 0112 (AC-16): a cancellation's pay stays one line and says so. Not once it counts 0.
   if ((c.weatherCents ?? 0) > 0 && c.amountCents > 0) {
     words = t('translations:earnings_includes_weather', { what: words });
+  } else if (c.withoutWeather) {
+    // Row 419: why it is less than the offer said.
+    words = t('translations:earnings_without_weather', { what: words });
   }
   return c.addedLater
     ? t('translations:earnings_added_later', {

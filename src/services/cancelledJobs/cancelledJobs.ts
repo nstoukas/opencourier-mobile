@@ -38,6 +38,8 @@ export type CancelledJob = {
   // being recorded). Both missing from an older server.
   leftSplit?: boolean;
   splitWaitPayAmount?: number | null;
+  // Row 419: the offer had harsh weather and payAmount left it out. Missing from an older server.
+  payWithoutWeather?: boolean;
 };
 
 export const fetchCancelledJobs = async (): Promise<CancelledJob[]> => {
@@ -86,7 +88,7 @@ export const cancelledPayText = (job: CancelledJob): string => {
   }
   // Each sentence names only what paid: the co-op's rules can give nothing for the trip, or for the wait.
   const trip = job.payAmount > 0;
-  return i18next.t(
+  const pay = i18next.t(
     !job.leftSplit || (!trip && wait === 0)
       ? 'translations:cancelled_pay'
       : !trip
@@ -96,6 +98,10 @@ export const cancelledPayText = (job: CancelledJob): string => {
       : 'translations:split_left_pay',
     { amount: formatCurrencyFromCents(job.payAmount + wait, job.currencyCode) },
   );
+  // Row 419: the offer said more, because it included harsh weather.
+  return job.payWithoutWeather
+    ? i18next.t('translations:cancelled_pay_without_weather', { pay })
+    : pay;
 };
 
 // "Job cancelled", or that the rider left it themselves (row 377).

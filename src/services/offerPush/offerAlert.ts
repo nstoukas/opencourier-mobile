@@ -116,7 +116,7 @@ type AlertLineSource = Pick<
   | 'currencyCode'
 >;
 
-// Spec 0112 (AC-15): "Harsh weather +€0.60", what the pay in the title includes; '' when nothing.
+// Spec 0112 (AC-15): "Includes harsh weather €0.60", what the pay in the title includes; '' when nothing.
 const alertWeatherLine = (
   offer: Pick<OfferAlertData, 'payWeather' | 'currencyCode'>,
 ): string =>

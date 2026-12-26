@@ -10,7 +10,7 @@ type Props = {
   beside?: string;
   // What a screen reader says for `beside`, when the short text is not enough.
   besideLabel?: string;
-  // Under the pay: "Harsh weather +€0.60", the part of it that is supplement.
+  // Under the pay: "Includes harsh weather €0.60", the part of it that is supplement.
   weather?: string;
 };
 
