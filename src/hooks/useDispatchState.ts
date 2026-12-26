@@ -48,14 +48,16 @@ const fetchDispatchState = async (): Promise<DispatchState> => {
   const sentAt = Date.now();
   const { data, headers } = await client.get('dispatch-state');
   const receivedAt = Date.now();
-  // The header drops the part of a second, so half a second is added back.
+  // The header drops the part of a second, so half a second is added back. Rounded to 5 s, so that a right clock
+  // reads 0 every minute and Home isn't drawn again for nothing.
   const serverNow = Date.parse(headers?.date ?? '') + 500;
   // Every response is wrapped by the backend as { error, result }.
   return Number.isNaN(serverNow)
     ? data.result
     : {
         ...data.result,
-        clockOffsetMs: serverNow - (sentAt + receivedAt) / 2,
+        clockOffsetMs:
+          Math.round((serverNow - (sentAt + receivedAt) / 2) / 5000) * 5000,
       };
 };
 
