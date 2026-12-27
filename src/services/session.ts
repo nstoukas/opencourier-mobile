@@ -67,6 +67,13 @@ type RefreshResponse = {
 let refreshing: Promise<string> | null = null;
 let ending: Promise<void> | null = null;
 
+// Spec 0117 (row 428 review): the rider chose to log out. From then on the server refuses this phone, and a request
+// still on its way must not read as "You were signed out". True until the next login saves its tokens.
+let leaving = false;
+export const markLoggingOut = (): void => {
+  leaving = true;
+};
+
 // Saves both tokens of a fresh session and puts the access token on every
 // request from now on.
 // Spec 0051 (row 108 review): a counter that goes up each time new tokens are saved, so the live
@@ -142,6 +149,7 @@ export const saveSession = async (
   refreshToken: string,
   http: UClient,
 ): Promise<void> => {
+  leaving = false;
   http.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
   await AsyncStorage.multiSet([
     ['token', accessToken],
@@ -189,6 +197,10 @@ export const refreshSession = (http: UClient): Promise<string> => {
       );
       const { accessToken, refreshToken: nextRefreshToken } =
         data.result.session;
+      // The rider logged out while this was on its way: its tokens must not log them in again.
+      if (leaving) {
+        throw new Error('Logged out while renewing the session');
+      }
       await saveSession(accessToken, nextRefreshToken, http);
       return accessToken;
     })().finally(() => {
@@ -286,6 +298,10 @@ export const endExpiredSession = (
   http: UClient,
   notice: SessionEndNotice | null = null,
 ): Promise<void> => {
+  // Their own log out clears the phone, and there is nothing to tell them.
+  if (leaving) {
+    return Promise.resolve();
+  }
   if (!ending) {
     ending = (async () => {
       await clearRiderDataOnPhone(http);
@@ -318,6 +334,7 @@ export const onResponseError =
       error.response?.status !== 401 ||
       !config ||
       config.sessionRetried ||
+      leaving ||
       isSessionPath(config.url) ||
       // Sent with no token: nobody was logged in, so there is nothing to renew.
       !config.headers?.Authorization

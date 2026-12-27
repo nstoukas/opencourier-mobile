@@ -11,6 +11,7 @@ import { cancelAllOfferAlerts } from '@app/services/offerPush/offerAlert';
 import { unregisterThisPhone } from '@app/services/offerPush/registration';
 import { clearSavedQueries } from '@app/services/queryPersistence';
 import { services } from '@app/services/service';
+import { markLoggingOut } from '@app/services/session';
 import { syncShiftReminders } from '@app/services/shifts/shiftReminder';
 import {
   isSharing,
@@ -48,6 +49,9 @@ export const useLogout = () => {
       console.log('Could not go Offline before logging out', error);
       serverAnswers = axios.isAxiosError(error) && !!error.response;
     }
+    // From here a refused request is this log out's own doing, so it says nothing (row 428 review). Not earlier: the
+    // two calls above may still need to renew the session.
+    markLoggingOut();
     // Spec 0117 (AC-11): last, end this phone's sign in, because nothing works without it. Skipped when the
     // server just gave no answer, so a phone with no signal waits no longer than before; its sign in then
     // stays in the rider's list until another phone signs it out or it expires.
@@ -57,8 +61,8 @@ export const useLogout = () => {
       );
     }
     await AsyncStorage.multiRemove(['token', 'refreshToken']);
-    // Nothing may keep ringing on a phone nobody is logged in on.
-    await cancelAllOfferAlerts();
+    // Nothing may keep ringing on a phone nobody is logged in on. A failure here must not stop the log out half way.
+    await cancelAllOfferAlerts().catch(() => undefined);
     // Nor remind anyone of this rider's shifts (spec 0027, row 78 review).
     await syncShiftReminders([], 0).catch(() => undefined);
     // An active SOS stops being shared (spec 0022, AC-12); a start the

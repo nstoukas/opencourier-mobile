@@ -76,5 +76,8 @@ export const useSignedInPhones = () => {
       ],
     });
 
-  return { query, others, busy, failed, askSignOutOthers };
+  // A sign out can work and its answer get lost. The list then shows only this phone, and the list is right.
+  const failedNow = others > 0 ? failed : undefined;
+
+  return { query, others, busy, failed: failedNow, askSignOutOthers };
 };
