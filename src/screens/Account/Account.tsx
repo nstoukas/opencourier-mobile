@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ClockCounterClockwise';
+import { DeviceMobileIcon } from 'phosphor-react-native/src/icons/DeviceMobile';
 import { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
 import { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
@@ -24,6 +25,11 @@ const ROWS = [
     icon: KeyIcon,
     title: 'change_password',
     screen: MainScreens.ChangePassword,
+  },
+  {
+    icon: DeviceMobileIcon,
+    title: 'signed_in_phones',
+    screen: MainScreens.SignedInPhones,
   },
   {
     icon: ClockCounterClockwiseIcon,

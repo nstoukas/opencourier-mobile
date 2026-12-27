@@ -44,8 +44,9 @@ import { SessionEndNotice, noticeForRefusal } from './account/sessionEndNotice';
 // refresh token too, the session is over: the app logs the rider out and says why.
 
 // The requests the session itself is made of. A 401 from these means a wrong
-// password or a refused refresh token, never an access token to renew.
-const SESSION_PATHS = ['auth/login', 'auth/refresh-tokens'];
+// password or a refused refresh token, never an access token to renew. Nor is there anything to renew
+// while logging out (spec 0117).
+const SESSION_PATHS = ['auth/login', 'auth/refresh-tokens', 'auth/logout'];
 
 // True for a request to one of those paths. The end of the path must match, so
 // a later `auth/login-history` would not count as `auth/login`.
@@ -92,6 +93,12 @@ const endedWords = (
       title: i18n.t('translations:session_deactivated_title'),
       // The server's words name how to reach the co-op.
       body: notice.message ?? i18n.t('translations:session_deactivated_body'),
+    };
+  }
+  if (notice?.kind === 'signedOut') {
+    return {
+      title: i18n.t('translations:session_signed_out_title'),
+      body: i18n.t('translations:session_signed_out_body'),
     };
   }
   const key = notice ? 'session_credentials' : 'session_ended';

@@ -30,6 +30,8 @@ export enum MainScreens {
   EmergencyContact = 'EmergencyContact',
   // Spec 0051 (row 108).
   ChangePassword = 'ChangePassword',
+  // Spec 0117.
+  SignedInPhones = 'SignedInPhones',
   AccountChanges = 'AccountChanges',
   // Row 84: Change password, Changes by the co-op and the licences, from More.
   Account = 'Account',
@@ -64,6 +66,7 @@ export type MainStackParamList = {
   RingCheck: undefined;
   EmergencyContact: undefined;
   ChangePassword: undefined;
+  SignedInPhones: undefined;
   AccountChanges: undefined;
   Account: undefined;
   NavigationScreen: undefined;

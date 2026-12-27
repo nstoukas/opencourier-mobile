@@ -11,6 +11,7 @@ import { PrivacyNoticeScreen } from '@app/screens/PrivacyNotice/PrivacyNotice';
 import { LanguageScreen } from '@app/screens/SettingsStack/Language/Language';
 import { EmergencyContact } from '@app/screens/SettingsStack/EmergencyContact/EmergencyContact';
 import { ChangePassword } from '@app/screens/SettingsStack/ChangePassword/ChangePassword';
+import { SignedInPhones } from '@app/screens/SettingsStack/SignedInPhones/SignedInPhones';
 import { AccountChanges } from '@app/screens/SettingsStack/AccountChanges/AccountChanges';
 import { NavigationScreen } from '@app/screens/SettingsStack/Navigation/Navigation';
 import { OfferSound } from '@app/screens/SettingsStack/OfferSound/OfferSound';
@@ -96,6 +97,11 @@ export const MainStack = () => {
       <MainStackNavigator.Screen
         name={MainScreens.ChangePassword}
         component={ChangePassword}
+        options={DEFAULT_OPTIONS}
+      />
+      <MainStackNavigator.Screen
+        name={MainScreens.SignedInPhones}
+        component={SignedInPhones}
         options={DEFAULT_OPTIONS}
       />
       <MainStackNavigator.Screen

@@ -1,7 +1,7 @@
 // Spec 0051 (AC-9): why a session ended, when the server said so. `endExpiredSession` puts it into words.
 
 export type SessionEndNotice = {
-  kind: 'deactivated' | 'credentials';
+  kind: 'deactivated' | 'credentials' | 'signedOut';
   message: string | null;
 };
 
@@ -18,7 +18,7 @@ export const errorCodeOf = (
   };
 };
 
-// AC-9: the notice for a refused request, or null when the code is not one of these two.
+// AC-9: the notice for a refused request, or null when the code is not one of these three.
 export const noticeForRefusal = (error: unknown): SessionEndNotice | null => {
   const { code, message } = errorCodeOf(error);
   if (code === 'ACCOUNT_DEACTIVATED') {
@@ -26,6 +26,10 @@ export const noticeForRefusal = (error: unknown): SessionEndNotice | null => {
   }
   if (code === 'CREDENTIALS_CHANGED') {
     return { kind: 'credentials', message: null };
+  }
+  // Spec 0117 (AC-9): signed out from another phone of the rider's.
+  if (code === 'SIGNED_OUT') {
+    return { kind: 'signedOut', message: null };
   }
   return null;
 };

@@ -1,8 +1,10 @@
+import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import useUser from '@app/hooks/useUser';
+import { endThisSignIn } from '@app/services/account/accountApi';
 import { showDialog } from '@app/services/dialog';
 import { waitingCount } from '@app/services/jobStepOutbox';
 import { cancelAllOfferAlerts } from '@app/services/offerPush/offerAlert';
@@ -33,6 +35,7 @@ export const useLogout = () => {
     // Then go Offline, while the session still works (spec 0002, AC-6): the
     // server then ends any offer this rider holds at once and gives it to the
     // next rider, instead of it waiting on a phone that has logged out.
+    let serverAnswers = true;
     try {
       // At most 3 s, not the client's usual 10 s.
       await services.userService.setUserStatus(UserStatus.Offline, {
@@ -43,6 +46,15 @@ export const useLogout = () => {
       // carry on; an offer left behind still ends at its deadline when expiry
       // is on, and the next login starts Offline.
       console.log('Could not go Offline before logging out', error);
+      serverAnswers = axios.isAxiosError(error) && !!error.response;
+    }
+    // Spec 0117 (AC-11): last, end this phone's sign in, because nothing works without it. Skipped when the
+    // server just gave no answer, so a phone with no signal waits no longer than before; its sign in then
+    // stays in the rider's list until another phone signs it out or it expires.
+    if (serverAnswers) {
+      await endThisSignIn(LOGOUT_OFFLINE_TIMEOUT_MS).catch(error =>
+        console.log('Could not end this sign in', String(error)),
+      );
     }
     await AsyncStorage.multiRemove(['token', 'refreshToken']);
     // Nothing may keep ringing on a phone nobody is logged in on.

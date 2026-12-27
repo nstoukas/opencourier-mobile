@@ -50,4 +50,6 @@ export const QueryKeys = {
   riderPrivacyNotice: 'riderPrivacyNotice',
   // Spec 0089 (AC-9): another person's name and phone, for Settings. Never saved to disk, and dropped at logout.
   emergencyContact: 'emergencyContact',
+  // Spec 0117: the phones signed in to the rider's account. Never saved to disk.
+  signedInPhones: 'signedInPhones',
 };

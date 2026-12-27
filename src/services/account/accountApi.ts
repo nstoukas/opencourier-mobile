@@ -34,6 +34,32 @@ export const saveEmergencyContact = async (
   return data.result as EmergencyContact;
 };
 
+// Spec 0117: one phone signed in to the rider's account. `phoneModel` is null when the phone did not say.
+export type SignedInPhone = {
+  id: string;
+  platform: 'ANDROID' | 'IOS' | null;
+  phoneModel: string | null;
+  signedInAt: string;
+  isThisPhone: boolean;
+};
+
+// `total` counts them all; `logins` holds at most 50, this phone first.
+export type SignedInPhones = { total: number; logins: SignedInPhone[] };
+
+export const fetchSignedInPhones = async (): Promise<SignedInPhones> => {
+  const { data } = await client.get('courier/logins');
+  return data.result as SignedInPhones;
+};
+
+export const signOutOtherPhones = async (): Promise<void> => {
+  await client.post('courier/logins/sign-out-others');
+};
+
+// Spec 0117 (AC-11): ends this phone's sign in on the server. `timeoutMs` replaces the client's usual 10 s wait.
+export const endThisSignIn = async (timeoutMs: number): Promise<void> => {
+  await client.post('auth/logout', undefined, { timeout: timeoutMs });
+};
+
 // AC-8: the server checks the current password, signs out the other phones and answers with fresh tokens
 // for this one, saved here like a login. `pushToken` keeps this phone's offer pushes.
 export const changePassword = async (params: {

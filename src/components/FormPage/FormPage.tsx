@@ -17,8 +17,8 @@ type Props = {
   message?: React.ReactNode;
   // True while the rider writes a note that is the last thing on the page: its end stays above the keyboard.
   writingAtEnd?: boolean;
-  // The one main button, always in reach at the bottom.
-  button: {
+  // The one main button, always in reach at the bottom. Left out: nothing to do on this page.
+  button?: {
     title: string;
     onPress: () => void;
     disabled?: boolean;
@@ -53,7 +53,7 @@ export const FormPage = ({
   // Large letters and the keyboard together leave no room for a fixed button: it goes to the end of the page.
   const buttonScrolls = keyboardShown && fontScale > 1.3;
 
-  const mainButton = (
+  const mainButton = button ? (
     <Button
       title={button.title}
       onPress={button.onPress}
@@ -62,7 +62,7 @@ export const FormPage = ({
       // The spinner has no words of its own.
       accessibilityLabel={button.title}
     />
-  );
+  ) : null;
 
   return (
     // Android 15 draws edge to edge, so padding is needed on Android too (row 114).
@@ -70,7 +70,11 @@ export const FormPage = ({
       <ScrollView
         ref={scroll}
         style={styles.fill}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          // With no footer, the page itself leaves room for the phone's own strip.
+          !button && { paddingBottom: bottom + space['4'] },
+        ]}
         // A tap on a button counts at once, and does not only close the keyboard.
         keyboardShouldPersistTaps="handled"
         // The keyboard came. Not when the note grows: the phone follows the caret itself, and a rider who
@@ -80,7 +84,7 @@ export const FormPage = ({
         {children}
         {buttonScrolls ? mainButton : null}
       </ScrollView>
-      {buttonScrolls ? null : (
+      {buttonScrolls || !button ? null : (
         <View
           style={[
             styles.footer,

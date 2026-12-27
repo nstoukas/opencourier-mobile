@@ -16,7 +16,7 @@ import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { EmptyPage } from '@app/components/EmptyPage/EmptyPage';
 import { usePageBottom } from '@app/hooks/usePageBottom';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
-import { coopClock, coopDate } from '@app/utilities/timeWorked';
+import { coopClock } from '@app/utilities/timeWorked';
 import { pageStyles } from '@app/styles/page';
 import { color, ColorName, radius, space, typeScale } from '@app/styles/theme';
 import { MainScreenProp, MainScreens } from '@app/navigation/main/types';
@@ -24,7 +24,7 @@ import {
   AccountChange,
   fetchAccountChanges,
 } from '@app/services/account/accountApi';
-import { withMonthLabel } from '@app/utilities/dateLabels';
+import { coopDayOf, withMonthLabel } from '@app/utilities/dateLabels';
 
 type Props = MainScreenProp<MainScreens.AccountChanges>;
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -97,13 +97,6 @@ const DOT: Record<string, ColorName> = {
   DEACTIVATED: 'destructive',
 };
 
-// "20/12", and "20/12/2025" for another year, on the co-op's clock.
-const dayOf = (ms: number): string => {
-  const [year, month, day] = coopDate(ms).split('-');
-  const thisYear = coopDate(Date.now()).startsWith(`${year}-`);
-  return thisYear ? `${day}/${month}` : `${day}/${month}/${year}`;
-};
-
 const ChangeLine = ({ change }: { change: AccountChange }) => {
   const { t } = useTranslation();
   const at = Date.parse(change.createdAt);
@@ -111,7 +104,7 @@ const ChangeLine = ({ change }: { change: AccountChange }) => {
   return (
     <View style={styles.line} testID={`account-change-${change.id}`}>
       <View style={styles.when}>
-        <Text style={pageStyles.small}>{dayOf(at)}</Text>
+        <Text style={pageStyles.small}>{coopDayOf(at)}</Text>
         <Text style={pageStyles.small}>{coopClock(at)}</Text>
       </View>
       <View

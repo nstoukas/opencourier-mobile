@@ -26,6 +26,13 @@ export const coopDayAndClock = (ms: number): string =>
     ms,
   )}`;
 
+/** The day of a moment as "20/12", and "20/12/2025" for another year, on the co-op's clock. */
+export const coopDayOf = (ms: number): string => {
+  const [year, month, day] = coopDate(ms).split('-');
+  const thisYear = coopDate(Date.now()).startsWith(`${year}-`);
+  return thisYear ? `${day}/${month}` : `${day}/${month}/${year}`;
+};
+
 /** A day, "2026-12-22", as "Τρίτη 22 Δεκ" or "Tuesday 22 Dec". */
 export const dayLabel = (date: string): string =>
   moment(date, 'YYYY-MM-DD').format('dddd D MMM');

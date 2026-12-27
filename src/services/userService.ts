@@ -1,3 +1,4 @@
+import { thisPhone } from '@app/utilities/thisPhone';
 import { clearDialogs } from '@app/services/dialog';
 import { User, UserResponse } from '@app/types/types';
 import { UClient } from './Client';
@@ -9,7 +10,7 @@ import {
 } from './types';
 import { saveSession } from './session';
 
-export type ResetPasswordParams = {
+type ResetPasswordParams = {
   email: string;
   code: string;
   password: string;
@@ -46,7 +47,10 @@ export interface UserService {
 
 const userService = (client: UClient): UserService => {
   const login = async (params: LoginParams): Promise<LoginResponse> => {
-    const { data } = await client.post<LoginResponse>('auth/login', params);
+    const { data } = await client.post<LoginResponse>('auth/login', {
+      ...params,
+      ...thisPhone(),
+    });
     const { accessToken, refreshToken } = data.result.session;
     // Both tokens: the refresh token renews the login when it expires (row 66).
     // A late answer to the last rider's question may have left a dialog open.
@@ -62,10 +66,10 @@ const userService = (client: UClient): UserService => {
   const resetPassword = async (
     params: ResetPasswordParams,
   ): Promise<LoginResponse> => {
-    const { data } = await client.post<LoginResponse>(
-      'auth/reset-password',
-      params,
-    );
+    const { data } = await client.post<LoginResponse>('auth/reset-password', {
+      ...params,
+      ...thisPhone(),
+    });
     // The answer is a login's: the session is saved the same way.
     const { accessToken, refreshToken } = data.result.session;
     // A late answer to the last rider's question may have left a dialog open.
