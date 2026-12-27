@@ -61,6 +61,7 @@ describe('LiveConnection: a connection the server refused with a code (spec 0051
       onChatMessage: jest.fn(),
       onChatReadByDispatch: jest.fn(),
       onRefusedWithCode: jest.fn(),
+      onClosedByServer: jest.fn(),
       onConnected: jest.fn(),
     };
     connection = new LiveConnection(() => socket as unknown as any, handlers);
