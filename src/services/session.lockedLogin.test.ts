@@ -34,9 +34,12 @@ import {
 import {
   clearSession,
   hasSession,
+  isLoginUnanswered,
   readSession,
   resetSessionStoreForTests,
+  subscribeLoginUnanswered,
 } from './sessionStore';
+import { QueryKeys } from '@app/utilities/queryKeys';
 
 // Only the renewal goes through `axios.post`; the tests decide what the server answers to it.
 jest.mock('axios', () => {
@@ -491,6 +494,31 @@ describe('session with a locked login (spec 0118)', () => {
       expect(isDeclineFailed(declined)).toBe(true);
       expect(await waitingCount('courier-1')).toBe(2);
       expectNoSecretLogged();
+    });
+
+    it('an unanswered login: the "no answer" mark goes off only once the saved rider is gone, so the map is never drawn meanwhile (review, finding 4)', async () => {
+      await startWithLockedLogin();
+      // The rider's details from the last 24 hours are in the app's cache, and this time it is really emptied.
+      (queryClient.resetQueries as jest.Mock).mockRestore();
+      queryClient.setQueryData([QueryKeys.user], { id: 'courier-1' });
+      unlock.mockRejectedValue(refusal('NO_ANSWER', 'KeyStoreException'));
+      await readSession();
+      expect(isLoginUnanswered()).toBe(true);
+      // The router draws the map when the mark is off and a rider is known. Noted at every change of the mark.
+      const mapWouldShow: boolean[] = [];
+      const stopListening = subscribeLoginUnanswered(() =>
+        mapWouldShow.push(
+          !isLoginUnanswered() &&
+            queryClient.getQueryData([QueryKeys.user]) !== undefined,
+        ),
+      );
+
+      await endExpiredSession(mockHttp, unreadable);
+      stopListening();
+
+      expect(isLoginUnanswered()).toBe(false);
+      expect(mapWouldShow).toEqual([false]);
+      expect(queryClient.getQueryData([QueryKeys.user])).toBeUndefined();
     });
 
     it('a new sign in after it works and is said again the next time (AC-9)', async () => {

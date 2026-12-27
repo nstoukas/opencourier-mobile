@@ -34,6 +34,7 @@ import { saveSession } from '@app/services/session';
 import {
   hasSession,
   isLoginUnanswered,
+  readSession,
   resetSessionStoreForTests,
 } from '@app/services/sessionStore';
 import { LoadingScreen } from './Loading';
@@ -349,19 +350,59 @@ describe('LoadingScreen with a saved login (spec 0118)', () => {
       expect(await hasSession()).toBe(false);
     });
 
-    it('drawn again while the login is still unanswered, shows "Try again" at once and does not ask the phone by itself', async () => {
-      const first = draw();
-      await waitFor(() => expect(screen.queryByText('Try again')).toBeTruthy());
-      first.unmount();
-      unlock.mockClear();
+    // Review, finding 3: Android can start the app with no screen for an alert's button. If the phone gives no
+    // answer then, the mark is set hours before the rider opens the app.
+    describe('the login went unanswered before the screen was drawn (a failed answer from the alert)', () => {
+      beforeEach(async () => {
+        await readSession();
+        expect(isLoginUnanswered()).toBe(true);
+        unlock.mockClear();
+      });
 
-      draw();
+      it('reads the login by itself first, and opens the app with no "Try again" when the phone answers now', async () => {
+        unlock.mockImplementation(async locked => unlockedTextOf(locked));
+        // Every word the screen shows, from its first draw on.
+        const shown: string[] = [];
+        const noteWhatShows = () =>
+          shown.push(
+            failureWords() ?? '',
+            ...screen.queryAllByText('Try again').map(() => 'Try again'),
+          );
 
-      expect(screen.getByText('Try again')).toBeTruthy();
-      expect(failureWords()).toBe(GENERAL_FAILURE);
-      await act(async () => {});
-      expect(unlock).not.toHaveBeenCalled();
-      await expectNothingRemoved();
+        draw();
+        noteWhatShows();
+        await waitFor(() => {
+          noteWhatShows();
+          expect(getUser).toHaveBeenCalled();
+        });
+        noteWhatShows();
+
+        expect(shown.filter(words => words !== '')).toEqual([]);
+        expect(spinner()).toBeTruthy();
+        expect(unlock).toHaveBeenCalledTimes(1);
+        expect(isLoginUnanswered()).toBe(false);
+        await expectNothingRemoved();
+        expect(showDialog).not.toHaveBeenCalled();
+      });
+
+      it('still no answer: "Try again" shows only after its own read, and that press is the second try, not the last word', async () => {
+        draw();
+        // Its own read is under way: it spins and offers nothing yet.
+        expect(screen.queryByText('Try again')).toBeNull();
+        expect(spinner()).toBeTruthy();
+
+        await waitFor(() => expect(failureWords()).toBe(GENERAL_FAILURE));
+        expect(unlock).toHaveBeenCalledTimes(2);
+        await expectNothingRemoved();
+        expect(toLogIn).not.toHaveBeenCalled();
+
+        // The rider gets the same two tries as after any other opening.
+        unlock.mockImplementation(async locked => unlockedTextOf(locked));
+        fireEvent.press(screen.getByText('Try again'));
+        await waitFor(() => expect(getUser).toHaveBeenCalled());
+        await expectNothingRemoved();
+        expect(showDialog).not.toHaveBeenCalled();
+      });
     });
   });
 

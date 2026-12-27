@@ -98,6 +98,7 @@ import { act, cleanup, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearSession,
+  forgetLoginUnanswered,
   isLoginUnanswered,
   readSession,
   resetSessionStoreForTests,
@@ -223,18 +224,30 @@ describe('Router while the saved login goes unanswered (spec 0118, AC-16)', () =
     expect(map()).toBeTruthy();
   });
 
-  it('a log out or a new sign in ends the wait', async () => {
+  it('removing the login does not bring the map back: a session that is ending never draws it (review, finding 4)', async () => {
     phoneGivesNoAnswer();
     await readSession();
     draw();
     expect(firstScreen()).toBeTruthy();
 
+    // The first step of the clean up. The saved rider is still there at this moment.
     await act(async () => {
       await clearSession();
     });
+
+    expect(firstScreen()).toBeTruthy();
+    expect(map()).toBeNull();
+  });
+
+  it('the wait ends when the end of the session says so, and at a new sign in', async () => {
+    phoneGivesNoAnswer();
+    await readSession();
+    draw();
+    expect(firstScreen()).toBeTruthy();
+
+    act(() => forgetLoginUnanswered());
     expect(map()).toBeTruthy();
 
-    await AsyncStorage.setItem('session', LOCKED_LOGIN);
     await somebodyReadsTheLogin();
     expect(firstScreen()).toBeTruthy();
     await act(async () => {

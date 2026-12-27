@@ -2,6 +2,8 @@ import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearSession,
+  forgetLoginUnanswered,
+  getLoginRecoveries,
   hasSession,
   isLoginUnanswered,
   readAccessToken,
@@ -935,16 +937,88 @@ describe('sessionStore (spec 0118)', () => {
       expect(isLoginUnanswered()).toBe(false);
     });
 
-    it('goes off at a log out and at a new sign in', async () => {
+    it('stays on while the login is removed, so the map is not drawn over a session that is ending (review, finding 4)', async () => {
       await readWithNoAnswer();
-      await clearSession();
-      expect(isLoginUnanswered()).toBe(false);
+      const listener = jest.fn();
+      const stopListening = subscribeLoginUnanswered(listener);
 
-      await AsyncStorage.setItem('session', lockedLogin(ACCESS, REFRESH));
+      await clearSession();
+
+      expect(isLoginUnanswered()).toBe(true);
+      expect(listener).not.toHaveBeenCalled();
+      stopListening();
+    });
+
+    it('goes off when the end of the session says so, and tells its listeners', async () => {
+      await readWithNoAnswer();
+      const listener = jest.fn();
+      const stopListening = subscribeLoginUnanswered(listener);
+
+      forgetLoginUnanswered();
+
+      expect(isLoginUnanswered()).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      stopListening();
+    });
+
+    it('goes off at a new sign in', async () => {
       await readWithNoAnswer();
       expect(isLoginUnanswered()).toBe(true);
+
       await writeSession(NEW_ACCESS, NEW_REFRESH);
+
       expect(isLoginUnanswered()).toBe(false);
+    });
+
+    describe('the count of logins read after all, which starts the app again (review, finding 1)', () => {
+      it('is 0 at the start and stays 0 for a login that reads at the first try', async () => {
+        expect(getLoginRecoveries()).toBe(0);
+
+        await readSession();
+
+        expect(getLoginRecoveries()).toBe(0);
+      });
+
+      it('goes up by one when an unanswered login is read after all, and is known when the listeners are told', async () => {
+        await readWithNoAnswer();
+        expect(getLoginRecoveries()).toBe(0);
+        const seen: number[] = [];
+        const stopListening = subscribeLoginUnanswered(() =>
+          seen.push(getLoginRecoveries()),
+        );
+
+        await readSession();
+        await readSession();
+
+        expect(getLoginRecoveries()).toBe(1);
+        expect(seen).toEqual([1]);
+        stopListening();
+      });
+
+      it('does not go up when the login turns out broken, or when the session is ended', async () => {
+        await readWithNoAnswer();
+        unlock.mockRejectedValue(refusal('BROKEN', 'AEADBadTagException'));
+        await readSession();
+        expect(getLoginRecoveries()).toBe(0);
+
+        unlock.mockImplementation(async locked => unlockedTextOf(locked));
+        await readWithNoAnswer();
+        forgetLoginUnanswered();
+        await clearSession();
+        expect(getLoginRecoveries()).toBe(0);
+      });
+
+      it('goes up again at each later recovery', async () => {
+        await readWithNoAnswer();
+        await readSession();
+        // A log out and a new saved login, in the same run of the app.
+        await clearSession();
+        await AsyncStorage.setItem('session', lockedLogin(ACCESS, REFRESH));
+        await readWithNoAnswer();
+        await readSession();
+
+        expect(getLoginRecoveries()).toBe(2);
+      });
     });
 
     it('a listener that stopped listening is not told', async () => {
