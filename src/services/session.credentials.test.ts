@@ -12,6 +12,7 @@ import {
   subscribeTokensSaved,
   whileChangingCredentials,
 } from './session';
+import { resetSessionStoreForTests } from './sessionStore';
 import { queryClient } from './queryClient';
 
 jest.mock('axios', () => {
@@ -88,6 +89,8 @@ describe('session: the rider changes their own password (spec 0051, row 108 revi
     await AsyncStorage.clear();
     await AsyncStorage.setItem('token', 'old-access');
     await AsyncStorage.setItem('refreshToken', 'old-refresh');
+    // The app reads these, not the login saved above: its copy in memory is emptied, as at a new start (spec 0118).
+    resetSessionStoreForTests();
     mockHttp = jest.fn().mockResolvedValue({ status: 200, data: 'retried' });
     mockHttp.defaults = {
       baseURL: 'http://localhost:3000/api/courier/v1/',

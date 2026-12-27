@@ -6,6 +6,7 @@ import axios, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as dialog from './dialog';
 import { endExpiredSession, onResponseError, saveSession } from './session';
+import { resetSessionStoreForTests } from './sessionStore';
 import { queryClient } from './queryClient';
 import i18n from '@app/localization/i18n';
 
@@ -20,6 +21,17 @@ jest.mock('./offerPush/offerAlert', () => ({
 // Spec 0051 (AC-9): when a renewal is refused with ACCOUNT_DEACTIVATED or CREDENTIALS_CHANGED, the app
 // ends the session and tells the rider the reason in the app's dialog (spec 0093, AC-13), instead of the
 // general words. Any other refused renewal keeps the general words.
+// Puts a readable login in the phone's storage by hand, as an app from before spec 0118 left it, and empties the
+// copy the app keeps in memory, as a new start of the app does. Without an access token the app sees no login
+// at all (spec 0118, "Half a login"), so both are always stored.
+const storedLogin = async (accessToken: string, refreshToken: string) => {
+  await AsyncStorage.multiSet([
+    ['token', accessToken],
+    ['refreshToken', refreshToken],
+  ]);
+  resetSessionStoreForTests();
+};
+
 describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () => {
   let mockHttp: any;
   let dialogSpy: jest.SpyInstance;
@@ -61,8 +73,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
   };
 
   const renewalRefusedWith = async (refusal: AxiosError) => {
-    await AsyncStorage.setItem('token', 'stale-token');
-    await AsyncStorage.setItem('refreshToken', 'stale-refresh');
+    await storedLogin('stale-token', 'stale-refresh');
     mockHttp.defaults.headers.common.Authorization = 'Bearer stale-token';
     (axios.post as jest.Mock).mockRejectedValueOnce(refusal);
     const request = refusedRequest();
@@ -82,6 +93,8 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
       defaults: { headers: { common: {} } },
     } as any);
     await AsyncStorage.clear();
+    // The copy of the login the app keeps in memory goes too, as at a new start of the app (spec 0118).
+    resetSessionStoreForTests();
     mockHttp = jest.fn() as any;
     mockHttp.defaults = {
       baseURL: 'http://localhost:3000/api/courier/v1/',
@@ -170,8 +183,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
       refusedRenewal(500, 'ACCOUNT_DEACTIVATED', DEACTIVATED_SENTENCE),
       new Error('Network Error') as AxiosError,
     ]) {
-      await AsyncStorage.setItem('token', 'kept-token');
-      await AsyncStorage.setItem('refreshToken', 'kept-refresh');
+      await storedLogin('kept-token', 'kept-refresh');
       (axios.post as jest.Mock).mockRejectedValueOnce(refusal);
       const request = refusedRequest();
 
@@ -197,8 +209,7 @@ describe('session: a renewal refused with a named reason (spec 0051, AC-9)', () 
 
   describe('endExpiredSession', () => {
     it('given a reason, says it and nothing else; the rider data on the phone is still cleared', async () => {
-      await AsyncStorage.setItem('token', 'stale-token');
-      await AsyncStorage.setItem('refreshToken', 'stale-refresh');
+      await storedLogin('stale-token', 'stale-refresh');
 
       await endExpiredSession(mockHttp, {
         kind: 'deactivated',

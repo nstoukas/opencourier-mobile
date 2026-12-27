@@ -70,7 +70,7 @@ export const useLogout = () => {
     // server has not had yet waits for this rider's next login.
     if (user?.id) {
       await stopSosForLogout(user.id).catch(error =>
-        console.log('Could not stop the SOS before logging out', error),
+        console.log('Could not stop the SOS before logging out', String(error)),
       );
     }
     services.logout();

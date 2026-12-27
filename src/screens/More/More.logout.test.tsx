@@ -160,9 +160,10 @@ afterEach(async () => {
 const FULL_ORDER = [
   'unregister',
   'status:OFFLINE',
-  // Spec 0117 (AC-11): this phone's sign in is ended on the server before its tokens are removed.
+  // Spec 0117 (AC-11): this phone's sign in is ended on the server before its login is removed, in both forms: the
+  // locked text and the two readable tokens (spec 0118, AC-12).
   'endSignIn:3000',
-  'remove:token,refreshToken',
+  'remove:session,token,refreshToken',
   'cancelAlerts',
   'reminders:[]:0',
   'stopSos:courier-1',
@@ -253,7 +254,7 @@ describe('the question and what follows it', () => {
 
     expect(mockOrder).toEqual([
       'unregister',
-      'remove:token,refreshToken',
+      'remove:session,token,refreshToken',
       'cancelAlerts',
       'logout',
       'resetQueries',

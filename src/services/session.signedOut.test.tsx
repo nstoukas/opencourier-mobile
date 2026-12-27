@@ -17,6 +17,7 @@ import {
 } from './jobStepOutbox';
 import { queryClient } from './queryClient';
 import { onResponseError, saveSession } from './session';
+import { resetSessionStoreForTests } from './sessionStore';
 
 // Only the renewal goes through `axios.post`; the tests decide what the server answers to it.
 jest.mock('axios', () => {
@@ -30,6 +31,17 @@ jest.mock('./offerPush/offerAlert', () => ({
 // Spec 0117 (AC-9): a phone that was signed out from another phone is refused with 401 and the code
 // SIGNED_OUT, at its next request and at the renewal that follows. It goes to Log in and says once
 // "You were signed out", "Log in again." Job steps waiting on the phone stay (spec 0009).
+// Puts a readable login in the phone's storage by hand, as an app from before spec 0118 left it, and empties the
+// copy the app keeps in memory, as a new start of the app does. Without an access token the app sees no login
+// at all (spec 0118, "Half a login"), so both are always stored.
+const storedLogin = async (accessToken: string, refreshToken: string) => {
+  await AsyncStorage.multiSet([
+    ['token', accessToken],
+    ['refreshToken', refreshToken],
+  ]);
+  resetSessionStoreForTests();
+};
+
 describe('session: this phone was signed out from another one (spec 0117, AC-9)', () => {
   let mockHttp: any;
   let showDialog: jest.SpyInstance;
@@ -103,8 +115,7 @@ describe('session: this phone was signed out from another one (spec 0117, AC-9)'
     await saveSession('a', 'r', {
       defaults: { headers: { common: {} } },
     } as any);
-    await AsyncStorage.setItem('token', 'ended-token');
-    await AsyncStorage.setItem('refreshToken', 'ended-refresh');
+    await storedLogin('ended-token', 'ended-refresh');
     mockHttp = jest.fn();
     mockHttp.defaults = {
       baseURL: 'http://localhost:3000/api/courier/v1/',
@@ -258,7 +269,7 @@ describe('session: this phone was signed out from another one (spec 0117, AC-9)'
         await expect(onResponseError(mockHttp)(first)).rejects.toBe(first);
       });
       // A second renewal, as from a request that still held the old tokens, is refused with the reason.
-      await AsyncStorage.setItem('refreshToken', 'ended-refresh');
+      await storedLogin('saved-access', 'ended-refresh');
       renewal.mockRejectedValueOnce(SIGNED_OUT_RENEWAL());
       const second = refusedRequest();
       await act(async () => {

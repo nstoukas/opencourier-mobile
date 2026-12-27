@@ -1,5 +1,9 @@
 import { io } from 'socket.io-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  resetSessionStoreForTests,
+  writeSession,
+} from '@app/services/sessionStore';
 import { UserStatus } from '@app/types/types';
 import {
   COURIER_NAMESPACE,
@@ -120,13 +124,16 @@ describe('liveConnection', () => {
       expect(auth2).toEqual({ authorization: 'Bearer saved-token-123' });
 
       // 3. Saved token changes -> NEXT call returns Bearer <new token>
-      await AsyncStorage.setItem('token', 'renewed-token-456');
+      // A renewal saves through the app's own store (spec 0118), which keeps the login in memory.
+      await writeSession('renewed-token-456', 'renewed-refresh-456');
       const auth3 = await new Promise(resolve => authFn(resolve));
       expect(auth3).toEqual({ authorization: 'Bearer renewed-token-456' });
 
-      // 4. Storage fails (getItem rejects) -> falls back to initial token
+      // 4. Storage fails at a new start of the app (nothing in memory yet; the login is read with one multiGet
+      // since spec 0118) -> falls back to initial token
+      resetSessionStoreForTests();
       jest
-        .spyOn(AsyncStorage, 'getItem')
+        .spyOn(AsyncStorage, 'multiGet')
         .mockRejectedValueOnce(new Error('Storage failure'));
       const auth4 = await new Promise(resolve => authFn(resolve));
       expect(auth4).toEqual({ authorization: 'Bearer initial-token' });

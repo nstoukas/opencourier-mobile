@@ -13,6 +13,7 @@ import {
   onResponseError,
   installSessionRefresh,
 } from './session';
+import { resetSessionStoreForTests } from './sessionStore';
 import {
   clearDeclineFailed,
   isDeclineFailed,
@@ -37,6 +38,17 @@ jest.mock('./offerPush/offerAlert', () => ({
   cancelAllOfferAlerts: jest.fn().mockResolvedValue(undefined),
 }));
 
+// Puts a readable login in the phone's storage by hand, as an app from before spec 0118 left it, and empties the
+// copy the app keeps in memory, as a new start of the app does. Without an access token the app sees no login
+// at all (spec 0118, "Half a login"), so both are always stored.
+const storedLogin = async (accessToken: string, refreshToken: string) => {
+  await AsyncStorage.multiSet([
+    ['token', accessToken],
+    ['refreshToken', refreshToken],
+  ]);
+  resetSessionStoreForTests();
+};
+
 describe('session service (Row 66, Clause 3)', () => {
   let mockHttp: any;
   let dialogSpy: jest.SpyInstance;
@@ -49,6 +61,8 @@ describe('session service (Row 66, Clause 3)', () => {
       defaults: { headers: { common: {} } },
     } as any);
     await AsyncStorage.clear();
+    // The copy of the login the app keeps in memory goes too, as at a new start of the app (spec 0118).
+    resetSessionStoreForTests();
     await clearDeclineFailed();
 
     mockHttp = jest.fn() as any;
@@ -98,7 +112,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('makes exactly one POST to <baseURL>/auth/refresh-tokens with x-refresh-token header and saves new session', async () => {
-      await AsyncStorage.setItem('refreshToken', 'old-refresh-token');
+      await storedLogin('saved-access', 'old-refresh-token');
 
       (axios.post as jest.Mock).mockResolvedValueOnce({
         data: {
@@ -135,7 +149,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('two requests failing together share ONE refresh call', async () => {
-      await AsyncStorage.setItem('refreshToken', 'shared-refresh-token');
+      await storedLogin('saved-access', 'shared-refresh-token');
 
       let resolveRefresh: (val: any) => void;
       const refreshPromise = new Promise(resolve => {
@@ -170,8 +184,7 @@ describe('session service (Row 66, Clause 3)', () => {
 
   describe('endExpiredSession', () => {
     it('removes token and refreshToken, clears Authorization, cancels alerts, resets queries, and shows the dialog', async () => {
-      await AsyncStorage.setItem('token', 'stale-token');
-      await AsyncStorage.setItem('refreshToken', 'stale-refresh');
+      await storedLogin('stale-token', 'stale-refresh');
       mockHttp.defaults.headers.common.Authorization = 'Bearer stale-token';
 
       await endExpiredSession(mockHttp);
@@ -272,7 +285,7 @@ describe('session service (Row 66, Clause 3)', () => {
     };
 
     it('retries original request once with new token when 401 occurs with Authorization', async () => {
-      await AsyncStorage.setItem('refreshToken', 'valid-refresh');
+      await storedLogin('saved-access', 'valid-refresh');
 
       (axios.post as jest.Mock).mockResolvedValueOnce({
         data: {
@@ -301,7 +314,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('does NOT refresh and rejects immediately when request url ends with auth/login or auth/refresh-tokens (even with query params) (spec 0013 AC-7)', async () => {
-      await AsyncStorage.setItem('refreshToken', 'existing-refresh-token');
+      await storedLogin('saved-access', 'existing-refresh-token');
       (axios.post as jest.Mock).mockResolvedValue({
         data: {
           result: {
@@ -328,7 +341,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('does not treat auth/register as a session path; attempts renewal on 401 (spec 0013 AC-7)', async () => {
-      await AsyncStorage.setItem('refreshToken', 'valid-refresh-token');
+      await storedLogin('saved-access', 'valid-refresh-token');
       (axios.post as jest.Mock).mockResolvedValueOnce({
         data: {
           result: {
@@ -351,7 +364,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('refreshes and retries when url contains auth/login as prefix but ends with something else (e.g. auth/login-history)', async () => {
-      await AsyncStorage.setItem('refreshToken', 'valid-refresh-token');
+      await storedLogin('saved-access', 'valid-refresh-token');
       (axios.post as jest.Mock).mockResolvedValueOnce({
         data: {
           result: {
@@ -377,7 +390,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('does NOT refresh and rejects immediately when request had no Authorization header', async () => {
-      await AsyncStorage.setItem('refreshToken', 'existing-refresh');
+      await storedLogin('saved-access', 'existing-refresh');
       const err = makeError(401, 'courier/profile', false);
       const errorHandler = onResponseError(mockHttp);
 
@@ -410,8 +423,7 @@ describe('session service (Row 66, Clause 3)', () => {
         // The rider logs in again, so the next end is told again.
         await saveSession('a', 'r', mockHttp);
         jest.clearAllMocks();
-        await AsyncStorage.setItem('refreshToken', `bad-refresh-${status}`);
-        await AsyncStorage.setItem('token', `stale-token-${status}`);
+        await storedLogin(`stale-token-${status}`, `bad-refresh-${status}`);
 
         const refreshErr = new Error(`Refresh ${status}`) as AxiosError;
         refreshErr.response = { status } as any;
@@ -435,8 +447,7 @@ describe('session service (Row 66, Clause 3)', () => {
 
       for (const status of [500, 408, 429]) {
         jest.clearAllMocks();
-        await AsyncStorage.setItem('refreshToken', `valid-refresh-${status}`);
-        await AsyncStorage.setItem('token', `valid-token-${status}`);
+        await storedLogin(`valid-token-${status}`, `valid-refresh-${status}`);
 
         const refreshErr = new Error(`Refresh ${status}`) as AxiosError;
         refreshErr.response = { status } as any;
@@ -458,8 +469,7 @@ describe('session service (Row 66, Clause 3)', () => {
 
       // No response (e.g. network error / timeout without response object)
       jest.clearAllMocks();
-      await AsyncStorage.setItem('refreshToken', 'valid-refresh-no-response');
-      await AsyncStorage.setItem('token', 'valid-token-no-response');
+      await storedLogin('valid-token-no-response', 'valid-refresh-no-response');
 
       const networkError = new Error('Network Error');
       (axios.post as jest.Mock).mockRejectedValueOnce(networkError);
@@ -479,7 +489,7 @@ describe('session service (Row 66, Clause 3)', () => {
     });
 
     it('retries once only through real axios when custom adapter answers 401 every time', async () => {
-      await AsyncStorage.setItem('refreshToken', 'valid-refresh-token');
+      await storedLogin('saved-access', 'valid-refresh-token');
 
       (axios.post as jest.Mock).mockResolvedValue({
         data: {

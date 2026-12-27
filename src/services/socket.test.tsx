@@ -111,6 +111,7 @@ jest.mock('@app/services/service', () => ({
 }));
 
 import SocketProvider, { useConnectionStatus } from './socket';
+import { clearSession, writeSession } from './sessionStore';
 
 // Consumer component to test useConnectionStatus() context hook
 const StatusConsumer = () => {
@@ -765,7 +766,10 @@ describe('SocketProvider and useConnectionStatus', () => {
       expect(firstSocket.listenerCount(OFFER_EVENT)).toBe(1);
 
       // Courier 1 logs out and Courier 2 logs in with a new token
-      await AsyncStorage.setItem('token', 'token-courier-2');
+      // Through the app's own store (spec 0118): it keeps the login in memory, so a change made in storage behind
+      // its back is not seen.
+      await clearSession();
+      await writeSession('token-courier-2', 'refresh-courier-2');
       mockUser = { id: 'courier-2', status: UserStatus.Online };
 
       await act(async () => {
@@ -846,23 +850,30 @@ describe('SocketProvider and useConnectionStatus', () => {
 
     it('the cancelled flag stops a late AsyncStorage read from reopening after logout', async () => {
       // Setup a deferred AsyncStorage read
+      // The login is read with one multiGet of its three keys since spec 0118 (sessionStore.ts).
+      type StoredPairs = [string, string | null][];
       let resolveToken: (value: string | null) => void = () => {};
-      const tokenPromise = new Promise<string | null>(resolve => {
-        resolveToken = resolve;
+      const loginPromise = new Promise<StoredPairs>(resolve => {
+        resolveToken = token =>
+          resolve([
+            ['session', null],
+            ['token', token],
+            ['refreshToken', null],
+          ]);
       });
 
-      const origGetItem = (
-        AsyncStorage.getItem as jest.Mock
+      const origMultiGet = (
+        AsyncStorage.multiGet as jest.Mock
       ).getMockImplementation();
 
-      (AsyncStorage.getItem as jest.Mock).mockImplementation(
-        (key: string, callback?: any) => {
-          if (key === 'token') {
-            return tokenPromise;
+      (AsyncStorage.multiGet as jest.Mock).mockImplementation(
+        (keys: string[], callback?: any) => {
+          if (keys.includes('token')) {
+            return loginPromise;
           }
-          return origGetItem
-            ? origGetItem(key, callback)
-            : Promise.resolve(null);
+          return origMultiGet
+            ? origMultiGet(keys, callback)
+            : Promise.resolve([]);
         },
       );
 
@@ -893,7 +904,7 @@ describe('SocketProvider and useConnectionStatus', () => {
       act(() => {
         tree.unmount();
       });
-      (AsyncStorage.getItem as jest.Mock).mockImplementation(origGetItem);
+      (AsyncStorage.multiGet as jest.Mock).mockImplementation(origMultiGet);
     });
 
     it('closes connection when SocketProvider unmounts', async () => {
