@@ -1,6 +1,6 @@
 import { StatusBar, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { DialogHost } from '@app/components/DialogHost/DialogHost';
 import { Router } from '@app/navigation/router';
 import { NavigationContainer } from '@react-navigation/native';
@@ -13,6 +13,10 @@ import { navigationRef } from '@app/navigation/navigationRef';
 import { installSessionRefresh } from '@app/services/session';
 import { client } from '@app/services/Client';
 import { runUpgradeGate } from '@app/services/upgradeGate';
+import {
+  getLoginRecoveries,
+  subscribeLoginUnanswered,
+} from '@app/services/sessionStore';
 // The saved language, read once at start (spec 0054, AC-1).
 import { languageReady } from '@app/localization/i18n';
 // Sets the locale every date, time and amount uses (row 66), switched with the language (spec 0054).
@@ -33,6 +37,10 @@ const App = () => {
   // a login saved against another server has finished. Spec 0054 (AC-1): nor
   // until the saved language is read, so the first screen is already in it.
   const [upgradeChecked, setUpgradeChecked] = useState(false);
+  const loginRecoveries = useSyncExternalStore(
+    subscribeLoginUnanswered,
+    getLoginRecoveries,
+  );
 
   useEffect(() => {
     // `Promise.all` waits for both; `allSettled` would too, but neither ever rejects here.
@@ -70,7 +78,10 @@ const App = () => {
             (the offer alert's foreground rule, row 58). */}
           <NavigationContainer ref={navigationRef}>
             {/* Wraps the screens so the home screen can read the connection status. */}
-            <SocketProvider>
+            {/* A new key makes React throw these away and start them again. The live connection, the phone's place on the
+                push list and the rest start once, when the app opens. When the phone gave no answer for the login then and
+                does after "Try again", they must start as after any other opening (spec 0118, AC-16). */}
+            <SocketProvider key={loginRecoveries}>
               <Router />
             </SocketProvider>
           </NavigationContainer>

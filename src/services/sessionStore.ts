@@ -20,7 +20,7 @@ const UNLOCK_RETRY_AFTER_MS = 200;
 type Tokens = { accessToken: string; refreshToken: string | null };
 
 // One of three answers, told apart by `state`: TypeScript then knows the tokens exist only when it is 'signedIn'.
-export type SavedSession =
+type SavedSession =
   | ({ state: 'signedIn' } & Tokens)
   | { state: 'none' }
   // `broken`: it can never be unlocked. Otherwise the phone only gave no answer, and may give one later.
@@ -41,6 +41,8 @@ let lockingFailed = false;
 // The phone gave no answer the last time the login was read. The app then shows its first screen, where "Try again" is,
 // even when the rider's saved details would open the map: it would look signed in and get no offers (AC-16).
 let unanswered = false;
+// How often the login was read after all, once it had gone unanswered. App.tsx starts its screens again each time.
+let recoveries = 0;
 const unansweredListeners = new Set<() => void>();
 const setUnanswered = (now: boolean) => {
   if (unanswered !== now) {
@@ -49,6 +51,9 @@ const setUnanswered = (now: boolean) => {
   }
 };
 export const isLoginUnanswered = (): boolean => unanswered;
+export const getLoginRecoveries = (): number => recoveries;
+// For the end of a session, once the rider's saved details are gone too: before that, the map would show for a moment.
+export const forgetLoginUnanswered = () => setUnanswered(false);
 export const subscribeLoginUnanswered = (
   listener: () => void,
 ): (() => void) => {
@@ -221,6 +226,9 @@ export const readSession = async (): Promise<SavedSession> => {
     const { locked, accessToken, refreshToken } = await stored();
     if (locked) {
       const session = await unlockSession(locked);
+      if (unanswered && session.state === 'signedIn') {
+        recoveries += 1;
+      }
       setUnanswered(session.state === 'unreadable' && !session.broken);
       return session;
     }
@@ -274,7 +282,6 @@ export const clearSession = (): Promise<void> => {
   return inTurn(async () => {
     inMemory = null;
     await AsyncStorage.multiRemove([LOCKED_KEY, ACCESS_KEY, REFRESH_KEY]);
-    setUnanswered(false);
   });
 };
 
@@ -283,6 +290,7 @@ export const resetSessionStoreForTests = () => {
   inMemory = null;
   lockingFailed = false;
   unanswered = false;
+  recoveries = 0;
   sharedRead = null;
   lastInQueue = Promise.resolve();
 };

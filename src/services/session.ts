@@ -22,6 +22,7 @@ import { clearReviewNotice } from './reviewNotice';
 import { clearComplaintNotice } from './complaintNotice';
 import {
   clearSession,
+  forgetLoginUnanswered,
   readAccessToken,
   readSession,
   writeSession,
@@ -333,6 +334,7 @@ export const endExpiredSession = (
       }).catch(error =>
         console.log('Could not clear all the rider data', String(error)),
       );
+      forgetLoginUnanswered();
       // Opening the app with an expired session leaves it on the splash screen,
       // which only looks for a token when it first appears: move on from it.
       if (

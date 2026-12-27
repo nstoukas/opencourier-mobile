@@ -38,7 +38,8 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
     worker.execute {
       try {
         promise.resolve(lockText(text))
-      } catch (error: Exception) {
+      } catch (error: Throwable) {
+        // Throwable, not Exception: anything that got away here would close the app, at every start.
         promise.reject(LOCK_FAILED, nameOf(error))
       }
     }
@@ -50,7 +51,8 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
     worker.execute {
       try {
         promise.resolve(unlockText(locked))
-      } catch (error: Exception) {
+      } catch (error: Throwable) {
+        // Throwable, not Exception: anything that got away here would close the app, at every start.
         promise.reject(if (isBroken(error)) BROKEN else NO_ANSWER, nameOf(error))
       }
     }
@@ -131,9 +133,15 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
           .any {
             it is BrokenLoginException ||
                 it is KeyPermanentlyInvalidatedException ||
-                it is UnrecoverableKeyException ||
+                isInvalidated(it) ||
                 it is AEADBadTagException
           }
+
+  // Android throws this one both when the key was invalidated and when the Keystore had a passing error. Only the passing
+  // error names a cause (AndroidKeyStoreSpi and AndroidKeyStoreProvider in Android's own source). It must not sign the
+  // rider out, nor cost a good key.
+  private fun isInvalidated(error: Throwable): Boolean =
+      error is UnrecoverableKeyException && error.cause == null
 
   private fun nameOf(error: Throwable): String = error.javaClass.simpleName
 

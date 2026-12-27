@@ -13,7 +13,7 @@ import { authFailure, authFailureOf } from '@app/utilities/authErrors';
 import useUser from '@app/hooks/useUser';
 import { client } from '@app/services/Client';
 import { endExpiredSession } from '@app/services/session';
-import { isLoginUnanswered, readSession } from '@app/services/sessionStore';
+import { readSession } from '@app/services/sessionStore';
 
 type Props = RootScreenProp<RootScreen.Loading>;
 
@@ -22,16 +22,13 @@ type Props = RootScreenProp<RootScreen.Loading>;
 export const LoadingScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
   const [signedIn, setSignedIn] = useState(false);
-  // The phone gave no answer when asked for the saved login (spec 0118, AC-16). Known already when the router comes back
-  // here for it. React calls the function once, for the first value.
-  const [noAnswer, setNoAnswer] = useState(isLoginUnanswered);
+  // The phone gave no answer when asked for the saved login (spec 0118, AC-16).
+  const [noAnswer, setNoAnswer] = useState(false);
 
   const { userError, refetchUser } = useUser(signedIn);
 
   useEffect(() => {
-    if (!noAnswer) {
-      checkForLogin(false);
-    }
+    checkForLogin(false);
   }, []);
 
   const checkForLogin = async (triedAgain: boolean) => {
