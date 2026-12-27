@@ -153,6 +153,8 @@ export type LiveConnectionHandlers = {
   onChatReadByDispatch?: () => void;
   // Spec 0051: the server refused the connection and named why (its error's data.code), with its sentence.
   onRefusedWithCode?: (code: string, message: string | undefined) => void;
+  // Spec 0117 (AC-9): the server closed the connection on purpose, as when this phone is signed out from another one.
+  onClosedByServer?: () => void;
   // Runs on every (re)connect, so anything sent while the phone was away is
   // fetched again.
   onConnected: () => void;
@@ -194,7 +196,14 @@ export class LiveConnection {
       this.setStatus('connected');
       this.handlers.onConnected();
     });
-    socket.on('disconnect', () => this.setStatus('disconnected'));
+    // socket.io names why the connection ended. Only this reason means the server closed it; a lost signal has another
+    // one, and socket.io reconnects after it by itself.
+    socket.on('disconnect', (reason?: string) => {
+      this.setStatus('disconnected');
+      if (reason === 'io server disconnect') {
+        this.handlers.onClosedByServer?.();
+      }
+    });
     // `socket.active` is false when socket.io has given up retrying (a refused
     // login); true while it is still retrying a dropped connection.
     socket.on(

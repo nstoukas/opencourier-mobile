@@ -107,6 +107,9 @@ const SocketProvider = ({ children }: Props) => {
           endExpiredSession(client, notice).catch(() => undefined);
         }
       },
+      // Spec 0117 (AC-9): read the rider once. If this phone was signed out, that request is refused and the app goes to
+      // Log in with the notice, instead of waiting for whatever it asks next.
+      onClosedByServer: () => refetch([QueryKeys.user]),
       onOffer: () => refetch([QueryKeys.newOrders]),
       // The server ended an offer (spec 0002): take it off the screen at
       // once, then fetch the list again so the server has the last word.
