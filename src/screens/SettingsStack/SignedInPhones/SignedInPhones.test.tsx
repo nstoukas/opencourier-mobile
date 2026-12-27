@@ -583,6 +583,93 @@ describe('SignedInPhones (spec 0117)', () => {
       await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
     });
 
+    // Review of 27 December: a sign out can work on the server and its answer get lost. The list read
+    // again is the server's own, so it decides what the screen says.
+    describe('with no answer, when the list read again decides', () => {
+      const noSignal = () => new Error('Network Error');
+      const timedOut = () =>
+        Object.assign(new Error('timeout of 10000ms exceeded'), {
+          code: 'ECONNABORTED',
+        });
+
+      it.each([
+        ['no signal', noSignal],
+        ['a timeout', timedOut],
+      ])(
+        'it worked on the server (%s): the list read again has only this phone, and no "not signed out" message is left',
+        async (_name, failure) => {
+          mockSignOut.mockRejectedValue(failure());
+          mockFetch.mockResolvedValue(answer([THIS]));
+
+          await signOutFrom([THIS, OLD]);
+
+          await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+          await waitFor(() => expect(button()).toBeNull());
+          expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+          expectOnlyThisPhone();
+          expectNothingSaid();
+        },
+      );
+
+      it('it worked on the server for three other phones: the same', async () => {
+        mockSignOut.mockRejectedValue(noSignal());
+        mockFetch.mockResolvedValue(answer([THIS]));
+
+        await signOutFrom([THIS, OLD, OLDER, OLDEST]);
+
+        await waitFor(() => expect(button()).toBeNull());
+        expect(screen.queryByText(NOT_SIGNED_OUT)).toBeNull();
+        expectOnlyThisPhone();
+        expectNothingSaid();
+      });
+
+      it('the other phone is still in the list read again: the message stays, with the button for another try', async () => {
+        mockSignOut.mockRejectedValue(noSignal());
+        mockFetch.mockResolvedValue(answer([THIS, OLD]));
+
+        await signOutFrom([THIS, OLD]);
+
+        await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+          expect(button()!.props.accessibilityState.busy).toBe(false),
+        );
+        // Still there once the fresh list is drawn, not only while it was on its way.
+        expect(screen.getByText(NOT_SIGNED_OUT)).toBeTruthy();
+        expect(screen.getByTestId('sign-out-others-error')).toBeTruthy();
+        expect(screen.getByText('Xiaomi Redmi Note 12')).toBeTruthy();
+        expect(button()).not.toBeNull();
+      });
+
+      it('only some of the others are gone from the list read again: the message stays', async () => {
+        mockSignOut.mockRejectedValue(noSignal());
+        mockFetch.mockResolvedValue(answer([THIS, OLD]));
+
+        await signOutFrom([THIS, OLD, OLDER]);
+
+        await waitFor(() => expect(screen.queryByText('iPhone')).toBeNull());
+        await waitFor(() =>
+          expect(button()!.props.accessibilityState.busy).toBe(false),
+        );
+        expect(screen.getByText(NOT_SIGNED_OUT)).toBeTruthy();
+        expect(screen.getByText('Xiaomi Redmi Note 12')).toBeTruthy();
+      });
+
+      it("the total says another phone is left though only this phone's line came: the message stays", async () => {
+        mockSignOut.mockRejectedValue(noSignal());
+        mockFetch.mockResolvedValue(answer([THIS], 2));
+
+        await signOutFrom([THIS, OLD]);
+
+        await waitFor(() =>
+          expect(screen.queryByText('Xiaomi Redmi Note 12')).toBeNull(),
+        );
+        await waitFor(() =>
+          expect(button()!.props.accessibilityState.busy).toBe(false),
+        );
+        expect(screen.getByText(NOT_SIGNED_OUT)).toBeTruthy();
+      });
+    });
+
     it('a second try after a failure clears the old message while it works', async () => {
       mockSignOut.mockRejectedValueOnce(refusal(500));
       mockFetch.mockResolvedValue(answer([THIS, OLD]));
