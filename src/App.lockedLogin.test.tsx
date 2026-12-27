@@ -25,6 +25,7 @@ jest.mock('@tanstack/react-query', () => {
 
 import '@app/localization/i18n';
 import App from '../App';
+import { client } from '@app/services/Client';
 import * as dialog from '@app/services/dialog';
 import {
   addJobSteps,
@@ -234,6 +235,7 @@ const LOG_IN_AGAIN_BODY = 'Log in again to get orders.';
 
 describe('the whole app with a locked login (spec 0118, review of 28 December)', () => {
   const originalOS = Platform.OS;
+  let realAdapter: typeof client.defaults.adapter;
   // For each registration of this phone for offer pushes: could the request carry a login when it was sent?
   let registeredWithLogin: boolean[];
   const declined = offerKeyOf('delivery-9', '2026-12-28T10:00:00.000Z');
@@ -292,6 +294,12 @@ describe('the whole app with a locked login (spec 0118, review of 28 December)',
       registeredWithLogin.push((await readAccessToken()) !== null);
     });
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    // Nothing here may reach a real server (the dev backend may be running on this machine, and it would refuse
+    // this login and end the session). Whatever the app asks beyond the stand ins above gets no answer.
+    realAdapter = client.defaults.adapter;
+    client.defaults.adapter = async () => {
+      throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
+    };
     // Android's permission box does not exist under Jest: the rider has allowed everything it is asked for.
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
     jest
@@ -314,6 +322,7 @@ describe('the whole app with a locked login (spec 0118, review of 28 December)',
     activeQueryClient?.clear();
     jest.restoreAllMocks();
     delete NativeModules.SessionLock;
+    client.defaults.adapter = realAdapter;
     Platform.OS = originalOS;
   });
 
