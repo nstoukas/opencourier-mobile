@@ -74,6 +74,9 @@
     "preset": "react-native",
     "maxWorkers": 2,
     "cacheDirectory": "<rootDir>/node_modules/.cache/jest",
+    "moduleNameMapper": {
+      "^@app/(.*)$": "<rootDir>/src/$1"
+    },
     "setupFiles": [
       "./jest.setup.js"
     ],
