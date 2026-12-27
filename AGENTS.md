@@ -209,10 +209,12 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   has no words for); it shows nothing when the field is missing.
 
 - A session the co-op ended (specs 0051, 0093) is said by `tellSessionEnded` (`services/session.ts`) in the dialog, driven by the error code
-  (`ACCOUNT_DEACTIVATED`, `CREDENTIALS_CHANGED`) from a refused renewal or a refused socket, never by message text. A session's end clears the dialog
+  (`ACCOUNT_DEACTIVATED`, `CREDENTIALS_CHANGED`, `SIGNED_OUT`) from a refused renewal or a refused socket, never by message text. A session's end clears the dialog
   queue, so it puts its own unread dialog back; once answered it is not said again until the next login.
   `saveSession` bumps a counter the socket provider watches, so new tokens reopen the live connection; a credential change
   runs inside `whileChangingCredentials`, so a request refused meanwhile retries with the new token.
+- A log out the rider chose (spec 0117) calls `markLoggingOut` just before `auth/logout`, because the server refuses this phone from then on.
+  Until the next `saveSession`, a refused request is passed on with no renewal and no notice. A call that may still need a renewal goes before it.
 
 - Monthly statements (spec 0050) download through the native `react-native-blob-util` (a change to it needs a native rebuild,
   JDK 17) into the cache and open in the phone's viewer; statement files are deleted on a failed download and in both clear
