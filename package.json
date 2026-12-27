@@ -72,6 +72,8 @@
   },
   "jest": {
     "preset": "react-native",
+    "maxWorkers": 2,
+    "cacheDirectory": "<rootDir>/node_modules/.cache/jest",
     "setupFiles": [
       "./jest.setup.js"
     ],
