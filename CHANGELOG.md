@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch `feat/courier-earn
 has the full reasoning and verification notes.
 
 ---
+Scope row 428 (the phones signed in to a rider's account, spec 0117) was built on the branch `feat/signed-in-phones` on 27 December, after its backend half; the two ship together. Account has a new screen, Signed in phones: each phone's model and when it signed in, this one first, with one button to sign out the others. A phone that was signed out goes to Log in and says so once. Logging out now ends the sign in on the server too, and never shows that notice for the rider's own log out. Every phone signs in once more after the update. Tests by a Fable agent that did not build it (agy had no quota); reviewed by Fable (one major, fixed).
+
 Scope row 419 (harsh weather pay reads clearly) was built on the branch `fix/weather-pay-words` on 26 December, after its backend half. An offer says "Includes harsh weather €1.00" instead of "Harsh weather +€1.00", so nobody adds it on top. A cancelled job paid without the supplement of its offer says so, on its card and in Earnings. The app's copy of the server's split charge sentence follows scope row 417. Tests by agy; reviewed by Fable.
 
 Scope row 416 (more pay per order in harsh weather, spec 0112, GA) was built on the branch `feat/harsh-weather-supplement` on 26 December, after its backend half. An offer says below its pay how much of it is for harsh weather, on the card and on the alert. Home shows a notice while it is on, with no sound, and it goes at the end time by the server's clock. Earnings lists the amount on its own line, and a cancelled job says so when its pay includes it. The "How it works" page lists when it was on in the last 2 months.
