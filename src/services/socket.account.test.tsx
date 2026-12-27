@@ -292,6 +292,27 @@ describe('SocketProvider: the rider account upkeep review fixes (spec 0051, row 
       });
     });
 
+    // Spec 0117 (AC-6, AC-9): a phone signed out from another one is refused at its next live connection too.
+    it('SIGNED_OUT: ends the session with the signed out notice', async () => {
+      await mount();
+      latest().active = false;
+
+      act(() => {
+        latest().emit(
+          'connect_error',
+          refusal('You were signed out. Log in again.', {
+            code: 'SIGNED_OUT',
+          }),
+        );
+      });
+
+      expect(mockEndExpiredSession).toHaveBeenCalledTimes(1);
+      expect(mockEndExpiredSession).toHaveBeenCalledWith(client, {
+        kind: 'signedOut',
+        message: null,
+      });
+    });
+
     it.each([
       ['an expired token', refusal('Unauthorized', { code: 'JWT_EXPIRED' })],
       ['any other code', refusal('Unauthorized', { code: 'UNAUTHORIZED' })],

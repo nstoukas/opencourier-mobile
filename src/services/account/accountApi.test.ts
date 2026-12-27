@@ -2,9 +2,12 @@ import { client } from '@app/services/Client';
 import { saveSession, whileChangingCredentials } from '@app/services/session';
 import {
   changePassword,
+  endThisSignIn,
   fetchAccountChanges,
   fetchEmergencyContact,
+  fetchSignedInPhones,
   saveEmergencyContact,
+  signOutOtherPhones,
 } from './accountApi';
 
 jest.mock('@app/services/Client', () => ({
@@ -250,5 +253,89 @@ describe('accountApi (spec 0051)', () => {
         expect(mockHold).not.toHaveBeenCalled();
       });
     });
+  });
+});
+
+// Spec 0117: the rider's signed in phones. The spec's routes, under courier/v1: GET courier/logins,
+// POST courier/logins/sign-out-others, POST auth/logout. None of them takes an input: the rider and the
+// phone come from the token.
+describe('accountApi: signed in phones (spec 0117)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("fetchSignedInPhones: GET courier/logins with no rider id, answering the server's total and its lines in its order", async () => {
+    const answer = {
+      total: 60,
+      logins: [
+        {
+          id: 'login-9',
+          platform: 'ANDROID',
+          phoneModel: 'Samsung SM-A546B',
+          signedInAt: '2026-12-03T12:20:00.000Z',
+          isThisPhone: true,
+        },
+        {
+          id: 'login-3',
+          platform: null,
+          phoneModel: null,
+          signedInAt: '2026-12-10T08:00:00.000Z',
+          isThisPhone: false,
+        },
+      ],
+    };
+    http.get.mockResolvedValueOnce({ data: { error: null, result: answer } });
+
+    const result = await fetchSignedInPhones();
+
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(http.get.mock.calls[0]).toEqual(['courier/logins']);
+    expect(result).toEqual(answer);
+  });
+
+  it('signOutOtherPhones: one POST to courier/logins/sign-out-others, with no body', async () => {
+    http.post.mockResolvedValueOnce({
+      data: { error: null, result: { signedOut: 2 } },
+    });
+
+    await signOutOtherPhones();
+
+    expect(http.post).toHaveBeenCalledTimes(1);
+    expect(http.post.mock.calls[0][0]).toBe('courier/logins/sign-out-others');
+    expect(http.post.mock.calls[0][1]).toBeUndefined();
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('signOutOtherPhones passes a refusal on to its caller as it came', async () => {
+    const refusal = {
+      response: {
+        status: 409,
+        data: { error: true, result: [{ code: 'SIGN_OUT_DURING_SOS' }] },
+      },
+    };
+    http.post.mockRejectedValueOnce(refusal);
+
+    await expect(signOutOtherPhones()).rejects.toBe(refusal);
+  });
+
+  it.each([3000, 1234])(
+    'endThisSignIn: POST auth/logout with no body, waiting at most the %i ms it was given',
+    async timeoutMs => {
+      http.post.mockResolvedValueOnce({ status: 204, data: '' });
+
+      await endThisSignIn(timeoutMs);
+
+      expect(http.post).toHaveBeenCalledTimes(1);
+      expect(http.post).toHaveBeenCalledWith('auth/logout', undefined, {
+        timeout: timeoutMs,
+      });
+    },
+  );
+
+  it('endThisSignIn passes a failure on, for the logout to decide what to do with it', async () => {
+    const failure = new Error('timeout of 3000ms exceeded');
+    http.post.mockRejectedValueOnce(failure);
+
+    await expect(endThisSignIn(3000)).rejects.toBe(failure);
   });
 });

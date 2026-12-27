@@ -201,6 +201,54 @@ describe('FormPage', () => {
     });
   });
 
+  // Spec 0117: a page with nothing to do (Signed in phones with no other phone) has no button.
+  describe('with no button', () => {
+    const bare = (message?: React.ReactNode) => (
+      <SafeAreaInsetsContext.Provider
+        value={{ top: 24, bottom: 48, left: 0, right: 0 }}>
+        <FormPage message={message}>
+          <Text>Fields</Text>
+        </FormPage>
+      </SafeAreaInsetsContext.Provider>
+    );
+
+    it.each([
+      ['the keyboard closed', false, 1],
+      ['the keyboard open', true, 1],
+      ['large letters and the keyboard open', true, 1.5],
+    ])(
+      'draws no empty footer and no button, with %s',
+      (_c, keyboard, scale) => {
+        mockKeyboardShown = keyboard;
+        mockFontScale = scale;
+        render(bare());
+
+        expect(screen.queryByTestId('form-footer')).toBeNull();
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.getByText('Fields')).toBeTruthy();
+      },
+    );
+
+    it("the page itself then keeps clear of the phone's bottom strip", () => {
+      render(bare());
+
+      const padding = StyleSheet.flatten(
+        screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle,
+      ).paddingBottom;
+      expect(padding).toBeGreaterThanOrEqual(48);
+    });
+
+    it('still shows a message at the top', () => {
+      render(bare(<Text>Could not sign out</Text>));
+
+      expect(
+        within(screen.UNSAFE_getByType(ScrollView)).getByText(
+          'Could not sign out',
+        ),
+      ).toBeTruthy();
+    });
+  });
+
   it('a tap on a button counts at once while the keyboard is open', () => {
     render(page());
 

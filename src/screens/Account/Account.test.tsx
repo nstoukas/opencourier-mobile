@@ -32,7 +32,7 @@ describe('Account screen (row 84, decision 84.7, spec 0089 AC-16)', () => {
     mockNewAnswer = false;
   });
 
-  it('renders title, back button, and the five account rows in order', () => {
+  it('renders title, back button, and the six account rows in order, Signed in phones right after Change password (spec 0117, AC-1)', () => {
     render(<Account navigation={mockNavigation} route={{} as any} />);
 
     expect(screen.getByText(i18n.t('translations:account'))).toBeTruthy();
@@ -53,6 +53,7 @@ describe('Account screen (row 84, decision 84.7, spec 0089 AC-16)', () => {
         .filter((id, i, all) => all.indexOf(id) === i),
     ).toEqual([
       'account-change_password',
+      'account-signed_in_phones',
       'account-account_changes',
       'account-how_title',
       'account-privacy_notice',
@@ -128,6 +129,18 @@ describe('Account screen (row 84, decision 84.7, spec 0089 AC-16)', () => {
     fireEvent.press(screen.getByText(i18n.t('translations:change_password')));
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       MainScreens.ChangePassword,
+    );
+  });
+
+  // Spec 0117 (AC-1): the row's words are the spec's, and it opens the screen.
+  it('the "Signed in phones" row opens its screen, and nothing else', () => {
+    render(<Account navigation={mockNavigation} route={{} as any} />);
+
+    fireEvent.press(screen.getByText('Signed in phones'));
+
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      MainScreens.SignedInPhones,
     );
   });
 

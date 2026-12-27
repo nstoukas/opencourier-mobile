@@ -32,6 +32,7 @@ const mockLogout = jest.fn();
 const mockUnregister = jest.fn();
 const mockCancelAlerts = jest.fn();
 const mockSyncReminders = jest.fn();
+const mockEndThisSignIn = jest.fn();
 
 jest.mock('@app/services/offerPush/registration', () => ({
   unregisterThisPhone: (...args: unknown[]) => mockUnregister(...args),
@@ -41,6 +42,10 @@ jest.mock('@app/services/offerPush/offerAlert', () => ({
 }));
 jest.mock('@app/services/shifts/shiftReminder', () => ({
   syncShiftReminders: (...args: unknown[]) => mockSyncReminders(...args),
+}));
+// Spec 0117 (AC-11): the last call to the server, POST auth/logout. Stood in for, so no test reaches a server.
+jest.mock('@app/services/account/accountApi', () => ({
+  endThisSignIn: (...args: unknown[]) => mockEndThisSignIn(...args),
 }));
 jest.mock('@app/services/service', () => ({
   services: {
@@ -116,6 +121,9 @@ beforeEach(async () => {
   (AsyncStorage.multiRemove as jest.Mock).mockImplementation(
     async (keys: string[]) => note(`remove:${keys.join(',')}`),
   );
+  mockEndThisSignIn.mockImplementation(async (timeoutMs: number) =>
+    note(`endSignIn:${timeoutMs}`),
+  );
   mockCancelAlerts.mockImplementation(async () => note('cancelAlerts'));
   mockSyncReminders.mockImplementation(
     async (bookings: unknown[], offset: number) =>
@@ -152,6 +160,8 @@ afterEach(async () => {
 const FULL_ORDER = [
   'unregister',
   'status:OFFLINE',
+  // Spec 0117 (AC-11): this phone's sign in is ended on the server before its tokens are removed.
+  'endSignIn:3000',
   'remove:token,refreshToken',
   'cancelAlerts',
   'reminders:[]:0',

@@ -92,6 +92,34 @@ describe('sessionEndNotice (spec 0051, AC-9)', () => {
       ).toEqual({ kind: 'credentials', message: null });
     });
 
+    // Spec 0117 (AC-9): signed out from another phone of the rider's.
+    it("SIGNED_OUT gives the signed out notice, worded by the app (the server's sentence is not carried)", () => {
+      expect(
+        noticeForRefusal(
+          refusal({
+            code: 'SIGNED_OUT',
+            message: 'You were signed out. Log in again.',
+          }),
+        ),
+      ).toEqual({ kind: 'signedOut', message: null });
+      expect(noticeForRefusal(refusal({ code: 'SIGNED_OUT' }))).toEqual({
+        kind: 'signedOut',
+        message: null,
+      });
+    });
+
+    it('the signed out words under another code give no notice, and "signed_out" in lower case is not the code', () => {
+      expect(
+        noticeForRefusal(
+          refusal({
+            code: 'UNAUTHORIZED',
+            message: 'You were signed out. Log in again.',
+          }),
+        ),
+      ).toBeNull();
+      expect(noticeForRefusal(refusal({ code: 'signed_out' }))).toBeNull();
+    });
+
     it.each([
       ['UNAUTHORIZED', 'Unauthorized'],
       ['JWT_EXPIRED', 'Unauthorized'],

@@ -1,12 +1,26 @@
+import { Platform } from 'react-native';
 import userService from './userService';
 import { UClient } from './Client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as dialog from './dialog';
 
 describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
+  // Spec 0117 (AC-3): the phone these tests run on calls itself a Samsung SM-A546B.
+  const THIS_PHONE = { platform: 'ANDROID', phoneModel: 'Samsung SM-A546B' };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     await AsyncStorage.clear();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    // `Platform.constants` is a getter, so the spy stands on the getter.
+    jest.spyOn(Platform, 'constants', 'get').mockReturnValue({
+      Brand: 'samsung',
+      Model: 'SM-A546B',
+    } as typeof Platform.constants);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('calls client.patch with uppercase status and no timeout when options are omitted', async () => {
@@ -68,9 +82,12 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
       password: 'password123',
     });
 
+    // Spec 0117 (AC-3): the login also says which phone this is.
+    expect(mockPost).toHaveBeenCalledTimes(1);
     expect(mockPost).toHaveBeenCalledWith('auth/login', {
       email: 'test@example.com',
       password: 'password123',
+      ...THIS_PHONE,
     });
     expect(result.result.session.accessToken).toBe('login-access-token');
 
@@ -148,6 +165,7 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
     expect(mockPost).toHaveBeenCalledWith('auth/login', {
       email: 'rider@example.com',
       password: 'password123',
+      ...THIS_PHONE,
     });
     expect(mockPost).not.toHaveBeenCalledWith(
       expect.stringContaining('auth/register'),
@@ -189,6 +207,93 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
     // AsyncStorage does not save any token on failure
     expect(await AsyncStorage.getItem('token')).toBeNull();
     expect(await AsyncStorage.getItem('refreshToken')).toBeNull();
+  });
+
+  // Spec 0117 (AC-3, "Value sourcing"): a sign in, by login or by a reset, says the platform and the model.
+  describe('which phone signs in (spec 0117, AC-3)', () => {
+    const sessionAnswer = {
+      data: {
+        result: {
+          session: { accessToken: 'access', refreshToken: 'refresh' },
+        },
+      },
+    };
+    const clientAnswering = () => {
+      const post = jest.fn().mockResolvedValue(sessionAnswer);
+      const client = {
+        post,
+        defaults: { headers: { common: {} } },
+      } as unknown as UClient;
+      return { post, client };
+    };
+
+    it('a password reset sends the platform and the model with the code and the new password', async () => {
+      const { post, client } = clientAnswering();
+
+      await userService(client).resetPassword({
+        email: 'rider@example.com',
+        code: '123456',
+        password: 'a-new-password',
+      });
+
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith('auth/reset-password', {
+        email: 'rider@example.com',
+        code: '123456',
+        password: 'a-new-password',
+        ...THIS_PHONE,
+      });
+    });
+
+    it('an iPhone logs in as IOS and "iPhone"', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const { post, client } = clientAnswering();
+
+      await userService(client).login({
+        email: 'rider@example.com',
+        password: 'password123',
+      });
+
+      expect(post).toHaveBeenCalledWith('auth/login', {
+        email: 'rider@example.com',
+        password: 'password123',
+        platform: 'IOS',
+        phoneModel: 'iPhone',
+      });
+    });
+
+    it.each([
+      [
+        'login',
+        (service: ReturnType<typeof userService>) =>
+          service.login({ email: 'rider@example.com', password: 'password1' }),
+      ],
+      [
+        'reset password',
+        (service: ReturnType<typeof userService>) =>
+          service.resetPassword({
+            email: 'rider@example.com',
+            code: '123456',
+            password: 'password1',
+          }),
+      ],
+    ])(
+      '%s from a phone that names no model still signs in, with the platform alone',
+      async (_name, signIn) => {
+        jest
+          .spyOn(Platform, 'constants', 'get')
+          .mockReturnValue(undefined as unknown as typeof Platform.constants);
+        const { post, client } = clientAnswering();
+
+        await signIn(userService(client));
+
+        // As the request is sent: JSON drops a value that is not there.
+        const sent = JSON.parse(JSON.stringify(post.mock.calls[0][1]));
+        expect(sent.platform).toBe('ANDROID');
+        expect(sent).not.toHaveProperty('phoneModel');
+        expect(await AsyncStorage.getItem('token')).toBe('access');
+      },
+    );
   });
 
   // Row 333: a late answer to the last rider's question may have left a dialog open.

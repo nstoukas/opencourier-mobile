@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import { setAppLocale } from './locale';
 import {
   coopDayAndClock,
+  coopDayOf,
   dayLabel,
   monthLabel,
   shortDayLabel,
@@ -201,6 +202,119 @@ describe('dayLabel and shortDayLabel (spec 0092)', () => {
           'Friday 1 Jan',
           'Sunday 25 Oct',
         ],
+      });
+    });
+  });
+});
+
+// Spec 0117 (AC-2, "Value sourcing"): the day a phone signed in, as "Changes by the co-op" shows a day: on the
+// co-op's clock (Europe/Athens), with the year only when it is not this year.
+describe('coopDayOf (spec 0117, AC-2)', () => {
+  beforeEach(() => {
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-12-20T10:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    ['a day of this year', '2026-12-13T12:20:00.000Z', '13/12'],
+    [
+      'a day of last year, with its year',
+      '2025-12-13T12:20:00.000Z',
+      '13/12/2025',
+    ],
+    // 22:30 UTC is 00:30 the next day in Athens (two hours ahead in winter).
+    ['close to midnight, the Athens day', '2026-12-13T22:30:00.000Z', '14/12'],
+    // Three hours ahead in summer: 21:30 UTC on 30 June is already 1 July.
+    ['close to midnight in summer', '2026-06-30T21:30:00.000Z', '01/07'],
+    // 23:30 UTC on New Year's Eve 2025 is already 2026 in Athens: this year, so no year.
+    [
+      'the first minutes of this year in Athens',
+      '2025-12-31T23:30:00.000Z',
+      '01/01',
+    ],
+  ])('%s: %s is %s', (_name, iso, day) => {
+    expect(coopDayOf(Date.parse(iso))).toBe(day);
+  });
+
+  it('decides "this year" on the co-op\'s clock too', () => {
+    // Now is 23:30 UTC on New Year's Eve 2026: in Athens it is already 2027.
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-12-31T23:30:00.000Z'));
+
+    expect(coopDayOf(Date.parse('2026-12-13T12:20:00.000Z'))).toBe(
+      '13/12/2026',
+    );
+  });
+
+  // A running Jest cannot change its own time zone, so the real source runs in a second Node started in the
+  // phone's zone. It joins the day and the time exactly as the "Signed in phones" line does.
+  describe("whatever the phone's own time zone is", () => {
+    const ts = require('typescript');
+    const fs = require('fs');
+    const path = require('path');
+    const compile = (file: string): string =>
+      ts.transpileModule(fs.readFileSync(path.join(__dirname, file), 'utf8'), {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2019,
+          esModuleInterop: true,
+        },
+      }).outputText;
+
+    it.each([
+      // Where the phone's own clock still reads the afternoon of the 13th.
+      ['America/Los_Angeles', 480],
+      // Where the phone's own clock already reads late morning on the 14th.
+      ['Pacific/Auckland', -780],
+      ['UTC', 0],
+    ])('%s', (zone, expectedOffset) => {
+      const script = `
+        const loadModule = (code, customRequire) => {
+          const mod = { exports: {} };
+          new Function('require', 'module', 'exports', code)(customRequire, mod, mod.exports);
+          return mod.exports;
+        };
+        Date.now = () => Date.parse('2026-12-20T10:00:00.000Z');
+        const localeMod = loadModule(${JSON.stringify(
+          compile('locale.ts'),
+        )}, require);
+        const timeWorkedMod = loadModule(${JSON.stringify(
+          compile('timeWorked.ts'),
+        )}, id => (id === '@app/utilities/locale' ? localeMod : require(id)));
+        const dateLabelsMod = loadModule(${JSON.stringify(
+          compile('dateLabels.ts'),
+        )}, id => (id === '@app/utilities/timeWorked' ? timeWorkedMod : require(id)));
+        const line = iso => {
+          const at = Date.parse(iso);
+          return dateLabelsMod.coopDayOf(at) + ', ' + timeWorkedMod.coopClock(at);
+        };
+        process.stdout.write(JSON.stringify({
+          offset: new Date(Date.UTC(2026, 11, 13)).getTimezoneOffset(),
+          lines: [
+            line('2026-12-13T22:30:00.000Z'),
+            line('2026-12-13T12:20:00.000Z'),
+            line('2025-12-31T21:59:00.000Z'),
+          ],
+        }));
+      `;
+      const run = spawnSync(process.execPath, ['-e', script], {
+        env: { ...process.env, TZ: zone },
+        encoding: 'utf8',
+      });
+      if (run.status !== 0) {
+        throw new Error(run.stderr);
+      }
+
+      expect(JSON.parse(run.stdout)).toEqual({
+        // The child really ran in that zone.
+        offset: expectedOffset,
+        lines: ['14/12, 00:30', '13/12, 14:20', '31/12/2025, 23:59'],
       });
     });
   });

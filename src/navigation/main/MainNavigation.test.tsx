@@ -31,6 +31,32 @@ jest.mock('@app/screens/ComplaintPage/ComplaintPage', () => {
   };
 });
 
+// Stands in for the screen, so that this test needs no server. It draws only when the stack opens it.
+jest.mock('@app/screens/SettingsStack/SignedInPhones/SignedInPhones', () => {
+  const { View } = require('react-native');
+  return {
+    SignedInPhones: () => <View testID="mock-signed-in-phones-screen" />,
+  };
+});
+
+// Spec 0117 (AC-1): the Account row's route leads to the screen.
+describe('MainNavigation: Signed in phones (spec 0117, AC-1)', () => {
+  it('has a route that opens the screen, and it is not open before', () => {
+    takeJustLoggedIn();
+    const ref = createNavigationContainerRef<MainStackParamList>();
+    render(
+      <NavigationContainer ref={ref}>
+        <MainStack />
+      </NavigationContainer>,
+    );
+    expect(screen.queryByTestId('mock-signed-in-phones-screen')).toBeNull();
+
+    act(() => ref.navigate(MainScreens.SignedInPhones));
+
+    expect(screen.getByTestId('mock-signed-in-phones-screen')).toBeTruthy();
+  });
+});
+
 describe('MainNavigation: the page of one complaint (spec 0092)', () => {
   it('has a route that opens it with the complaint id', () => {
     takeJustLoggedIn();
