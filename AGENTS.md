@@ -18,6 +18,9 @@ react-native-maps. It uses the backend's `courier` API.
 | `src/services/offerPush/`, `android/.../OfferAlertActivity.kt`, `OfferAlertModule.kt` | Offer pushes on Android: token registration, the ringing full screen alert (its own activity, the only screen over the lock screen), answers sent from the alert, the Online checks for silent mode and permissions (spec 0003) |
 | `src/utilities/offerCountdowns.ts`, `src/utilities/offerClock.ts` | Offer timing: counts down to the server's `offerExpiresAt`, corrected by `serverNow`; the phone never answers for the rider at zero (spec 0002) |
 | `src/services/jobStepOutbox.ts`, `src/hooks/useJobStepOutbox.ts`, `src/utilities/jobSteps.ts` | Job steps go through an outbox in AsyncStorage, online or not, and are sent oldest first with `tapAgeMs`; the screen shows the later of the server's status and the waiting steps' (`inProgressOrdersAsShown`), never edits the cache (spec 0009) |
+| `src/services/sessionStore.ts` | The rider's login, locked with a key Android's Keystore holds (spec 0118): the only file that reads or writes the tokens. Never read `token` or `refreshToken` from AsyncStorage |
+| `src/services/phoneLock.ts`, `android/.../SessionLockModule.kt` | Locking a text on the phone, shared by the login and the saved deliveries, each with its own key and thread. A change to the Kotlin needs a native rebuild |
+| `src/services/lockedQueryStorage.ts` | Locks what `queryPersistence.ts` saves (row 431): it holds customers' details |
 | `src/services/queryPersistence.ts` | The user, in progress deliveries and earnings are saved for 24 h (`PersistQueryClientProvider` in `App.tsx`); offers never; cleared at logout and session end (spec 0009) |
 
 ## Commands
@@ -257,6 +260,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
   any fix; nothing about it leaves the phone (value 5). The watch passes `showLocationDialog: false`, so Google's dialog never opens by
   itself; Home's banner is the only prompt.
 - An order's items are free JSON on the server: read them only through `orderItemsOf` (`src/utilities/orderItems.ts`, row 159).
+- An unreadable login (spec 0118) is one of two things: broken (Log in, with a word why) or not answered (Try again, nothing deleted). `isLoginUnanswered` makes the
+  router show the first screen over saved details, and `key={loginRecoveries}` in `App.tsx` starts the live connection and the rest again once it is read. The log
+  shows only an error's code and class name. `jest.afterEnv.js` empties both stores after each test; a test that renders `App` must cut the client off, or it reaches the dev backend.
 - Tests (row 158): a test's `QueryClient` sets `gcTime: Infinity`, and an `afterEach` unmounts (`cleanup()`) before it clears a module
   store a mounted hook listens to; otherwise a real timer keeps a Jest worker alive ("failed to exit gracefully").
 

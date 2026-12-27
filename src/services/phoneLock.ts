@@ -3,7 +3,7 @@ import { NativeModules } from 'react-native';
 // What the login (sessionStore.ts) and the saved deliveries (lockedQueryStorage.ts) share when they ask the phone to lock
 // or unlock a text (SessionLockModule.kt, spec 0118).
 
-export type PhoneLock = {
+type PhoneLock = {
   lock: (text: string) => Promise<string>;
   unlock: (locked: string) => Promise<string>;
   // The same two with another key, for what the app saves to be read with no signal (row 431). A trouble with one key
@@ -48,7 +48,7 @@ const logFailure = (what: string, error: unknown) =>
   );
 
 // The text, or why there is none. `broken`: it can never be unlocked. Otherwise the phone only gave no answer.
-export type Unlocked = { text: string } | { text: null; broken: boolean };
+type Unlocked = { text: string } | { text: null; broken: boolean };
 
 // `name` is only for the log line, like "login". A phone that gives no answer is asked once more.
 export const unlockText = async (
@@ -72,7 +72,7 @@ export const unlockText = async (
 };
 
 // The locked text, or why there is none. `cannot`: the phone said it can't. Otherwise it gave no answer in time.
-export type Locked = { text: string } | { text: null; cannot: boolean };
+type Locked = { text: string } | { text: null; cannot: boolean };
 
 export const lockText = async (
   name: string,
