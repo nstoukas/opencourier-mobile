@@ -104,11 +104,12 @@ const lockTokens = async (tokens: Tokens): Promise<string | null> => {
   if (!module || lockingFailed) {
     return null;
   }
+  // Here no answer counts as "can't": the rider must be able to sign in and stay signed in.
   const locked = await lockText('login', () =>
     module.lock(JSON.stringify(tokens)),
   );
-  lockingFailed = locked === null;
-  return locked;
+  lockingFailed = locked.text === null;
+  return locked.text;
 };
 
 // One multiSet is one database write, all of it or none of it, so the locked and the readable form are never both in use

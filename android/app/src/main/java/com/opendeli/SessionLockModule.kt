@@ -62,7 +62,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
   /** As lock, with the saved deliveries' key. */
   @ReactMethod
   fun lockSaved(text: String, promise: Promise) {
-    worker.execute {
+    savedWorker.execute {
       try {
         promise.resolve(lockText(text, SAVED_KEY_ALIAS))
       } catch (error: Throwable) {
@@ -74,7 +74,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
   /** As unlock, with the saved deliveries' key. */
   @ReactMethod
   fun unlockSaved(locked: String, promise: Promise) {
-    worker.execute {
+    savedWorker.execute {
       try {
         promise.resolve(unlockText(locked, SAVED_KEY_ALIAS))
       } catch (error: Throwable) {
@@ -188,11 +188,13 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
     private const val TAG_BITS = 128
     private const val MAX_CAUSES = 10
 
-    // One thread of our own, one job at a time: a Keystore that hangs can't freeze the app's other native modules. It is
-    // shared by the whole process, so two starts of the JavaScript never work on the key at once.
-    private val worker =
-        Executors.newSingleThreadExecutor { job ->
-          Thread(job, "SessionLock").apply { isDaemon = true }
-        }
+    // One thread for each key, one job at a time: a Keystore that hangs can't freeze the app's other native modules, and a
+    // slow save never makes the login wait. The whole process shares them, so two starts of the JavaScript never work on a
+    // key at once.
+    private val worker = oneThread("SessionLock")
+    private val savedWorker = oneThread("SavedLock")
+
+    private fun oneThread(name: String) =
+        Executors.newSingleThreadExecutor { job -> Thread(job, name).apply { isDaemon = true } }
   }
 }

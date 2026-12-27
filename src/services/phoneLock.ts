@@ -71,15 +71,17 @@ export const unlockText = async (
   return { text: null, broken: false };
 };
 
-// The locked text, or null when the phone can't.
+// The locked text, or why there is none. `cannot`: the phone said it can't. Otherwise it gave no answer in time.
+export type Locked = { text: string } | { text: null; cannot: boolean };
+
 export const lockText = async (
   name: string,
   lock: () => Promise<string>,
-): Promise<string | null> => {
+): Promise<Locked> => {
   try {
-    return await withinTime(lock(), LOCK_TIMEOUT_MS);
+    return { text: await withinTime(lock(), LOCK_TIMEOUT_MS) };
   } catch (error) {
     logFailure(`The ${name} could not be locked`, error);
-    return null;
+    return { text: null, cannot: codeOf(error) !== 'NO_ANSWER' };
   }
 };
