@@ -1,5 +1,5 @@
-import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { lockText, phoneLock, unlockText } from './phoneLock';
 
 // The rider's login on this phone (row 430, spec 0118). The only file that reads or writes the two tokens that prove a
 // rider is signed in. They are stored as one locked text, and the key to it is held by Android, never by the app
@@ -12,11 +12,6 @@ const LOCKED_KEY = 'session';
 const ACCESS_KEY = 'token';
 const REFRESH_KEY = 'refreshToken';
 
-// The time limits count from the call here, so a Keystore that never answers can't leave the app waiting (AC-11).
-const UNLOCK_TIMEOUT_MS = 2000;
-const LOCK_TIMEOUT_MS = 5000;
-const UNLOCK_RETRY_AFTER_MS = 200;
-
 type Tokens = { accessToken: string; refreshToken: string | null };
 
 // One of three answers, told apart by `state`: TypeScript then knows the tokens exist only when it is 'signedIn'.
@@ -25,14 +20,6 @@ type SavedSession =
   | { state: 'none' }
   // `broken`: it can never be unlocked. Otherwise the phone only gave no answer, and may give one later.
   | { state: 'unreadable'; broken: boolean };
-
-type SessionLock = {
-  lock: (text: string) => Promise<string>;
-  unlock: (locked: string) => Promise<string>;
-};
-
-// Missing on an iPhone, in Jest and in a build without the module.
-const lockModule = (): SessionLock | undefined => NativeModules.SessionLock;
 
 // The tokens stay in memory while the app runs, so the key is used about once per start.
 let inMemory: Tokens | null = null;
@@ -78,33 +65,6 @@ const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
   return mine;
 };
 
-const wait = (ms: number): Promise<void> =>
-  new Promise(resolve => setTimeout(resolve, ms));
-
-// Refuses when `work` takes longer than `ms`. What it answers after that is ignored.
-const withinTime = <T>(work: Promise<T>, ms: number): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout>;
-  const tooLate = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject({ code: 'NO_ANSWER', message: 'TooLate' }),
-      ms,
-    );
-  });
-  return Promise.race([work, tooLate]).finally(() => clearTimeout(timer));
-};
-
-// The module refuses with a code of its own, and its message is only the name of what went wrong: no token is in either
-// (AC-14).
-const codeOf = (error: unknown): string | undefined =>
-  (error as { code?: string } | null)?.code;
-
-const logFailure = (what: string, error: unknown) =>
-  console.log(
-    `The login could not be ${what}`,
-    codeOf(error),
-    (error as { message?: string } | null)?.message,
-  );
-
 const tokensIn = (text: string): Tokens | null => {
   try {
     const saved = JSON.parse(text);
@@ -121,49 +81,34 @@ const tokensIn = (text: string): Tokens | null => {
 };
 
 const unlockSession = async (locked: string): Promise<SavedSession> => {
-  const module = lockModule();
+  const module = phoneLock();
   if (!module) {
     return { state: 'unreadable', broken: false };
   }
-  for (let tryNumber = 1; tryNumber <= 2; tryNumber += 1) {
-    try {
-      const text = await withinTime(module.unlock(locked), UNLOCK_TIMEOUT_MS);
-      const tokens = tokensIn(text);
-      if (tokens) {
-        inMemory = tokens;
-        return { state: 'signedIn', ...tokens };
-      }
-      console.log('The unlocked login held no access token');
-      return { state: 'unreadable', broken: true };
-    } catch (error) {
-      logFailure('unlocked', error);
-      if (codeOf(error) === 'BROKEN') {
-        return { state: 'unreadable', broken: true };
-      }
-      if (tryNumber === 1) {
-        await wait(UNLOCK_RETRY_AFTER_MS);
-      }
-    }
+  const unlocked = await unlockText('login', () => module.unlock(locked));
+  if (unlocked.text === null) {
+    return { state: 'unreadable', broken: unlocked.broken };
   }
-  return { state: 'unreadable', broken: false };
+  const tokens = tokensIn(unlocked.text);
+  if (!tokens) {
+    console.log('The unlocked login held no access token');
+    return { state: 'unreadable', broken: true };
+  }
+  inMemory = tokens;
+  return { state: 'signedIn', ...tokens };
 };
 
 // The locked text, or null on a phone that can't lock.
 const lockTokens = async (tokens: Tokens): Promise<string | null> => {
-  const module = lockModule();
+  const module = phoneLock();
   if (!module || lockingFailed) {
     return null;
   }
-  try {
-    return await withinTime(
-      module.lock(JSON.stringify(tokens)),
-      LOCK_TIMEOUT_MS,
-    );
-  } catch (error) {
-    logFailure('locked', error);
-    lockingFailed = true;
-    return null;
-  }
+  const locked = await lockText('login', () =>
+    module.lock(JSON.stringify(tokens)),
+  );
+  lockingFailed = locked === null;
+  return locked;
 };
 
 // One multiSet is one database write, all of it or none of it, so the locked and the readable form are never both in use
@@ -236,7 +181,7 @@ export const readSession = async (): Promise<SavedSession> => {
       return { state: 'none' };
     }
     inMemory = { accessToken, refreshToken };
-    if (lockModule() && !lockingFailed) {
+    if (phoneLock() && !lockingFailed) {
       // Not awaited: it takes its own turn, after this one.
       lockReadableLogin();
     }

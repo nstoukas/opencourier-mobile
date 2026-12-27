@@ -3,4 +3,5 @@
 // The app keeps the rider's login in memory, which AsyncStorage.clear() does not empty (spec 0118).
 beforeEach(() => {
   require('./src/services/sessionStore').resetSessionStoreForTests();
+  require('./src/services/lockedQueryStorage').resetLockedQueryStorageForTests();
 });

@@ -18,14 +18,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Locks (encrypts) and unlocks the rider's login (row 430, spec 0118). The key lives in Android's Keystore, the part of
+ * Locks (encrypts) and unlocks the rider's login (row 430, spec 0118) and the deliveries saved for reading with no signal
+ * (row 431), each with a key of its own. The key lives in Android's Keystore, the part of
  * Android that holds keys and never hands one to an app, so a copy of the phone's storage is useless anywhere else.
  *
  * The key asks for no fingerprint, no PIN and no unlocked screen: an offer is answered on a locked phone.
  *
  * Nothing here writes a log or puts an exception's own message in an answer, so no token can leave through either.
  *
- * JavaScript reaches it as NativeModules.SessionLock, only from src/services/sessionStore.ts.
+ * JavaScript reaches it as NativeModules.SessionLock, only through src/services/phoneLock.ts.
  */
 class SessionLockModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -37,7 +38,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
   fun lock(text: String, promise: Promise) {
     worker.execute {
       try {
-        promise.resolve(lockText(text))
+        promise.resolve(lockText(text, LOGIN_KEY_ALIAS))
       } catch (error: Throwable) {
         // Throwable, not Exception: anything that got away here would close the app, at every start.
         promise.reject(LOCK_FAILED, nameOf(error))
@@ -50,7 +51,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
   fun unlock(locked: String, promise: Promise) {
     worker.execute {
       try {
-        promise.resolve(unlockText(locked))
+        promise.resolve(unlockText(locked, LOGIN_KEY_ALIAS))
       } catch (error: Throwable) {
         // Throwable, not Exception: anything that got away here would close the app, at every start.
         promise.reject(if (isBroken(error)) BROKEN else NO_ANSWER, nameOf(error))
@@ -58,37 +59,61 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
     }
   }
 
-  private fun lockText(text: String): String {
+  /** As lock, with the saved deliveries' key. */
+  @ReactMethod
+  fun lockSaved(text: String, promise: Promise) {
+    worker.execute {
+      try {
+        promise.resolve(lockText(text, SAVED_KEY_ALIAS))
+      } catch (error: Throwable) {
+        promise.reject(LOCK_FAILED, nameOf(error))
+      }
+    }
+  }
+
+  /** As unlock, with the saved deliveries' key. */
+  @ReactMethod
+  fun unlockSaved(locked: String, promise: Promise) {
+    worker.execute {
+      try {
+        promise.resolve(unlockText(locked, SAVED_KEY_ALIAS))
+      } catch (error: Throwable) {
+        promise.reject(if (isBroken(error)) BROKEN else NO_ANSWER, nameOf(error))
+      }
+    }
+  }
+
+  private fun lockText(text: String, alias: String): String {
     try {
-      return lockAndCheck(text, savedKey() ?: newKey())
+      return lockAndCheck(text, alias, savedKey(alias) ?: newKey(alias))
     } catch (error: Exception) {
-      // Only a broken key is replaced. After any other failure the key stays, because it may still open a login locked
+      // Only a broken key is replaced. After any other failure the key stays, because it may still open a text locked
       // earlier.
       if (!isBroken(error)) {
         throw error
       }
     }
-    keyStore().deleteEntry(KEY_ALIAS)
-    return lockAndCheck(text, newKey())
+    keyStore().deleteEntry(alias)
+    return lockAndCheck(text, alias, newKey(alias))
   }
 
   // Locks, then unlocks again and compares, so a phone whose Keystore gives back rubbish is found now and not when the
   // rider next opens the app.
-  private fun lockAndCheck(text: String, key: SecretKey): String {
+  private fun lockAndCheck(text: String, alias: String, key: SecretKey): String {
     val cipher = Cipher.getInstance(CIPHER)
     cipher.init(Cipher.ENCRYPT_MODE, key)
     // The IV is a random start value the cipher makes new each time. It is no secret and is needed to unlock.
     val lockedBytes = cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8))
     val locked = VERSION + Base64.encodeToString(lockedBytes, Base64.NO_WRAP)
-    if (unlockText(locked) != text) {
-      throw BrokenLoginException()
+    if (unlockText(locked, alias) != text) {
+      throw BrokenTextException()
     }
     return locked
   }
 
-  private fun unlockText(locked: String): String {
+  private fun unlockText(locked: String, alias: String): String {
     val bytes = bytesOf(locked)
-    val key = savedKey() ?: throw BrokenLoginException()
+    val key = savedKey(alias) ?: throw BrokenTextException()
     val cipher = Cipher.getInstance(CIPHER)
     cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
     return String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
@@ -96,29 +121,29 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
 
   private fun bytesOf(locked: String): ByteArray {
     if (!locked.startsWith(VERSION)) {
-      throw BrokenLoginException()
+      throw BrokenTextException()
     }
     val bytes =
         try {
           Base64.decode(locked.substring(VERSION.length), Base64.NO_WRAP)
         } catch (error: IllegalArgumentException) {
-          throw BrokenLoginException()
+          throw BrokenTextException()
         }
     if (bytes.size <= IV_BYTES) {
-      throw BrokenLoginException()
+      throw BrokenTextException()
     }
     return bytes
   }
 
   private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-  private fun savedKey(): SecretKey? = keyStore().getKey(KEY_ALIAS, null) as? SecretKey
+  private fun savedKey(alias: String): SecretKey? = keyStore().getKey(alias, null) as? SecretKey
 
-  private fun newKey(): SecretKey {
+  private fun newKey(alias: String): SecretKey {
     val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
     generator.init(
         KeyGenParameterSpec.Builder(
-                KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setKeySize(256)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -131,7 +156,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
       generateSequence(error) { it.cause }
           .take(MAX_CAUSES)
           .any {
-            it is BrokenLoginException ||
+            it is BrokenTextException ||
                 it is KeyPermanentlyInvalidatedException ||
                 isInvalidated(it) ||
                 it is AEADBadTagException
@@ -146,7 +171,7 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
   private fun nameOf(error: Throwable): String = error.javaClass.simpleName
 
   /** No key, a text that isn't ours, or one that comes back different. */
-  private class BrokenLoginException : Exception()
+  private class BrokenTextException : Exception()
 
   companion object {
     private const val LOCK_FAILED = "LOCK_FAILED"
@@ -154,7 +179,8 @@ class SessionLockModule(reactContext: ReactApplicationContext) :
     private const val NO_ANSWER = "NO_ANSWER"
 
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-    private const val KEY_ALIAS = "courier_session"
+    private const val LOGIN_KEY_ALIAS = "courier_session"
+    private const val SAVED_KEY_ALIAS = "courier_saved"
     // GCM also notices when the locked text was changed.
     private const val CIPHER = "AES/GCM/NoPadding"
     private const val VERSION = "v1:"

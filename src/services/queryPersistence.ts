@@ -1,7 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { Query } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
+import { lockedQueryStorage } from './lockedQueryStorage';
 
 // How long the app keeps what it last loaded, so it stays readable with no
 // signal, even after the app was closed (spec 0009, AC-1). A constant, not a
@@ -32,10 +32,10 @@ const KEPT_QUERIES = new Set<string>([
 export const shouldKeepQuery = (query: Query): boolean =>
   KEPT_QUERIES.has(String(query.queryKey[0])) && query.state.data !== undefined;
 
-// Saves the query cache in AsyncStorage (at most once a second) and reads it
+// Saves the query cache on the phone, locked (at most once a second), and reads it
 // back when the app starts.
 export const queryPersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
+  storage: lockedQueryStorage,
   key: 'queryCache',
 });
 
