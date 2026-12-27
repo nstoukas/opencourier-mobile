@@ -17,7 +17,7 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 import { refreshJobsThenRider } from '@app/services/refreshRiderAndJobs';
 import { inProgressOrdersAsShown } from '@app/utilities/inProgressListFilter';
 import { useJobStepOutbox, useOutboxItems } from '@app/hooks/useJobStepOutbox';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readAccessToken } from '@app/services/sessionStore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, {
   createContext,
@@ -290,7 +290,7 @@ const SocketProvider = ({ children }: Props) => {
     // (row 17, spec 0039, AC-1).
     let cancelled = false;
     (async () => {
-      const token = await AsyncStorage.getItem('token');
+      const token = await readAccessToken();
       if (!cancelled && token && socketUrl) {
         connection.open(socketUrl, token);
       }

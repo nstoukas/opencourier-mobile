@@ -2,7 +2,7 @@
 //
 // This can run with no screen at all: Android wakes the app's JavaScript just
 // to handle a button press on a locked phone. So it relies on nothing the
-// screens set up. It reads the login (`token`) from storage itself and builds
+// screens set up. It reads the login from storage itself and builds
 // its own HTTP client on the co-op's address, which the build fixes (`apiUrl`,
 // row 17, spec 0039), so it works even before the app's startup gate has run.
 //
@@ -11,7 +11,6 @@
 // only thing that answers: nothing here answers on a timer or by itself.
 
 import { clearAnswerProblemOf } from '@app/services/offerAnswerResult';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import i18next from 'i18next';
 import {
@@ -31,6 +30,7 @@ import {
 } from './answeredOffers';
 import { cancelOfferAlert, showOfferNotice } from './offerAlert';
 import { installSessionRefresh } from '@app/services/session';
+import { readSession } from '@app/services/sessionStore';
 import { StoredOfferAlert } from './offerMessage';
 
 export type OfferAnswer = 'accept' | 'decline';
@@ -63,16 +63,41 @@ export const answerOffer = async (
   // Running it twice does nothing the second time.
   await runUpgradeGate();
   const baseURL = apiUrl;
-  const token = await AsyncStorage.getItem('token');
-  if (!baseURL || !token) {
+  const session = await readSession();
+  if (!baseURL || session.state === 'none') {
     // Logged out since the alert was posted: there is nobody to answer for.
     return 'failed';
+  }
+
+  // The answer did not get through. Let the rider try again from the app, which still lists the offer.
+  const answerFailed = async (): Promise<AnswerOutcome> => {
+    // Row 131: a Decline that failed is remembered, so the app never accepts
+    // this offer by itself for a rider on auto accept; it shows it instead.
+    if (answer === 'decline') {
+      markDeclineFailed(key);
+    }
+    unmarkOfferAnswered(key);
+    await showOfferNotice(
+      offer,
+      i18next.t('translations:offer_alert_answer_failed'),
+    );
+    refreshOpenApp();
+    return 'failed';
+  };
+
+  if (session.state === 'unreadable') {
+    // Somebody is signed in, but the phone can't unlock the login (spec 0118, AC-7). Nothing is deleted here: the app
+    // deals with it when it opens.
+    return answerFailed();
   }
 
   const api = axios.create({
     baseURL,
     timeout: REQUEST_TIMEOUT_MS,
-    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${session.accessToken}`,
+    },
   });
   // An expired login is renewed here too, as in the app (row 66), so a tap on
   // a locked phone still answers after the access token has run out.
@@ -106,20 +131,8 @@ export const answerOffer = async (
       refreshOpenApp();
       return 'ended';
     }
-    // No network, for example. Let the rider try again from the app, which
-    // still lists the offer.
-    // Row 131: a Decline that failed is remembered, so the app never accepts
-    // this offer by itself for a rider on auto accept; it shows it instead.
-    if (answer === 'decline') {
-      markDeclineFailed(key);
-    }
-    unmarkOfferAnswered(key);
-    await showOfferNotice(
-      offer,
-      i18next.t('translations:offer_alert_answer_failed'),
-    );
-    refreshOpenApp();
-    return 'failed';
+    // No network, for example.
+    return answerFailed();
   }
 };
 

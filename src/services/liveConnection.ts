@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readAccessToken } from '@app/services/sessionStore';
 import { UserStatus } from '@app/types/types';
 
 // What the dot on the home screen shows (row 57).
@@ -102,7 +102,7 @@ export const createCourierSocket = (url: string, token: string): Socket =>
     // not the one this socket was first opened with: the backend checks the
     // token on every handshake.
     auth: callback => {
-      AsyncStorage.getItem('token')
+      readAccessToken()
         .then(current =>
           callback({ authorization: `Bearer ${current ?? token}` }),
         )

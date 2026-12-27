@@ -398,6 +398,8 @@ const translations: typeof en = {
   session_ended_title: 'Συνδεθείτε ξανά',
   session_ended_body:
     'Η σύνδεσή σας έληξε και η εφαρμογή σάς αποσύνδεσε. Συνδεθείτε ξανά για να λαμβάνετε παραγγελίες.',
+  // Spec 0118 (AC-8): the phone can't unlock the saved login.
+  session_unreadable_body: 'Συνδεθείτε ξανά για να λαμβάνετε παραγγελίες.',
   save: 'Αποθήκευση',
   // Spec 0054 (AC-8): four screen texts that were written straight into JSX.
   licenses: 'Άδειες χρήσης',

@@ -20,7 +20,12 @@ import { clearChatOutgoing } from './chat/chatOutgoing';
 import { clearReviewSeen } from './reviewSeen';
 import { clearReviewNotice } from './reviewNotice';
 import { clearComplaintNotice } from './complaintNotice';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  clearSession,
+  readAccessToken,
+  readSession,
+  writeSession,
+} from './sessionStore';
 import i18n from '@app/localization/i18n';
 // `import type` brings in only the type, never the module itself, so this file
 // does not build the shared HTTP client just by being imported (the offer
@@ -108,6 +113,12 @@ const endedWords = (
       body: i18n.t('translations:session_signed_out_body'),
     };
   }
+  if (notice?.kind === 'unreadable') {
+    return {
+      title: i18n.t('translations:session_ended_title'),
+      body: i18n.t('translations:session_unreadable_body'),
+    };
+  }
   const key = notice ? 'session_credentials' : 'session_ended';
   return {
     title: i18n.t(`translations:${key}_title`),
@@ -151,10 +162,7 @@ export const saveSession = async (
 ): Promise<void> => {
   leaving = false;
   http.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
-  await AsyncStorage.multiSet([
-    ['token', accessToken],
-    ['refreshToken', refreshToken],
-  ]);
+  await writeSession(accessToken, refreshToken);
   tokensSaved += 1;
   told = null;
   tokenListeners.forEach(listener => listener());
@@ -182,7 +190,14 @@ export const whileChangingCredentials = async <T>(
 export const refreshSession = (http: UClient): Promise<string> => {
   if (!refreshing) {
     refreshing = (async () => {
-      const refreshToken = await AsyncStorage.getItem('refreshToken');
+      const session = await readSession();
+      if (session.state === 'unreadable') {
+        // Not a refusal (`isRefused`), so nothing is cleared: only the first screen may give up on a login the phone
+        // can't unlock (spec 0118, AC-7).
+        throw new Error('The saved login could not be unlocked');
+      }
+      const refreshToken =
+        session.state === 'signedIn' ? session.refreshToken : null;
       if (!refreshToken) {
         throw new Error('No refresh token saved');
       }
@@ -231,8 +246,12 @@ const isRefused = (error: unknown): boolean => {
 // the login, the saved deliveries and every per rider note. Shared by a
 // refused renewal (below) and the first start after an instance build (row 17,
 // spec 0039, AC-3). The waiting job steps are not touched here.
-export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
-  await AsyncStorage.multiRemove(['token', 'refreshToken']);
+// `keepFailedDeclines` leaves the marks of the offers whose alert Decline failed (spec 0118, AC-7, AC-8).
+export const clearRiderDataOnPhone = async (
+  http: UClient,
+  { keepFailedDeclines = false }: { keepFailedDeclines?: boolean } = {},
+): Promise<void> => {
+  await clearSession();
   http.defaults.headers.common.Authorization = undefined;
   // Nothing may keep ringing on a phone nobody is logged in on.
   await cancelAllOfferAlerts().catch(() => undefined);
@@ -283,7 +302,9 @@ export const clearRiderDataOnPhone = async (http: UClient): Promise<void> => {
   // Nor whether they had seen the address notes rules (spec 0053), as logging out does.
   await clearAddressNotesRulesSeen().catch(() => undefined);
   // Nor the offers whose alert Decline failed (row 131), as logging out does.
-  await clearDeclineFailed().catch(() => undefined);
+  if (!keepFailedDeclines) {
+    await clearDeclineFailed().catch(() => undefined);
+  }
   // Nor which privacy notice this phone showed them (spec 0078 review), as logging out does.
   await clearPrivacySeen().catch(() => undefined);
 };
@@ -304,7 +325,14 @@ export const endExpiredSession = (
   }
   if (!ending) {
     ending = (async () => {
-      await clearRiderDataOnPhone(http);
+      // A clean up that fails half way must not leave the rider on the first screen with no word (spec 0118, AC-8).
+      await clearRiderDataOnPhone(http, {
+        // A login that couldn't be unlocked may have made that Decline fail. Auto accept must not take the offer once the
+        // rider signs in again. Each mark names one offer, so it can't touch another rider's.
+        keepFailedDeclines: notice?.kind === 'unreadable',
+      }).catch(error =>
+        console.log('Could not clear all the rider data', String(error)),
+      );
       // Opening the app with an expired session leaves it on the splash screen,
       // which only looks for a token when it first appears: move on from it.
       if (
@@ -344,7 +372,7 @@ export const onResponseError =
     config.sessionRetried = true;
     if (credentialChange) {
       await credentialChange.catch(() => undefined);
-      const fresh = await AsyncStorage.getItem('token');
+      const fresh = await readAccessToken();
       if (fresh && config.headers.Authorization !== `Bearer ${fresh}`) {
         config.headers.Authorization = `Bearer ${fresh}`;
         return http(config);

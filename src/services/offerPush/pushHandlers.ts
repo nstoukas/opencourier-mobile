@@ -21,7 +21,7 @@ import { receiveRemovalDecision } from '@app/services/removalNotice/removalNotic
 import { receiveSplitDecision } from '@app/services/splitNotice/splitNotice';
 import { AppState } from 'react-native';
 import { languageReady } from '@app/localization/i18n';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { hasSession } from '@app/services/sessionStore';
 // `type` brings in only the TypeScript description of these, no code.
 import type { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import { EventType, type Event } from '@notifee/react-native';
@@ -82,10 +82,7 @@ export const onRemoteMessage = async (
   // the app, which reads the rest from its own route. Once per job, shared with the open app.
   if (message.data?.type === 'JOB_CANCELLED') {
     const deliveryId = message.data.deliveryId;
-    if (
-      typeof deliveryId === 'string' &&
-      (await AsyncStorage.getItem('token'))
-    ) {
+    if (typeof deliveryId === 'string' && (await hasSession())) {
       await alertNewCancelledJobs([
         {
           id: deliveryId,
@@ -101,7 +98,7 @@ export const onRemoteMessage = async (
   // Spec 0070 (AC-1, AC-9): a job this rider held was taken away. The push carries the delivery and the kind only, so the
   // app reads its own list and alerts from it (a Reassign rings once per entry; a dispatch stop's entries stay silent).
   if (message.data?.type === 'JOB_TAKEN_AWAY') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       try {
         await alertNewTakenAway(await fetchTakenAwayJobs());
       } catch {
@@ -115,7 +112,7 @@ export const onRemoteMessage = async (
   // same fields as the live message, so the notice is worded from it.
   if (message.data?.type === 'JOB_READY_UPDATED') {
     const update = parseJobReadyUpdate(message.data);
-    if (update && (await AsyncStorage.getItem('token'))) {
+    if (update && (await hasSession())) {
       // A notice that cannot be posted (no permission) must not stop the refetch.
       await showReadyNotice(update).catch(error =>
         console.log('Could not show the ready notice', error),
@@ -129,7 +126,7 @@ export const onRemoteMessage = async (
   // the app runs.
   if (message.data?.type === 'JOB_EDITED') {
     const update = parseJobEdited(message.data);
-    if (update && (await AsyncStorage.getItem('token'))) {
+    if (update && (await hasSession())) {
       markJobEdited(update);
       await showJobEditedNotice(update).catch(error =>
         console.log('Could not show the job edited notice', error),
@@ -141,7 +138,7 @@ export const onRemoteMessage = async (
   // Row 368: dispatch accepted an open offer for the rider. Only a phone still
   // logged in shows it; the live copy and this one show once.
   if (message.data?.type === 'JOB_ACCEPTED_BY_DISPATCH') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveJobAccepted(message.data, queryClient).catch(error =>
         console.log('Could not show the job accepted notice', error),
       );
@@ -151,7 +148,7 @@ export const onRemoteMessage = async (
   // Spec 0055 (AC-10): dispatch finished a held job for the rider. Only a
   // phone still logged in shows it; the live copy and this one show once.
   if (message.data?.type === 'JOB_FINISHED_BY_DISPATCH') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveJobFinished(message.data).catch(error =>
         console.log('Could not show the job finished notice', error),
       );
@@ -161,7 +158,7 @@ export const onRemoteMessage = async (
   // Spec 0081 (AC-13): dispatch recorded for the rider what happened to cancelled food. Awaited, so a phone woken
   // only for this push reads its saved marks and posts the notice before Android puts the app back to sleep.
   if (message.data?.type === 'FOOD_OUTCOME_BY_DISPATCH') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveFoodOutcome(message.data, queryClient).catch(error =>
         console.log('Could not show the food outcome notice', error),
       );
@@ -171,7 +168,7 @@ export const onRemoteMessage = async (
   // Row 207: dispatch stopped or restarted. Only a phone still logged in shows it; the live copy and this one
   // show once.
   if (message.data?.type === 'DISPATCH_STOP_CHANGED') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveDispatchStopNotice(message.data, queryClient).catch(error =>
         console.log('Could not show the dispatch stop notice', error),
       );
@@ -182,7 +179,7 @@ export const onRemoteMessage = async (
   // Offline stops its tracking at once (Android starts tracking only with the app in front, so an Online waits for
   // that). Only a phone still logged in.
   if (message.data?.type === 'COURIER_STATUS_CHANGED') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       // Jobs first, then the rider (row 209 review), awaited so a phone woken only for this finishes the reads.
       await refreshJobsThenRider(queryClient).catch(error =>
         console.log('Could not read the rider again', error),
@@ -192,7 +189,7 @@ export const onRemoteMessage = async (
   }
   // Spec 0035 (AC-11): dispatch answered a removal request. Only a phone still logged in shows it.
   if (message.data?.type === 'REMOVAL_REQUEST_DECIDED') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveRemovalDecision(message.data, queryClient).catch(error =>
         console.log('Could not show the removal notice', error),
       );
@@ -201,7 +198,7 @@ export const onRemoteMessage = async (
   }
   // Spec 0047 (cross check 12): dispatch answered a split request, shown as a removal answer is.
   if (message.data?.type === 'SPLIT_REQUEST_DECIDED') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveSplitDecision(message.data, queryClient).catch(error =>
         console.log('Could not show the split notice', error),
       );
@@ -211,7 +208,7 @@ export const onRemoteMessage = async (
   // Spec 0034 (AC-11): dispatch wrote. The push holds no text: the phone draws its own "New message
   // from Dispatch" line, in front too, unless Chat is on screen or the rider is Offline (chatNotice.ts).
   if (message.data?.type === 'CHAT_MESSAGE') {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await noticeChatMessage().catch(error =>
         console.log('Could not show the chat notice', error),
       );
@@ -222,7 +219,7 @@ export const onRemoteMessage = async (
   // Spec 0038 (AC-9): a person answered a review request. Only the request id travels; the phone draws
   // a fixed line on chat's quiet channel and the page reads the answer from the server.
   if (message.data?.type === REVIEW_ANSWERED_TYPE) {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveReviewAnswer().catch(error =>
         console.log('Could not show the review notice', error),
       );
@@ -232,7 +229,7 @@ export const onRemoteMessage = async (
   // Spec 0052 (AC-4): a complaint about this rider needs their reply. Only the complaint id travels;
   // the phone draws a fixed line on chat's quiet channel, Online or not (complaintNotice.ts).
   if (message.data?.type === COMPLAINT_NEEDS_REPLY_TYPE) {
-    if (await AsyncStorage.getItem('token')) {
+    if (await hasSession()) {
       await receiveComplaintNeedsReply().catch(error =>
         console.log('Could not show the complaint notice', error),
       );
@@ -266,7 +263,7 @@ export const onRemoteMessage = async (
 
   const { offer } = parsed;
   // A phone that logged out (and could not tell the server) rings for nobody.
-  if (!(await AsyncStorage.getItem('token'))) {
+  if (!(await hasSession())) {
     return;
   }
   // Already answered from this phone (the app, or a button on an earlier

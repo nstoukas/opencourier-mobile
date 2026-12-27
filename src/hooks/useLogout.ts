@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import useUser from '@app/hooks/useUser';
@@ -12,6 +11,7 @@ import { unregisterThisPhone } from '@app/services/offerPush/registration';
 import { clearSavedQueries } from '@app/services/queryPersistence';
 import { services } from '@app/services/service';
 import { markLoggingOut } from '@app/services/session';
+import { clearSession } from '@app/services/sessionStore';
 import { syncShiftReminders } from '@app/services/shifts/shiftReminder';
 import {
   isSharing,
@@ -46,7 +46,8 @@ export const useLogout = () => {
       // No network, or no answer within 3 s. Logging out must still work, so
       // carry on; an offer left behind still ends at its deadline when expiry
       // is on, and the next login starts Offline.
-      console.log('Could not go Offline before logging out', error);
+      // Only its text: the whole error carries the token it was sent with (spec 0118, AC-14).
+      console.log('Could not go Offline before logging out', String(error));
       serverAnswers = axios.isAxiosError(error) && !!error.response;
     }
     // From here a refused request is this log out's own doing, so it says nothing (row 428 review). Not earlier: the
@@ -60,7 +61,7 @@ export const useLogout = () => {
         console.log('Could not end this sign in', String(error)),
       );
     }
-    await AsyncStorage.multiRemove(['token', 'refreshToken']);
+    await clearSession();
     // Nothing may keep ringing on a phone nobody is logged in on. A failure here must not stop the log out half way.
     await cancelAllOfferAlerts().catch(() => undefined);
     // Nor remind anyone of this rider's shifts (spec 0027, row 78 review).

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readAccessToken } from '@app/services/sessionStore';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { Platform, Share } from 'react-native';
 import { client } from '@app/services/Client';
@@ -77,7 +77,7 @@ export const openStatement = async (
   if (!months.includes(month)) {
     return 'notKept';
   }
-  const token = await AsyncStorage.getItem('token');
+  const token = await readAccessToken();
   const path = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/statement-${month}.${format}`;
   const response = await ReactNativeBlobUtil.config({ path }).fetch(
     'GET',

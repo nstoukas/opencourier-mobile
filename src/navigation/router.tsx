@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootScreen, RootStackParamList } from '@app/navigation/types';
 import { LoadingScreen } from '@app/screens/Loading/Loading';
@@ -12,6 +12,10 @@ import {
   useLocationPermission,
 } from '@app/hooks/useLocationPermission';
 import useUser from '@app/hooks/useUser';
+import {
+  isLoginUnanswered,
+  subscribeLoginUnanswered,
+} from '@app/services/sessionStore';
 import { UserStatus } from '@app/types/types';
 import { useLocationTracking } from '@app/hooks/useLocationTracking';
 import { useOfflineWithoutLocation } from '@app/hooks/useOfflineWithoutLocation';
@@ -35,6 +39,12 @@ const ArrivalDetector = ({ courierId }: { courierId: string | undefined }) => {
 
 export const Router = () => {
   const { user } = useUser();
+  // The rider's saved details open the app before their login is read. When the phone gives no answer for the login, the
+  // first screen comes back with "Try again" (spec 0118, AC-16).
+  const loginUnanswered = useSyncExternalStore(
+    subscribeLoginUnanswered,
+    isLoginUnanswered,
+  );
   const { locationPermission } = useLocationPermission();
   useGrantedLocationPermission();
 
@@ -74,7 +84,7 @@ export const Router = () => {
         />
       ) : null}
       <RootStack.Navigator>
-        {!user ? (
+        {!user || loginUnanswered ? (
           <>
             <RootStack.Screen
               name={RootScreen.Loading}

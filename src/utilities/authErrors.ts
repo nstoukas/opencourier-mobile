@@ -14,7 +14,10 @@ export type AuthFailure = {
   line: string;
 };
 
-const failure = (key: string, tone: AuthFailure['tone'] = 'red') => ({
+export const authFailure = (
+  key: string,
+  tone: AuthFailure['tone'] = 'red',
+): AuthFailure => ({
   tone,
   title: i18n.t(`translations:${key}`),
   line: i18n.t(`translations:${key}_line`),
@@ -37,20 +40,20 @@ export const authFailureOf = (
   if (status === undefined || (screen === 'load' && status === 401)) {
     // The request never got an answer: no signal, or the server is down. A 401 that comes this far while
     // reading the rider means the login could not be renewed for the same reason (a refusal logs out).
-    return failure('auth_no_connection', 'yellow');
+    return authFailure('auth_no_connection', 'yellow');
   }
   if (status === 429) {
-    return failure('auth_too_many');
+    return authFailure('auth_too_many');
   }
   if (screen === 'login' && status === 403) {
-    return failure('auth_wrong_login');
+    return authFailure('auth_wrong_login');
   }
   if (screen === 'forgot' && status === 503) {
-    return failure('auth_reset_off');
+    return authFailure('auth_reset_off');
   }
   // Every 400 on reset is about the code: the app checks the password's length itself before sending.
   if (screen === 'reset' && status === 400) {
-    return failure('auth_wrong_code');
+    return authFailure('auth_wrong_code');
   }
-  return failure('auth_other');
+  return authFailure('auth_other');
 };

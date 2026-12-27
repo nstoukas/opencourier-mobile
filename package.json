@@ -80,6 +80,9 @@
     "setupFiles": [
       "./jest.setup.js"
     ],
+    "setupFilesAfterEnv": [
+      "./jest.afterEnv.js"
+    ],
     "moduleFileExtensions": [
       "ts",
       "tsx",

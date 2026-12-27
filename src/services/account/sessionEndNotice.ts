@@ -1,7 +1,8 @@
-// Spec 0051 (AC-9): why a session ended, when the server said so. `endExpiredSession` puts it into words.
+// Spec 0051 (AC-9): why a session ended, when the server said so (or this phone can't read its login). `endExpiredSession` puts it into words.
 
 export type SessionEndNotice = {
-  kind: 'deactivated' | 'credentials' | 'signedOut';
+  // 'unreadable' comes from the phone, not the server: it can't unlock the saved login (spec 0118, AC-8).
+  kind: 'deactivated' | 'credentials' | 'signedOut' | 'unreadable';
   message: string | null;
 };
 

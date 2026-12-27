@@ -381,6 +381,8 @@ export default {
   session_ended_title: 'Please log in again',
   session_ended_body:
     'Your login has expired, so the app logged you out. Log in again to get orders.',
+  // Spec 0118 (AC-8): the phone can't unlock the saved login.
+  session_unreadable_body: 'Log in again to get orders.',
   save: 'Save',
   // Spec 0054 (AC-8): four screen texts that were written straight into JSX.
   licenses: 'Licenses',

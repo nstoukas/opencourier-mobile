@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
 import { apiUrl } from '@app/utilities/config';
+import { readAccessToken } from './sessionStore';
 
 export interface UClient extends AxiosInstance {}
 
@@ -20,7 +20,7 @@ const Client = (): UClient => {
     axiosClient.interceptors.request.use(config => {
       return new Promise(async resolve => {
         if (!config.headers.Authorization) {
-          const token = await AsyncStorage.getItem('token');
+          const token = await readAccessToken();
           if (token) {
             config.headers.Authorization = `Bearer ${token}`;
           }
