@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, NativeModules, Text } from 'react-native';
 import {
   cleanup,
   render,
@@ -369,6 +369,50 @@ describe('Login screen (specs 0039, AC-4, AC-5; 0093, AC-8 to AC-10)', () => {
       } finally {
         (config as any).hasUsableAddress = origHasUsable;
       }
+    });
+  });
+
+  // Scope row 433: Login tells Android once that the screen is up, never repeats on redraw,
+  // and still renders cleanly when NativeModules.Measure is missing (iPhone).
+  describe('reports ready to Android (scope row 433)', () => {
+    let originalMeasure: unknown;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      originalMeasure = NativeModules.Measure;
+    });
+
+    afterEach(() => {
+      cleanup();
+      NativeModules.Measure = originalMeasure;
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    it('calls NativeModules.Measure.reportReady() once on mount and not again when the screen redraws', () => {
+      const reportReady = jest.fn();
+      NativeModules.Measure = { reportReady };
+
+      renderScreen();
+      expect(reportReady).toHaveBeenCalledTimes(1);
+
+      // Typing updates Login state and forces a redraw without unmounting.
+      fireEvent.changeText(
+        screen.getByLabelText(i18n.t('translations:email')),
+        'rider@example.com',
+      );
+      fireEvent.changeText(
+        screen.getByLabelText(i18n.t('translations:password')),
+        'secret123',
+      );
+      expect(reportReady).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders cleanly when NativeModules.Measure is missing (iPhone)', () => {
+      NativeModules.Measure = undefined;
+
+      expect(() => renderScreen()).not.toThrow();
+      expect(screen.getByText('Log in to start riding')).toBeTruthy();
     });
   });
 });
