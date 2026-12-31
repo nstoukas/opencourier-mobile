@@ -1,12 +1,69 @@
+import path from 'path';
+import vm from 'vm';
+import { transformFileSync } from '@babel/core';
 import {
   toApiUrl,
   toSocketUrl,
   toBackendRoot,
   isAddressUsable,
-  apiUrl,
-  socketUrl,
 } from './config';
-import { client } from '@app/services/Client';
+
+// babel.config.js runs `module:react-native-dotenv`, which replaces `import { ... } from '@env'`
+// with literal values from the git-ignored `.env` at build time and deletes the import statement.
+// Because `@env` is gone before Jest runs, `jest.doMock('@env', ...)` cannot change what `config.ts`
+// reads. Compiling `config.ts` once here without that plugin keeps `require('@env')` intact so each
+// test injects its own address and never depends on `.env` on disk.
+const compiledConfigCode = (() => {
+  const configPath = path.resolve(__dirname, 'config.ts');
+  const result = transformFileSync(configPath, {
+    filename: configPath,
+    configFile: false,
+    babelrc: false,
+    presets: ['module:@react-native/babel-preset'],
+  });
+  if (!result?.code) {
+    throw new Error('Could not compile config.ts for isolated module tests');
+  }
+  return result.code;
+})();
+
+interface LoadedConfig {
+  apiUrl: string;
+  socketUrl: string;
+  backendRoot: string;
+  hasUsableAddress: boolean;
+}
+
+// Runs the real config.ts module body with a test-supplied `@env`, `__DEV__`, and `NativeModules.Measure`.
+const loadConfig = (options: {
+  envApiUrl: string | undefined;
+  isDev: boolean;
+  measureModule?: Record<string, unknown>;
+}): LoadedConfig => {
+  const moduleObj: { exports: Record<string, unknown> } = { exports: {} };
+  const fakeRequire = (id: string) => {
+    if (id === '@env') {
+      return {
+        API_URL: options.envApiUrl,
+        AUTH0_DOMAIN: 'test-domain',
+        AUTH0_CLIENT_ID: 'test-client',
+      };
+    }
+    if (id === 'react-native') {
+      return { NativeModules: { Measure: options.measureModule } };
+    }
+    throw new Error(`Unexpected import in config.ts: ${id}`);
+  };
+
+  vm.runInNewContext(compiledConfigCode, {
+    exports: moduleObj.exports,
+    require: fakeRequire,
+    module: moduleObj,
+    __DEV__: options.isDev,
+  });
+
+  return moduleObj.exports as unknown as LoadedConfig;
+};
 
 describe('Config and Client URL configuration (spec 0039, AC-1, AC-4)', () => {
   // Spec 0078 (AC-25): the public privacy page lives at the backend root, not under /api/courier/v1.
@@ -74,17 +131,61 @@ describe('Config and Client URL configuration (spec 0039, AC-1, AC-4)', () => {
     });
   });
 
-  describe('exported apiUrl and socketUrl', () => {
-    it('apiUrl has no trailing slash and matches Client baseURL', () => {
-      expect(apiUrl).toBeDefined();
-      expect(apiUrl.endsWith('/')).toBe(false);
-      expect(client.defaults.baseURL).toBe(apiUrl);
+  describe('exported apiUrl and socketUrl (from @env, independent of .env on disk)', () => {
+    it('strips trailing slashes from @env API_URL and wires Client baseURL to apiUrl', () => {
+      // Port 4567 is not in .env, proving this test reads its own address rather than .env.
+      const loaded = loadConfig({
+        envApiUrl: 'http://localhost:4567/api/courier/v1/',
+        isDev: true,
+      });
+
+      expect(loaded.apiUrl).toBe('http://localhost:4567/api/courier/v1');
+      expect(loaded.apiUrl.endsWith('/')).toBe(false);
+      expect(loaded.backendRoot).toBe('http://localhost:4567');
+
+      let clientBaseUrl: string | undefined;
+      jest.isolateModules(() => {
+        jest.doMock('@app/utilities/config', () => loaded);
+        const { client: freshClient } = require('@app/services/Client');
+        clientBaseUrl = freshClient.defaults.baseURL;
+      });
+      expect(clientBaseUrl).toBe('http://localhost:4567/api/courier/v1');
     });
 
-    it('socketUrl is the origin of apiUrl with ws or wss', () => {
-      expect(socketUrl).toBeDefined();
-      expect(/^wss?:\/\//.test(socketUrl)).toBe(true);
-      expect(socketUrl).not.toContain('/api/');
+    it('derives ws/wss socketUrl from the @env API_URL origin without /api/', () => {
+      const local = loadConfig({
+        envApiUrl: 'http://localhost:4567/api/courier/v1/',
+        isDev: true,
+      });
+      expect(local.socketUrl).toBe('ws://localhost:4567');
+      expect(local.socketUrl).not.toContain('/api/');
+
+      const coop = loadConfig({
+        envApiUrl: 'https://coop.example.com/api/courier/v1/',
+        isDev: false,
+      });
+      expect(coop.socketUrl).toBe('wss://coop.example.com');
+      expect(coop.socketUrl).not.toContain('/api/');
+    });
+
+    it('exports empty addresses and marks hasUsableAddress false when @env API_URL is missing', () => {
+      const missingInDev = loadConfig({ envApiUrl: undefined, isDev: true });
+      expect(missingInDev.apiUrl).toBe('');
+      expect(missingInDev.socketUrl).toBe('');
+      expect(missingInDev.hasUsableAddress).toBe(false);
+
+      const missingInRelease = loadConfig({
+        envApiUrl: undefined,
+        isDev: false,
+      });
+      expect(missingInRelease.hasUsableAddress).toBe(false);
+
+      const missingInMeasure = loadConfig({
+        envApiUrl: undefined,
+        isDev: false,
+        measureModule: { isMeasureBuild: true },
+      });
+      expect(missingInMeasure.hasUsableAddress).toBe(false);
     });
   });
 
@@ -167,42 +268,19 @@ describe('Config and Client URL configuration (spec 0039, AC-1, AC-4)', () => {
   });
 
   // hasUsableAddress is computed once when config.ts is loaded.
-  // In this workspace .env pins API_URL to http://localhost:3000/api/courier/v1 (inlined by
-  // react-native-dotenv at compile time), so loading config.ts with __DEV__ = false directly
-  // tests whether NativeModules.Measure.isMeasureBuild switches it from refused to accepted.
+  // Each test supplies its own address (port 4567 is never in .env) so the suite passes on a
+  // fresh clone with no .env as well as on a release machine whose .env points to https.
   describe('hasUsableAddress computed at module load (scope row 433)', () => {
-    const loadHasUsableAddress = (
-      isDev: boolean,
-      measureModule: Record<string, unknown> | undefined,
-    ): { hasUsableAddress: boolean; apiUrl: string } => {
-      const originalDev = (global as any).__DEV__;
-      let result!: { hasUsableAddress: boolean; apiUrl: string };
-      try {
-        (global as any).__DEV__ = isDev;
-        // isolateModules loads a fresh copy of config.ts so top-level constants are recomputed.
-        jest.isolateModules(() => {
-          const { NativeModules } = require('react-native');
-          const originalMeasure = NativeModules.Measure;
-          try {
-            NativeModules.Measure = measureModule;
-            const freshConfig = require('./config');
-            result = {
-              hasUsableAddress: freshConfig.hasUsableAddress,
-              apiUrl: freshConfig.apiUrl,
-            };
-          } finally {
-            NativeModules.Measure = originalMeasure;
-          }
-        });
-      } finally {
-        (global as any).__DEV__ = originalDev;
-      }
-      return result;
-    };
+    const LOCAL_TEST_URL = 'http://localhost:4567/api/courier/v1';
+    const COOP_TEST_URL = 'https://coop.example.com/api/courier/v1';
 
-    it('accepts the local dev address when __DEV__ is false and Measure.isMeasureBuild is strictly true', () => {
-      const loaded = loadHasUsableAddress(false, { isMeasureBuild: true });
-      expect(loaded.apiUrl).toMatch(/^http:\/\/localhost(:\d+)?\//i);
+    it('accepts http://localhost when __DEV__ is false and Measure.isMeasureBuild is strictly true', () => {
+      const loaded = loadConfig({
+        envApiUrl: LOCAL_TEST_URL,
+        isDev: false,
+        measureModule: { isMeasureBuild: true },
+      });
+      expect(loaded.apiUrl).toBe(LOCAL_TEST_URL);
       expect(loaded.hasUsableAddress).toBe(true);
     });
 
@@ -215,14 +293,48 @@ describe('Config and Client URL configuration (spec 0039, AC-1, AC-4)', () => {
     ])(
       'treats the build as an ordinary release build when %s',
       (_label, measureModule) => {
-        const loaded = loadHasUsableAddress(false, measureModule);
-        expect(loaded.apiUrl).toMatch(/^http:\/\/localhost(:\d+)?\//i);
+        const loaded = loadConfig({
+          envApiUrl: LOCAL_TEST_URL,
+          isDev: false,
+          measureModule,
+        });
+        expect(loaded.apiUrl).toBe(LOCAL_TEST_URL);
         expect(loaded.hasUsableAddress).toBe(false);
       },
     );
 
-    it('still accepts the local dev address in a dev build (__DEV__ true) with no Measure module', () => {
-      const loaded = loadHasUsableAddress(true, undefined);
+    it('refuses a real co-op https address in a measuring build, while accepting it in an ordinary release build', () => {
+      const measureBuild = loadConfig({
+        envApiUrl: COOP_TEST_URL,
+        isDev: false,
+        measureModule: { isMeasureBuild: true },
+      });
+      expect(measureBuild.apiUrl).toBe(COOP_TEST_URL);
+      expect(measureBuild.hasUsableAddress).toBe(false);
+
+      const releaseBuild = loadConfig({
+        envApiUrl: COOP_TEST_URL,
+        isDev: false,
+        measureModule: { isMeasureBuild: false },
+      });
+      expect(releaseBuild.apiUrl).toBe(COOP_TEST_URL);
+      expect(releaseBuild.hasUsableAddress).toBe(true);
+
+      const iphoneReleaseBuild = loadConfig({
+        envApiUrl: COOP_TEST_URL,
+        isDev: false,
+        measureModule: undefined,
+      });
+      expect(iphoneReleaseBuild.hasUsableAddress).toBe(true);
+    });
+
+    it('still accepts http://localhost in a dev build (__DEV__ true) with no Measure module', () => {
+      const loaded = loadConfig({
+        envApiUrl: LOCAL_TEST_URL,
+        isDev: true,
+        measureModule: undefined,
+      });
+      expect(loaded.apiUrl).toBe(LOCAL_TEST_URL);
       expect(loaded.hasUsableAddress).toBe(true);
     });
   });
