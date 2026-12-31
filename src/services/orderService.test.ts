@@ -294,29 +294,50 @@ describe('orderService & isOfferEndedError (spec 0002, AC-5)', () => {
       expect(Object.keys(payload)).toEqual(['tapAgeMs']);
     });
 
-    it('sends { tapAgeMs, note } only when note is given', async () => {
+    it('does not send a leftover note on a step item, while still sending tapAgeMs and detected on arrived routes (row 432)', async () => {
       const mockPost = jest.fn().mockResolvedValue({
         data: { result: { status: OrderStatus.dropped_off } },
       });
       const client = { post: mockPost } as unknown as UClient;
       const service = orderService(client);
 
-      await service.sendJobStep(
-        {
-          deliveryId: 'del-123',
-          step: 'delivered',
-          note: 'Left package at side door',
-        },
-        1250,
-      );
+      // Build the item as a variable (as if loaded from older AsyncStorage JSON)
+      // so TypeScript checks the required fields while letting the leftover note through.
+      const legacyDelivered = {
+        deliveryId: 'del-123',
+        step: 'delivered' as const,
+        note: 'Left package at side door',
+      };
+
+      await service.sendJobStep(legacyDelivered, 1250);
 
       expect(mockPost).toHaveBeenCalledTimes(1);
-      const payload = mockPost.mock.calls[0][1];
-      expect(payload).toEqual({
-        tapAgeMs: 1250,
-        note: 'Left package at side door',
-      });
-      expect(payload.note).toBe('Left package at side door');
+      expect(mockPost).toHaveBeenCalledWith(
+        'deliveries/del-123/mark-as-delivered',
+        { tapAgeMs: 1250 },
+      );
+      const deliveredPayload = mockPost.mock.calls[0][1];
+      expect('note' in deliveredPayload).toBe(false);
+      expect(Object.keys(deliveredPayload)).toEqual(['tapAgeMs']);
+
+      // An arrived step with both detected: true and a leftover note keeps
+      // detected: true and tapAgeMs, and still drops the note.
+      const legacyArrived = {
+        deliveryId: 'del-124',
+        step: 'arrived_at_pickup' as const,
+        detected: true,
+        note: 'Old app note',
+      };
+
+      await service.sendJobStep(legacyArrived, 400);
+
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      expect(mockPost).toHaveBeenLastCalledWith(
+        'deliveries/del-124/arrived-at-pickup',
+        { tapAgeMs: 400, detected: true },
+      );
+      const arrivedPayload = mockPost.mock.calls[1][1];
+      expect('note' in arrivedPayload).toBe(false);
     });
 
     it('sends detected: true only on arrived routes and only when detected is true (spec 0021, AC-4, AC-13)', async () => {

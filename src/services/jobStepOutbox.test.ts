@@ -11,7 +11,10 @@ import {
   resetOutboxForTests,
   StepAnswer,
   OutboxItem,
+  NewOutboxItem,
 } from './jobStepOutbox';
+import orderService from './orderService';
+import { UClient } from './Client';
 
 describe('jobStepOutbox (spec 0009, AC-3, AC-6, AC-8)', () => {
   beforeEach(async () => {
@@ -957,6 +960,194 @@ describe('jobStepOutbox (spec 0009, AC-3, AC-6, AC-8)', () => {
           i => i.courierId === 'rider-2' && i.deliveryId === 'del-1',
         )?.state,
       ).toBe('waiting');
+    });
+  });
+
+  describe('waiting steps carry no note (row 432)', () => {
+    it('saved waiting steps have no note field in memory or AsyncStorage', async () => {
+      // Type-level pin: NewOutboxItem (and OutboxItem) has no `note` field.
+      // If `note?: string` is put back, `tsc --noEmit` fails on the unused directive.
+      const rejectedNoteShape: NewOutboxItem = {
+        courierId: 'rider-1',
+        deliveryId: 'del-type-check',
+        step: 'delivered',
+        tappedAt: 1000,
+        restaurantName: 'Souvlaki Bar',
+        // @ts-expect-error row 432: a waiting step has no place for a note
+        note: 'not allowed',
+      };
+      expect(rejectedNoteShape.step).toBe('delivered');
+
+      await addJobSteps([
+        {
+          courierId: 'rider-1',
+          deliveryId: 'del-1',
+          step: 'arrived_at_dropoff',
+          tappedAt: 1000,
+          detected: true,
+          restaurantName: 'Souvlaki Bar',
+        },
+        {
+          courierId: 'rider-1',
+          deliveryId: 'del-1',
+          step: 'delivered',
+          tappedAt: 1100,
+          restaurantName: 'Souvlaki Bar',
+        },
+      ]);
+
+      const inMemory = getOutboxItems();
+      expect(inMemory).toHaveLength(2);
+      expect(inMemory.every(item => !('note' in item))).toBe(true);
+
+      const raw = await AsyncStorage.getItem('jobStepOutbox');
+      const stored = JSON.parse(raw!) as Record<string, unknown>[];
+      expect(stored).toHaveLength(2);
+      expect(stored[0].step).toBe('arrived_at_dropoff');
+      expect(stored[0].detected).toBe(true);
+      expect(stored[1].step).toBe('delivered');
+      expect(stored.every(item => !('note' in item))).toBe(true);
+    });
+
+    it('loads steps left waiting with a note by an older app, sends them in order through real flushOutbox and sendJobStep without the note, and removes them once answered', async () => {
+      const now = 100_000;
+      const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+
+      try {
+        // Seed AsyncStorage directly as an older app build would have written it,
+        // including a leftover `note` field on both steps.
+        await AsyncStorage.setItem(
+          'jobStepOutbox',
+          JSON.stringify([
+            {
+              id: 'legacy-1',
+              courierId: 'rider-1',
+              deliveryId: 'del-legacy',
+              step: 'arrived_at_dropoff',
+              tappedAt: now - 3000,
+              state: 'waiting',
+              detected: true,
+              note: 'Old arrival note',
+              restaurantName: 'Acropolis Grill',
+            },
+            {
+              id: 'legacy-2',
+              courierId: 'rider-1',
+              deliveryId: 'del-legacy',
+              step: 'delivered',
+              tappedAt: now - 1000,
+              state: 'waiting',
+              note: 'Left at the front door',
+              restaurantName: 'Acropolis Grill',
+            },
+          ]),
+        );
+
+        // Wipe memory so flushOutbox must read the legacy JSON from AsyncStorage.
+        resetOutboxForTests();
+
+        const mockPost = jest
+          .fn()
+          .mockResolvedValueOnce({
+            data: {
+              result: {
+                status: OrderStatus.courier_arrived_at_dropoff_location,
+              },
+            },
+          })
+          .mockResolvedValueOnce({
+            data: { result: { status: OrderStatus.dropped_off } },
+          });
+        const service = orderService({ post: mockPost } as unknown as UClient);
+
+        await flushOutbox('rider-1', service.sendJobStep);
+
+        // Both steps went out in saved order, with tapAgeMs and detected: true
+        // only on the arrived route, and neither posted body carries `note`.
+        expect(mockPost).toHaveBeenCalledTimes(2);
+        expect(mockPost).toHaveBeenNthCalledWith(
+          1,
+          'deliveries/del-legacy/arrived-at-dropoff',
+          { tapAgeMs: 3000, detected: true },
+        );
+        expect(mockPost).toHaveBeenNthCalledWith(
+          2,
+          'deliveries/del-legacy/mark-as-delivered',
+          { tapAgeMs: 1000 },
+        );
+        expect('note' in mockPost.mock.calls[0][1]).toBe(false);
+        expect('note' in mockPost.mock.calls[1][1]).toBe(false);
+
+        // Once answered, both steps leave memory and AsyncStorage.
+        expect(getOutboxItems()).toEqual([]);
+        const rawAfter = await AsyncStorage.getItem('jobStepOutbox');
+        expect(JSON.parse(rawAfter!)).toEqual([]);
+      } finally {
+        dateSpy.mockRestore();
+      }
+    });
+
+    it('keeps a legacy step with a note waiting on network failure and still drops the note when retried', async () => {
+      let now = 200_000;
+      const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+
+      try {
+        await AsyncStorage.setItem(
+          'jobStepOutbox',
+          JSON.stringify([
+            {
+              id: 'legacy-retry-1',
+              courierId: 'rider-1',
+              deliveryId: 'del-retry',
+              step: 'delivered',
+              tappedAt: 198_000,
+              state: 'waiting',
+              note: 'Leave with neighbour',
+              restaurantName: 'Volos Kitchen',
+            },
+          ]),
+        );
+
+        resetOutboxForTests();
+
+        const mockPost = jest
+          .fn()
+          .mockRejectedValueOnce(new Error('Network Error'))
+          .mockResolvedValueOnce({
+            data: { result: { status: OrderStatus.dropped_off } },
+          });
+        const service = orderService({ post: mockPost } as unknown as UClient);
+
+        // First attempt fails with no answer: step stays waiting, no note sent.
+        await flushOutbox('rider-1', service.sendJobStep);
+
+        expect(mockPost).toHaveBeenCalledTimes(1);
+        expect(mockPost).toHaveBeenNthCalledWith(
+          1,
+          'deliveries/del-retry/mark-as-delivered',
+          { tapAgeMs: 2000 },
+        );
+        expect('note' in mockPost.mock.calls[0][1]).toBe(false);
+        expect(getOutboxItems()).toHaveLength(1);
+        expect(getOutboxItems()[0].state).toBe('waiting');
+
+        // Retry 5 seconds later succeeds without the note and clears the outbox.
+        now += 5000;
+        await flushOutbox('rider-1', service.sendJobStep);
+
+        expect(mockPost).toHaveBeenCalledTimes(2);
+        expect(mockPost).toHaveBeenNthCalledWith(
+          2,
+          'deliveries/del-retry/mark-as-delivered',
+          { tapAgeMs: 7000 },
+        );
+        expect('note' in mockPost.mock.calls[1][1]).toBe(false);
+        expect(getOutboxItems()).toEqual([]);
+        const rawAfter = await AsyncStorage.getItem('jobStepOutbox');
+        expect(JSON.parse(rawAfter!)).toEqual([]);
+      } finally {
+        dateSpy.mockRestore();
+      }
     });
   });
 });

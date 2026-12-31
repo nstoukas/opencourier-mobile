@@ -470,8 +470,6 @@ describe('useOrder (spec 0009, spec 0021, AC-3, AC-5, AC-12)', () => {
           deliveryId: 'del-123',
         }),
       ]);
-      const steps = addJobStepsSpy.mock.calls[0][0];
-      expect(steps[1].note).toBeUndefined();
     });
 
     it('when arrival already on record: queues only delivered with no note', async () => {
