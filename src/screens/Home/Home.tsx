@@ -94,6 +94,7 @@ import {
 import { kmNumber } from '@app/utilities/locale';
 import { RouteLeg } from '@app/types/route';
 import { useChatUnseen } from '@app/hooks/useChat';
+import { useReportReady } from '@app/hooks/useReportReady';
 
 type Props = TabScreenProp<TabScreens.Home>;
 
@@ -147,6 +148,7 @@ const isCard = (item: CardItem, key: string | null): boolean =>
 
 export const HomeScreen = ({ navigation }: Props) => {
   const { t } = useTranslation();
+  useReportReady();
   const { user, isLoading, updateStatus } = useUser();
   const { movePin, movingId } = useMoveDropoffPin();
   // Spec 0020 (AC-9): the free hand back in the first minute after accepting.

@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 //@ts-ignore
 import { AUTH0_DOMAIN, AUTH0_CLIENT_ID, API_URL } from '@env';
 
@@ -31,9 +32,25 @@ export const apiUrl = toApiUrl(API_URL);
 export const socketUrl = toSocketUrl(apiUrl);
 export const backendRoot = toBackendRoot(apiUrl);
 
+// Row 433: the measuring build, a release app that talks to the dev backend through the cable (`adb reverse`). It may
+// use nothing but this phone's own `localhost`, so one that reached a rider could never reach any server.
+const isThisPhone = (api: string): boolean =>
+  /^http:\/\/localhost(:\d+)?\//i.test(api);
+
 // AC-4: a release build (`__DEV__` false) needs an `https://` address. Without one the login screen
 // says so and sends nothing. Dev builds may use `http://localhost`.
-export const isAddressUsable = (api: string, isDev: boolean): boolean =>
-  api !== '' && (isDev || /^https:\/\//i.test(api));
+export const isAddressUsable = (
+  api: string,
+  isDev: boolean,
+  isMeasureBuild: boolean = false,
+): boolean =>
+  isMeasureBuild
+    ? isThisPhone(api)
+    : api !== '' && (isDev || /^https:\/\//i.test(api));
 
-export const hasUsableAddress = isAddressUsable(apiUrl, __DEV__);
+export const hasUsableAddress = isAddressUsable(
+  apiUrl,
+  __DEV__,
+  // Set by the Android build itself (MeasureModule.kt). Missing on iPhone, which reads as false.
+  NativeModules.Measure?.isMeasureBuild === true,
+);

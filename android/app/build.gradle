@@ -86,7 +86,8 @@ def mapsApiKey() {
     if (!key) {
         def message = 'MAPS_API_KEY is not set in android/local.properties or the environment: the map will not work.'
         // gradle.startParameter.taskNames is what was asked for on the command line, e.g. assembleRelease.
-        if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
+        // The measuring build stops too: an app with no map would give numbers of another app (row 433).
+        if (gradle.startParameter.taskNames.any { it.toLowerCase() =~ /release|measure/ }) {
             throw new GradleException(message)
         }
         logger.warn(message)
@@ -112,6 +113,8 @@ android {
         // public fork publishes (scope row 1). It comes from MAPS_API_KEY in android/local.properties
         // (untracked) or the MAPS_API_KEY environment variable, and fills ${mapsApiKey} in the manifest.
         manifestPlaceholders = [mapsApiKey: mapsApiKey()]
+        // BuildConfig is a class Gradle writes for each build: MeasureModule.kt hands this value to JavaScript.
+        buildConfigField "boolean", "MEASURE_BUILD", "false"
     }
     signingConfigs {
         debug {
@@ -139,6 +142,18 @@ android {
             signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+        // Row 433: the release app, built so ../phonecheck.js can measure it signed in. Never for riders: it accepts
+        // only the address http://localhost, which on a rider's phone leads nowhere (src/utilities/config.ts), and it
+        // is called "OpenCourier TEST". Its extra files are in src/measure/.
+        measure {
+            // `initWith` copies every setting of release, so a change to release is measured too. Keep it below release.
+            initWith release
+            signingConfig signingConfigs.debug
+            versionNameSuffix "-measure"
+            buildConfigField "boolean", "MEASURE_BUILD", "true"
+            // Our libraries have no build type of this name: take their release one.
+            matchingFallbacks = ['release']
         }
     }
 }

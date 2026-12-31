@@ -8,7 +8,7 @@ import com.facebook.react.uimanager.ViewManager
 /** Hands the app's own native modules to React Native (added by hand in MainApplication). */
 class OfferAlertPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-      listOf(OfferAlertModule(context), SessionLockModule(context))
+      listOf(OfferAlertModule(context), SessionLockModule(context), MeasureModule(context))
 
   override fun createViewManagers(
       context: ReactApplicationContext

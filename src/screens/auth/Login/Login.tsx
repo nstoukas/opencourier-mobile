@@ -10,6 +10,7 @@ import { TextField } from '@app/components/TextField/TextField';
 import { services } from '@app/services/service';
 import { markJustLoggedIn } from '@app/services/afterLogin';
 import useUser from '@app/hooks/useUser';
+import { useReportReady } from '@app/hooks/useReportReady';
 import { hasUsableAddress } from '@app/utilities/config';
 import { authFailureOf } from '@app/utilities/authErrors';
 import { sendLanguageToServer } from '@app/localization/languageApi';
@@ -22,6 +23,7 @@ type Props = AuthScreenProp<AuthScreen.Login>;
 // step: the server is fixed by the build.
 export const Login = ({ navigation }: Props) => {
   const { t } = useTranslation();
+  useReportReady();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
