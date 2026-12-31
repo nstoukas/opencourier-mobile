@@ -263,6 +263,9 @@ the error count is above `typecheck-baseline.json`, and lowers the file when the
 - An unreadable login (spec 0118) is one of two things: broken (Log in, with a word why) or not answered (Try again, nothing deleted). `isLoginUnanswered` makes the
   router show the first screen over saved details, and `key={loginRecoveries}` in `App.tsx` starts the live connection and the rest again once it is read. The log
   shows only an error's code and class name. `jest.afterEnv.js` empties both stores after each test; a test that renders `App` must cut the client off, or it reaches the dev backend.
+- The `measure` build (row 433, `./gradlew assembleMeasure`) is the release app that accepts only `http://localhost`; the workspace's `phonecheck.js` builds and drives it.
+  What only it may have lives in `android/app/src/measure/`. `useReportReady()` marks the end of a cold start: only Login and Home call it (guarded), never a screen with a spinner.
+- `react-native-dotenv` writes the `.env` values in at build time, so `jest.doMock('@env')` changes nothing: `config.test.ts` shows how to test another address.
 - Tests (row 158): a test's `QueryClient` sets `gcTime: Infinity`, and an `afterEach` unmounts (`cleanup()`) before it clears a module
   store a mounted hook listens to; otherwise a real timer keeps a Jest worker alive ("failed to exit gracefully").
 
