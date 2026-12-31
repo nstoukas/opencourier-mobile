@@ -8,3 +8,7 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Row 434. Names stay as they are written, so a crash on a rider's phone can be read without a translation file.
+# Unused code is still left out.
+-dontobfuscate

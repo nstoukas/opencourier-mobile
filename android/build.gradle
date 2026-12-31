@@ -1,7 +1,7 @@
 buildscript {
     ext {
         buildToolsVersion = "35.0.0"
-        minSdkVersion = 23
+        minSdkVersion = 24 // Android 7, from 2016
         compileSdkVersion = 35
         // Raising this to 36 (Android 16) makes large screens (tablets, unfolded
         // foldables) ignore the manifest's portrait lock (row 216).

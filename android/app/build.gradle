@@ -53,11 +53,6 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
- */
-def enableProguardInReleaseBuilds = false
-
-/**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
  * For example, to use the international variant, you can use:
@@ -109,6 +104,8 @@ android {
         // targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 24
         versionName "1"
+        // Our libraries bring their own texts in about 85 languages; the app speaks two (row 434).
+        resourceConfigurations += ['en', 'el']
         // The Google Maps key is no longer written in AndroidManifest.xml, which git tracks and our
         // public fork publishes (scope row 1). It comes from MAPS_API_KEY in android/local.properties
         // (untracked) or the MAPS_API_KEY environment variable, and fills ${mapsApiKey} in the manifest.
@@ -140,8 +137,15 @@ android {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
             signingConfig signingConfigs.release
-            minifyEnabled enableProguardInReleaseBuilds
+            // Row 434: R8 leaves out library code nothing calls. It can't see a class that is only looked up by its name;
+            // those are named in proguard-rules.pro. Try an offer on a locked phone after any change here.
+            minifyEnabled true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            // Off on purpose: it leaves out pictures and sounds nothing seems to use, which could silence the offer
+            // ring, and it would save only 0.07 MB.
+            shrinkResources false
+            // The two chips phones have, in one file, so no rider can pick the wrong one. Emulators run the debug build.
+            ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
         }
         // Row 433: the release app, built so ../phonecheck.js can measure it signed in. Never for riders: it accepts
         // only the address http://localhost, which on a rider's phone leads nowhere (src/utilities/config.ts), and it
@@ -150,12 +154,20 @@ android {
             // `initWith` copies every setting of release, so a change to release is measured too. Keep it below release.
             initWith release
             signingConfig signingConfigs.debug
+            // The emulators' own chip as well. phonecheck.js leaves it out of the size for phones.
+            ndk { abiFilters 'x86_64' }
             versionNameSuffix "-measure"
             buildConfigField "boolean", "MEASURE_BUILD", "true"
             // Our libraries have no build type of this name: take their release one.
             matchingFallbacks = ['release']
         }
     }
+}
+
+// React Native's bundle step adds pictures to this folder and never empties it, so pictures we had deleted still
+// shipped (row 434). `configureEach` runs for each kind of build, `doFirst` just before the step's own work.
+tasks.matching { it.name ==~ /createBundle.+JsAndAssets/ }.configureEach { bundle ->
+    doFirst { delete bundle.resourcesDir.get().asFile }
 }
 
 dependencies {
