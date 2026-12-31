@@ -469,6 +469,13 @@ describe('SignedInPhones (spec 0117)', () => {
   });
 
   describe('after the sign out (AC-8, AC-10, AC-19, "Screen states")', () => {
+    beforeEach(() => {
+      // December 2026 is "this year": the sign in line below has no year in it.
+      jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-12-20T10:00:00.000Z'));
+    });
+
     // Opens the screen with these phones, taps the button and confirms.
     const signOutFrom = async (logins: SignedInPhone[]) => {
       mockFetch.mockResolvedValueOnce(answer(logins));
