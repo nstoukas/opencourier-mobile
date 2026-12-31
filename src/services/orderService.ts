@@ -116,7 +116,7 @@ export interface OrderService {
   // Sends one job step from the outbox (spec 0009) and reports the answer;
   // it never throws. `tapAgeMs` is how long ago the rider tapped.
   sendJobStep: (
-    item: { deliveryId: string; step: JobStep; note?: string },
+    item: { deliveryId: string; step: JobStep },
     tapAgeMs: number,
   ) => Promise<StepAnswer>;
   // Sends a rider's report about a delivery to the admin (decision 66.11).
@@ -348,15 +348,11 @@ const orderService = (client: UClient): OrderService => {
     item: {
       deliveryId: string;
       step: JobStep;
-      note?: string;
       detected?: boolean;
     },
     tapAgeMs: number,
   ): Promise<StepAnswer> => {
     const body: Record<string, unknown> = { tapAgeMs };
-    if (item.note) {
-      body.note = item.note;
-    }
     // Spec 0021: only the two arrived routes take `detected`, and only `true`
     // is ever sent (left out, the server counts the arrival as tapped).
     if (

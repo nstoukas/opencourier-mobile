@@ -21,8 +21,6 @@ export type OutboxItem = {
   // 'waiting' until the server accepts it (then it is removed); 'refused' when
   // the server said no, kept so Home can show the rider a card until closed.
   state: 'waiting' | 'refused';
-  // A note the rider wrote with the step (the delivered screen's note).
-  note?: string;
   // Spec 0021 (AC-4): true when the app noticed this arrival by itself (an
   // arrived step only). The server only writes it into the event's message.
   detected?: boolean;
