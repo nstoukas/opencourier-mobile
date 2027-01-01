@@ -177,7 +177,10 @@ const stripKotlinComments = (source: string): string =>
   source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
 
 // Finds the `{ ... }` body of a Kotlin function by counting braces from its opening `{`.
-const extractFunctionBody = (source: string, signature: RegExp): string | null => {
+const extractFunctionBody = (
+  source: string,
+  signature: RegExp,
+): string | null => {
   const match = signature.exec(source);
   if (!match) {
     return null;

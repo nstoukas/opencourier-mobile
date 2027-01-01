@@ -4,15 +4,16 @@ import { APP_LANGUAGES } from './appLanguage';
 import { SETTINGS_ROWS } from '@app/screens/Settings/Settings';
 import { CHANNEL_NAME_KEYS } from '@app/services/notifications/channelNames';
 import { RingCheckId, RingProblem } from '@app/services/ringCheck';
-import { EarningsMode, END_LABEL_KEYS, REASON_KEYS } from '@app/utilities/earnings';
+import {
+  EarningsMode,
+  END_LABEL_KEYS,
+  REASON_KEYS,
+} from '@app/utilities/earnings';
 import { BoxSize } from '@app/utilities/boxSize';
 import { SPLIT_SIZES } from '@app/utilities/splitRequest';
 import { COMPLAINT_CATEGORIES } from '@app/utilities/complaints';
 import { CUSTOMER_SMS_PRESETS } from '@app/utilities/jobContact';
-import {
-  CourierStatusValue,
-  StatusChangeCause,
-} from '@app/types/timeWorked';
+import { CourierStatusValue, StatusChangeCause } from '@app/types/timeWorked';
 import { TimelineWho } from '@app/types/earnings';
 import {
   ComplaintFinding,
