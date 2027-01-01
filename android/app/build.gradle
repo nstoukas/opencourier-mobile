@@ -137,8 +137,9 @@ android {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
             signingConfig signingConfigs.release
-            // Row 434: R8 leaves out library code nothing calls. It can't see a class that is only looked up by its name;
-            // those are named in proguard-rules.pro. Try an offer on a locked phone after any change here.
+            // Row 434: R8 leaves out library code nothing calls. It can't see a class that is only looked up by its name:
+            // the libraries name theirs in rules of their own, and one of ours would need a -keep line in proguard-rules.pro
+            // (none does today). Try an offer on a locked phone after any change here.
             minifyEnabled true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
             // Off on purpose: it leaves out pictures and sounds nothing seems to use, which could silence the offer
