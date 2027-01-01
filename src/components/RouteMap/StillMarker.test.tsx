@@ -39,4 +39,38 @@ describe('StillMarker (row 125, decision 125.1, 125.2)', () => {
 
     expect(marker.props.tracksViewChanges).toBe(false);
   });
+
+  it('passes neverChanges through so a steady pin does not re-track on return from background (row 435)', () => {
+    const listeners: Array<(state: string) => void> = [];
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, listener: any) => {
+        listeners.push(listener);
+        return { remove: jest.fn() } as any;
+      });
+
+    const { UNSAFE_getByType } = render(
+      <StillMarker
+        lookKey="restaurant"
+        neverChanges
+        coordinate={{ latitude: 39.36, longitude: 22.94 }}
+        testID="still-pin">
+        <View />
+      </StillMarker>,
+    );
+
+    const marker = UNSAFE_getByType(Marker);
+    act(() => {
+      jest.advanceTimersByTime(TRACK_FOR_MS);
+    });
+    expect(marker.props.tracksViewChanges).toBe(false);
+
+    AppState.currentState = 'background';
+    act(() => listeners.forEach(l => l('background')));
+    AppState.currentState = 'active';
+    act(() => listeners.forEach(l => l('active')));
+
+    expect(marker.props.tracksViewChanges).toBe(false);
+    spy.mockRestore();
+  });
 });

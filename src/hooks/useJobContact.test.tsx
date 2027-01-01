@@ -133,6 +133,47 @@ describe('useJobContact (row 72, decisions 72.5, 72.7, review fix 26bab10)', () 
     unmount();
   });
 
+  it('three mounted readers make one request on a return to the front (row 435)', async () => {
+    let resolveNext!: (value: unknown) => void;
+    (client.get as jest.Mock).mockResolvedValueOnce({
+      data: { error: null, result: mockJobContact },
+    });
+
+    const useThreeReaders = () => {
+      const a = useJobContact(true);
+      const b = useJobContact(true);
+      const c = useJobContact(true);
+      return [a, b, c];
+    };
+
+    const { result, unmount } = renderHook(() => useThreeReaders(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current[0].isSuccess).toBe(true));
+    expect(client.get).toHaveBeenCalledTimes(1);
+
+    // Next fetch stays in flight briefly so concurrent refetches overlap as on a real network.
+    (client.get as jest.Mock).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveNext = resolve;
+        }),
+    );
+
+    triggerAppState('background');
+    triggerAppState('active');
+
+    // All three listeners joined the one in-flight request instead of cancelling and restarting it.
+    expect(client.get).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveNext({ data: { error: null, result: mockJobContact } });
+    });
+    expect(client.get).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
   it('removes AppState listener on unmount', async () => {
     (client.get as jest.Mock).mockResolvedValue({
       data: {

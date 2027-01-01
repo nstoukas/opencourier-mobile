@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Animated, StyleSheet, Text } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import '@app/localization/i18n';
 import { SOS_HOLD_MS, SosHoldButton } from './SosHoldButton';
@@ -143,5 +143,26 @@ describe('SosHoldButton (spec 0022, AC-2, row 134 Clause 4)', () => {
       expect(button.props.accessibilityLabel).toBe('SOS');
       expect(button.props.accessibilityHint).toBeTruthy();
     });
+  });
+
+  // Row 435: the SOS button draws its ring with SVG (strokeDashoffset), so it must keep useNativeDriver: false.
+  it('asks Animated.timing for useNativeDriver: false for both fill and empty animations (row 435)', () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    const { getByTestId } = render(<SosHoldButton onHeld={jest.fn()} />);
+    const button = getByTestId('sos-hold-button');
+
+    fireEvent(button, 'pressIn');
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    fireEvent(button, 'pressOut');
+
+    const configs = timing.mock.calls.map(call => call[1]);
+    expect(configs.some(c => c.toValue === 1)).toBe(true);
+    expect(configs.some(c => c.toValue === 0)).toBe(true);
+    for (const config of configs) {
+      expect(config.useNativeDriver).toBe(false);
+    }
+    timing.mockRestore();
   });
 });

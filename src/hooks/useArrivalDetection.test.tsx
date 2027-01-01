@@ -752,5 +752,42 @@ describe('useArrivalDetection (spec 0021, AC-1, AC-2, AC-12, AC-13)', () => {
         fixTime + 1000,
       );
     });
+
+    it('every position still reaches arrival detection with Home hidden and the app in the background (row 435)', async () => {
+      const { AppState } = require('react-native');
+      const prevState = AppState.currentState;
+      AppState.currentState = 'background';
+      try {
+        // Home is not mounted (hidden) and AppState is background; ArrivalDetector lives in Router.
+        renderHook(() => useArrivalDetection('courier-1'), { wrapper });
+
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        const fixTime = Date.now();
+        act(() => {
+          setLatestFix({
+            latitude: 39.362,
+            longitude: 22.945,
+            accuracyMetres: 15,
+            at: fixTime,
+          });
+        });
+
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        expect(mockDetectedArrival).toHaveBeenCalledTimes(1);
+        expect(mockDetectedArrival).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'job-1' }),
+          'pickup',
+          fixTime,
+        );
+      } finally {
+        AppState.currentState = prevState;
+      }
+    });
   });
 });

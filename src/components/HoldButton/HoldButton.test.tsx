@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, Vibration } from 'react-native';
+import { Animated, StyleSheet, Text, Vibration } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
@@ -537,6 +537,122 @@ describe('HoldButton (row 135, Clauses 2, 3, 4, 5)', () => {
       onHeld.mockClear();
       activate(render(button(200)));
       expect(onHeld).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Row 435: fill slides on the native driver; timer (not animation end) decides onHeld.
+  describe('native-driver fill and timer-driven completion (row 435)', () => {
+    const acceptButton = (onHeld: jest.Mock) => (
+      <HoldButton
+        holdMs={200}
+        onHeld={onHeld}
+        icon={CheckIcon}
+        label="Accept"
+        tone="success"
+        accessibilityLabel="Accept"
+        accessibilityHint="Hold to accept"
+        testID="hold-accept"
+      />
+    );
+
+    it('fill has width 0 before layout and slides across the measured width after layout', () => {
+      const { getByTestId } = render(acceptButton(jest.fn()));
+      const button = getByTestId('hold-accept');
+      const fill = getByTestId('hold-accept-fill');
+
+      // Before layout, width is 0 so nothing peeks out.
+      expect(StyleSheet.flatten(fill.props.style).width).toBe(0);
+
+      fireEvent(button, 'layout', {
+        nativeEvent: { layout: { width: 220, height: 100 } },
+      });
+
+      const afterLayout = StyleSheet.flatten(fill.props.style);
+      expect(afterLayout.width).toBe(220);
+      expect(afterLayout.transform).toEqual([{ translateX: -220 }]);
+    });
+
+    it('both the fill and empty animations ask for useNativeDriver: true', () => {
+      const timing = jest.spyOn(Animated, 'timing');
+      const { getByTestId } = render(acceptButton(jest.fn()));
+      const button = getByTestId('hold-accept');
+
+      fireEvent(button, 'pressIn');
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      fireEvent(button, 'pressOut');
+
+      // pressIn starts a cancel-empty (toValue: 0) and a fill (toValue: 1); pressOut starts an empty (toValue: 0).
+      const configs = timing.mock.calls.map(call => call[1]);
+      const fillCalls = configs.filter(c => c.toValue === 1);
+      const emptyCalls = configs.filter(c => c.toValue === 0);
+
+      expect(fillCalls.length).toBeGreaterThanOrEqual(1);
+      expect(emptyCalls.length).toBeGreaterThanOrEqual(1);
+      for (const config of configs) {
+        expect(config.useNativeDriver).toBe(true);
+      }
+      timing.mockRestore();
+    });
+
+    it('timer decides onHeld even if the animation never reports completion', () => {
+      // Stub Animated.timing so its start callback never fires: timer must still fire onHeld at 200 ms.
+      const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
+        start: jest.fn(),
+        stop: jest.fn(),
+        reset: jest.fn(),
+      } as any);
+
+      const onHeld = jest.fn();
+      const { getByTestId } = render(acceptButton(onHeld));
+      const button = getByTestId('hold-accept');
+
+      fireEvent(button, 'pressIn');
+      act(() => {
+        jest.advanceTimersByTime(199);
+      });
+      expect(onHeld).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(onHeld).toHaveBeenCalledTimes(1);
+
+      timing.mockRestore();
+    });
+
+    it('an animation that finishes immediately does not fire onHeld early or after a release', () => {
+      // Stub Animated.timing so start immediately calls its callback with finished: true.
+      const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
+        start: jest.fn((cb?: (result: { finished: boolean }) => void) =>
+          cb?.({ finished: true }),
+        ),
+        stop: jest.fn(),
+        reset: jest.fn(),
+      } as any);
+
+      const onHeld = jest.fn();
+      const { getByTestId } = render(acceptButton(onHeld));
+      const button = getByTestId('hold-accept');
+
+      fireEvent(button, 'pressIn');
+      // Must not have fired immediately from the animation callback.
+      expect(onHeld).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(onHeld).not.toHaveBeenCalled();
+
+      // Releasing before 200 ms cancels the hold completely.
+      fireEvent(button, 'pressOut');
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(onHeld).not.toHaveBeenCalled();
+
+      timing.mockRestore();
     });
   });
 });

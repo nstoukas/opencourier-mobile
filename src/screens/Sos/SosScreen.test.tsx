@@ -493,4 +493,25 @@ describe('SosScreen (spec 0093)', () => {
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('a new position still updates the fresh position line with Home hidden and the app in the background (row 435)', async () => {
+    const { AppState } = require('react-native');
+    const prevState = AppState.currentState;
+    AppState.currentState = 'background';
+    try {
+      await alerted();
+      // Home is not mounted (hidden), and AppState is background.
+      draw();
+      expect(state('alertedFinding')).toBeTruthy();
+
+      act(() => {
+        fix();
+      });
+
+      expect(state('alerted')).toBeTruthy();
+      expect(state('alertedFinding')).toBeNull();
+    } finally {
+      AppState.currentState = prevState;
+    }
+  });
 });

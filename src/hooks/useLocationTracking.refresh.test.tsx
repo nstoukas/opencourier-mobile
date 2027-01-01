@@ -486,7 +486,7 @@ describe('useLocationTracking still-phone refresh & gate (spec 0066, row 209, AC
 
     renderHook(() => useLocationTracking(onlineUser, true), { wrapper });
 
-    // Fix 1: forwarded to server, cache, ownPosition, and latestFix
+    // Fix 1: forwarded to server, ownPosition, and latestFix; user cache stays untouched (row 435)
     fireFix(baseLat, baseLon, 8);
     await flushPromises();
     expect(mockSetUserLocation).toHaveBeenCalledTimes(1);
@@ -498,8 +498,9 @@ describe('useLocationTracking still-phone refresh & gate (spec 0066, row 209, AC
       at: currentTime,
       askedRough: true,
     });
+    expect(queryClient.getQueryData<User>([QueryKeys.user])).toBe(onlineUser);
 
-    // Fix 2: 10 s later and only 10 m away -> throttled for server & user cache,
+    // Fix 2: 10 s later and only 10 m away -> throttled for server,
     // but ownPosition and latestFix MUST still receive it
     currentTime += 10_000;
     fireFix(moved10mLat, baseLon, 6);
@@ -517,9 +518,10 @@ describe('useLocationTracking still-phone refresh & gate (spec 0066, row 209, AC
       at: currentTime,
       askedRough: true,
     });
-    // Throttled fix does not overwrite the user query cache
+    // Neither fix mutates or replaces the user query cache
+    expect(queryClient.getQueryData<User>([QueryKeys.user])).toBe(onlineUser);
     expect(
       queryClient.getQueryData<User>([QueryKeys.user])?.currentLocation,
-    ).toEqual({ latitude: baseLat, longitude: baseLon });
+    ).toEqual({ latitude: 39.0, longitude: 22.0 });
   });
 });

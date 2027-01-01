@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import useUser from './useUser';
 
 const mockSetUserStatus = jest.fn();
+const mockSetDeliverySettings = jest.fn();
 const mockGetUser = jest.fn();
 
 jest.mock('@app/services/service', () => ({
@@ -14,7 +15,7 @@ jest.mock('@app/services/service', () => ({
     userService: {
       getUser: () => mockGetUser(),
       setUserStatus: (...args: any[]) => mockSetUserStatus(...args),
-      setDeliverySettings: jest.fn(),
+      setDeliverySettings: (...args: any[]) => mockSetDeliverySettings(...args),
       setUserLocation: jest.fn(),
     },
   },
@@ -37,6 +38,7 @@ describe('useUser (M5)', () => {
     jest.clearAllMocks();
     mockGetUser.mockResolvedValue({ id: 'courier-1', status: 'ONLINE' });
     mockSetUserStatus.mockResolvedValue({});
+    mockSetDeliverySettings.mockResolvedValue({});
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: Infinity },
@@ -71,6 +73,113 @@ describe('useUser (M5)', () => {
     // Explicitly verify only 1 argument was passed: status string, no options or react-query context
     expect(mockSetUserStatus.mock.calls[0]).toHaveLength(1);
     expect(mockSetUserStatus.mock.calls[0][0]).toBe('OFFLINE');
+    root.unmount();
+  });
+
+  // Row 435: status and delivery-setting mutations reload the rider once via invalidateQueries,
+  // and `isSavingDeliverySetting` stays true until that reload resolves.
+  it('a status change reads the rider once, not twice (row 435)', async () => {
+    let hookResult: ReturnType<typeof useUser> | undefined;
+    let root!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      root = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <UserHookHost
+            onRender={h => {
+              hookResult = h;
+            }}
+          />
+        </QueryClientProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    mockGetUser.mockClear();
+
+    // Deferred reload so a duplicate refetch() would cancel and start a second call.
+    let resolveReload!: (user: unknown) => void;
+    mockGetUser.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveReload = resolve;
+        }),
+    );
+
+    await act(async () => {
+      hookResult?.updateStatus('OFFLINE');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveReload({ id: 'courier-1', status: 'OFFLINE' });
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    expect(hookResult?.user?.status).toBe('OFFLINE');
+    root.unmount();
+  });
+
+  it('a delivery setting change reads the rider once, and isSavingDeliverySetting turns false only after that read answers (row 435)', async () => {
+    mockGetUser.mockResolvedValueOnce({
+      id: 'courier-1',
+      status: 'ONLINE',
+      deliverySetting: 'MANUAL',
+    });
+
+    let hookResult: ReturnType<typeof useUser> | undefined;
+    let root!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      root = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <UserHookHost
+            onRender={h => {
+              hookResult = h;
+            }}
+          />
+        </QueryClientProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    mockGetUser.mockClear();
+
+    let resolveReload!: (user: unknown) => void;
+    mockGetUser.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveReload = resolve;
+        }),
+    );
+
+    await act(async () => {
+      hookResult?.updateDeliverySettings('AUTO_ACCEPT' as any);
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    // setDeliverySettings has already resolved, and the rider reload is still in flight:
+    // only one getUser request started, and isSavingDeliverySetting must remain true.
+    expect(mockSetDeliverySettings).toHaveBeenCalledTimes(1);
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    expect(hookResult?.isSavingDeliverySetting).toBe(true);
+
+    // Once the reload answers, isSavingDeliverySetting turns false with the saved value already visible.
+    await act(async () => {
+      resolveReload({
+        id: 'courier-1',
+        status: 'ONLINE',
+        deliverySetting: 'AUTO_ACCEPT',
+      });
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+    expect(hookResult?.isSavingDeliverySetting).toBe(false);
+    expect((hookResult?.user as any)?.deliverySetting).toBe('AUTO_ACCEPT');
     root.unmount();
   });
 

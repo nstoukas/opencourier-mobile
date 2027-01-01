@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppState } from 'react-native';
-import { renderHook, waitFor, act } from '@testing-library/react-native';
+import { renderHook, waitFor, act, cleanup } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { client } from '@app/services/Client';
@@ -85,6 +85,7 @@ describe('useShifts (spec 0027, AC-1, AC-9)', () => {
   });
 
   afterEach(() => {
+    cleanup();
     queryClient.clear();
   });
 
@@ -245,6 +246,42 @@ describe('useShifts (spec 0027, AC-1, AC-9)', () => {
       listeners.forEach(listener => listener('active'));
     });
     await waitFor(() => expect(getsOf('shifts')).toBeGreaterThan(before));
+  });
+
+  it('two mounted readers make one shifts request on a return to the foreground (row 435)', async () => {
+    const listeners: Array<(state: string) => void> = [];
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event: string, listener: any) => {
+        listeners.push(listener);
+        return { remove: jest.fn() } as any;
+      });
+    const useTwoReaders = () => {
+      const a = useShifts(true);
+      const b = useShifts(true);
+      return [a, b];
+    };
+    const { result, unmount } = renderHook(() => useTwoReaders(), { wrapper });
+    await waitFor(() => expect(result.current[0].data).toBeDefined());
+    const before = getsOf('shifts');
+
+    let resolveNext!: (value: unknown) => void;
+    shiftsAnswer = () =>
+      new Promise(resolve => {
+        resolveNext = resolve;
+      });
+
+    act(() => {
+      listeners.forEach(listener => listener('active'));
+    });
+
+    // Both listeners joined the single request instead of cancelling and restarting it.
+    expect(getsOf('shifts')).toBe(before + 1);
+    await act(async () => {
+      resolveNext({ data: { result: schedule } });
+    });
+    expect(getsOf('shifts')).toBe(before + 1);
+    unmount();
   });
 
   // Spec 0092 (AC-6): the screen must tell "switched off" from "not known yet".

@@ -1,8 +1,9 @@
 import React from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useStackRoute } from './useStackRoute';
+import { QUERY_CACHE_MAX_AGE_MS } from '@app/services/queryPersistence';
 import { services } from '@app/services/service';
 import { RouteLegKind, StackRoute } from '@app/types/route';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -70,6 +71,8 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
   });
 
   afterEach(() => {
+    // Unmount hooks before clearing the cache so the route's 5-minute gcTime timer is cancelled (row 435).
+    cleanup();
     queryClient.clear();
     jest.restoreAllMocks();
   });
@@ -218,7 +221,9 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
     });
 
     afterEach(() => {
+      cleanup();
       queryClient.clear();
+      jest.clearAllTimers();
       jest.useRealTimers();
       (AppState as { currentState: unknown }).currentState = stateWas;
     });
@@ -349,5 +354,81 @@ describe('useStackRoute (spec 0048, AC-10)', () => {
       await pass(5 * 60000);
       expect(mockGetStackRoute).toHaveBeenCalledTimes(1);
     });
+  });
+
+  // Row 435: stack routes are never saved on disk, so an unused route is dropped after 5 minutes,
+  // while saved queries keep the app's 24-hour default gcTime.
+  it('drops an unused stack route after 5 minutes while saved queries stay for 24 hours (row 435)', async () => {
+    jest.useFakeTimers();
+    const appLikeClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: QUERY_CACHE_MAX_AGE_MS },
+      },
+    });
+    const appWrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={appLikeClient}>
+        {children}
+      </QueryClientProvider>
+    );
+    mockGetStackRoute.mockResolvedValueOnce(sampleStackRoute);
+
+    try {
+      appLikeClient.setQueryData([QueryKeys.inProgressOrders], [{ id: 'deliv-1' }]);
+
+      const { unmount } = renderHook(
+        () =>
+          useStackRoute({
+            deliveryId: 'deliv-1',
+            serverStatuses: 'DISPATCHED+DISPATCHED',
+            isJob: false,
+            waitingToSend: false,
+            inFront: true,
+            ownPosition: null,
+          }),
+        { wrapper: appWrapper },
+      );
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+
+      const routeKey = [
+        QueryKeys.stackRoute,
+        'deliv-1',
+        'DISPATCHED+DISPATCHED',
+      ];
+      expect(appLikeClient.getQueryData(routeKey)).toEqual(sampleStackRoute);
+
+      // Nobody shows the route anymore.
+      unmount();
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5 * 60_000 - 1000);
+      });
+      expect(appLikeClient.getQueryCache().find({ queryKey: routeKey })).toBeDefined();
+
+      // At 5 minutes: the unused stack route is gone, while the saved query stays.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      expect(appLikeClient.getQueryCache().find({ queryKey: routeKey })).toBeUndefined();
+      expect(appLikeClient.getQueryData([QueryKeys.inProgressOrders])).toEqual([
+        { id: 'deliv-1' },
+      ]);
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(
+          QUERY_CACHE_MAX_AGE_MS - 5 * 60_000 - 1000,
+        );
+      });
+      expect(appLikeClient.getQueryData([QueryKeys.inProgressOrders])).toEqual([
+        { id: 'deliv-1' },
+      ]);
+    } finally {
+      cleanup();
+      appLikeClient.clear();
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
   });
 });

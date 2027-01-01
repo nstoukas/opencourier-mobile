@@ -139,4 +139,89 @@ describe('useTrackOnce (row 125, decisions 125.1-125.5, OR.12)', () => {
     expect(clearTimeoutSpy).toHaveBeenCalled();
     expect(removeListenerMock).toHaveBeenCalled();
   });
+
+  // Row 435: pins that never change look (restaurants, rider dot) take one full picture and stop re-tracking on return.
+  describe('neverChanges (row 435)', () => {
+    const setAppState = (state: AppStateStatus) => {
+      AppState.currentState = state;
+      act(() => {
+        appStateListeners.forEach(listener => listener(state));
+      });
+    };
+
+    it('after a full second in front, returning to the app does not track again', () => {
+      const { result } = renderHook(() => useTrackOnce('restaurant', true));
+
+      expect(result.current).toBe(true);
+
+      // Full second in front: picture is taken.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(result.current).toBe(false);
+
+      // Leave and return to the app -> does not track again.
+      setAppState('background');
+      setAppState('active');
+      expect(result.current).toBe(false);
+    });
+
+    it('a pin that left before the second was up tracks again on return even if its timer ended in the background', () => {
+      const { result } = renderHook(() => useTrackOnce('restaurant', true));
+
+      expect(result.current).toBe(true);
+
+      // Only half a second in front, then the app goes to the background.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS / 2);
+      });
+      setAppState('background');
+      expect(result.current).toBe(false);
+
+      // The timer finishes while the app is in the background: must NOT mark the picture taken.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(result.current).toBe(false);
+
+      // Returning to active must track again so the pin gets a full second in front.
+      setAppState('active');
+      expect(result.current).toBe(true);
+
+      // Now it gets its full second in front.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(result.current).toBe(false);
+
+      // Next return no longer tracks.
+      setAppState('background');
+      setAppState('active');
+      expect(result.current).toBe(false);
+    });
+
+    it('a normal pin (neverChanges false/omitted) still tracks at each return to the app', () => {
+      const { result } = renderHook(() => useTrackOnce('stop-1-todo'));
+
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(result.current).toBe(false);
+
+      // First return -> tracks again.
+      setAppState('background');
+      setAppState('active');
+      expect(result.current).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(result.current).toBe(false);
+
+      // Second return -> tracks again.
+      setAppState('background');
+      setAppState('active');
+      expect(result.current).toBe(true);
+    });
+  });
 });

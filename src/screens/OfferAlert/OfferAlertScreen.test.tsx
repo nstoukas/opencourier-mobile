@@ -626,7 +626,19 @@ describe('OfferAlertScreen (spec 0003, AC-4, AC-5, Decision 58.14, Commit 50f9d9
           typeof node.type === 'string' &&
           node.props.testID === 'offer-timer-bar',
       )[0]!;
-      return parseFloat(String(StyleSheet.flatten(bar.props.style).width));
+      // The bar slides across its measured track width (row 435), so give the track a width first.
+      let track = bar.parent!;
+      while (typeof track.props?.onLayout !== 'function') {
+        track = track.parent!;
+      }
+      act(() => {
+        track.props.onLayout({ nativeEvent: { layout: { width: 200, height: 8 } } });
+      });
+      const flat = StyleSheet.flatten(bar.props.style);
+      expect(flat.width).toBe(200);
+      const translateX = (flat.transform as Array<{ translateX: number }>)[0]!
+        .translateX;
+      return ((200 + translateX) / 200) * 100;
     };
     const buttons = (tree: renderer.ReactTestRenderer) =>
       tree.root.findAllByType(Button);

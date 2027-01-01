@@ -17,7 +17,7 @@ import { QueryKeys } from '@app/utilities/queryKeys';
 import { stopOnlineService } from '@app/services/onlineService';
 import * as sosStore from '@app/services/sosStore';
 import { getOwnPosition, setOwnPosition } from '@app/services/ownPosition';
-import { getLatestFix } from '@app/services/latestFix';
+import { getLatestFix, setLatestFix } from '@app/services/latestFix';
 import { useLocationTracking } from './useLocationTracking';
 
 const mockSetUserLocation = jest.fn().mockResolvedValue({});
@@ -331,12 +331,14 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
       expect(refetchSpy).not.toHaveBeenCalled();
     });
 
-    it('writes the position into setOwnPosition and the React Query cache for [QueryKeys.user] without invalidating or refetching (spec 0018, AC-5)', async () => {
+    it('writes the position into setOwnPosition and latestFix, calls setUserLocation once, and leaves the user query data the very same object (row 435)', async () => {
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
       const refetchSpy = jest.spyOn(queryClient, 'refetchQueries');
 
       setOwnPosition(null);
+      setLatestFix(null);
       expect(getOwnPosition()).toBeNull();
+      expect(getLatestFix()).toBeNull();
 
       const initialUser: User = {
         id: 'rider-1',
@@ -358,21 +360,34 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
           coords: {
             latitude: 39.362,
             longitude: 22.945,
+            accuracy: 10,
           },
         });
       });
 
-      // Position written to setOwnPosition (AC-5)
-      expect(getOwnPosition()).toEqual({
+      expect(mockSetUserLocation).toHaveBeenCalledTimes(1);
+      expect(mockSetUserLocation).toHaveBeenCalledWith({
         latitude: 39.362,
         longitude: 22.945,
       });
 
-      // Position written directly into React Query cache for [QueryKeys.user]
-      const cachedUser = queryClient.getQueryData<User>([QueryKeys.user]);
-      expect(cachedUser?.currentLocation).toEqual({
+      // Position written to ownPosition (spec 0018, AC-5) and latestFix (spec 0021)
+      expect(getOwnPosition()).toEqual({
         latitude: 39.362,
         longitude: 22.945,
+      });
+      expect(getLatestFix()).toMatchObject({
+        latitude: 39.362,
+        longitude: 22.945,
+        accuracyMetres: 10,
+      });
+
+      // Row 435: the user query cache is untouched (very same object reference), so nothing redraws or saves
+      const cachedUser = queryClient.getQueryData<User>([QueryKeys.user]);
+      expect(cachedUser).toBe(initialUser);
+      expect(cachedUser?.currentLocation).toEqual({
+        latitude: 39.0,
+        longitude: 22.0,
       });
 
       // Does not trigger any queries invalidation or refetches
@@ -1024,7 +1039,7 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
       (Date.now as unknown as jest.SpyInstance).mockRestore();
     });
 
-    it("a throttled fix writes neither setUserLocation nor the user cache's currentLocation (AC-13)", async () => {
+    it("a throttled fix does not call setUserLocation and neither fix modifies the user cache's currentLocation (AC-13, row 435)", async () => {
       const addSosPointSpy = jest
         .spyOn(sosStore, 'addSosPoint')
         .mockResolvedValue(undefined);
@@ -1041,7 +1056,7 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
       });
       expect(watchCallback).toBeDefined();
 
-      // The first fix goes out as the ordinary location, cache included.
+      // The first fix goes out as the ordinary location, updating ownPosition and latestFix, never the user cache.
       const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(10000);
       act(() => {
         watchCallback!({
@@ -1050,9 +1065,15 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
         });
       });
       expect(mockSetUserLocation).toHaveBeenCalledTimes(1);
-      expect(
-        queryClient.getQueryData<User>([QueryKeys.user])?.currentLocation,
-      ).toEqual({ latitude: 39.3622, longitude: 22.9425 });
+      expect(getOwnPosition()).toEqual({
+        latitude: 39.3622,
+        longitude: 22.9425,
+      });
+      expect(getLatestFix()).toMatchObject({
+        latitude: 39.3622,
+        longitude: 22.9425,
+      });
+      expect(queryClient.getQueryData<User>([QueryKeys.user])).toBe(startUser);
 
       // 5 s and about 10 m later: an SOS point, but throttled as ordinary.
       nowSpy.mockReturnValue(15000);
@@ -1065,9 +1086,11 @@ describe('useLocationTracking (Row 67, Clauses 1, 2, 3, 4)', () => {
 
       expect(addSosPointSpy).toHaveBeenCalledTimes(2);
       expect(mockSetUserLocation).toHaveBeenCalledTimes(1);
-      expect(
-        queryClient.getQueryData<User>([QueryKeys.user])?.currentLocation,
-      ).toEqual({ latitude: 39.3622, longitude: 22.9425 });
+      expect(getOwnPosition()).toEqual({
+        latitude: 39.36229,
+        longitude: 22.9425,
+      });
+      expect(queryClient.getQueryData<User>([QueryKeys.user])).toBe(startUser);
 
       addSosPointSpy.mockRestore();
       nowSpy.mockRestore();
