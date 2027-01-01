@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  AppState,
+  Easing,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { color, radius, space, typeScale } from '@app/styles/theme';
 
@@ -46,18 +53,30 @@ export const OfferTimer = ({
     }
     const timer = setInterval(() => setNow(Date.now()), 1000);
     // An even pace (spec 0019, AC-6): the share of the bar left is the share of the time left.
-    const animation = Animated.timing(share, {
-      toValue: 0,
-      duration: Math.max(endsAt - Date.now(), 0),
-      easing: Easing.linear,
-      useNativeDriver: true,
+    const slide = () => {
+      const left = Math.max(endsAt - Date.now(), 0);
+      share.setValue(totalMillis ? Math.min(left / totalMillis, 1) : 0);
+      Animated.timing(share, {
+        toValue: 0,
+        duration: left,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }).start();
+    };
+    slide();
+    // The drawing thread stands still while the app is not in front, and would count an offer that came then
+    // from the moment the rider opens the app. So the bar starts again from the time really left.
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        slide();
+      }
     });
-    animation.start();
     return () => {
       clearInterval(timer);
-      animation.stop();
+      appState.remove();
+      share.stopAnimation();
     };
-  }, [endsAt, share]);
+  }, [endsAt, share, totalMillis]);
 
   if (endsAt === null) {
     if (millisWaited === null) {

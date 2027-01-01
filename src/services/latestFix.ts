@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 // Spec 0021 (AC-1, AC-13): the newest position fix this phone read in this run
 // of the app, with how accurate the phone said it was and when it was handled.
 // It lives only in memory and is never sent anywhere by this module: the
@@ -32,3 +34,7 @@ export const subscribeLatestFix = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
+
+// Draws again whenever a new fix arrives.
+export const useLatestFix = (): Fix | null =>
+  useSyncExternalStore(subscribeLatestFix, getLatestFix);

@@ -16,7 +16,6 @@ import {
   setDoneNotice,
 } from '@app/services/doneNotice';
 import { ConnectionStatus } from '@app/services/liveConnection';
-import { refreshShownMonths } from '@app/hooks/useEarnings';
 import { hideInProgressOrderAfterDelivery } from '@app/utilities/inProgressListFilter';
 import { QueryKeys } from '@app/utilities/queryKeys';
 
@@ -101,7 +100,6 @@ export const useJobStepOutbox = (
             [QueryKeys.earningsMonth, QueryKeys.earningsDelivery].forEach(key =>
               queryClient.invalidateQueries({ queryKey: [key] }),
             );
-            refreshShownMonths(queryClient);
             if (
               sameRider &&
               Date.now() - item.tappedAt <= DONE_NOTICE_MAX_WAIT_MS
