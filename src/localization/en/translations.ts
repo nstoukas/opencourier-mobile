@@ -135,7 +135,7 @@ export default {
   ring_check_label_sound: 'Sound',
   ring_check_label_battery: 'Battery saving',
   ring_check_maker: 'Running in the background',
-  ring_check_maker_line: "Check that it's allowed. The app can't.",
+  ring_check_maker_line: "Check that it's allowed. The app can't check it.",
   ring_problem_notifications_off:
     'Notifications are off for this app, so offers cannot ring or show.',
   ring_problem_offer_alerts_off:
