@@ -350,12 +350,6 @@ export const useHomeOrders = () => {
     },
   });
 
-  //Temp fix
-  const [upDownVotedNoteIds, setUpDownVotedNoteIds] = useState<string[][]>([
-    [],
-    [],
-  ]);
-
   const { user } = useUser();
   // While the rider's SOS is shared they take no job (decision 73.10): the
   // server refuses the accept, so the phone does not send one. Auto accept
@@ -729,24 +723,6 @@ export const useHomeOrders = () => {
     }
   }, [user?.status]);
 
-  const upvoteCommentTemp = (noteId: string) => {
-    if (!upDownVotedNoteIds[0].includes(noteId)) {
-      setUpDownVotedNoteIds([
-        [...upDownVotedNoteIds[0], noteId],
-        upDownVotedNoteIds[1].filter(e => e != noteId),
-      ]);
-    }
-  };
-
-  const downvoteCommentTemp = (noteId: string) => {
-    if (!upDownVotedNoteIds[1].includes(noteId)) {
-      setUpDownVotedNoteIds([
-        upDownVotedNoteIds[0].filter(e => e != noteId),
-        [...upDownVotedNoteIds[1], noteId],
-      ]);
-    }
-  };
-
   return {
     dataSourceNew,
     dataSourceInProgress,
@@ -765,10 +741,6 @@ export const useHomeOrders = () => {
     waitedTimeForOffer: (orderId: string) => countdowns.waitedTime(orderId),
     acceptOrderFn,
     declineOrderFn,
-    //Temp fix
-    upDownVotedNoteIds,
-    upvoteCommentTemp,
-    downvoteCommentTemp,
     isLoading: loadingNewOrders || loadingInProgressOrders,
     refetchNew,
     refetchInProgress,

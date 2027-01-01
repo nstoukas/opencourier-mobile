@@ -31,8 +31,6 @@ if (__DEV__) {
 
 const App = () => {
   const [locationPermission, setLocationPermission] = useState<boolean>(false);
-  const [userLatitude, setUserLatitude] = useState<number | null>(null);
-  const [userLongitude, setUserLongitude] = useState<number | null>(null);
   // Row 17 (spec 0039, AC-3): nothing is restored or drawn until the check for
   // a login saved against another server has finished. Spec 0054 (AC-1): nor
   // until the saved language is read, so the first screen is already in it.
@@ -59,10 +57,6 @@ const App = () => {
       value={{
         locationPermission,
         setLocationPermission,
-        userLatitude,
-        setUserLatitude,
-        userLongitude,
-        setUserLongitude,
       }}>
       {/* Every screen is light, the grey map too, so the phone's own clock and battery are dark. */}
       <StatusBar barStyle="dark-content" />
