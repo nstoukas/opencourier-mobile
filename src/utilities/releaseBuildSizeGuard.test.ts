@@ -3,8 +3,9 @@ import path from 'path';
 
 /**
  * Scope row 434 guard ('The rider app ships small'):
- * Pins the Android build settings, alert sounds, ProGuard keep rule, removed libraries,
- * and pre-bundle cleanup so a later edit cannot quietly bloat the APK or silence an offer.
+ * Pins the Android build settings, alert sounds, ProGuard settings (-dontobfuscate and
+ * proguard-android.txt), removed libraries, and pre-bundle cleanup so a later edit cannot
+ * quietly bloat the APK or silence an offer.
  *
  * Every helper strips comments first so a commented-out line never satisfies a check.
  */
@@ -359,8 +360,10 @@ function validateMinSdkAndLocales(
   return { valid: true };
 }
 
-// 6. Checks -dontobfuscate is an active line in proguard-rules.pro and release uses that file.
-function validateDontObfuscate(
+// 6. Checks -dontobfuscate is active in proguard-rules.pro and release uses
+// proguard-android.txt (never proguard-android-optimize.txt, whose R8 optimiser
+// merges and inlines library classes that were never driven with offers).
+function validateProguardSettings(
   proguardContent: string,
   appGradleContent: string,
 ): CheckResult {
@@ -372,10 +375,34 @@ function validateDontObfuscate(
     };
   }
 
+  // extractReleaseBlock strips /* ... */ and // ... comments first.
   const releaseBlock = extractReleaseBlock(appGradleContent);
+  if (!releaseBlock) {
+    return { valid: false, reason: 'buildTypes.release block not found' };
+  }
+
+  if (/\bproguard-android-optimize\.txt\b/.test(releaseBlock)) {
+    return {
+      valid: false,
+      reason:
+        'buildTypes.release must never use proguard-android-optimize.txt (R8 optimiser merges and inlines library classes)',
+    };
+  }
+
   if (
-    !releaseBlock ||
-    !/\bproguardFiles\b[^\n;]*['"]proguard-rules\.pro['"]/.test(releaseBlock)
+    !/\bproguardFiles?\b[^\n;{}]*['"]proguard-android\.txt['"]/.test(
+      releaseBlock,
+    )
+  ) {
+    return {
+      valid: false,
+      reason:
+        'buildTypes.release must name proguard-android.txt in proguardFiles',
+    };
+  }
+
+  if (
+    !/\bproguardFiles?\b[^\n;{}]*['"]proguard-rules\.pro['"]/.test(releaseBlock)
   ) {
     return {
       valid: false,
@@ -611,10 +638,10 @@ describe('Release build size guards (scope row 434)', () => {
       });
     });
 
-    it('6. keeps -dontobfuscate as an active line in proguard-rules.pro so crash reports stay readable', () => {
+    it('6. keeps -dontobfuscate active and uses proguard-android.txt (never proguard-android-optimize.txt) in release', () => {
       const proguard = fs.readFileSync(proguardPath, 'utf-8');
       const appGradle = fs.readFileSync(appBuildGradlePath, 'utf-8');
-      expect(validateDontObfuscate(proguard, appGradle)).toEqual({
+      expect(validateProguardSettings(proguard, appGradle)).toEqual({
         valid: true,
       });
     });
@@ -869,13 +896,66 @@ describe('Release build size guards (scope row 434)', () => {
       ).toBe(false);
     });
 
-    it('6. rejects a commented-out -dontobfuscate line in proguard-rules.pro', () => {
+    it('6. rejects commented-out -dontobfuscate, missing proguard-android.txt, or proguard-android-optimize.txt in release', () => {
+      const activeProguard = '# keep names\n-dontobfuscate\n';
+      expect(validateProguardSettings(activeProguard, validAppGradle)).toEqual({
+        valid: true,
+      });
+
+      // A comment mentioning proguard-android-optimize.txt must not trigger a false failure.
+      const optimizeInCommentOnly = validAppGradle.replace(
+        'proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"',
+        '// Do not switch to proguard-android-optimize.txt\nproguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"',
+      );
       expect(
-        validateDontObfuscate('# keep names\n-dontobfuscate\n', validAppGradle),
+        validateProguardSettings(activeProguard, optimizeInCommentOnly),
       ).toEqual({ valid: true });
 
       expect(
-        validateDontObfuscate('# -dontobfuscate\n', validAppGradle).valid,
+        validateProguardSettings('# -dontobfuscate\n', validAppGradle).valid,
+      ).toBe(false);
+
+      const withOptimize = validAppGradle.replace(
+        'proguard-android.txt',
+        'proguard-android-optimize.txt',
+      );
+      expect(
+        validateProguardSettings(activeProguard, withOptimize).valid,
+      ).toBe(false);
+
+      // Commenting out the safe line while using the optimising one must still fail.
+      const safeCommentedOptimizeActive = validAppGradle.replace(
+        'proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"',
+        '// proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"\nproguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
+      );
+      expect(
+        validateProguardSettings(activeProguard, safeCommentedOptimizeActive)
+          .valid,
+      ).toBe(false);
+
+      // Naming both defaults at once must still fail because optimize is forbidden.
+      const withBothDefaults = validAppGradle.replace(
+        'proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"',
+        'proguardFiles getDefaultProguardFile("proguard-android.txt"), getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
+      );
+      expect(
+        validateProguardSettings(activeProguard, withBothDefaults).valid,
+      ).toBe(false);
+
+      const missingDefaultFile = validAppGradle.replace(
+        'getDefaultProguardFile("proguard-android.txt"), ',
+        '',
+      );
+      expect(
+        validateProguardSettings(activeProguard, missingDefaultFile).valid,
+      ).toBe(false);
+
+      const missingProjectRules = validAppGradle.replace(
+        ', "proguard-rules.pro"',
+        '',
+      );
+      expect(
+        validateProguardSettings(activeProguard, missingProjectRules).valid,
       ).toBe(false);
     });
 
