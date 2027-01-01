@@ -12,7 +12,6 @@
     "typecheck:baseline": "node scripts/typecheck-baseline.js",
     "lint:i18n": "node scripts/i18n-lint-ratchet.js"
   },
-  "proxy": "http://10.0.0.187:3001/",
   "dependencies": {
     "@notifee/react-native": "^7.8.0",
     "@react-native-async-storage/async-storage": "^1.19.3",
@@ -33,7 +32,6 @@
     "react-i18next": "^13.5.0",
     "react-native": "0.74.0",
     "react-native-blob-util": "0.19.11",
-    "react-native-dotenv": "^3.4.9",
     "react-native-geolocation-service": "^5.3.1",
     "react-native-gesture-handler": "^1.8.0",
     "react-native-image-picker": "7.2.3",
@@ -63,6 +61,7 @@
     "jest": "^29.6.3",
     "npm-license-crawler": "^0.2.1",
     "prettier": "2.8.8",
+    "react-native-dotenv": "^3.4.9",
     "react-test-renderer": "18.2.0",
     "reactotron-react-native": "^5.1.8",
     "typescript": "5.0.4"
