@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -67,7 +67,7 @@ type Props = {
   buttonsHidden?: boolean;
 };
 
-// One empty list for every single order, so the memo below keeps its value.
+// One empty list for every single order.
 const NO_STOPS: RouteStop[] = [];
 
 // Spec 0084 (AC-1): the leg ridden now, and the one after it.
@@ -130,8 +130,8 @@ export const RouteMap = ({
   const hasLabel =
     dropoffLabel !== '' && dropoff !== undefined && stops.length === 0;
 
-  // Everything worth having in view, in priority order of what exists.
-  const fitPoints = useMemo<RoutePoint[]>(() => {
+  // Everything worth having in view, in priority order of what exists. Asked for only when the map is fitted.
+  const fitPoints = (): RoutePoint[] => {
     const points: RoutePoint[] = [];
     if (ownPosition) {
       points.push(ownPosition);
@@ -145,7 +145,7 @@ export const RouteMap = ({
     stops.forEach(stop => points.push(stop));
     // concat, not push(...): a long line would be too many arguments for one call.
     return legs.reduce((all, leg) => all.concat(leg.points), points);
-  }, [ownPosition, pickup, dropoff, stops, legs]);
+  };
 
   // With an offer or job: everything on it. With nothing: the rider, then the
   // restaurants, then Volos (AC-5).
@@ -167,8 +167,9 @@ export const RouteMap = ({
     // The room each fit leaves around the points: clear of the top slot and
     // the card, but always leaving a band of map to fit into (row 215).
     const edgePadding = fitPadding(mapHeight, topInset, bottomInset, hasLabel);
-    if (hasJob && fitPoints.length > 1) {
-      map.fitToCoordinates(fitPoints, { edgePadding, animated: true });
+    const points = hasJob ? fitPoints() : [];
+    if (points.length > 1) {
+      map.fitToCoordinates(points, { edgePadding, animated: true });
       return;
     }
     if (ownPosition) {
@@ -281,6 +282,7 @@ export const RouteMap = ({
               key={point.id}
               // Every restaurant pin looks the same and never changes; the name is in the callout.
               lookKey="restaurant"
+              neverChanges
               testID={`restaurant-pin-${point.id}`}
               coordinate={point}>
               <View style={styles.restaurantPin}>
@@ -352,6 +354,7 @@ export const RouteMap = ({
           <StillMarker
             // The dot moves with each fix but never changes its look: no redraw needed.
             lookKey="rider"
+            neverChanges
             coordinate={ownPosition}
             testID="rider-marker"
             anchor={{ x: 0.5, y: 0.5 }}>

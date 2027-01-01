@@ -61,7 +61,7 @@ export const HoldButton = ({
   testID,
   style,
 }: Props) => {
-  // The button's drawn width, so the fill can grow to exactly that.
+  // The button's drawn width: the fill is as wide, and slides in from the left.
   const [width, setWidth] = useState(0);
   // With large letters only the word stays, so it fits (spec 0085, AC-8).
   const wordOnly = useWindowDimensions().fontScale > 1.3;
@@ -73,7 +73,7 @@ export const HoldButton = ({
   // The hold itself (row 136): the timer decides, `progress` drives the fill, a release before the
   // time does nothing, and leaving the screen mid hold never fires. After a hold the fill is empty
   // again, so an answer the server refuses leaves the button ready for another try.
-  const { progress, begin, release } = useHoldTimer(holdMs, fire);
+  const { progress, begin, release } = useHoldTimer(holdMs, fire, true);
 
   const [appearedAt] = useState(() => Date.now());
   const deadLeft = () => appearedAt + deadMs - Date.now();
@@ -98,9 +98,9 @@ export const HoldButton = ({
   const foreground =
     tone === 'success' ? 'success-foreground' : 'destructive-foreground';
 
-  const fillWidth = progress.interpolate({
+  const fillLeft = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, width],
+    outputRange: [-width, 0],
   });
 
   return (
@@ -131,7 +131,8 @@ export const HoldButton = ({
         style={[
           styles.fill,
           {
-            width: fillWidth,
+            width,
+            transform: [{ translateX: fillLeft }],
             backgroundColor: withAlpha(color[foreground], 0.3),
           },
         ]}

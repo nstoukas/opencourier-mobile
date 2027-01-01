@@ -33,7 +33,8 @@ export const useShifts = (inFront: boolean = true) => {
     const subscription = AppState.addEventListener('change', state => {
       setAppActive(state === 'active');
       if (state === 'active' && shiftsOn) {
-        void refetch();
+        // Home and the Shifts screen may both ask: the second joins the first request.
+        void refetch({ cancelRefetch: false });
       }
     });
     return () => subscription.remove();

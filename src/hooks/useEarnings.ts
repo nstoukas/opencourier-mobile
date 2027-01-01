@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { QueryClient, useQueries, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { services } from '@app/services/service';
 import { QueryKeys } from '@app/utilities/queryKeys';
@@ -18,6 +18,8 @@ export const useEarningsMonths = (months: string[], inFront: boolean = true) =>
       queryKey: [QueryKeys.earningsMonth, month],
       queryFn: () => services.earningsService.getMonth(month),
       staleTime: 0,
+      // The tab stays mounted while hidden. Then a month is only marked old, and read when Earnings comes back.
+      enabled: inFront,
       // One more try, not the usual three: the read below comes back by itself.
       retry: 1,
       // `as const` keeps the plain `false` a `false`, the type React Query asks for.
@@ -27,6 +29,15 @@ export const useEarningsMonths = (months: string[], inFront: boolean = true) =>
           : (false as const),
     })),
   });
+
+// A delivery was just paid: its months are read again even while Earnings is hidden, so the rider can see the pay
+// with no signal later. `fetch` joins a request already running.
+export const refreshShownMonths = (queryClient: QueryClient) =>
+  queryClient
+    .getQueryCache()
+    .findAll({ queryKey: [QueryKeys.earningsMonth] })
+    .filter(query => query.getObserversCount() > 0)
+    .forEach(query => query.fetch().catch(() => undefined));
 
 // The calendar's own month, for its dots; read only while the calendar is open.
 export const useEarningsMonth = (month: string, enabled: boolean = true) =>

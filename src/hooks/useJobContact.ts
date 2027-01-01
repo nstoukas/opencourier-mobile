@@ -55,7 +55,8 @@ export const useJobContact = (inFront: boolean = true) => {
     const subscription = AppState.addEventListener('change', state => {
       setAppActive(state === 'active');
       if (state === 'active') {
-        void refetch();
+        // Several screens ask at this moment: the later ones join the first request.
+        void refetch({ cancelRefetch: false });
       }
     });
     return () => subscription.remove();

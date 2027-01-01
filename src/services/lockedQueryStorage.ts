@@ -37,13 +37,14 @@ export const lockedQueryStorage = {
     return removals === removalsBefore ? unlocked.text : null;
   },
 
-  setItem: async (key: string, text: string): Promise<void> => {
+  // True when the text was saved, false when this save was skipped (row 435).
+  setItem: async (key: string, text: string): Promise<boolean> => {
     const removalsBefore = removals;
     const lockSaved = phoneLock()?.lockSaved;
     let toStore = text;
     if (lockSaved && !cannotLock) {
       if (stillLocking) {
-        return;
+        return false;
       }
       stillLocking = true;
       const answer = lockSaved(text).finally(() => {
@@ -57,13 +58,15 @@ export const lockedQueryStorage = {
       } else {
         // No answer in time. The phone may only be busy, so this save is skipped and what was saved before stays. A
         // later one tries again: customers' details are not written readable over one slow moment.
-        return;
+        return false;
       }
     }
     // The rider logged out while this was being locked: their deliveries must not come back.
-    if (removals === removalsBefore) {
-      await AsyncStorage.setItem(key, toStore);
+    if (removals !== removalsBefore) {
+      return false;
     }
+    await AsyncStorage.setItem(key, toStore);
+    return true;
   },
 
   removeItem: async (key: string): Promise<void> => {

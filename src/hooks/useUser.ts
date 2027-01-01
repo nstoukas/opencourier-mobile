@@ -39,7 +39,6 @@ const useUser = (enabled: boolean = true) => {
     onError: alertFailure,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.user] });
-      refetch();
     },
   });
 
@@ -51,10 +50,7 @@ const useUser = (enabled: boolean = true) => {
       // read again (react-query waits for it), so `isSavingDeliverySetting` turns
       // false only once `user` already shows the saved value (row 84).
       onSuccess: () =>
-        Promise.all([
-          queryClient.invalidateQueries({ queryKey: [QueryKeys.user] }),
-          refetch(),
-        ]),
+        queryClient.invalidateQueries({ queryKey: [QueryKeys.user] }),
     });
 
   return {

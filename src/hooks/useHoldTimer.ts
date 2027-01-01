@@ -15,7 +15,14 @@ const EMPTY_MS = 150;
 // - Leaving the screen mid hold never runs `onHeld`.
 //
 // `onHeld` is the one from the render the press started in, as each button did before.
-export const useHoldTimer = (holdMs: number, onHeld: () => void) => {
+//
+// `nativeFill`: the phone's own drawing thread moves the fill (row 435). Only for a fill that slides; the SOS
+// button's ring is drawn with SVG, which that thread can't change.
+export const useHoldTimer = (
+  holdMs: number,
+  onHeld: () => void,
+  nativeFill: boolean = false,
+) => {
   // 0 to 1: how far the hold has gone. `useRef` keeps one value across redraws.
   const progress = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29,7 +36,7 @@ export const useHoldTimer = (holdMs: number, onHeld: () => void) => {
     Animated.timing(progress, {
       toValue: 0,
       duration: EMPTY_MS,
-      useNativeDriver: false,
+      useNativeDriver: nativeFill,
     }).start();
   };
 
@@ -40,7 +47,7 @@ export const useHoldTimer = (holdMs: number, onHeld: () => void) => {
       toValue: 1,
       duration: holdMs,
       easing: Easing.linear,
-      useNativeDriver: false,
+      useNativeDriver: nativeFill,
     }).start();
     timer.current = setTimeout(() => {
       timer.current = null;

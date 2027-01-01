@@ -92,7 +92,7 @@ import {
   visibleLegs,
 } from '@app/utilities/routeLegs';
 import { kmNumber } from '@app/utilities/locale';
-import { RouteLeg } from '@app/types/route';
+import { RouteLeg, RouteStop } from '@app/types/route';
 import { useChatUnseen } from '@app/hooks/useChat';
 import { useReportReady } from '@app/hooks/useReportReady';
 
@@ -101,6 +101,10 @@ type Props = TabScreenProp<TabScreens.Home>;
 // `partner` (spec 0048): the other order of a stack shown on the same card.
 // For a stacked job, `order` is the one whose stop comes next.
 type CardItem = { kind: 'offer' | 'job'; order: Order; partner?: Order };
+
+// One empty list each, so "no route" is the same value on every draw and nothing below is worked out again.
+const NO_LEGS: RouteLeg[] = [];
+const NO_STOPS: RouteStop[] = [];
 
 // Spec 0048: the whole ride through a stack's stops, from all its legs.
 const rideOf = (legs: RouteLeg[]): LegFigures | undefined => {
@@ -260,7 +264,7 @@ export const HomeScreen = ({ navigation }: Props) => {
       );
     }, [locationPermission, userStatus, dataSourceInProgress.length]),
   );
-  const storedOwnPosition = useOwnPosition();
+  const storedOwnPosition = useOwnPosition(isFocused);
   // Without the permission the phone has no position of its own to show.
   const ownPosition = locationPermission ? storedOwnPosition : null;
 
@@ -396,13 +400,16 @@ export const HomeScreen = ({ navigation }: Props) => {
     ownPosition,
   });
   const shownRoute = shownStack ? stackRoute : route;
-  const allLegs = (shownStack ? stackRoute.data?.legs : route.data) ?? [];
-  const legs = visibleLegs(allLegs, ownPosition);
+  const allLegs = (shownStack ? stackRoute.data?.legs : route.data) ?? NO_LEGS;
+  const legs = useMemo(
+    () => visibleLegs(allLegs, ownPosition),
+    [allLegs, ownPosition],
+  );
   // For two orders together only the ride to the next stop belongs to the panel (spec 0086).
   const lines = legLines(shownStack ? legs.filter(isRiderLeg) : legs);
   // The route could not be had (OSRM down, no signal). Still loading says nothing (spec 0084, AC-19).
   const routeMissing = shownRoute.isError && shownRoute.data === undefined;
-  const mapStops = shownStack ? stackRoute.data?.stops ?? [] : [];
+  const mapStops = shownStack ? stackRoute.data?.stops ?? NO_STOPS : NO_STOPS;
 
   // AC-11: the restaurant layer.
   const [layerChoice, setLayerChoice] = useState<'on' | 'off' | null>(null);

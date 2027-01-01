@@ -66,6 +66,8 @@ export const useDeliveryRoute = ({
         : false,
     // An offer's route does not change while it is shown.
     staleTime: isJob ? 0 : Infinity,
+    // Never saved, so a route no screen shows is not kept for 24 hours like the rest.
+    gcTime: 5 * 60_000,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === deliveryId ? previous : undefined,
     retry: 1,

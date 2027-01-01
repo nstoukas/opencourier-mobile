@@ -50,8 +50,8 @@ export const useCurrentTimeWorked = (inFront: boolean = true) => {
 
   // `getQueryCache().subscribe` calls back on every change to any query; only a successful fetch of a
   // trigger key starts a new read here. This query's own key is not a trigger, so it cannot loop.
-  // `setQueryData` also sends a 'success' update, marked `manual`, and every location fix writes the
-  // user that way, so manual updates are skipped: only a real fetch from the server counts (review
+  // `setQueryData` also sends a 'success' update, marked `manual`, and a hand back or a split edits the
+  // jobs that way, so manual updates are skipped: only a real fetch from the server counts (review
   // 2026-11-20, major). Nothing is read while the app is in the background either: coming back to the
   // foreground fetches anyway (the AppState listener above).
   useEffect(() => {

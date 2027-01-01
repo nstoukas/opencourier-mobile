@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
 import { CalendarCheckIcon } from 'phosphor-react-native/src/icons/CalendarCheck';
@@ -36,7 +35,7 @@ import {
   useDismissedNotices,
 } from '@app/services/dismissedNotices';
 import { dismissRefused, OutboxItem } from '@app/services/jobStepOutbox';
-import { useLatestFix } from '@app/services/latestFix';
+import { useWeakSignal } from '@app/hooks/useWeakSignal';
 import { useLocationOff } from '@app/services/locationOff';
 import {
   dismissRemovalNotice,
@@ -54,7 +53,6 @@ import {
   removalNoticeText,
   removalNoticeTitle,
 } from '@app/utilities/removalRequest';
-import { isSignalWeak, metresOff } from '@app/utilities/weakSignal';
 
 type Input = {
   userStatus: UserStatus;
@@ -149,14 +147,7 @@ export const useHomeNotices = ({
   const endedOffer = useEndedOfferNotice(orderKeys);
   const done = useDoneNotice();
 
-  const fix = useLatestFix();
-  const accuracy = fix?.accuracyMetres ?? null;
-  const askedRough = fix?.askedRough ?? false;
-  const [signalWeak, setSignalWeak] = useState(false);
-  useEffect(
-    () => setSignalWeak(wasWeak => isSignalWeak(wasWeak, accuracy, askedRough)),
-    [accuracy, askedRough],
-  );
+  const weakSignalMetres = useWeakSignal();
 
   const online = userStatus !== UserStatus.Offline;
   const notices: HomeNotice[] = [];
@@ -283,14 +274,14 @@ export const useHomeNotices = ({
     });
   }
 
-  if (signalWeak && accuracy !== null && !locationOff && (online || holdsJob)) {
+  if (weakSignalMetres !== null && !locationOff && (online || holdsJob)) {
     notices.push({
       id: 'weak-signal',
       kind: 'weak-signal',
       tone: 'yellow',
       icon: CellSignalFullIcon,
       title: t('translations:weak_signal_title'),
-      line: t('translations:weak_signal_line', { metres: metresOff(accuracy) }),
+      line: t('translations:weak_signal_line', { metres: weakSignalMetres }),
     });
   }
 

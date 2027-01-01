@@ -36,6 +36,10 @@ export const OfferTimer = ({
     ),
   ).current;
 
+  // The bar is as wide as its track and slides out to the left. Moving is something the phone's own drawing
+  // thread can do alone (`useNativeDriver`), so the bar never holds up a press on Accept; a width it can't.
+  const [trackWidth, setTrackWidth] = useState(0);
+
   useEffect(() => {
     if (endsAt === null) {
       return;
@@ -46,7 +50,7 @@ export const OfferTimer = ({
       toValue: 0,
       duration: Math.max(endsAt - Date.now(), 0),
       easing: Easing.linear,
-      useNativeDriver: false,
+      useNativeDriver: true,
     });
     animation.start();
     return () => {
@@ -82,7 +86,9 @@ export const OfferTimer = ({
             })
           : t('translations:offer_ends_in_seconds', { seconds })}
       </Text>
-      <View style={styles.track}>
+      <View
+        style={styles.track}
+        onLayout={event => setTrackWidth(event.nativeEvent.layout.width)}>
         <Animated.View
           testID="offer-timer-bar"
           style={[
@@ -90,10 +96,15 @@ export const OfferTimer = ({
             {
               backgroundColor:
                 color[seconds <= URGENT_FROM_SECONDS ? 'warning' : 'success'],
-              width: share.interpolate({
-                inputRange: [0, 1],
-                outputRange: ['0%', '100%'],
-              }),
+              width: trackWidth,
+              transform: [
+                {
+                  translateX: share.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-trackWidth, 0],
+                  }),
+                },
+              ],
             },
           ]}
         />

@@ -134,7 +134,13 @@ export const Earnings = ({ navigation }: Props) => {
           QueryKeys.earningsMonth,
           QueryKeys.coopTotals,
           QueryKeys.reviewRequests,
-        ].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
+        ].forEach(key =>
+          queryClient.invalidateQueries(
+            { queryKey: [key] },
+            // Coming into view already starts the month's read: join it, not ask twice.
+            { cancelRefetch: false },
+          ),
+        );
       }),
     [navigation],
   );

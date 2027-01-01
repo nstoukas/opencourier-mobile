@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 // How long a map pin keeps redrawing itself after its look changes. Long
@@ -17,10 +17,17 @@ export const TRACK_FOR_MS = 1000;
 // `lookKey` is a string that changes exactly when the pin's look changes (its
 // number, whether it is done). Moving the pin is not a change of look: the
 // coordinate is not part of the picture.
-export const useTrackOnce = (lookKey: string): boolean => {
+//
+// `neverChanges`: the pin always looks the same, so once its first picture had its full time in front, a
+// return to the app takes no new one (row 435: every restaurant pin did, each time).
+export const useTrackOnce = (
+  lookKey: string,
+  neverChanges: boolean = false,
+): boolean => {
   const [tracking, setTracking] = useState(true);
   // Counts each return of the app to the front, so the effect below runs again.
   const [frontCount, setFrontCount] = useState(0);
+  const pictureTaken = useRef(false);
 
   // While the app is in the background (the rider is in Google Maps, say),
   // JavaScript timers stop but Android's picture taking does not, so a pin whose
@@ -46,10 +53,17 @@ export const useTrackOnce = (lookKey: string): boolean => {
       setTracking(false);
       return;
     }
+    if (neverChanges && pictureTaken.current) {
+      return;
+    }
     setTracking(true);
-    const timer = setTimeout(() => setTracking(false), TRACK_FOR_MS);
+    const timer = setTimeout(() => {
+      // A timer that ran out in the background proves nothing: the pin may never have been drawn.
+      pictureTaken.current = AppState.currentState !== 'background';
+      setTracking(false);
+    }, TRACK_FOR_MS);
     return () => clearTimeout(timer);
-  }, [lookKey, frontCount]);
+  }, [lookKey, frontCount, neverChanges]);
 
   return tracking;
 };

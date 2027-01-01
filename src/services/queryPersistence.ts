@@ -1,5 +1,9 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { Query } from '@tanstack/react-query';
+import {
+  PersistedClient,
+  Persister,
+} from '@tanstack/react-query-persist-client';
 import { QueryKeys } from '@app/utilities/queryKeys';
 import { lockedQueryStorage } from './lockedQueryStorage';
 
@@ -32,12 +36,55 @@ const KEPT_QUERIES = new Set<string>([
 export const shouldKeepQuery = (query: Query): boolean =>
   KEPT_QUERIES.has(String(query.queryKey[0])) && query.state.data !== undefined;
 
-// Saves the query cache on the phone, locked (at most once a second), and reads it
-// back when the app starts.
-export const queryPersister = createAsyncStoragePersister({
-  storage: lockedQueryStorage,
+// What the last save held, or null when the next one must be written whatever it holds.
+let handedOver: string | null = null;
+
+// One line per kept query: which one, when it was last read and how many times. New data always changes it.
+const contentsOf = (client: PersistedClient): string =>
+  client.clientState.queries
+    .map(
+      ({ queryHash, state }) =>
+        `${queryHash} ${state.dataUpdatedAt} ${state.dataUpdateCount}`,
+    )
+    .join('\n');
+
+// The library's own saver: at most once a second, so a job accepted just before the app closes is kept.
+const savingPersister = createAsyncStoragePersister({
+  storage: {
+    ...lockedQueryStorage,
+    setItem: async (key: string, text: string) => {
+      let saved = false;
+      try {
+        saved = await lockedQueryStorage.setItem(key, text);
+      } finally {
+        // Skipped or failed: forget it, so the next change of any query tries again.
+        if (!saved) {
+          handedOver = null;
+        }
+      }
+    },
+  },
   key: 'queryCache',
 });
+
+// Saves the query cache on the phone, locked, and reads it back when the app starts. React Query calls
+// `persistClient` for every event of every query, also for reads that are never kept (an offer, a route), so a
+// save starts only when something kept has changed (row 435).
+export const queryPersister: Persister = {
+  persistClient: client => {
+    const contents = contentsOf(client);
+    if (contents === handedOver) {
+      return;
+    }
+    handedOver = contents;
+    return savingPersister.persistClient(client);
+  },
+  restoreClient: savingPersister.restoreClient,
+  removeClient: () => {
+    handedOver = null;
+    return savingPersister.removeClient();
+  },
+};
 
 // What PersistQueryClientProvider needs (App.tsx).
 export const persistOptions = {

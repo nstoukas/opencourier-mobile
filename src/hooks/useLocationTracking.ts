@@ -38,8 +38,8 @@ const isOfflineRefusal = (error: unknown): boolean =>
 
 // The app's one location watch (row 67). It runs only while the rider is
 // Online or carrying a job, and stops the moment neither is true. Each fix is
-// sent to the server and written into the cached user, so the screens show it;
-// no data is fetched again because of it.
+// sent to the server and kept in memory for the map (`ownPosition.ts`) and the
+// arrival check (`latestFix.ts`). Nothing is fetched or saved because of it.
 // `sosSharing` (spec 0022): the rider's own SOS is active on the phone. The
 // same one watch then runs at SOS options, whatever the status, and each fix
 // is kept as an SOS point; the ordinary location still goes out only as often
@@ -200,14 +200,6 @@ export const useLocationTracking = (
             // A lost fix is fine: the next one follows shortly.
             console.log('Could not send location', error);
           });
-        // The distance and the map read the rider's position from the cached
-        // user. `setQueryData` writes the new position into that cache directly:
-        // the screens update and nothing is fetched again.
-        queryClient.setQueryData<User>([QueryKeys.user], cached =>
-          cached
-            ? { ...cached, currentLocation: { latitude, longitude } }
-            : cached,
-        );
       },
       osWatchOptions(mode),
       code => {
