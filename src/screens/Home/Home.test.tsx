@@ -1,6 +1,6 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import {
   render,
   act,
@@ -273,14 +273,20 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
     ownPositionModule.setOwnPosition({ latitude: 39.3622, longitude: 22.9425 });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
+    // Flush pending fetches and zero-delay notify timers under fake timers so an in-flight
+    // route query cannot schedule a real 5-minute gcTime timer after jest.useRealTimers().
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
     openURLSpy.mockRestore();
     canOpenURLSpy.mockRestore();
     getDeliveryRouteSpy.mockRestore();
     getPickupPointsSpy.mockRestore();
     getStackRouteSpy.mockRestore();
     testQueryClient.clear();
+    jest.clearAllTimers();
     ownPositionModule.setOwnPosition(null);
     jest.useRealTimers();
   });
@@ -1934,6 +1940,131 @@ describe('HomeScreen (spec 0018, AC-5 to AC-15)', () => {
       expect(mockUpdateStatus).toHaveBeenCalledWith(UserStatus.Offline);
       ask.mockRestore();
       unmount();
+    });
+  });
+
+  // Row 435: Home only takes new GPS points while it is the screen in front,
+  // so another tab or screen in front does not make Home redraw on every fix.
+  describe('own position pauses when Home is not in front (row 435)', () => {
+    const oldPoint = { latitude: 39.3622, longitude: 22.9425 };
+    const newPoint = { latitude: 39.3711, longitude: 22.9511 };
+    const thirdPoint = { latitude: 39.38, longitude: 22.96 };
+
+    const homeTree = () => (
+      <QueryClientProvider client={testQueryClient}>
+        <NavigationContainer>
+          <HomeScreen navigation={mockNav} route={mockRoute} />
+        </NavigationContainer>
+      </QueryClientProvider>
+    );
+
+    it('keeps the old point on the map while Home is not in front, and shows the new one on return', () => {
+      const prevAppState = AppState.currentState;
+      AppState.currentState = 'active';
+      try {
+        ownPositionModule.setOwnPosition(oldPoint);
+        // Home is mounted in the tab bar behind another screen.
+        mockIsFocused = false;
+        const component = render(homeTree());
+
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          oldPoint,
+        );
+        expect(component.getByTestId('rider-marker').props.coordinate).toEqual(
+          oldPoint,
+        );
+
+        // A fresh fix arrives while Home is hidden: the map keeps the old point.
+        act(() => {
+          ownPositionModule.setOwnPosition(newPoint);
+        });
+
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          oldPoint,
+        );
+        expect(component.getByTestId('rider-marker').props.coordinate).toEqual(
+          oldPoint,
+        );
+
+        // Home returns to the front: the map catches up to the newest point.
+        mockIsFocused = true;
+        component.rerender(homeTree());
+
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          newPoint,
+        );
+        expect(component.getByTestId('rider-marker').props.coordinate).toEqual(
+          newPoint,
+        );
+
+        component.unmount();
+      } finally {
+        AppState.currentState = prevAppState;
+      }
+    });
+
+    it('updates right away while Home is in front, then holds its place when another screen covers it', () => {
+      const prevAppState = AppState.currentState;
+      AppState.currentState = 'active';
+      try {
+        ownPositionModule.setOwnPosition(oldPoint);
+        mockIsFocused = true;
+        const component = render(homeTree());
+
+        act(() => {
+          ownPositionModule.setOwnPosition(newPoint);
+        });
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          newPoint,
+        );
+
+        // Another screen comes in front: later fixes wait until Home is back.
+        mockIsFocused = false;
+        component.rerender(homeTree());
+        act(() => {
+          ownPositionModule.setOwnPosition(thirdPoint);
+        });
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          newPoint,
+        );
+
+        mockIsFocused = true;
+        component.rerender(homeTree());
+        expect(component.UNSAFE_getByType(RouteMap).props.ownPosition).toEqual(
+          thirdPoint,
+        );
+
+        component.unmount();
+      } finally {
+        AppState.currentState = prevAppState;
+      }
+    });
+
+    it('still hides ownPosition when location permission is off, even after Home returns to the front', () => {
+      const prevAppState = AppState.currentState;
+      AppState.currentState = 'active';
+      try {
+        mockLocationPermission = false;
+        mockIsFocused = false;
+        ownPositionModule.setOwnPosition(oldPoint);
+        const component = render(homeTree());
+
+        act(() => {
+          ownPositionModule.setOwnPosition(newPoint);
+        });
+
+        mockIsFocused = true;
+        component.rerender(homeTree());
+
+        expect(
+          component.UNSAFE_getByType(RouteMap).props.ownPosition,
+        ).toBeNull();
+        expect(component.queryByTestId('rider-marker')).toBeNull();
+
+        component.unmount();
+      } finally {
+        AppState.currentState = prevAppState;
+      }
     });
   });
 });

@@ -976,6 +976,214 @@ describe('RouteMap (spec 0018, AC-5, AC-6, AC-11)', () => {
       expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
     });
 
+    it('after the first full second in front, returning from background does not re-track the rider dot or restaurant pins, while pickup and dropoff pins do (row 435)', () => {
+      const { getByTestId } = render(
+        <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
+          legs={sampleLegs}
+          pickup={pickupPos}
+          dropoff={dropoffPos}
+          ownPosition={ownPos}
+          restaurantLayerOn={true}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="order-1-ACCEPTED"
+          bottomInset={100}
+        />,
+      );
+
+      // Every pin takes its first picture in front, then stops after the first full second.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('restaurant-pin-rest-2').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('pickup-pin').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('dropoff-pin').props.tracksViewChanges).toBe(false);
+
+      // App goes to the background and comes back to the front.
+      AppState.currentState = 'background';
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      AppState.currentState = 'active';
+      act(() => {
+        appStateListeners.forEach(listener => listener('active'));
+      });
+
+      // Steady pins (rider dot and restaurant pins) never re-track once their first picture finished.
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('restaurant-pin-rest-2').props.tracksViewChanges).toBe(
+        false,
+      );
+      // Job pins (pickup and dropoff) still track again briefly on return.
+      expect(getByTestId('pickup-pin').props.tracksViewChanges).toBe(true);
+      expect(getByTestId('dropoff-pin').props.tracksViewChanges).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(getByTestId('pickup-pin').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('dropoff-pin').props.tracksViewChanges).toBe(false);
+    });
+
+    it('after the first full second in front, returning from background re-tracks a numbered stop while keeping the rider dot and restaurant pins off (row 435)', () => {
+      const stops = [
+        {
+          number: 1,
+          deliveryId: 'deliv-1',
+          stop: 'PICKUP' as const,
+          latitude: 39.362,
+          longitude: 22.942,
+          done: false,
+        },
+        {
+          number: 2,
+          deliveryId: 'deliv-2',
+          stop: 'DROPOFF' as const,
+          latitude: 39.37,
+          longitude: 22.95,
+          done: false,
+        },
+      ];
+
+      const { getByTestId } = render(
+        <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
+          legs={[]}
+          stops={stops}
+          ownPosition={ownPos}
+          restaurantLayerOn={true}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="stack-1-ACCEPTED"
+          bottomInset={100}
+        />,
+      );
+
+      // Finish the first full second in front.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('stack-stop-pin-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('stack-stop-pin-2').props.tracksViewChanges).toBe(
+        false,
+      );
+
+      // App goes to the background and comes back to the front.
+      AppState.currentState = 'background';
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      AppState.currentState = 'active';
+      act(() => {
+        appStateListeners.forEach(listener => listener('active'));
+      });
+
+      // Rider dot and restaurant pins stay off; numbered stops track briefly again.
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('restaurant-pin-rest-2').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('stack-stop-pin-1').props.tracksViewChanges).toBe(
+        true,
+      );
+      expect(getByTestId('stack-stop-pin-2').props.tracksViewChanges).toBe(
+        true,
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(getByTestId('stack-stop-pin-1').props.tracksViewChanges).toBe(
+        false,
+      );
+      expect(getByTestId('stack-stop-pin-2').props.tracksViewChanges).toBe(
+        false,
+      );
+    });
+
+    it('if backgrounded before the first full second finishes, the rider dot and restaurant pins still track on return until they get a full second (row 435)', () => {
+      const { getByTestId } = render(
+        <RouteMap
+          inFront={true}
+          mapHeight={Dimensions.get('window').height}
+          legs={[]}
+          ownPosition={ownPos}
+          restaurantLayerOn={true}
+          pickupPoints={pickupPoints}
+          onToggleRestaurantLayer={jest.fn()}
+          fitKey="none-"
+          bottomInset={0}
+        />,
+      );
+
+      // Leave halfway through the first second, before the first picture is guaranteed drawn.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS / 2);
+      });
+      AppState.currentState = 'background';
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+
+      // Return to front: they track again because the first full second never completed.
+      AppState.currentState = 'active';
+      act(() => {
+        appStateListeners.forEach(listener => listener('active'));
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(true);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        true,
+      );
+
+      // Now let the full second finish in front.
+      act(() => {
+        jest.advanceTimersByTime(TRACK_FOR_MS);
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+
+      // A later background/active cycle no longer re-tracks them.
+      AppState.currentState = 'background';
+      act(() => {
+        appStateListeners.forEach(listener => listener('background'));
+      });
+      AppState.currentState = 'active';
+      act(() => {
+        appStateListeners.forEach(listener => listener('active'));
+      });
+      expect(getByTestId('rider-marker').props.tracksViewChanges).toBe(false);
+      expect(getByTestId('restaurant-pin-rest-1').props.tracksViewChanges).toBe(
+        false,
+      );
+    });
+
     it('fails if a bare react-native-maps Marker (always tracking) is used in RouteMap', () => {
       const routeMapSource = fs.readFileSync(
         path.resolve(__dirname, 'RouteMap.tsx'),
