@@ -22,10 +22,9 @@ export type SosPointToSend = {
   ageMs: number;
 };
 
-// The error codes the server sends with a 409: the SOS is no longer active
-// (points after it ended), or an admin already closed it.
+// The error code the server sends with a 409 when the SOS is no longer active
+// (points after it ended).
 export const SOS_NOT_ACTIVE_CODE = 'SOS_NOT_ACTIVE';
-const SOS_CLOSED_CODE = 'SOS_CLOSED';
 
 // The question about an SOS's state waits less than other requests: an "I'm
 // safe" tapped meanwhile goes out only after it.

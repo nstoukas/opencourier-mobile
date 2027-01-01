@@ -118,11 +118,6 @@ export const groupJobs = (jobs: Order[]): CardOrders[] => {
   return cards;
 };
 
-// True for a card holding two orders. `card is Required<CardOrders>` tells
-// TypeScript that, when this returns true, `card.partner` is set.
-export const isStack = (card: CardOrders): card is Required<CardOrders> =>
-  card.partner !== undefined;
-
 // Review fix (row 81): the one way to read which job an add on names, used by
 // both functions below (they used to repeat the lookup). The other delivery in
 // its stop list, or undefined for an offer that is no add on.

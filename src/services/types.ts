@@ -1,30 +1,9 @@
-import { OrderSetting } from '@app/types/enums';
-import {
-  NoteStop,
-  Order,
-  Pagination,
-  Setting,
-  UserStatus,
-} from '@app/types/types';
-import { Point } from 'geojson';
+import { NoteStop } from '@app/types/types';
 
 export type LoginParams = {
   email: string;
   password: string;
   rememberLogin?: boolean;
-};
-
-export type UserParams = {
-  id: string;
-  data?:
-    | { orderSetting: OrderSetting }
-    | { status: UserStatus }
-    | { currentLocation: Point | null };
-};
-
-export type SettingsParams = {
-  id: string;
-  settings?: Setting;
 };
 
 export type AccessToken = {
@@ -80,27 +59,6 @@ export type NewCommentParams = {
 };
 
 export type OrderServiceReponse = {
-  data: any;
-  error: any;
-};
-
-export type GetOrdersParams = {
-  status: 'in_progress' | 'completed' | 'new';
-  page: number;
-  perPage: number;
-};
-
-export type GetOrdersReponse = {
-  deliveries: Order[];
-  pagination: Pagination;
-};
-
-export type GeoParams = {
-  point: Point[];
-  mode?: 'drive' | 'motorcycle' | 'bicycle' | 'walk' | 'scooter';
-};
-
-export type GeoServiceResponse = {
   data: any;
   error: any;
 };

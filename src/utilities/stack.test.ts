@@ -4,7 +4,6 @@ import {
   groupJobs,
   groupOffers,
   isCalmAddOn,
-  isStack,
   isStopDone,
   nextStopIndex,
   stackStopsOf,
@@ -277,14 +276,6 @@ describe('stack utilities (spec 0048, row 80, AC-2, AC-5, AC-10)', () => {
       expect(jobs).toHaveLength(1);
       expect(jobs[0].order.id).toBe('deliv-no-stops');
       expect(jobs[0].partner).toBeUndefined();
-    });
-  });
-
-  describe('isStack', () => {
-    it('returns true when partner is defined and false when undefined', () => {
-      expect(isStack({ order: order1, partner: order2 })).toBe(true);
-      expect(isStack({ order: order1 })).toBe(false);
-      expect(isStack({ order: order1, partner: undefined })).toBe(false);
     });
   });
 

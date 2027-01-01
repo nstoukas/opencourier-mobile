@@ -1,18 +1,5 @@
 import type { BoxSize } from '@app/utilities/boxSize';
 import { OfferTrip } from '@app/utilities/offerTrip';
-import { Point, Polygon } from 'geojson';
-import moment, { Moment } from 'moment';
-import {
-  CuisineTypes,
-  DeliverySpeed,
-  DietaryRestrictions,
-  FoodPreferences,
-  OrderPreferences,
-  OrderSetting,
-  RestaurantTypes,
-  VehicleType,
-} from './enums';
-import { Settings } from 'react-native';
 
 export enum UserStatus {
   Online = 'ONLINE',
@@ -20,32 +7,10 @@ export enum UserStatus {
   LastCall = 'LAST_CALL',
 }
 
-export enum OrderStatus {
-  created = 'created',
-  dispatched = 'dispatched',
-  picked_up = 'picked_up',
-  dropped_off = 'dropped_off',
-  canceled = 'canceled',
-}
-
-export enum PickupType {
-  LineupThirdPartyPickup = 'line_up_pickup',
-  ParkThirdPartyLot = 'park_in_lot',
-  DontOpenBags = 'dont_open_bags',
-  CallOnArrival = 'call_on_arrival',
-}
-
 export enum MapLinkingOptions {
   apple = 'apple_maps',
   google = 'google_maps',
   waze = 'waze',
-}
-
-export enum CustomerNotes {
-  PreventLeaks = 'prevent_leaks',
-  BellnotRung = 'bell_not_rung',
-  HandleWithCare = 'handle_with_care',
-  DontBlockDoor = 'dont_block_door',
 }
 
 export type Courier = {
@@ -78,38 +43,6 @@ export type User = {
   email: string;
   role: string[];
 } & Courier;
-
-export type Setting = {
-  deliveryPolygon?: Polygon | null;
-  vehicleType?: VehicleType | null;
-  preferredAreas?: string[] | null;
-  shiftAvailability?: ShiftAvailability | null;
-  orderPreferences?: OrderPreferences[] | null;
-  foodPreferences?: FoodPreferences[] | null;
-  earningGoals?: EarningGoals | null;
-  deliverySpeed?: DeliverySpeed | null;
-  restaurantTypes?: RestaurantTypes[] | null;
-  cuisineTypes?: CuisineTypes[] | null;
-  preferredRestaurantPartners?: string[] | null;
-  dietaryRestrictions?: DietaryRestrictions[] | null;
-  payRate?: PayRate | null;
-};
-
-export type Restaurant = {
-  name: string;
-  address: string;
-  location?: { lat: number; lon: number };
-};
-
-export type Comment = {
-  id: string;
-  text: string;
-  likes: number;
-  likers: string[];
-  commentableType: 'merchant' | 'location';
-  commentableId: string;
-  commentor: string;
-};
 
 export type Verification = {
   signature: boolean;
@@ -357,21 +290,6 @@ export type OfferTimesOnPhone = {
   expiresAt: number | null;
 };
 
-export type PickupruInstruction = {
-  type: string;
-  count?: number;
-};
-
-export type Coordinates = {
-  latitude: number;
-  longitude: number;
-};
-
-export type CoordinatesRange = {
-  latitude_range: number[];
-  longitude_range: number[];
-};
-
 export type Location = {
   id: string;
   addressLine1: string;
@@ -388,42 +306,6 @@ export type Location = {
   formattedAddress: string;
 };
 
-export type CourierTip = {
-  courier_id: string;
-  tip_text: string;
-  upvotes: number;
-};
-
-// export type Dimensions = {
-//   length: number;
-//   width: number;
-//   height: number;
-//   unit: string;
-// };
-
-export type Income = {
-  currencyCode: string;
-  totalCharge: number;
-  fees: number;
-  totalCompensation: number;
-  pay: number;
-  tips: number;
-};
-
-export type Pagination = {
-  total: number;
-  lastPage: number;
-  currentPage: number;
-  perPage: number;
-  prevPage: number;
-  nextPage: number;
-};
-
-export type ConfirmItemsCheck = {
-  orderId: string;
-  confirmedItems: boolean;
-};
-
 // Row 84 (wishlist item 35): the six settings, each value its title's translation key.
 export enum SettingsOptions {
   language = 'language',
@@ -433,100 +315,6 @@ export enum SettingsOptions {
   emergencyContact = 'emergency_contact',
   ringCheck = 'ring_check',
 }
-
-export type Theme = {
-  id: string;
-  name: string;
-};
-
-export type Vehicle = {
-  id: string;
-  name: string;
-};
-
-export type RestauranType = {
-  id: string;
-  name: string;
-};
-
-export type CuisineType = {
-  id: string;
-  name: string;
-};
-
-export type OrderPreference = {
-  id: string;
-  name: string;
-};
-
-export type WeightOrder = {
-  id: string;
-  name: string;
-  info: string;
-};
-
-export type ShiftRange = {
-  start: Date;
-  end: Date;
-};
-
-export type Shift = {
-  day: string;
-  shiftRanges: ShiftRange[];
-};
-
-export type ShiftAvailability = {
-  sunday: Date[][];
-  monday: Date[][];
-  tuesday: Date[][];
-  wednesday: Date[][];
-  thursday: Date[][];
-  friday: Date[][];
-  saturday: Date[][];
-};
-
-export type EarningGoals = {
-  daily: number;
-  weekly: number;
-};
-
-export type PayRate = {
-  hourlyRate: number;
-  perDeliveryRate: number;
-  // Per mile
-  distanceBasedRate: number;
-  surgePricingPreference: number;
-  minimumEarningsGuarantee: number;
-};
-
-export type Item = {
-  name: string;
-  quantity?: number;
-  size?: 'small' | 'medium' | 'large';
-  price?: number;
-  length?: number;
-  width?: number;
-  height?: number;
-  weight?: number;
-  keepUpright?: boolean;
-};
-
-// export type OrderItem = {
-//   name: string;
-//   quantity: number;
-//   size: string;
-//   dimensions: Dimensions;
-//   price: number;
-//   must_be_upright: boolean;
-//   weight: number;
-// };
-
-// export enum OrderState {
-//   orderPickup,
-//   confirmingOrderItems,
-//   orderDeliveryInProgress,
-//   deliveryDone,
-// }
 
 // Spec 0038: a rider asks a person to review a decision the app took about their work.
 export type ReviewTopic = 'OFFER' | 'PAY' | 'OTHER';

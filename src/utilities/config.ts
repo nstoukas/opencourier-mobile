@@ -1,9 +1,6 @@
 import { NativeModules } from 'react-native';
 //@ts-ignore
-import { AUTH0_DOMAIN, AUTH0_CLIENT_ID, API_URL } from '@env';
-
-export const auth0Domain = AUTH0_DOMAIN;
-export const auth0ClientId = AUTH0_CLIENT_ID;
+import { API_URL } from '@env';
 
 // Row 17 (spec 0039, AC-1): the app talks to exactly one server, the co-op's, fixed when the app is
 // built from `API_URL` in `.env`. Nothing the rider does can change it.
