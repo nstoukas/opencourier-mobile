@@ -2,6 +2,7 @@ package com.opendeli
 
 import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -10,12 +11,14 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.modules.core.DeviceEventManagerModule
 
 /**
@@ -132,6 +135,28 @@ class OfferAlertModule(private val reactContext: ReactApplicationContext) :
   @ReactMethod
   fun openSoundSettings() {
     startSettings(Intent(Settings.ACTION_SOUND_SETTINGS))
+  }
+
+  /**
+   * Row 437: opens the first of `pages` ("package/page") this phone has, else the app's own
+   * page. It tries each one instead of asking first whether it exists: Android 11 and later
+   * hide other apps from that question, but still let a page be opened by its name.
+   */
+  // ReadableArray is how a JavaScript list arrives in Kotlin.
+  @ReactMethod
+  fun openFirstSettings(pages: ReadableArray) {
+    for (index in 0 until pages.size()) {
+      val page = ComponentName.unflattenFromString(pages.getString(index)) ?: continue
+      try {
+        reactContext.startActivity(
+            Intent().setComponent(page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return
+      } catch (error: Exception) {
+        // Not on this phone, or closed to other apps. The log names it, for tests on real phones.
+        Log.i("OfferAlert", "Settings page did not open: " + page.flattenToString(), error)
+      }
+    }
+    openOwnPage()
   }
 
   /**
@@ -278,12 +303,17 @@ class OfferAlertModule(private val reactContext: ReactApplicationContext) :
       reactContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (error: Exception) {
       // Some phones lack a given settings screen: fall back to the app's own page.
-      reactContext.startActivity(
-          Intent(
-                  Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                  Uri.parse("package:" + reactContext.packageName))
-              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      openOwnPage()
     }
+  }
+
+  /** This app's own page in the phone's settings. */
+  private fun openOwnPage() {
+    reactContext.startActivity(
+        Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + reactContext.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
   companion object {

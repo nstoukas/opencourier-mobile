@@ -24,6 +24,7 @@ type OfferAlertNativeModule = {
   canUseFullScreenAlert: () => Promise<boolean>;
   openFullScreenAlertSettings: () => void;
   openSoundSettings: () => void;
+  openFirstSettings: (pages: string[]) => void;
   playOfferSound: () => Promise<OfferSoundOutcome>;
   isAlertScreenInFront: () => Promise<boolean>;
   closeAlertScreen: () => void;
@@ -65,6 +66,16 @@ export const openFullScreenAlertSettings = () =>
   native()?.openFullScreenAlertSettings();
 
 export const openSoundSettings = () => native()?.openSoundSettings();
+
+// Row 437: opens the first of these pages the phone has, else this app's own page in its settings. Unlike the others
+// here it throws when the module is missing or too old, so the button that calls it can open something else.
+export const openFirstSettings = (pages: string[]) => {
+  const module = native();
+  if (!module) {
+    throw new Error('The OfferAlert module is missing');
+  }
+  module.openFirstSettings(pages);
+};
 
 // The offer ring, once, when the offers list on screen shows a new offer, and
 // for the Play button. Row 84: the sound is the one the rider chose for the
