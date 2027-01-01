@@ -9,8 +9,10 @@
 //
 // It reuses what the app already has: notifee (notifications, the offer
 // channels, battery optimisation) and the app's own Android module behind
-// `offerPush/phone.ts` (ringer, Do Not Disturb, full screen alerts). No new
-// package and no native change.
+// `offerPush/phone.ts` (ringer, Do Not Disturb, full screen alerts).
+//
+// The battery check reads Android's own setting only. A maker's extra limits
+// (Xiaomi, Samsung and others) can't be read: see `makerSettings.ts` (row 437).
 
 import { Linking, Platform } from 'react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';

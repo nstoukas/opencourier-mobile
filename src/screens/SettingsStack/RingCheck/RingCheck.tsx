@@ -8,6 +8,7 @@ import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
 import { BatteryHighIcon } from 'phosphor-react-native/src/icons/BatteryHigh';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 import { ScreenSafeArea } from '@app/components/ScreenSafeArea/ScreenSafeArea';
 import { ScreenHeader } from '@app/components/ScreenHeader/ScreenHeader';
 import { StatusBox } from '@app/components/StatusBox/StatusBox';
@@ -24,6 +25,7 @@ import {
   RingCheckId,
   RingCheckItem,
 } from '@app/services/ringCheck';
+import { makerPages, openMakerPage } from '@app/services/makerSettings';
 import { withRoomForAccent } from '@app/utilities/leadingAccent';
 
 type Props = MainScreenProp<MainScreens.RingCheck>;
@@ -47,7 +49,9 @@ export const RingCheck = ({ navigation }: Props) => {
   const { items, recheck } = useRingCheck();
 
   const bottom = usePageBottom();
-  const needsFixing = items !== null && hasRingProblem(items);
+  // Row 437: this maker adds limits the app can't read, so the rider looks for themselves.
+  const asksMakerStep = makerPages() !== null;
+  const answer = items === null ? null : answerOf(items, asksMakerStep);
 
   return (
     <ScreenSafeArea style={pageStyles.screen}>
@@ -57,19 +61,15 @@ export const RingCheck = ({ navigation }: Props) => {
       />
       <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>
         <View style={pageStyles.content}>
-          {items === null ? (
+          {answer === null ? (
             <Text style={pageStyles.note}>
               {withRoomForAccent(t('translations:ring_check_checking'))}
             </Text>
           ) : (
             <StatusBox
-              tone={needsFixing ? 'yellow' : 'green'}
-              icon={needsFixing ? WarningCircleIcon : CheckCircleIcon}
-              title={t(
-                needsFixing
-                  ? 'translations:ring_check_needs_fixing'
-                  : 'translations:ring_check_all_good',
-              )}
+              tone={answer.tone}
+              icon={answer.icon}
+              title={t(answer.words)}
               announce
               testID="ring-check-answer"
             />
@@ -78,6 +78,7 @@ export const RingCheck = ({ navigation }: Props) => {
         {items?.map(item => (
           <RingCheckLine key={item.id} item={item} />
         ))}
+        {items !== null && asksMakerStep ? <MakerLine /> : null}
         {items !== null ? (
           <View style={pageStyles.content}>
             <Button
@@ -92,6 +93,53 @@ export const RingCheck = ({ navigation }: Props) => {
         ) : null}
       </ScrollView>
     </ScreenSafeArea>
+  );
+};
+
+// The box at the top: what the checks found together.
+const answerOf = (items: RingCheckItem[], asksMakerStep: boolean) => {
+  // `as const` keeps 'yellow' as that one word, not any text, because the box takes only its own colours.
+  if (hasRingProblem(items)) {
+    return {
+      tone: 'yellow',
+      icon: WarningCircleIcon,
+      words: 'translations:ring_check_needs_fixing',
+    } as const;
+  }
+  if (asksMakerStep) {
+    return {
+      tone: 'blue',
+      icon: InfoIcon,
+      words: 'translations:ring_check_all_we_can',
+    } as const;
+  }
+  return {
+    tone: 'green',
+    icon: CheckCircleIcon,
+    words: 'translations:ring_check_all_good',
+  } as const;
+};
+
+// Row 437: the maker's own limits. Neither "OK" nor a problem, because the app does not know.
+const MakerLine = () => {
+  const { t } = useTranslation();
+  return (
+    <View testID="ring-check-maker" style={styles.line}>
+      <Icon icon={BatteryHighIcon} />
+      <View style={styles.words}>
+        <Text style={styles.name}>
+          {withRoomForAccent(t('translations:ring_check_maker'))}
+        </Text>
+        <Text style={[pageStyles.small, styles.makerWords]}>
+          {withRoomForAccent(t('translations:ring_check_maker_line'))}
+        </Text>
+        <Button
+          type={ButtonType.white}
+          title={t('translations:open_settings')}
+          onPress={openMakerPage}
+        />
+      </View>
+    </View>
   );
 };
 
@@ -148,6 +196,9 @@ const styles = StyleSheet.create({
   name: {
     ...typeScale.h4,
     color: color.foreground,
+  },
+  makerWords: {
+    marginBottom: space['2'],
   },
   problem: {
     ...typeScale['body-sm'],

@@ -131,6 +131,7 @@ const translations: typeof en = {
   ring_check: 'Είναι έτοιμο το τηλέφωνό μου να χτυπήσει;',
   ring_check_checking: 'Έλεγχος…',
   ring_check_all_good: 'Ναι. Οι προτάσεις θα χτυπήσουν.',
+  ring_check_all_we_can: 'Όσα ελέγχει η εφαρμογή είναι εντάξει.',
   ring_check_needs_fixing: 'Όχι ακόμη. Κάτι θέλει διόρθωση.',
   ring_check_intro: 'Τίποτα δεν αποθηκεύεται ούτε στέλνεται στον συνεταιρισμό.',
   ring_check_short: 'Είναι έτοιμο το τηλέφωνό μου;',
@@ -141,6 +142,9 @@ const translations: typeof en = {
   ring_check_label_full_screen: 'Προτάσεις σε κλειδωμένο τηλέφωνο',
   ring_check_label_sound: 'Ήχος',
   ring_check_label_battery: 'Εξοικονόμηση μπαταρίας',
+  ring_check_maker: 'Λειτουργία στο παρασκήνιο',
+  ring_check_maker_line:
+    'Δείτε αν επιτρέπεται. Η εφαρμογή δεν μπορεί να το ελέγξει.',
   ring_problem_notifications_off:
     'Οι ειδοποιήσεις είναι κλειστές για αυτή την εφαρμογή, οπότε οι προτάσεις δεν μπορούν να χτυπήσουν ούτε να φανούν.',
   ring_problem_offer_alerts_off:

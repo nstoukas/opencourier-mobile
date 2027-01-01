@@ -26,6 +26,7 @@ import { toAppLanguage } from '@app/localization/appLanguage';
 import useUser from '@app/hooks/useUser';
 import { useRingCheck } from '@app/hooks/useRingCheck';
 import { hasRingProblem } from '@app/services/ringCheck';
+import { makerPages } from '@app/services/makerSettings';
 
 type Props = TabScreenProp<TabScreens.Settings>;
 
@@ -141,9 +142,13 @@ export const SettingsScreen = ({ navigation }: Props) => {
         if (ringCheck === null) {
           return t('translations:ring_check_checking');
         }
+        if (hasRingProblem(ringCheck)) {
+          return t('translations:ring_check_needs_fixing');
+        }
+        // Row 437: with a maker's own limits, which the app can't read, it must not promise that offers ring.
         return t(
-          hasRingProblem(ringCheck)
-            ? 'translations:ring_check_needs_fixing'
+          makerPages() !== null
+            ? 'translations:ring_check_all_we_can'
             : 'translations:ring_check_all_good',
         );
     }

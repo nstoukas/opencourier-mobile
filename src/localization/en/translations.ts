@@ -123,6 +123,7 @@ export default {
   ring_check: 'Is my phone set up to ring?',
   ring_check_checking: 'Checking…',
   ring_check_all_good: 'Yes. Offers will ring.',
+  ring_check_all_we_can: 'What the app can check is fine.',
   ring_check_needs_fixing: 'Not yet. Something needs fixing.',
   ring_check_intro: 'Nothing is saved or sent to the co-op.',
   ring_check_short: 'Is my phone ready?',
@@ -133,6 +134,8 @@ export default {
   ring_check_label_full_screen: 'Offers on a locked phone',
   ring_check_label_sound: 'Sound',
   ring_check_label_battery: 'Battery saving',
+  ring_check_maker: 'Running in the background',
+  ring_check_maker_line: "Check that it's allowed. The app can't.",
   ring_problem_notifications_off:
     'Notifications are off for this app, so offers cannot ring or show.',
   ring_problem_offer_alerts_off:
