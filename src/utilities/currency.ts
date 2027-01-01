@@ -35,14 +35,3 @@ function normalizeCurrencyCode(currency?: string | null): string {
   }
   return trimmed.toUpperCase();
 }
-
-/**
- * Formats an amount already in **major units** (e.g. euros), not cents.
- * Use {@link formatCurrencyFromCents} for API integer minor-unit amounts.
- */
-// A function, not a formatter built once at start, so it follows a language switch (spec 0054, AC-3).
-export const currencyFormatter = (amount: number): string =>
-  new Intl.NumberFormat(appLocale(), {
-    style: 'currency',
-    currency: FALLBACK_CURRENCY,
-  }).format(amount);

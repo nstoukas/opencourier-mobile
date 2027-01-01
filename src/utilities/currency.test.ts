@@ -1,4 +1,4 @@
-import { formatCurrencyFromCents, currencyFormatter } from './currency';
+import { formatCurrencyFromCents } from './currency';
 
 describe('formatCurrencyFromCents (Row 66)', () => {
   it('formats cents as major currency units in en-GB locale', () => {
@@ -22,9 +22,5 @@ describe('formatCurrencyFromCents (Row 66)', () => {
     expect(formatCurrencyFromCents(100, '')).toBe('€1.00');
     expect(formatCurrencyFromCents(100, 'NOTREAL')).toBe('€1.00');
     expect(formatCurrencyFromCents(100, null as any)).toBe('€1.00');
-  });
-
-  it('currencyFormatter formats major units with EUR fallback in en-GB', () => {
-    expect(currencyFormatter(1.94)).toBe('€1.94');
   });
 });

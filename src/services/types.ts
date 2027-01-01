@@ -23,32 +23,6 @@ export type LoginResponse = {
   };
 };
 
-export type UserSettings = {
-  vehicleType: string;
-  preferredAreas: string[];
-  shiftAvailability: string[][];
-  deliveryPreferences: string[];
-  foodPreferences: string[];
-  earningGoals: any; // TODO: check this
-  deliverySpeed: string;
-  restaurantTypes: string[];
-  cuisineTypes: string[];
-  preferredRestaurantPartners: string[];
-  dietaryRestrictions: string[];
-  payRate: any; // TODO: check this
-  courierId: string;
-};
-
-export type UserSettingsResponse = {
-  error: boolean;
-  result: UserSettings;
-};
-
-export type UserServiceResponse = {
-  data: any;
-  error: boolean;
-};
-
 // Spec 0053 (AC-2): a note on one stop of a held job; the server works out the point. `confirmed`
 // means the rider saw the personal data warning and chose Save anyway (AC-4).
 export type NewCommentParams = {

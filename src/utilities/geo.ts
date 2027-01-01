@@ -1,4 +1,3 @@
-import { kmNumber } from './locale';
 import { Point } from 'geojson';
 import Geolocation from 'react-native-geolocation-service';
 import { WatchOptions } from './locationTracking';
@@ -60,9 +59,4 @@ export function track(
     // background (row 68); Android shows the "online" notification instead.
     showsBackgroundLocationIndicator: true,
   });
-}
-
-// Metres as "1,2 km" in Greek, "1.2 km" in English (one decimal, through kmNumber).
-export function formatDistance(meters: number): string {
-  return `${kmNumber(meters / 1000)} km`;
 }

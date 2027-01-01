@@ -174,11 +174,6 @@ export class OfferCountdowns {
     this.entries.delete(offerId);
   }
 
-  // True while a send for this offer is in flight or done.
-  isClaimed(offerId: string): boolean {
-    return this.entries.get(offerId)?.claimed ?? false;
-  }
-
   // True for an offer the rider can still answer: seen, not forgotten, and
   // no send in flight. A forgotten offer (its send succeeded) is not open,
   // until a `sync` is given a list that still holds it: an older fetch

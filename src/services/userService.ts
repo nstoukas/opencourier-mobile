@@ -2,12 +2,7 @@ import { thisPhone } from '@app/utilities/thisPhone';
 import { clearDialogs } from '@app/services/dialog';
 import { User, UserResponse } from '@app/types/types';
 import { UClient } from './Client';
-import {
-  LoginParams,
-  UserServiceResponse,
-  LoginResponse,
-  UserSettings,
-} from './types';
+import { LoginParams, LoginResponse } from './types';
 import { saveSession } from './session';
 
 type ResetPasswordParams = {
@@ -24,14 +19,6 @@ export interface UserService {
   // Sets a new password with the emailed code and logs the rider in, like login.
   resetPassword: (params: ResetPasswordParams) => Promise<LoginResponse>;
   getUser: () => Promise<User>;
-  getUserSettings: () => Promise<UserSettings>;
-  // Row 84: getUserSettings and updateUserSettings have no caller left (their one user,
-  // useUserSetttings, went with the upstream setting screens). Kept only because
-  // userService.test.ts still calls them; delete both, and the UserSettings types in
-  // ./types, when that test is updated.
-  updateUserSettings: (
-    params: Partial<UserSettings>,
-  ) => Promise<UserServiceResponse>;
   // `options.timeoutMs` replaces the client's usual 10 s wait, for a call
   // that must not hold the rider up (logging out, spec 0002).
   setUserStatus: (
@@ -102,17 +89,6 @@ const userService = (client: UClient): UserService => {
     return client.patch('courier/delivery-setting', { deliverySetting });
   };
 
-  const getUserSettings = async (): Promise<UserSettings> => {
-    const { data } = await client.get('courier-settings');
-    return data.result;
-  };
-
-  const updateUserSettings = async (
-    params: Partial<UserSettings>,
-  ): Promise<UserServiceResponse> => {
-    return client.patch('courier-settings', params);
-  };
-
   const setUserLocation = async (params: {
     latitude: number;
     longitude: number;
@@ -125,8 +101,6 @@ const userService = (client: UClient): UserService => {
     forgotPassword,
     resetPassword,
     getUser,
-    getUserSettings,
-    updateUserSettings,
     setUserLocation,
     setUserStatus,
     setDeliverySettings,

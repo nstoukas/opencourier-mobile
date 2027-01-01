@@ -2,7 +2,6 @@ import moment from 'moment';
 import { appLocale, setAppLocale, FALLBACK_CURRENCY } from './locale';
 import { formatShift } from './dates';
 import { coopClock } from './timeWorked';
-import { formatDistance } from './geo';
 
 describe('Locale, dates, and distance formatting (Row 66, Clause 4)', () => {
   describe('locale settings', () => {
@@ -47,33 +46,6 @@ describe('Locale, dates, and distance formatting (Row 66, Clause 4)', () => {
       const formatted = coopClock(timeMs);
       expect(formatted).not.toMatch(/AM|PM|am|pm/);
       expect(formatted).toBe('14:30');
-    });
-  });
-
-  describe('geo distance formatting', () => {
-    it('formatDistance formats meters to km with one decimal place and "km" unit', () => {
-      setAppLocale('en');
-      expect(formatDistance(3100)).toBe('3.1 km');
-      expect(formatDistance(300)).toBe('0.3 km');
-      expect(formatDistance(1000)).toBe('1.0 km');
-      expect(formatDistance(12500)).toBe('12.5 km');
-    });
-
-    it('formatDistance formats meters with Greek comma decimal mark in Greek', () => {
-      setAppLocale('el');
-      expect(formatDistance(3100)).toBe('3,1 km');
-      expect(formatDistance(300)).toBe('0,3 km');
-      expect(formatDistance(1000)).toBe('1,0 km');
-      expect(formatDistance(12500)).toBe('12,5 km');
-      setAppLocale('en');
-    });
-
-    it('formatDistance never includes miles or "mi"', () => {
-      setAppLocale('en');
-      const result = formatDistance(5000);
-      expect(result).toContain('km');
-      expect(result).not.toContain('mi');
-      expect(result).not.toContain('miles');
     });
   });
 });
