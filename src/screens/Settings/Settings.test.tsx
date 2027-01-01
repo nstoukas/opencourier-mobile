@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { Switch } from 'react-native';
+import { Platform, Switch } from 'react-native';
 import {
   act,
   cleanup,
@@ -96,6 +96,7 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
   afterEach(() => {
     cleanup();
     queryClient.clear();
+    jest.restoreAllMocks();
   });
 
   it('SETTINGS_ROWS contains exactly six rows in order', () => {
@@ -122,30 +123,44 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
   it('renders all six settings rows and none of the removed ones', () => {
     render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
 
+    // Only the six SETTINGS_ROWS are drawn.
+    const rowIds = screen
+      .getAllByTestId(/^setting-/)
+      .map(row => row.props.testID);
+    expect(Array.from(new Set(rowIds))).toEqual(
+      SETTINGS_ROWS.map(row => `setting-${row}`),
+    );
+
     // The six kept settings titles
     for (const row of SETTINGS_ROWS) {
       const translated = i18n.t(`translations:${row}`);
       expect(screen.getByText(translated)).toBeTruthy();
     }
 
-    // Removed upstream settings must not render
-    const removedKeys = [
-      'specify_operating',
-      'vehicle_type',
-      'verification',
-      'notifications',
-      'cash_on_delivery',
-      'shift_availability',
-      'account_information',
-      'theme',
-      'cuisine_types',
-      'restaurant_types',
-      'order_types',
-      'weight_order',
+    // Removed upstream settings must not render (checked as literals because their
+    // translation keys were deleted in Row 436).
+    const removedLabels = [
+      'Specify Operating',
+      'Vehicle Type',
+      'Verification',
+      'Notifications',
+      'Ειδοποιήσεις',
+      'Cash on Delivery',
+      'Shift Availability',
+      'Account Information',
+      'Theme',
+      'Θέμα',
+      'Cuisine Types',
+      'Είδη κουζίνας',
+      'Restaurant Types',
+      'Είδη καταστημάτων',
+      'Order Types',
+      'Είδη παραγγελιών',
+      'Weight Order',
+      'Βάρος παραγγελίας',
     ];
-    for (const key of removedKeys) {
-      const translated = i18n.t(`translations:${key}`);
-      expect(screen.queryByText(translated)).toBeNull();
+    for (const label of removedLabels) {
+      expect(screen.queryByText(label)).toBeNull();
     }
   });
 
@@ -433,6 +448,13 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
   });
 
   describe('ring check subtitle', () => {
+    const setAndroidMaker = (manufacturer: string) => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      jest.spyOn(Platform, 'constants', 'get').mockReturnValue({
+        Manufacturer: manufacturer,
+      } as typeof Platform.constants);
+    };
+
     it('shows "Checking..." when ring check items is null', () => {
       (useRingCheck as jest.Mock).mockImplementation(() => ({
         items: null,
@@ -445,7 +467,8 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       ).toBeTruthy();
     });
 
-    it('shows "Ready to ring" when all checks pass', () => {
+    it('shows "Ready to ring" on a Google phone when all checks pass (Row 437)', () => {
+      setAndroidMaker('Google');
       (useRingCheck as jest.Mock).mockImplementation(() => ({
         items: [
           { id: 'notifications', problem: null },
@@ -458,9 +481,35 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       expect(
         screen.getByText(i18n.t('translations:ring_check_all_good')),
       ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeNull();
     });
 
-    it('shows "Needs fixing" when at least one check finds a problem', () => {
+    it('shows ring_check_all_we_can and never ring_check_all_good on a Xiaomi with all fine (Row 437)', () => {
+      setAndroidMaker('Xiaomi');
+      (useRingCheck as jest.Mock).mockImplementation(() => ({
+        items: [
+          { id: 'notifications', problem: null },
+          { id: 'offer_alerts', problem: null },
+          { id: 'full_screen', problem: null },
+          { id: 'sound', problem: null },
+          { id: 'battery', problem: null },
+        ],
+        recheck: jest.fn(),
+      }));
+
+      render(<SettingsScreen navigation={mockNavigation} route={{} as any} />);
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_good')),
+      ).toBeNull();
+    });
+
+    it('shows "Needs fixing" on a Xiaomi when at least one check finds a problem (Row 437)', () => {
+      setAndroidMaker('Xiaomi');
       (useRingCheck as jest.Mock).mockImplementation(() => ({
         items: [
           { id: 'notifications', problem: 'notifications_off' },
@@ -473,6 +522,9 @@ describe('SettingsScreen (Row 84: settings trimmed to six, wishlist item 35)', (
       expect(
         screen.getByText(i18n.t('translations:ring_check_needs_fixing')),
       ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeNull();
     });
   });
 });

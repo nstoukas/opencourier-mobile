@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import {
   act,
   cleanup,
@@ -12,6 +12,7 @@ import { typeScale } from '@app/styles/theme';
 import { RingCheck } from './RingCheck';
 import * as useRingCheckModule from '@app/hooks/useRingCheck';
 import * as ringCheckService from '@app/services/ringCheck';
+import * as makerSettings from '@app/services/makerSettings';
 
 describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
   const mockNavigation: any = {
@@ -21,6 +22,10 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('renders checking summary when items is null', () => {
@@ -210,6 +215,132 @@ describe('RingCheck screen (row 84, decision 84.4, 84.5)', () => {
         { normalizer: s => s },
       );
       expect(summary.props.children.charCodeAt(0)).toBe(0x200a);
+    });
+  });
+
+  describe('maker battery settings row (Row 437)', () => {
+    const allFineItems: ringCheckService.RingCheckItem[] = [
+      { id: 'notifications', problem: null },
+      { id: 'offer_alerts', problem: null },
+      { id: 'full_screen', problem: null },
+      { id: 'sound', problem: null },
+      { id: 'battery', problem: null },
+    ];
+
+    const setAndroidMaker = (manufacturer: string) => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      jest.spyOn(Platform, 'constants', 'get').mockReturnValue({
+        Manufacturer: manufacturer,
+      } as typeof Platform.constants);
+    };
+
+    it('on Xiaomi with all five fine, shows ring_check_all_we_can, the maker row and its button, and five OK', () => {
+      setAndroidMaker('Xiaomi');
+      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
+        items: allFineItems,
+        recheck: jest.fn(),
+      });
+      const openMakerSpy = jest
+        .spyOn(makerSettings, 'openMakerPage')
+        .mockImplementation(() => {});
+
+      render(<RingCheck navigation={mockNavigation} route={{} as any} />);
+
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_good')),
+      ).toBeNull();
+      expect(screen.getByTestId('ring-check-maker')).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_maker')),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_maker_line')),
+      ).toBeTruthy();
+      expect(
+        screen.getAllByText(i18n.t('translations:ring_check_ok')).length,
+      ).toBe(5);
+
+      const button = screen.getByText(i18n.t('translations:open_settings'));
+      fireEvent.press(button);
+      expect(openMakerSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('on a Google phone with all fine, shows ring_check_all_good, no maker row and no Open settings button', () => {
+      setAndroidMaker('Google');
+      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
+        items: allFineItems,
+        recheck: jest.fn(),
+      });
+
+      render(<RingCheck navigation={mockNavigation} route={{} as any} />);
+
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_all_good')),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeNull();
+      expect(screen.queryByTestId('ring-check-maker')).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:open_settings')),
+      ).toBeNull();
+      expect(
+        screen.getAllByText(i18n.t('translations:ring_check_ok')).length,
+      ).toBe(5);
+    });
+
+    it('on Xiaomi with a problem, shows ring_check_needs_fixing and still shows the maker row', () => {
+      setAndroidMaker('Xiaomi');
+      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
+        items: [
+          { id: 'notifications', problem: 'notifications_off' },
+          { id: 'offer_alerts', problem: null },
+          { id: 'full_screen', problem: null },
+          { id: 'sound', problem: null },
+          { id: 'battery', problem: null },
+        ],
+        recheck: jest.fn(),
+      });
+
+      render(<RingCheck navigation={mockNavigation} route={{} as any} />);
+
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_needs_fixing')),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_good')),
+      ).toBeNull();
+      expect(screen.getByTestId('ring-check-maker')).toBeTruthy();
+      expect(
+        screen.getAllByText(i18n.t('translations:open_settings')).length,
+      ).toBe(2);
+    });
+
+    it('on Xiaomi while items is null, shows only Checking and no maker row', () => {
+      setAndroidMaker('Xiaomi');
+      jest.spyOn(useRingCheckModule, 'useRingCheck').mockReturnValue({
+        items: null,
+        recheck: jest.fn(),
+      });
+
+      render(<RingCheck navigation={mockNavigation} route={{} as any} />);
+
+      expect(
+        screen.getByText(i18n.t('translations:ring_check_checking')),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('ring-check-maker')).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:open_settings')),
+      ).toBeNull();
+      expect(
+        screen.queryByText(i18n.t('translations:ring_check_all_we_can')),
+      ).toBeNull();
     });
   });
 });

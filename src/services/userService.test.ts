@@ -148,6 +148,9 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
     // Spec 0013 AC-7: The service object has no signup property
     expect((service as any).signup).toBeUndefined();
     expect('signup' in service).toBe(false);
+    // Row 436: deleted settings methods are gone
+    expect('getUserSettings' in service).toBe(false);
+    expect('updateUserSettings' in service).toBe(false);
 
     // Exercise all service methods across login and the other methods
     await service.login({
@@ -155,8 +158,6 @@ describe('userService (spec 0002, M5 & Row 66 Clause 3)', () => {
       password: 'password123',
     });
     await service.getUser();
-    await service.getUserSettings();
-    await service.updateUserSettings({ vehicleType: 'moped' });
     await service.setUserStatus('offline');
     await service.setDeliverySettings('manual');
     await service.setUserLocation({ latitude: 39.36, longitude: 22.94 });

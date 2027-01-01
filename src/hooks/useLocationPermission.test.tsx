@@ -50,10 +50,6 @@ describe('useLocationPermission (Row 67, Clause 6, Decision 67.5)', () => {
       value={{
         locationPermission: false,
         setLocationPermission: mockSetLocationPermission,
-        userLatitude: null,
-        setUserLatitude: jest.fn(),
-        userLongitude: null,
-        setUserLongitude: jest.fn(),
       }}>
       {children}
     </UserContext.Provider>

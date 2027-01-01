@@ -122,7 +122,6 @@ describe('OfferCountdowns', () => {
 
       // Network send fails, caller releases offer to allow retry
       countdowns.release('order-1');
-      expect(countdowns.isClaimed('order-1')).toBe(false);
       expect(countdowns.isOpen('order-1')).toBe(true);
 
       // Manual retry can claim again

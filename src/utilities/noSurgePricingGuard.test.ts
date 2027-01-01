@@ -8,8 +8,8 @@ import elTranslations from '@app/localization/el/translations';
 // "earning methods" (per delivery, distance based, surge pricing, minimum
 // guarantee), its EarningMethod type and the six translations only it used are
 // deleted in both languages. Binding value 5: no dynamic pricing, so nothing
-// surge may come back into the rider app. The one exception AC-5 keeps on
-// purpose is the field PayRate.surgePricingPreference in src/types/types.ts.
+// surge may come back into the rider app. Row 436 also deleted PayRate, so
+// types.ts has no exception left.
 
 const rootDir = path.resolve(__dirname, '../..');
 const srcDir = path.resolve(__dirname, '..');
@@ -66,9 +66,8 @@ const REMOVED_LABELS = {
     'Surge Pricing Preference',
     'Minimum Earnings Guarantee',
   ],
-  // 'Τρόπος αμοιβής' (the old earning_method) is left out: the kept key
-  // earnings_method carries the same Greek words.
   el: [
+    'Τρόπος αμοιβής',
     'Επιλέξτε πώς προτιμάτε να αμείβεστε',
     'Αμοιβή ανά παράδοση',
     'Αμοιβή ανάλογα με την απόσταση',
@@ -90,39 +89,8 @@ const SURGE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'δυναμική τιμολόγηση', regex: /δυναμικ\S*[\s_-]+τιμολ/gi },
 ];
 
-// The one hit AC-5 keeps: the single PayRate.surgePricingPreference field in types.ts.
-const ALLOWED = {
-  file: 'src/types/types.ts',
-  text: 'surgePricingPreference',
-  maxCount: 1,
-};
-
-// Finds the character range of `export type PayRate = { ... }` in comment-stripped
-// code so the single allowed field cannot be reused by another type in types.ts.
-function payRateBodySpan(code: string): { start: number; end: number } | null {
-  const header = /\bexport\s+type\s+PayRate\s*=\s*\{/.exec(code);
-  if (!header) {
-    return null;
-  }
-  const start = header.index + header[0].length - 1;
-  let depth = 0;
-  for (let i = start; i < code.length; i += 1) {
-    if (code[i] === '{') {
-      depth += 1;
-    } else if (code[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return { start, end: i };
-      }
-    }
-  }
-  return null;
-}
-
 function surgeHits(relative: string, source: string): string[] {
   const code = stripComments(relative, source);
-  const payRateSpan = relative === ALLOWED.file ? payRateBodySpan(code) : null;
-  let allowedUsed = 0;
   const hits: string[] = [];
   for (const { label, regex } of SURGE_PATTERNS) {
     for (const match of code.matchAll(regex)) {
@@ -130,19 +98,6 @@ function surgeHits(relative: string, source: string): string[] {
       const word =
         /[\w]*$/.exec(code.slice(0, index))![0] +
         /^[\w]*/.exec(code.slice(index))![0];
-      const inPayRate =
-        payRateSpan !== null &&
-        index > payRateSpan.start &&
-        index < payRateSpan.end;
-      if (
-        relative === ALLOWED.file &&
-        word === ALLOWED.text &&
-        inPayRate &&
-        allowedUsed < ALLOWED.maxCount
-      ) {
-        allowedUsed += 1;
-        continue;
-      }
       const line = code.slice(0, index).split('\n').length;
       hits.push(`${relative}:${line} ${label} (${word || match[0]})`);
     }
@@ -159,7 +114,7 @@ const scannedFiles = [
 describe('Row 259: the dead earning methods list is gone (spec 0074 AC-5)', () => {
   it('constants.ts no longer exports SUPPORTED_EARNING_METHODS', () => {
     expect(constants).not.toHaveProperty('SUPPORTED_EARNING_METHODS');
-    expect(Object.keys(constants)).toContain('SUPPORTED_ORDER_PREFERENCES');
+    expect(Object.keys(constants)).toContain('OFFER_END_CHECK_DELAY_MS');
   });
 
   it('no list exported by constants.ts holds an earning method entry, under any name', () => {
@@ -262,7 +217,7 @@ describe('Row 259, value 5: nothing surge remains in the rider app', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('no source file mentions surge or dynamic pricing, but for the PayRate field AC-5 keeps', () => {
+  it('no source file mentions surge or dynamic pricing', () => {
     const hits: string[] = [];
     for (const file of scannedFiles) {
       hits.push(
@@ -290,46 +245,11 @@ describe('Row 259, value 5: nothing surge remains in the rider app', () => {
       );
     });
 
-    it('flags a new surge field in types.ts, keeping only surgePricingPreference', () => {
+    it('flags any surge word in src/types/types.ts, including if PayRate returns', () => {
       const types = `export type PayRate = {
   surgePricingPreference: number;
-  surgeMultiplier: number;
 };`;
-      expect(surgeHits(ALLOWED.file, types)).toEqual([
-        'src/types/types.ts:3 surge (surgeMultiplier)',
-      ]);
-    });
-
-    it('flags a second surgePricingPreference added anywhere else in types.ts', () => {
-      const types = `export type PayRate = {
-  surgePricingPreference: number;
-};
-export type ExtraRate = {
-  surgePricingPreference: number;
-};`;
-      expect(surgeHits(ALLOWED.file, types)).toEqual([
-        'src/types/types.ts:5 surge (surgePricingPreference)',
-      ]);
-    });
-
-    it('flags a duplicate surgePricingPreference inside PayRate in types.ts', () => {
-      const types = `export type PayRate = {
-  surgePricingPreference: number;
-  surgePricingPreference: number;
-};`;
-      expect(surgeHits(ALLOWED.file, types)).toEqual([
-        'src/types/types.ts:3 surge (surgePricingPreference)',
-      ]);
-    });
-
-    it('flags surgePricingPreference in types.ts when it is outside PayRate', () => {
-      const types = `export type OtherRate = {
-  surgePricingPreference: number;
-};
-export type PayRate = {
-  surgePricingPreference: number;
-};`;
-      expect(surgeHits(ALLOWED.file, types)).toEqual([
+      expect(surgeHits('src/types/types.ts', types)).toEqual([
         'src/types/types.ts:2 surge (surgePricingPreference)',
       ]);
     });

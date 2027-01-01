@@ -299,10 +299,6 @@ describe('permissions utilities (spec 0039, AC-15, AC-16, decision 17.22)', () =
           value: {
             locationPermission: false,
             setLocationPermission: mockSetLocationPermission,
-            userLatitude: null,
-            setUserLatitude: jest.fn(),
-            userLongitude: null,
-            setUserLongitude: jest.fn(),
           },
         },
         children,
