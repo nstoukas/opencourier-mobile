@@ -3,6 +3,7 @@
   // name or by hand. Anything else it reports is a real lead: do not add it here to silence it.
   "supportEntry": [
     "jest.afterEnv.js", // package.json's Jest settings load it by name (setupFilesAfterEnv)
+    ".eslintrc.i18n.js", // scripts/i18n-lint-ratchet.js hands this file's name to ESLint
     "scripts/copyGivenNames.js", // run by hand after the backend's given names list changes
     "scripts/eslint-rules/**/*.js" // scripts/i18n-lint-ratchet.js loads the folder with --rulesdir
   ],
